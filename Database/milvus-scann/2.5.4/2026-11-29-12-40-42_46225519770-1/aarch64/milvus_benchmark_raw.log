@@ -1,0 +1,33 @@
+[milvus-benchmark] dataset sift-128-euclidean.hdf5: base=(1000000, 128) queries=(10000, 128) dim=128
+[milvus-benchmark] connected to Milvus v2.5.4 at 127.0.0.1:32037
+[milvus-benchmark] inserted 1000000 base vectors
+[milvus-benchmark] index SCANN ready: {'total_rows': 1000000, 'indexed_rows': 1000000, 'pending_index_rows': 0, 'state': 'Finished'}
+[milvus-benchmark] parallelism=1 rep=0 qps=950.3 recall@10=1.0000 p50=0.970ms
+[milvus-benchmark] parallelism=1 rep=1 qps=976.9 recall@10=1.0000 p50=0.958ms
+[milvus-benchmark] parallelism=1 rep=2 qps=942.0 recall@10=1.0000 p50=1.002ms
+[milvus-benchmark] parallelism=1 rep=3 qps=906.1 recall@10=1.0000 p50=1.044ms
+[milvus-benchmark] parallelism=1 rep=4 qps=939.9 recall@10=1.0000 p50=1.008ms
+[milvus-benchmark] parallelism=16 rep=0 qps=5265.3 recall@10=1.0000 p50=2.002ms
+[milvus-benchmark] parallelism=16 rep=1 qps=4787.1 recall@10=1.0000 p50=2.058ms
+[milvus-benchmark] parallelism=16 rep=2 qps=5353.7 recall@10=1.0000 p50=2.019ms
+[milvus-benchmark] parallelism=16 rep=3 qps=5497.4 recall@10=1.0000 p50=1.891ms
+[milvus-benchmark] parallelism=16 rep=4 qps=5047.3 recall@10=1.0000 p50=2.102ms
+[milvus-benchmark] parallelism=64 rep=0 qps=6161.5 recall@10=1.0000 p50=3.050ms
+[milvus-benchmark] parallelism=64 rep=1 qps=8401.7 recall@10=1.0000 p50=4.774ms
+[milvus-benchmark] parallelism=64 rep=2 qps=5750.3 recall@10=1.0000 p50=5.004ms
+[milvus-benchmark] parallelism=64 rep=3 qps=6468.9 recall@10=1.0000 p50=5.515ms
+[milvus-benchmark] parallelism=64 rep=4 qps=9542.3 recall@10=1.0000 p50=4.982ms
+[milvus-benchmark] parallelism=128 rep=0 qps=5964.7 recall@10=1.0000 p50=5.753ms
+[milvus-benchmark] parallelism=128 rep=1 qps=7118.3 recall@10=1.0000 p50=4.927ms
+[milvus-benchmark] parallelism=128 rep=2 qps=8237.0 recall@10=1.0000 p50=5.187ms
+[milvus-benchmark] parallelism=128 rep=3 qps=11618.7 recall@10=1.0000 p50=4.528ms
+[milvus-benchmark] parallelism=128 rep=4 qps=6236.5 recall@10=1.0000 p50=4.984ms
+[milvus-benchmark] wrote /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Database/milvus-scann/2.5.4/aarch64/46225519770-1/benchmark_milvus.json
+[milvus-benchmark] recall target met for all parallelism scenarios
+index_type=SCANN dataset=sift-128-euclidean.hdf5 base=1000000 index_params={"nlist": 1024, "with_raw_data": true} search_params={"nprobe": 64, "reorder_k": 200}
+ threads            qps  recall@10     p50_ms     p99_ms
+       1          942.0     1.0000      1.002      2.034
+      16         5265.3     1.0000      2.019     35.228
+      64         6468.9     1.0000      4.982     38.658
+     128         7118.3     1.0000      4.984     44.469
+validated: recall target met for every thread scenario
