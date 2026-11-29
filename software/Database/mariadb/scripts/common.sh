@@ -212,6 +212,14 @@ with_network_proxy() {
     fi
 }
 
+# >>> container-runtime:begin
+# NOTE: this case keeps a hand-written implementation of the private-container
+# runtime (same call contract as software/Database/mysql and
+# software/Others/unixbench); the markers only let
+# adaptation/scripts/verify-container-block.ps1 locate the region.  Do not run
+# add-container-block.py over this file without porting the block to the
+# canonical template first: the template API (mariadb_configure_container,
+# require_container, ...) is not the API used below.
 select_container_cpu_set() {
     python3 - <<'PY'
 import os
@@ -414,6 +422,8 @@ remove_mariadb_container() {
     docker rm "${MARIADB_CONTAINER_NAME}" >/dev/null || return 70
     log_message "removed managed container ${MARIADB_CONTAINER_NAME}"
 }
+
+# >>> container-runtime:end
 
 verify_mariadb_source_archive() {
     local path="$1" expected actual
