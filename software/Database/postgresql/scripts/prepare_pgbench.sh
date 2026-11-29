@@ -79,8 +79,13 @@ mkdir -p "${client_prefix}/bin" "${client_prefix}/lib"
 install -m 0755 "${client_source_dir}/src/bin/pgbench/pgbench" "${pgbench_bin}"
 find "${client_source_dir}/src/interfaces/libpq" -maxdepth 1 -name 'libpq.so*' \
     -exec cp -a {} "${client_prefix}/lib/" \;
-ln -sfn "$(basename "$(find "${client_prefix}/lib" -name 'libpq.so.5*' | head -n 1)")" \
-    "${client_prefix}/lib/libpq.so.5" 2>/dev/null || true
+# cp -a keeps the upstream soname symlinks intact; recreating libpq.so.5 by hand
+# can turn it into a self-referential link when find lists the symlink first.
+if [[ ! -e "${client_prefix}/lib/libpq.so.5" ]]; then
+    log_message "ERROR: the host pgbench client is missing libpq.so.5 in ${client_prefix}/lib"
+    ls -l "${client_prefix}/lib" >&2 || true
+    exit 30
+fi
 
 if ! LD_LIBRARY_PATH="${client_prefix}/lib" "${pgbench_bin}" --version > "${client_prefix}/pgbench-version.txt" 2>&1; then
     log_message "ERROR: the freshly built host pgbench client does not run"
