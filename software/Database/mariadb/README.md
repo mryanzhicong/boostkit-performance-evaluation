@@ -270,9 +270,31 @@ bash software/Database/mariadb/mariadb_test.sh \
 - MariaDB 11.8 的 Ninja 图在并行构建下存在少量生成头/DTrace/ABI 检查时序问题：脚本显式关闭 DTrace 与 ABI 头比较，并对 `ninja` 做最多 3 次续跑重试，最终以版本探测与 `ldd` 校验判定成功。
 - 单节点单实例：不做主从、复制或并行查询扩展，指标只反映单实例 OLTP 能力。
 - `--innodb-flush-log-at-trx-commit=0` 只用于数据准备，正式测试固定为 `1`（保持可复现的持久化口径）。
+- `read_write` 场景在 32 线程及以上会出现 Sysbench 报告的少量事务错误（`err/s` 约 1%，成因是并发更新下的锁冲突/死锁重试），指标只取 Sysbench 汇总的成功事务与 P95，原始错误计数保留在 `sysbench-runs/` 与 `sysbench_raw.log` 中；未启用 `--mysql-ignore-errors`，以保持与 `software/Database/mysql` 相同口径。
 
 ## 实测结果
 
-> 待补：aarch64 Blue 正式运行的实测数值与运行链接在本用例完成正式派发后写入本节；当前分支状态见下。
+aarch64 Blue 运行 [`46229456034`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46229456034)（`architecture=aarch64`、`variant=base`、`update_baseline=false`）**success**，`status.json` 为 `status=passed`、`cleanup_status=passed`，36 项指标全部解析成功。运行在 8 CPU / 32 GiB、NUMA node 3 的 openEuler 24.03 LTS SP4 容器内，宿主机为 Kunpeng 950 7592C（384 vCPU，4 NUMA 节点），客户端为宿主机 Sysbench 1.0.20：
 
-> **当前验证状态（2026-11-29）**：在 aarch64 Runner（openEuler 24.03 LTS SP4 / Kunpeng 950，4 NUMA 节点，node 3 = CPU 288-383）上以 runner 用户手跑四阶段全绿：`build` 4 分钟（源码编译 + `ldd` 校验）、`start` 5 秒（`mariadb-install-db` + `mariadbd` 就绪，`max_connections=2048`）、`test` 17 分钟（prepare 16 表 × 1M 行 → 快照 → 3 场景 × 4 并发 × 60 秒，36 项指标全部解析成功）、`stop` 正常关闭并删除容器；`results.json` 经 Framework `normalize()` 回放得到 36 项矩阵指标。Blue 工作流正式证据与 PR 证据段随后补入。
+| 场景 | 线程 | TPS | QPS | P95 延迟 (ms) |
+|---|---|---|---|---|
+| `read_only` | 256 | 5,366.18 | 85,858.90 | 97.55 |
+| `read_only` | 128 | 5,924.62 | 94,793.96 | 87.56 |
+| `read_only` | 32 | 9,549.88 | 152,798.16 | 3.02 |
+| `read_only` | 1 | 737.55 | 11,800.85 | 1.79 |
+| `read_write` | 256 | 1,453.06 | 29,313.13 | 530.08 |
+| `read_write` | 128 | 2,786.30 | 55,958.96 | 173.58 |
+| `read_write` | 32 | 6,131.98 | 122,757.49 | 8.43 |
+| `read_write` | 1 | 356.71 | 7,134.26 | 4.41 |
+| `write_only` | 256 | 3,140.10 | 18,840.58 | 235.74 |
+| `write_only` | 128 | 4,051.76 | 24,310.58 | 121.08 |
+| `write_only` | 32 | 7,721.99 | 46,331.94 | 9.73 |
+| `write_only` | 1 | 923.51 | 5,541.08 | 2.35 |
+
+读数说明：
+
+- 每个场景先跑 1 次 60 秒预热（不计入指标），随后每档并发跑 1 次 60 秒正式测试；表内数值就是该轮 Sysbench 汇总行，不做多轮中位数或裁剪。
+- 容器只有 8 个 CPU 配额，`read_only` 在 32 线程已饱和，128/256 线程 TPS 反而下降属排队与上下文切换开销。
+- `read_write` 在 32/128/256 线程有约 1% 事务失败（`err/s` 最高约 33，Sysbench 自己统计的重试/死锁错误），TPS 只计成功事务；原始 `sysbench_runs/run-read_write-threads*.log` 与 `sysbench_raw.log` 保留了每一秒的 `err/s`，本用例不隐藏、不补零，也不把失败事务折算进指标。
+
+> **当前验证状态（2026-11-29）**：aarch64 Blue 运行 [`46229456034`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46229456034) **success**，`status.json` 为 `status=passed`、`cleanup_status=passed`；四阶段耗时为 `build` 约 4 分钟、`start` 约 5 秒、`test` 约 17 分钟、`stop` 清理成功，36 项指标全部解析。本节数值取自该 run（head `b506ec87`，与最终 head 只差本 README 的数值段落，用例脚本一致），PR 的正式证据段引用最终 head 上的复核 run（同一矩阵复跑，数值存在正常波动）；x86_64 只做静态校验（`pytest`、`catalog.py validate`），本机 WSL 单 NUMA 节点无法满足「node 3 至少 8 核」的固定拓扑。

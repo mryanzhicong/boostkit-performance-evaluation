@@ -323,7 +323,7 @@ require_mariadb_container() {
     if [[ -d "${MARIADB_OFFLINE_DIR}" ]]; then
         offline_mount+=(--mount "type=bind,source=${MARIADB_OFFLINE_DIR},target=${MARIADB_OFFLINE_DIR},readonly")
     fi
-    log_message "starting 8U32G MariaDB container ${MARIADB_CONTAINER_NAME}: CPUs ${cpu_set}, NUMA ${numa_node}"
+    log_message "starting private container ${MARIADB_CONTAINER_NAME} (8 CPU / 32 GiB, NUMA node ${numa_node}, CPUs ${cpu_set})"
     docker run --detach --name "${MARIADB_CONTAINER_NAME}" \
         --label "${MARIADB_CONTAINER_LABEL}=${PERF_RUN_ID}" \
         --cpus=8 --cpuset-cpus="${cpu_set}" --cpuset-mems="${numa_node}" \
@@ -412,7 +412,7 @@ remove_mariadb_container() {
     fi
     docker stop --time 30 "${MARIADB_CONTAINER_NAME}" >/dev/null || return 70
     docker rm "${MARIADB_CONTAINER_NAME}" >/dev/null || return 70
-    log_message "removed managed MariaDB container ${MARIADB_CONTAINER_NAME}"
+    log_message "removed managed container ${MARIADB_CONTAINER_NAME}"
 }
 
 verify_mariadb_source_archive() {
