@@ -283,4 +283,41 @@ bash software/Database/postgresql/postgresql_test.sh \
 
 ## 实测结果
 
-（待 Blue aarch64 证据运行完成后回填，本节数值必须能追溯到 `results.json` 与原始 `pgbench` 日志。）
+aarch64 Blue 运行 [`46242584385`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46242584385)
+（`architecture=aarch64`、`variant=base`、`update_baseline=false`，head `a86f130`）**success**，`status.json` 为 `status=passed`、
+`cleanup_status=passed`、`service_stop_status=passed`，36 项指标全部解析成功。运行在 8 CPU / 32 GiB、NUMA node 3 的
+openEuler 24.03 LTS SP4 容器内，宿主机为 Kunpeng 950 7592C（384 vCPU，4 NUMA 节点，openEuler 24.03 LTS-SP3，gcc 12.3.1），
+客户端为宿主机私有目录编译的 `pgbench` 18.7：
+
+| 场景 | 客户端并发 | TPS | latency average (ms) | initial connection time (ms) |
+|---|---|---|---|---|
+| `read_only` | 256 | 152,033.52 | 1.684 | 136.724 |
+| `read_only` | 128 | 165,471.19 | 0.774 | 105.964 |
+| `read_only` | 32 | 300,146.13 | 0.107 | 6.343 |
+| `read_only` | 1 | 32,517.29 | 0.031 | 2.581 |
+| `read_write` | 256 | 15,044.49 | 17.016 | 174.423 |
+| `read_write` | 128 | 16,832.52 | 7.604 | 101.908 |
+| `read_write` | 32 | 36,103.44 | 0.886 | 6.059 |
+| `read_write` | 1 | 3,815.23 | 0.262 | 2.548 |
+| `write_only` | 256 | 27,450.48 | 9.326 | 164.329 |
+| `write_only` | 128 | 28,197.81 | 4.539 | 95.432 |
+| `write_only` | 32 | 56,426.74 | 0.567 | 6.013 |
+| `write_only` | 1 | 5,527.08 | 0.181 | 2.620 |
+
+读数说明：
+
+- 每个场景先跑 1 次 64 客户端 60 秒预热（不计入指标），随后 256/128/32/1 四档各跑 1 次 60 秒正式测试；表内数值就是该轮 `pgbench`
+  汇总行，不做多轮中位数或裁剪。
+- 容器只有 8 个 CPU 配额，`read_only` 在 32 并发即饱和（30.0 万 TPS、平均延迟 0.107 ms）；128/256 并发因排队与上下文切换 TPS 反而下降，
+  `initial connection time` 同时从 6.3 ms 升到 106/137 ms，说明瓶颈已从数据库转到客户端连接建立与调度。
+- `read_write`（`tpcb-like`，每事务 1 次 UPDATE + 3 次 SELECT/UPDATE）与 `write_only`（`simple-update`）受 `fsync=on`、
+  `synchronous_commit=on` 的 WAL 刷盘限制：单并发 3,815 / 5,527 TPS，32 并发到峰值 36,103 / 56,427 TPS，之后随并发继续升高而回落。
+- 三个场景 12 次正式运行与 3 次预热的 `pgbench` 原始输出全部保留在 `pgbench-runs/`，`failed transactions` 均为 0；
+  本用例不隐藏波动，也不做多次取中位数。
+
+> **当前验证状态（2026-11-29）**：aarch64 Blue 运行 [`46242584385`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46242584385)
+> 在 head `a86f130` 上 **success**，`status=passed`、`cleanup_status=passed`、`service_stop_status=passed`，36 项指标全部解析；
+> 四阶段耗时约为 `build` 3 分 30 秒、`start` 40 秒、`test` 20 分钟、`stop` 30 秒。本节数值取自该 run（其 head 与本 README 段落落库后的最终
+> head 只差本文档本身，用例脚本一致），PR 的正式证据段引用最终 head 上的复核 run（同一矩阵复跑，数值存在正常波动）。
+> x86_64 侧已用同一套脚本在 WSL（20 vCPU、单 NUMA 节点、Docker 29.1.3）跑通六阶段：`build`/`start`/`test`/`stop`/`finalize`
+> 全部退出码 0，36 项指标解析成功，容器按「node3 优先、该节点可用 CPU 少于 8 个时退回可用 CPU 最多的节点」规则绑定。
