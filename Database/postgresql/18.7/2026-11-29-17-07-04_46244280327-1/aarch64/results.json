@@ -1,0 +1,388 @@
+{
+  "software": "postgresql",
+  "version": "18.7",
+  "architecture": "aarch64",
+  "variant": "base",
+  "timestamp": "2026-11-29T09:05:59Z",
+  "parameters": {
+    "variant": "base",
+    "client": "pgbench 18.7 (upstream tarball, host-side client)",
+    "database": "pgbench (scale 100: 10,000,000 accounts)",
+    "scenarios": [
+      "read_only",
+      "read_write",
+      "write_only"
+    ],
+    "threads": [
+      256,
+      128,
+      32,
+      1
+    ],
+    "warmup_seconds": 60,
+    "measurement_seconds": 60,
+    "container_resources": "8U32G (NUMA node 3)"
+  },
+  "results": {
+    "pgbench read_only --clients=1: TPS": {
+      "source_name": "pgbench read_only --clients=1: TPS",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 32310.496298,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients1.log"
+    },
+    "pgbench read_only --clients=1: latency average": {
+      "source_name": "pgbench read_only --clients=1: latency average",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "latency average",
+      "value": 0.031,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients1.log"
+    },
+    "pgbench read_only --clients=1: initial connection time": {
+      "source_name": "pgbench read_only --clients=1: initial connection time",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "initial connection time",
+      "value": 2.608,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients1.log"
+    },
+    "pgbench read_only --clients=128: TPS": {
+      "source_name": "pgbench read_only --clients=128: TPS",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 167174.312057,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients128.log"
+    },
+    "pgbench read_only --clients=128: latency average": {
+      "source_name": "pgbench read_only --clients=128: latency average",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "latency average",
+      "value": 0.766,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients128.log"
+    },
+    "pgbench read_only --clients=128: initial connection time": {
+      "source_name": "pgbench read_only --clients=128: initial connection time",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "initial connection time",
+      "value": 117.758,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients128.log"
+    },
+    "pgbench read_only --clients=256: TPS": {
+      "source_name": "pgbench read_only --clients=256: TPS",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 151841.633902,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients256.log"
+    },
+    "pgbench read_only --clients=256: latency average": {
+      "source_name": "pgbench read_only --clients=256: latency average",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "latency average",
+      "value": 1.686,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients256.log"
+    },
+    "pgbench read_only --clients=256: initial connection time": {
+      "source_name": "pgbench read_only --clients=256: initial connection time",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "initial connection time",
+      "value": 157.547,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients256.log"
+    },
+    "pgbench read_only --clients=32: TPS": {
+      "source_name": "pgbench read_only --clients=32: TPS",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 302603.479369,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients32.log"
+    },
+    "pgbench read_only --clients=32: latency average": {
+      "source_name": "pgbench read_only --clients=32: latency average",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "latency average",
+      "value": 0.106,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients32.log"
+    },
+    "pgbench read_only --clients=32: initial connection time": {
+      "source_name": "pgbench read_only --clients=32: initial connection time",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "initial connection time",
+      "value": 7.099,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_only-clients32.log"
+    },
+    "pgbench read_write --clients=1: TPS": {
+      "source_name": "pgbench read_write --clients=1: TPS",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 3914.628537,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients1.log"
+    },
+    "pgbench read_write --clients=1: latency average": {
+      "source_name": "pgbench read_write --clients=1: latency average",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "latency average",
+      "value": 0.255,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients1.log"
+    },
+    "pgbench read_write --clients=1: initial connection time": {
+      "source_name": "pgbench read_write --clients=1: initial connection time",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "initial connection time",
+      "value": 2.603,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients1.log"
+    },
+    "pgbench read_write --clients=128: TPS": {
+      "source_name": "pgbench read_write --clients=128: TPS",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 16864.114339,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients128.log"
+    },
+    "pgbench read_write --clients=128: latency average": {
+      "source_name": "pgbench read_write --clients=128: latency average",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "latency average",
+      "value": 7.59,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients128.log"
+    },
+    "pgbench read_write --clients=128: initial connection time": {
+      "source_name": "pgbench read_write --clients=128: initial connection time",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "initial connection time",
+      "value": 154.257,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients128.log"
+    },
+    "pgbench read_write --clients=256: TPS": {
+      "source_name": "pgbench read_write --clients=256: TPS",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 15067.81777,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients256.log"
+    },
+    "pgbench read_write --clients=256: latency average": {
+      "source_name": "pgbench read_write --clients=256: latency average",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "latency average",
+      "value": 16.99,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients256.log"
+    },
+    "pgbench read_write --clients=256: initial connection time": {
+      "source_name": "pgbench read_write --clients=256: initial connection time",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "initial connection time",
+      "value": 138.63,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients256.log"
+    },
+    "pgbench read_write --clients=32: TPS": {
+      "source_name": "pgbench read_write --clients=32: TPS",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 35725.180747,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients32.log"
+    },
+    "pgbench read_write --clients=32: latency average": {
+      "source_name": "pgbench read_write --clients=32: latency average",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "latency average",
+      "value": 0.896,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients32.log"
+    },
+    "pgbench read_write --clients=32: initial connection time": {
+      "source_name": "pgbench read_write --clients=32: initial connection time",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "initial connection time",
+      "value": 6.125,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-read_write-clients32.log"
+    },
+    "pgbench write_only --clients=1: TPS": {
+      "source_name": "pgbench write_only --clients=1: TPS",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 5858.477925,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients1.log"
+    },
+    "pgbench write_only --clients=1: latency average": {
+      "source_name": "pgbench write_only --clients=1: latency average",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "latency average",
+      "value": 0.171,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients1.log"
+    },
+    "pgbench write_only --clients=1: initial connection time": {
+      "source_name": "pgbench write_only --clients=1: initial connection time",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "initial connection time",
+      "value": 2.597,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients1.log"
+    },
+    "pgbench write_only --clients=128: TPS": {
+      "source_name": "pgbench write_only --clients=128: TPS",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 28157.748888,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients128.log"
+    },
+    "pgbench write_only --clients=128: latency average": {
+      "source_name": "pgbench write_only --clients=128: latency average",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "latency average",
+      "value": 4.546,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients128.log"
+    },
+    "pgbench write_only --clients=128: initial connection time": {
+      "source_name": "pgbench write_only --clients=128: initial connection time",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "initial connection time",
+      "value": 103.427,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients128.log"
+    },
+    "pgbench write_only --clients=256: TPS": {
+      "source_name": "pgbench write_only --clients=256: TPS",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 27428.30582,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients256.log"
+    },
+    "pgbench write_only --clients=256: latency average": {
+      "source_name": "pgbench write_only --clients=256: latency average",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "latency average",
+      "value": 9.333,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients256.log"
+    },
+    "pgbench write_only --clients=256: initial connection time": {
+      "source_name": "pgbench write_only --clients=256: initial connection time",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "initial connection time",
+      "value": 141.891,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients256.log"
+    },
+    "pgbench write_only --clients=32: TPS": {
+      "source_name": "pgbench write_only --clients=32: TPS",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 55988.008047,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients32.log"
+    },
+    "pgbench write_only --clients=32: latency average": {
+      "source_name": "pgbench write_only --clients=32: latency average",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "latency average",
+      "value": 0.572,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients32.log"
+    },
+    "pgbench write_only --clients=32: initial connection time": {
+      "source_name": "pgbench write_only --clients=32: initial connection time",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "initial connection time",
+      "value": 9.067,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "pgbench-runs/run-write_only-clients32.log"
+    }
+  }
+}
