@@ -26,6 +26,8 @@ main() {
     local arch="$(jemalloc_arch "${EXPECTED_ARCH:-$(uname -m)}")" run_id="${PERF_RUN_ID:-}"
     local work_dir="${PERF_WORK_DIR:-}" results_dir="${RESULTS_DIR:-}"
     local threads=384 source_bin=/home/runner/software/jemalloc/malloc_benchmark bin lib hash mode
+    local runtime_env variant="" malloc_conf="" probe=""
+    local -a runtime_vars=()
     while (($#)); do
         case "$1" in
             --architecture) arch="$(jemalloc_arch "$2")"; shift 2 ;;
@@ -49,8 +51,35 @@ main() {
     [[ "${results_dir}" == /* ]] || { jemalloc_log 'ERROR: results directory must be absolute'; return 10; }
     [[ -x "${source_bin}" ]] || { jemalloc_log "ERROR: preinstalled benchmark tool is missing: ${source_bin}"; return 30; }
     verify_binary_architecture "${source_bin}" "${arch}" || return 30
+    runtime_env="${work_dir}/jemalloc-runtime.env"
     lib="${work_dir}/jemalloc-install/lib/libjemalloc.so.2"
-    [[ -s "${lib}" ]] || { jemalloc_log "ERROR: private jemalloc build is missing: ${lib}"; return 40; }
+    if [[ -f "${runtime_env}" ]]; then
+        # shellcheck disable=SC1090
+        source "${runtime_env}"
+        variant="${JEMALLOC_VARIANT:-}"
+        [[ "${variant}" == optimized ]] || {
+            jemalloc_log "ERROR: unexpected runtime variant in ${runtime_env}: ${variant}" >&2
+            return 40
+        }
+        lib="${JEMALLOC_LIB:-}"
+        malloc_conf="${JEMALLOC_MALLOC_CONF:-}"
+        probe="${JEMALLOC_RUNTIME_CHECK:-}"
+        [[ "${lib}" == "${work_dir%/}"/* && -s "${lib}" ]] || {
+            jemalloc_log "ERROR: optimized library is missing or outside the private work directory: ${lib}" >&2
+            return 40
+        }
+        [[ "${malloc_conf}" == "abort_conf:true,oversize_threshold:0" ]] || {
+            jemalloc_log "ERROR: unexpected optimized MALLOC_CONF: ${malloc_conf}" >&2
+            return 40
+        }
+        [[ -n "${probe}" && -x "${probe}" ]] || {
+            jemalloc_log 'ERROR: optimized mallctl runtime probe is missing' >&2
+            return 40
+        }
+        runtime_vars=("MALLOC_CONF=${malloc_conf}")
+    else
+        [[ -s "${lib}" ]] || { jemalloc_log "ERROR: private jemalloc build is missing: ${lib}"; return 40; }
+    fi
     mkdir -p "${results_dir}" "${work_dir}/benchmark-tool"
     bin="${work_dir}/benchmark-tool/malloc_benchmark"
     cp -- "${source_bin}" "${bin}"
@@ -61,13 +90,31 @@ main() {
     jemalloc_existing_container "${arch}" "${run_id}" || return $?
     JEMALLOC_CLEANUP_RUN_ID="${run_id}"
     trap 'jemalloc_stop_container "${JEMALLOC_CLEANUP_RUN_ID}"' EXIT
-    jemalloc_container_exec env "LD_PRELOAD=${lib}" bash -c 'grep -F "$LD_PRELOAD" "/proc/$$/maps" >/dev/null' || {
+    jemalloc_container_exec env "LD_PRELOAD=${lib}" "${runtime_vars[@]}" \
+        bash -c 'grep -F "$LD_PRELOAD" "/proc/$$/maps" >/dev/null' || {
         jemalloc_log 'ERROR: private jemalloc library is not loaded by LD_PRELOAD'; return 40;
     }
+    if [[ -n "${probe}" ]]; then
+        jemalloc_container_exec env "LD_PRELOAD=${lib}" "${runtime_vars[@]}" "${probe}" \
+            > "${results_dir}/jemalloc-runtime-check.txt" 2>&1 || {
+            jemalloc_log 'ERROR: optimized mallctl runtime probe failed' >&2
+            tail -n 20 "${results_dir}/jemalloc-runtime-check.txt" >&2
+            return 40
+        }
+        grep -qx 'opt.oversize_threshold=0' "${results_dir}/jemalloc-runtime-check.txt" || {
+            jemalloc_log 'ERROR: opt.oversize_threshold is not 0 at runtime' >&2
+            return 40
+        }
+        grep -qx 'opt.abort_conf=1' "${results_dir}/jemalloc-runtime-check.txt" || {
+            jemalloc_log 'ERROR: opt.abort_conf is not enabled at runtime' >&2
+            return 40
+        }
+        jemalloc_log "optimized runtime verified: MALLOC_CONF=${malloc_conf}"
+    fi
     jemalloc_container_exec test -x "${bin}"
     for mode in 0 1 2; do
         jemalloc_log "running mode ${mode}: ${threads} threads, affinity disabled"
-        jemalloc_container_exec env "LD_PRELOAD=${lib}" "${bin}" \
+        jemalloc_container_exec env "LD_PRELOAD=${lib}" "${runtime_vars[@]}" "${bin}" \
             -mode "${mode}" -threads "${threads}" -affinity 0 \
             > "${results_dir}/benchmark_mode_${mode}.log" 2>&1 || {
             jemalloc_log "ERROR: benchmark mode ${mode} failed; inspect ${results_dir}/benchmark_mode_${mode}.log"

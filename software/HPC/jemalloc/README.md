@@ -1,19 +1,22 @@
 # jemalloc 5.4.0 性能测试
 
-本用例在 x86_64、aarch64 上分别构建上游原版 jemalloc 5.4.0，并使用
+本用例在 x86_64、aarch64 上分别构建 jemalloc 5.4.0，并使用
 `malloc_benchmark` 测试三种模式。构建和测试均在本次任务的 openEuler 24.03 LTS SP4
 私有容器内执行；容器使用宿主网络，不限制 CPU、内存或 NUMA，不修改宿主机的 jemalloc。
 
-Framework 根据 `case.yaml` 依次调用构建、启动校验、测试和停止函数。
-`scripts/builders/base.sh` 是基础版的完整构建脚本；`scripts/builders/optimized.sh`
-是调优版占位脚本，选择 `optimized` 后在构建阶段明确失败，不回退基础版。
+Framework 根据 `case.yaml` 依次调用构建、启动校验、测试和停止函数。同一个
+`case.yaml` 服务两个变体：`base` 构建上游原版，`optimized` 构建 BoostKit 调优
+分支并启用 `--with-lg-ngroup=1 --disable-stats`。`scripts/builders/base.sh` 是基础版
+的完整构建脚本；`scripts/builders/optimized.sh` 是调优版的完整构建脚本，两者都在
+本次任务的同一个私有容器内从零构建，调优版不依赖基础版产物，失败时不回退。
 `scripts/stages/` 负责校验、运行和清理，`scripts/results/` 解析测试工具的原始输出。
 
 ## 软件与测试工具
 
 | 项目 | 来源与版本 | 本次任务中的位置 |
 |---|---|---|
-| jemalloc | 上游原版 5.4.0，不打补丁；优先读取 Runner 本地预置包，缺失时才从[官方发布页](https://github.com/jemalloc/jemalloc/releases/tag/5.4.0)下载 | 预置包：`/home/runner/software/jemalloc/jemalloc-5.4.0.tar.bz2`；私有安装目录：`${PERF_WORK_DIR}/jemalloc-install/` |
+| jemalloc（base） | 上游原版 5.4.0，不打补丁；优先读取 Runner 本地预置包，缺失时才从[官方发布页](https://github.com/jemalloc/jemalloc/releases/tag/5.4.0)下载 | 预置包：`/home/runner/software/jemalloc/jemalloc-5.4.0.tar.bz2`；私有安装目录：`${PERF_WORK_DIR}/jemalloc-install/` |
+| jemalloc（optimized） | [BoostKit jemalloc 分支](https://gitcode.com/boostkit/jemalloc)，默认 `master`；优先使用 Runner 预置的 BoostKit 源码/归档，缺失时才在容器内 `git clone`。git 源码时记录 commit、tree、branch，归档或源码树记录 SHA-256，均写入 `build_variant.json` | 预置归档：`/home/runner/software/jemalloc/jemalloc*boostkit*.tar.{xz,gz,bz2}`；预置源码树：`/home/runner/software/jemalloc/jemalloc-src/`；也可用 `JEMALLOC_SOURCE_ARCHIVE` 显式指定 |
 | 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取 `/home/runner/software/openEuler-24.03-LTS-SP4/`；缺失时下载到 `${PERF_WORK_DIR}` |
 | `malloc_benchmark` | Runner 预置的可执行文件；当前未获得源码和版本号 | 预置于 `/home/runner/software/jemalloc/malloc_benchmark`，运行前复制到 `${PERF_WORK_DIR}/benchmark-tool/` |
 
@@ -64,6 +67,91 @@ make install
 任务标签匹配、库文件可在容器内访问；test 阶段直接复用它，
 不会重新执行 `docker load` 或 `docker run`。构建失败时脚本清理已创建的容器。
 
+## 调优版（optimized）构建
+
+`dispatch.sh` 在 `PERF_VARIANT=optimized` 时调用 `scripts/builders/optimized.sh` 的
+`build_jemalloc_optimized`，仍使用同一个 `case.yaml`、容器和测试工具。调优版不会先跑
+基础版，也不读取基础版的 `jemalloc-install`；基础版也不会继承调优参数或环境变量。
+
+调优源码是 [BoostKit jemalloc](https://gitcode.com/boostkit/jemalloc)，默认 ref 为
+`master`。按以下顺序选择一个源码输入，找到即停止：
+
+1. `JEMALLOC_SOURCE_ARCHIVE` 显式指定的归档；
+2. `JEMALLOC_OFFLINE_SOURCE_DIR`（默认 `/home/runner/software/jemalloc/jemalloc-src`）
+   下的源码树，需含 `configure` 或 `configure.ac`；
+3. `/home/runner/software/jemalloc/` 下唯一匹配
+   `jemalloc*boostkit*.tar.{xz,gz,bz2}` 的归档；
+4. 以上都没有时，在容器内 `git clone "${JEMALLOC_REPOSITORY}"`，默认
+   `https://gitcode.com/boostkit/jemalloc.git`；可用 `JEMALLOC_REF` 指定分支，
+   用 `JEMALLOC_COMMIT` 固定 commit。
+
+第 3 步只匹配文件名含 `boostkit` 的归档，避免误选基础版使用的上游
+`jemalloc-5.4.0.tar.bz2`。如果 Runner 只预置了一个未带 `boostkit` 字样的调优包，
+必须通过 `JEMALLOC_SOURCE_ARCHIVE` 或 `JEMALLOC_OFFLINE_SOURCE_DIR` 显式指定。
+所有源码复制/解压/克隆都发生在本次私有工作目录，不修改共享预置目录。
+
+容器内安装 GCC、Make、Tar、Bzip2、XZ、Autoconf、Automake、Libtool、M4、Perl；需要
+`git` 时再安装。源码没有 `configure` 但有 `autogen.sh` 时先执行 `bash ./autogen.sh`。
+实际构建命令为：
+
+```bash
+cd "${PERF_WORK_DIR}/jemalloc-src"
+./configure --prefix="${PERF_WORK_DIR}/jemalloc-install" \
+  --with-lg-ngroup=1 --disable-stats
+make -j"$(nproc)"
+make install
+```
+
+构建后必须同时通过以下检查，任一项失败都返回非零，不写成功的
+`build_variant.json`，也不回退基础版：
+
+- `configure` 日志不得出现 `unrecognized option`。autoconf 对未知的 `--with-*`
+  只警告，必须显式拒绝，防止上游 5.4.0 静默忽略 `--with-lg-ngroup`；
+- `${PERF_WORK_DIR}/jemalloc-install/bin/jemalloc-config --version` 去掉 `-` 后缀后
+  必须等于 `5.4.0`；
+- `jemalloc-config --config` 必须同时包含 `--with-lg-ngroup=1` 和 `--disable-stats`；
+- 用 `gcc -E -dM -include jemalloc/internal/sc.h` 读取宏，`SC_LG_NGROUP`（或它引用的
+  `LG_NGROUP`）必须等于 `1`；
+- 在容器内以 `LD_PRELOAD=<私有库>` 启动子进程，`/proc/<pid>/maps` 必须命中本次
+  私有安装路径的 `libjemalloc.so.2`；
+- 编译并运行 `mallctl` 探针，在
+  `MALLOC_CONF="abort_conf:true,oversize_threshold:0"` 下必须读到
+  `opt.oversize_threshold=0` 和 `opt.abort_conf=1`。
+
+构建阶段把运行配置写到 `${PERF_WORK_DIR}/jemalloc-runtime.env`，内容为
+`JEMALLOC_VARIANT=optimized`、`JEMALLOC_LIB`、`JEMALLOC_MALLOC_CONF` 和
+`JEMALLOC_RUNTIME_CHECK`。start 阶段据此校验库与探针；test 阶段据此给三条
+benchmark 命令加上 `MALLOC_CONF`，并再次运行探针。基础版没有这个文件，test 阶段
+保持原来的 `LD_PRELOAD` 命令，不注入 `MALLOC_CONF`。
+
+调优来源和验证证据写在 `build_variant.json` 的顶层，内容包括源码 kind、repository、
+ref、commit、tree、branch、归档 SHA-256、源码树 manifest SHA-256、编译器、镜像、
+configure 选项/摘要、安装路径、库 SHA-256、运行时环境及验证结果。`parameters` 只保留
+`{"variant":"optimized"}`，保证跨架构配对时参数一致。
+
+独立核查调优构建：
+
+```bash
+bash software/HPC/jemalloc/scripts/builders/optimized.sh \
+  --architecture aarch64 --run-id local-opt-1
+
+bash software/HPC/jemalloc/scripts/stages/test.sh \
+  --architecture aarch64 --run-id local-opt-1 \
+  --results-dir /home/runner/boostkit-perf/jemalloc/5.4.0/aarch64/local-opt-1/results
+
+PERF_RUN_ID=local-opt-1 EXPECTED_ARCH=aarch64 \
+  bash software/HPC/jemalloc/scripts/stages/stop.sh
+```
+
+正式工作流选择 `variant=optimized`。调优结果按仓库规则持久化到版本目录下的
+`optimized/`，只与另一架构的 optimized 结果比较，不更新基础版 baseline。
+
+已知限制：开发机无法访问 `gitcode.com/boostkit/jemalloc`，也没有 Docker daemon，
+因此本次只完成脚本与静态检查，未在 Runner 上做容器实测；BoostKit 分支的实际
+默认分支、commit 和 `jemalloc-config --version` 输出需在 Runner 首次运行时确认。
+如果 Runner 的代理或权限无法访问该仓库，请预置 BoostKit 源码包或源码树，并用
+`JEMALLOC_SOURCE_ARCHIVE`/`JEMALLOC_OFFLINE_SOURCE_DIR` 指定。
+
 ## 数据与运行顺序
 
 本用例不需要外部数据集。测试阶段复用 build 创建的容器，把预置工具复制到
@@ -108,7 +196,7 @@ MB/s 或 ops/s。内存和耗时作为辅助对比项；原始输出中的 `Sequ
 |---|---|
 | `benchmark_mode_0.log`、`benchmark_mode_1.log`、`benchmark_mode_2.log` | 三种模式的完整原始输出 |
 | `benchmark_jemalloc.json` | 15 项指标、384 线程、关闭绑核及工具 SHA-256 |
-| `build_variant.json` | 实际构建类型；基础版为 `base` |
+| `build_variant.json` | 实际构建类型；基础版为 `base`，调优版为 `optimized`，并含调优来源与验证证据 |
 | `normalized_result.json`、`report.md` | Framework 校验后生成的标准结果与单架构报告 |
 
 如需在 Runner 上单独核查构建和测试，先从仓库根目录执行：
