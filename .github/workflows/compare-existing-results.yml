@@ -10,31 +10,75 @@ on:
         default: python
         type: choice
         options:
+          - apr-util
+          - bcrypt
           - bishengjdk
+          - clang
           - brpc
+          - catj
+          - clickhouse
+          - daft
+          - eigen
           - envoy
           - faiss
+          - fio-4k-randrw-qd1
+          - fio-4k-randrw-qd128
           - flink
+          - kafka
+          - ffmpeg
           - folly
           - gcc
+          - gdb
+          - git
           - glibc
           - gmp
+          - gocrc
           - golang
+          - gradle
           - hnswlib
+          - lua
+          - jemalloc
+          - lance
+          - libwebp
+          - libavif
+          - llama-cpp
+          - libvirt-unixbench
+          - libvirt-virsh-lifecycle
           - lz4
+          - mariadb
+          - milvus
           - mysql
+          - nextjs
+          - npm
+          - numpy
           - oceanbase
+          - openviking
+          - opencv
+          - openssl
+          - opus
+          - postgresql
+          - php
           - protobuf
           - python
+          - rapidjson
           - ray
+          - react
           - redis
           - rocksdb
+          - rust
+          - scann
+          - simdjson
           - snappy
           - sonic-cpp
           - sonic-go
+          - tongsuo
+          - tensorflow
+          - typescript
+          - ultrascan
           - unixbench
           - x264
           - x265
+          - xla
           - zstd
       version:
         description: "Same software version in both results"
@@ -161,7 +205,9 @@ jobs:
         run: |
           printf 'Source runs: x86_64 `%s`, aarch64 `%s`.\n\n' \
             "${X86_RUN_ID}" "${ARM_RUN_ID}" >> "${GITHUB_STEP_SUMMARY}"
-          cat .perf-output/existing-comparison/report/combined-report.md >> "${GITHUB_STEP_SUMMARY}"
+          python3 framework/write_step_summary.py \
+            --report .perf-output/existing-comparison/report/combined-report.md \
+            --compact .perf-output/existing-comparison/report/combined-report-summary.md
       - name: Allocate UTC+8 consolidated result directory
         shell: bash
         run: |
