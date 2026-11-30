@@ -2,10 +2,15 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 require_commands() {
-    local required package
+    local required package extra
     local packages=()
+    local required_commands=(git python3 make cc c++ sed tee grep ldd curl sha256sum)
 
-    for required in git python3 make cc c++ sed tee grep ldd curl sha256sum; do
+    for extra in "$@"; do
+        required_commands+=("${extra}")
+    done
+
+    for required in "${required_commands[@]}"; do
         if command -v "${required}" >/dev/null 2>&1; then
             continue
         fi
@@ -21,6 +26,7 @@ require_commands() {
             ldd) package="glibc-common" ;;
             curl) package="curl" ;;
             sha256sum) package="coreutils" ;;
+            patch) package="patch" ;;
         esac
         log "missing required LZ4 command: ${required}"
         packages+=("${package}")
@@ -47,7 +53,7 @@ require_commands() {
         return 30
     fi
 
-    for required in git python3 make cc c++ sed tee grep ldd curl sha256sum; do
+    for required in "${required_commands[@]}"; do
         if ! command -v "${required}" >/dev/null 2>&1; then
             log "ERROR: required LZ4 command remains unavailable: ${required}"
             return 30
