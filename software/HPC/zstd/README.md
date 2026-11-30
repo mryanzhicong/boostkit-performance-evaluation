@@ -4,11 +4,12 @@
 测试 Zstd 1.5.7 的 5 级压缩和解压性能。Framework 根据 `case.yaml` 调用
 `scripts/builders/dispatch.sh` 构建，再调用 `scripts/stages/` 中的启动、测试和停止函数。
 
-基础版完整构建位于 `scripts/builders/base.sh`，默认使用该版本。`optimized` 构建
-入口位于 `scripts/builders/optimized.sh`，目前留空并在构建阶段明确失败，不会回退
-基础版。独立运行可传 `--variant base|optimized`；基础版结果路径不变，调优版结果
-位于版本目录下的 `optimized/`。两种模式共用测试命令，结果处理脚本位于
-`scripts/results/`。
+基础版完整构建位于 `scripts/builders/base.sh`，默认使用该版本。调优版入口位于
+`scripts/builders/optimized.sh`，在官方 v1.5.7 源码上应用 BoostKit Kunpeng 补丁
+（[src-openeuler/zstd PR #101](https://atomgit.com/src-openeuler/zstd/pull/101) 中的
+`Patch9999`），再按同一份 lzbench 参数构建。独立运行可传 `--variant base|optimized`；
+基础版结果路径不变，调优版结果位于版本目录下的 `optimized/`。两种模式共用测试命令，
+结果处理脚本位于 `scripts/results/`。
 
 ## 构建和安装
 
@@ -25,6 +26,38 @@ make -C lzbench-source -j4 BUILD_STATIC=0 DONT_BUILD_DENSITY=1
 lzbench v2.2 自带 Zstd 1.5.7 源码。构建前必须确认其 `lib` 目录与官方
 v1.5.7 源码逐文件一致；随后 lzbench 编译这份源码。`DONT_BUILD_DENSITY=1`
 只跳过与本测试无关的 Rust Density 编解码器。
+
+## 调优版构建（aarch64）
+
+调优版只在 aarch64 上构建。补丁随用例交付在
+`software/HPC/zstd/fixtures/zstd-1.5.7-kunpeng.patch`（265183 字节，SHA-256
+`6ab2430a37aeb04238e7055563d3f7fb691890ec564f0fbc9a8c036af7aec9a0`），内容为
+[src-openeuler/zstd PR #101](https://atomgit.com/src-openeuler/zstd/pull/101) 的
+`Patch9999`，来源 `boostkit/zstd@f55ed4d`。构建前校验文件存在、字节数和 SHA-256，
+任一不符即返回 30 并明确不回退基础版。
+
+`scripts/builders/optimized.sh` 在基础版基础上按以下顺序构建：
+
+1. 克隆官方 Zstd v1.5.7 与 lzbench v2.2，并先完成与基础版相同的一致性检查
+   （`diff -qr zstd-source/lib lzbench-source/lz/zstd/lib`）；
+2. 对 `zstd-source` 执行 `patch -p1` 应用补丁，确认新增的
+   `lib/compress/WRC_small_block_HcUpdateWindow.S`、`lib/compress/predict_min_match.S`、
+   `lib/compress/zstd_double_fast_l3.c` 与 level 5 的 WRC 分派分支都已就位；
+3. 用打补丁后的 `lib` 覆盖 `lzbench-source/lz/zstd/lib`；
+4. 在 lzbench `Makefile` 末尾追加编译规则，因为 lzbench 使用显式源码清单而不引用
+   `lib/libzstd.mk`：追加 `lzbench:` 依赖行把三个新对象带入链接，并用静态模式规则编译
+   `.c` 与 `.S`；
+5. 执行与基础版相同的 `make -C lzbench-source -j4 BUILD_STATIC=0 DONT_BUILD_DENSITY=1`，
+   随后检查二进制内含 `WRC_small_block_HcUpdateWindow`、`predict_min_match`、
+   `ZSTD_compressBlock_doubleFast_l3` 符号，并以 `-ezstd,5 -b4` 跑一次短探针确认能正常
+   压缩解压。
+
+补丁仅在 aarch64 生效：C 侧由 `__aarch64__` 打开 `COMPRESS_WRC`，汇编由
+`__aarch64__ && __ELF__` 包裹。其它架构选择 `optimized` 会在构建阶段返回 30，避免把
+未打补丁的构建标记成调优版。
+
+构建结束后 `build_variant.json` 记录变体、补丁来源与校验值、Zstd 与 lzbench 的实际
+commit、编译选项和额外编译进二进制的源文件，报告据此区分 base 与 optimized。
 
 ## 数据与测试
 
