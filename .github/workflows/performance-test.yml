@@ -11,30 +11,61 @@ on:
         type: choice
         options:
           - bishengjdk
+          - clang
           - brpc
+          - clickhouse
+          - daft
+          - dav1d
           - envoy
           - faiss
+          - fio-4k-randrw-qd1
+          - fio-4k-randrw-qd128
           - flink
+          - kafka
+          - ffmpeg
           - folly
           - gcc
+          - git
           - glibc
+          - gocrc
           - golang
           - hnswlib
+          - jemalloc
+          - lance
+          - libwebp
+          - libavif
+          - llama-cpp
+          - libvirt-unixbench
+          - libvirt-virsh-lifecycle
           - lz4
+          - milvus
           - mysql
           - npm
+          - numpy
           - oceanbase
+          - openviking
+          - opencv
+          - openssl
+          - openvino
+          - opus
           - protobuf
           - python
           - ray
           - redis
           - rocksdb
+          - rust
+          - scann
           - snappy
           - sonic-cpp
           - sonic-go
+          - tensorflow
+          - torchvision
+          - uavs3d
+          - ultrascan
           - unixbench
           - x264
           - x265
+          - xla
           - zstd
       version:
         description: "Version, comma-separated versions, or all declared versions of the selected software"
@@ -98,7 +129,7 @@ jobs:
         run: |
           echo '::error::optimized results cannot update the base baseline.json'
           exit 2
-      - name: Install framework runtime dependencies from PyPI
+      - name: Install framework runtime dependencies from Huawei mirror
         shell: bash
         run: |
           framework_deps="${RUNNER_TEMP}/boostkit-framework-deps"
@@ -106,6 +137,7 @@ jobs:
             --disable-pip-version-check \
             --no-input \
             --no-cache-dir \
+            -i https://mirrors.huaweicloud.com/repository/pypi/simple \
             --target "${framework_deps}" \
             "PyYAML==6.0.2"
           echo "PYTHONPATH=${framework_deps}" >> "${GITHUB_ENV}"
@@ -271,7 +303,10 @@ jobs:
           --output-dir .perf-output/report
       - name: Publish report in workflow summary
         shell: bash
-        run: cat .perf-output/report/combined-report.md >> "${GITHUB_STEP_SUMMARY}"
+        run: |
+          python3 framework/write_step_summary.py \
+            --report .perf-output/report/combined-report.md \
+            --compact .perf-output/report/combined-report-summary.md
       - name: Upload consolidated report to Huawei OBS
         env:
           OBS_ENDPOINT: ${{ secrets.OBS_ENDPOINT }}
