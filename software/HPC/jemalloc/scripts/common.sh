@@ -8,6 +8,17 @@ JEMALLOC_SOURCE_DIR=/home/runner/software/jemalloc
 JEMALLOC_IMAGE=""
 JEMALLOC_CONTAINER=""
 
+# Optimized variant: BoostKit fork and its tuning switches.  The fork is
+# required because upstream 5.4.0 has no --with-lg-ngroup option.
+JEMALLOC_REPOSITORY="${JEMALLOC_REPOSITORY:-https://gitcode.com/boostkit/jemalloc.git}"
+JEMALLOC_REF="${JEMALLOC_REF:-master}"
+JEMALLOC_COMMIT="${JEMALLOC_COMMIT:-}"
+JEMALLOC_OFFLINE_DIR="${JEMALLOC_OFFLINE_DIR:-${JEMALLOC_SOURCE_DIR}}"
+JEMALLOC_OFFLINE_SOURCE_DIR="${JEMALLOC_OFFLINE_SOURCE_DIR:-${JEMALLOC_OFFLINE_DIR}/jemalloc-src}"
+JEMALLOC_SOURCE_ARCHIVE="${JEMALLOC_SOURCE_ARCHIVE:-}"
+JEMALLOC_MALLOC_CONF="abort_conf:true,oversize_threshold:0"
+JEMALLOC_CONFIGURE_OPTIONS=(--with-lg-ngroup=1 --disable-stats)
+
 jemalloc_log() { printf '[jemalloc] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
 
 jemalloc_arch() {
