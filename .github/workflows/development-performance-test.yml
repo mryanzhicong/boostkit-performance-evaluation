@@ -10,31 +10,82 @@ on:
         default: python
         type: choice
         options:
+          - ant
+          - apr-util
+          - bcrypt
           - bishengjdk
+          - clang
           - brpc
+          - catj
+          - clickhouse
+          - daft
+          - eigen
+          - dav1d
           - envoy
           - faiss
+          - fio-4k-randrw-qd1
+          - fio-4k-randrw-qd128
           - flink
+          - kafka
+          - ffmpeg
           - folly
           - gcc
+          - gdb
+          - git
           - glibc
+          - gmp
+          - gocrc
           - golang
+          - hiredis
+          - gradle
           - hnswlib
+          - lua
+          - jemalloc
+          - lance
+          - libwebp
+          - libavif
+          - llama-cpp
+          - libvirt-unixbench
+          - libvirt-virsh-lifecycle
           - lz4
+          - mariadb
+          - milvus
           - mysql
+          - nextjs
+          - npm
+          - numpy
           - oceanbase
+          - php
+          - openviking
+          - opencv
+          - openssl
+          - openvino
+          - opus
+          - postgresql
           - protobuf
           - python
+          - rapidjson
           - ray
+          - react
           - redis
           - rocksdb
           - scikit-learn
+          - rust
+          - scann
+          - simdjson
           - snappy
           - sonic-cpp
           - sonic-go
+          - tongsuo
+          - tensorflow
+          - typescript
+          - torchvision
+          - uavs3d
+          - ultrascan
           - unixbench
           - x264
           - x265
+          - xla
           - zstd
       version:
         description: "Version, comma-separated versions, or all declared versions of the selected software"
@@ -73,7 +124,7 @@ jobs:
       matrix: ${{ steps.matrix.outputs.matrix }}
     steps:
       - uses: actions/checkout@v4
-      - name: Install framework runtime dependencies from PyPI
+      - name: Install framework runtime dependencies from Huawei mirror
         shell: bash
         run: |
           framework_deps="${RUNNER_TEMP}/boostkit-framework-deps"
@@ -81,6 +132,7 @@ jobs:
             --disable-pip-version-check \
             --no-input \
             --no-cache-dir \
+            -i https://mirrors.huaweicloud.com/repository/pypi/simple \
             --target "${framework_deps}" \
             "PyYAML==6.0.2"
           echo "PYTHONPATH=${framework_deps}" >> "${GITHUB_ENV}"
@@ -128,7 +180,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Global cleanup before performance test
         run: bash framework/cleanup_environment.sh --before
-      - name: Install framework runtime dependencies from PyPI
+      - name: Install framework runtime dependencies from Huawei mirror
         shell: bash
         run: |
           framework_deps="${RUNNER_TEMP}/boostkit-framework-deps"
@@ -136,6 +188,7 @@ jobs:
             --disable-pip-version-check \
             --no-input \
             --no-cache-dir \
+            -i https://mirrors.huaweicloud.com/repository/pypi/simple \
             --target "${framework_deps}" \
             "PyYAML==6.0.2"
           echo "PYTHONPATH=${framework_deps}" >> "${GITHUB_ENV}"
@@ -237,7 +290,10 @@ jobs:
           --output-dir .perf-output/report
       - name: Publish report in workflow summary
         shell: bash
-        run: cat .perf-output/report/combined-report.md >> "${GITHUB_STEP_SUMMARY}"
+        run: |
+          python3 framework/write_step_summary.py \
+            --report .perf-output/report/combined-report.md \
+            --compact .perf-output/report/combined-report-summary.md
       - name: Upload development report
         uses: actions/upload-artifact@v4
         with:
