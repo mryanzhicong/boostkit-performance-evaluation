@@ -14,6 +14,8 @@ build_flink() {
             ;;
     esac
     initialize_runtime || return $?
-    printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
-        "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then
+        printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
+            "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    fi
 }

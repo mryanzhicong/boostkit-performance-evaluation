@@ -1,7 +1,283 @@
 #!/usr/bin/env bash
+# Optimized (Kunpeng OmniStream) variant for Flink 1.16.3.
+#
+# 基础版跑原版 Apache Flink；调优版在同一套 Flink/Nexmark 上使能 OmniStream 1.4.0：
+# 把发布包里的 flink-tnel adaptor jar 放进 $FLINK_HOME/lib，把 libtnel.so 与
+# OmniOperator 运行库装到本次任务私有目录，并在 flink-conf.yaml 里补上
+# java.library.path / omni.taskmanager.binaryfiles。测试命令、数据、场景和指标
+# 解析与基础版完全相同，只有执行引擎换成了 native。
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
+source "${SCRIPT_DIR}/scripts/builders/base.sh"
+
+# OmniStream 1.4.0 Release 只发布 aarch64 产物：包内是 openEuler24.03_JDK8 的
+# aarch64 ELF（包含 JNI 库与 OmniOperator 运行库），x86_64 上没有对应实现，
+# 因此调优版在别的架构上直接返回 30，不退化成基础版。
+omnistream_require_architecture() {
+    local runner_arch
+    runner_arch="$(uname -m)"
+    case "${runner_arch}" in
+        amd64) runner_arch=x86_64 ;;
+        arm64) runner_arch=aarch64 ;;
+    esac
+    if [[ "${EXPECTED_ARCH}" != aarch64 || "${runner_arch}" != aarch64 ]]; then
+        log_message "ERROR: OmniStream ${OMNI_VERSION} publishes aarch64 artifacts only;" \
+            "requested ${EXPECTED_ARCH} on a ${runner_arch} runner"
+        return 30
+    fi
+}
+
+# readelf 用来确认拿到的是 aarch64 ELF；最小化 openEuler 镜像未必带 binutils，
+# 缺失时按基础版同样的方式用 dnf 补装（root 直接执行，否则 sudo -n）。
+omnistream_ensure_verification_tools() {
+    local -a dnf_options=()
+    command -v readelf >/dev/null 2>&1 && return 0
+    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
+    log_message 'installing binutils for the OmniStream ELF check'
+    if [[ "$(id -u)" -eq 0 ]]; then
+        dnf "${dnf_options[@]+"${dnf_options[@]}"}" install -y binutils || return 30
+    elif command -v sudo >/dev/null 2>&1; then
+        sudo -n dnf "${dnf_options[@]+"${dnf_options[@]}"}" install -y binutils || return 30
+    else
+        log_message 'ERROR: readelf is missing and installing binutils requires root or passwordless sudo'
+        return 30
+    fi
+    command -v readelf >/dev/null 2>&1 || { log_message 'ERROR: readelf is still unavailable'; return 30; }
+}
+
+omnistream_verify_archive() {
+    local archive="$1" checksum="$2" name="$3"
+    if [[ ! -s "${archive}" ]]; then
+        log_message "ERROR: ${name} is missing: ${archive}"
+        return 30
+    fi
+    if ! printf '%s  %s\n' "${checksum}" "${archive}" | sha256sum -c - >/dev/null 2>&1; then
+        log_message "ERROR: ${name} does not match the published SHA-256 ${checksum}: ${archive}"
+        return 30
+    fi
+    log_message "${name} matches the published SHA-256"
+}
+
+# 取包顺序固定为：公共离线目录 /home/runner/software/flink → 本次任务目录 →
+# 官方 release 下载。两条本地路径都按同一个 SHA-256 校验，下载失败不降级跳过。
+omnistream_locate_archive() {
+    local name="$1" checksum="$2" offline target
+    OMNI_ARCHIVE_PATH=""
+    offline="${OMNI_OFFLINE_DIR}/${name}"
+    target="${PERF_WORK_DIR}/${name}"
+    if [[ -s "${offline}" ]]; then
+        log_message "using offline archive: ${offline}"
+        omnistream_verify_archive "${offline}" "${checksum}" "${name}" || return $?
+        OMNI_ARCHIVE_PATH="${offline}"
+        return 0
+    fi
+    if [[ ! -s "${target}" ]]; then
+        log_message "downloading ${name} from ${OMNI_BASE_URL}"
+        rm -f "${target}.part"
+        with_network_proxy curl -fL --retry 3 --connect-timeout 30 --max-time 3600 \
+            -o "${target}.part" "${OMNI_BASE_URL}/${name}" || {
+            rm -f "${target}.part"
+            log_message "ERROR: could not download ${name}"
+            return 30
+        }
+        mv -f "${target}.part" "${target}" || return 30
+    fi
+    omnistream_verify_archive "${target}" "${checksum}" "${name}" || return $?
+    OMNI_ARCHIVE_PATH="${target}"
+}
+
+omnistream_extract_release() {
+    local archive="$1" stage
+    stage="${PERF_WORK_DIR}/omnistream-stage"
+    rm -rf "${stage}" "${OMNI_DIR}"
+    mkdir -p "${stage}" || return 30
+    unzip -q -o "${archive}" "${OMNI_OS_TAG}/OmniStream_Default/*" -d "${stage}" || {
+        log_message "ERROR: could not extract ${OMNI_OS_TAG}/OmniStream_Default from ${archive}"
+        return 30
+    }
+    mv -f "${stage}/${OMNI_OS_TAG}/OmniStream_Default" "${OMNI_DIR}" || return 30
+    rm -rf "${stage}"
+    chmod -R u+rwX,go+rX "${OMNI_DIR}" || return 30
+}
+
+omnistream_extract_dependencies() {
+    local archive="$1" stage
+    stage="${PERF_WORK_DIR}/omnistream-deps-stage"
+    rm -rf "${stage}" "${OMNI_DEPS_DIR}"
+    mkdir -p "${stage}" || return 30
+    unzip -q -o "${archive}" "${OMNI_OS_TAG}/Dependency_library_Default/*" -d "${stage}" || {
+        log_message "ERROR: could not extract ${OMNI_OS_TAG}/Dependency_library_Default from ${archive}"
+        return 30
+    }
+    mv -f "${stage}/${OMNI_OS_TAG}/Dependency_library_Default" "${OMNI_DEPS_DIR}" || return 30
+    rm -rf "${stage}"
+    chmod -R u+rwX,go+rX "${OMNI_DEPS_DIR}" || return 30
+}
+
+# 发布包身份校验：版本号必须等于 1.4.0/26.2.RC1，Native 库必须是 aarch64 ELF，
+# adaptor jar 必须包含 TNELLibrary 与被打补丁的 TaskManagerRunner，避免拿到
+# 22.03/JDK17 变体或残缺包后在集群上才报 UnsatisfiedLinkError。
+omnistream_verify_package() {
+    local archive="$1" version_file machine adaptor="${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
+    version_file="${PERF_WORK_DIR}/omnistream-version.txt"
+    unzip -p "${archive}" version.txt > "${version_file}" 2>/dev/null || {
+        log_message "ERROR: ${archive} has no version.txt"
+        return 30
+    }
+    if ! grep -qx "Component Version: ${OMNI_VERSION}" "${version_file}" ||
+       ! grep -qx "Product Version: ${OMNI_PRODUCT_VERSION}" "${version_file}"; then
+        log_message "ERROR: unexpected OmniStream version metadata: $(tr '\n' ' ' < "${version_file}")"
+        return 30
+    fi
+    machine="$(readelf -h "${OMNI_DIR}/${OMNI_LIBRARY}" | sed -n 's/^ *Machine: *//p' | head -1)"
+    if [[ "${machine}" != *AArch64* ]]; then
+        log_message "ERROR: ${OMNI_DIR}/${OMNI_LIBRARY} is not an aarch64 ELF (Machine: ${machine:-unknown})"
+        return 30
+    fi
+    unzip -l "${adaptor}" >/dev/null 2>&1 || {
+        log_message "ERROR: ${adaptor} is not a readable jar"
+        return 30
+    }
+    if ! unzip -l "${adaptor}" | grep -q 'com/huawei/omniruntime/flink/TNELLibrary.class' ||
+       ! unzip -l "${adaptor}" | grep -q 'org/apache/flink/runtime/taskexecutor/TaskManagerRunner'; then
+        log_message "ERROR: ${adaptor} does not contain the OmniStream adaptor classes"
+        return 30
+    fi
+    log_message "OmniStream ${OMNI_PRODUCT_VERSION} / ${OMNI_VERSION} artifacts verified for aarch64"
+}
+
+# L2 自检：libtnel.so 的 DT_NEEDED（libjvm、libjawt、omniop-*、rocksdb、rdkafka、
+# xxhash、boundscheck）必须在本次任务的私有目录或 JDK 里解析得到。
+omnistream_verify_shared_libraries() {
+    local output missing
+    output="$(LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch64" \
+        ldd "${OMNI_DIR}/${OMNI_LIBRARY}" 2>&1 || true)"
+    if grep -q 'not a dynamic executable' <<< "${output}"; then
+        log_message "ERROR: ${OMNI_LIBRARY} is not a dynamic executable"
+        return 30
+    fi
+    missing="$(grep 'not found' <<< "${output}" || true)"
+    if [[ -n "${missing}" ]]; then
+        log_message "ERROR: ${OMNI_LIBRARY} has unresolved dependencies: ${missing//$'\n'/; }"
+        return 30
+    fi
+    printf '%s\n' "${output}" > "${RESULTS_DIR}/omnistream-ldd.txt"
+    log_message "all ${OMNI_LIBRARY} shared libraries resolve inside the private directories"
+}
+
+omnistream_deploy_adaptor() {
+    mkdir -p "${FLINK_HOME}/lib" || return 30
+    cp -f "${OMNI_DIR}/${OMNI_ADAPTOR_JAR}" "${FLINK_HOME}/lib/" || return 30
+    log_message "deployed OmniStream adaptor jar into ${FLINK_HOME}/lib"
+}
+
+# 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
+# 配置，并把 mini-batch 关掉（发行包默认值会让计划插入 MiniBatchAssigner，
+# 使 Calc 链必回退，见 OmniStream 部署指南 5.3）。
+omnistream_configure_flink() {
+    local conf="${FLINK_HOME}/conf/flink-conf.yaml"
+    configure_flink || return $?
+    sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' "${conf}" || return 30
+    cat >> "${conf}" <<EOF
+env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
+omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
+EOF
+    grep -q "^omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}$" "${conf}" || {
+        log_message "ERROR: could not write the OmniStream load configuration into ${conf}"
+        return 30
+    }
+    log_message "configured native loading: java.library.path=${OMNI_DIR}, binaryfiles=${OMNI_DIR}/${OMNI_LIBRARY}"
+}
+
+omnistream_write_build_variant() {
+    python3 - "${RESULTS_DIR}/build_variant.json" "${OMNI_DIR}" "${OMNI_DEPS_DIR}" \
+        "${PERF_WORK_DIR}/omnistream-version.txt" "${EXPECTED_ARCH}" <<'PY'
+import hashlib
+import json
+import sys
+from pathlib import Path
+
+output, omni_dir, deps_dir, version_file, arch = sys.argv[1:6]
+
+
+def digest(path: Path) -> str:
+    hasher = hashlib.sha256()
+    with path.open("rb") as stream:
+        for chunk in iter(lambda: stream.read(1 << 20), b""):
+            hasher.update(chunk)
+    return hasher.hexdigest()
+
+
+omni_dir = Path(omni_dir)
+deps_dir = Path(deps_dir)
+version_text = Path(version_file).read_text(encoding="utf-8")
+payload = {
+    "variant": "optimized",
+    "parameters": {"variant": "optimized"},
+    "provenance": {
+        "component": "OmniStream (Kunpeng BoostKit)",
+        "release_tag": "tag_BoostKit_26.2.RC1.B024",
+        "release_url": "https://gitcode.com/openeuler/OmniStream/releases/download/tag_BoostKit_26.2.RC1.B024",
+        "component_version": "1.4.0",
+        "product_version": "26.2.RC1",
+        "package": "BoostKit-omniruntime-omnistream-1.4.0.zip",
+        "package_sha256": "09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55",
+        "dependency_package": "Dependency_library_OmniStream.zip",
+        "dependency_package_sha256": "960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092",
+        "os_variant": "openEuler24.03_JDK8",
+        "architecture": arch,
+        "version_metadata": [line for line in version_text.splitlines() if line.strip()],
+        "native_library": {
+            "path": str(omni_dir / "libtnel.so"),
+            "sha256": digest(omni_dir / "libtnel.so"),
+        },
+        "adaptor_jar": {
+            "path": str(omni_dir / "flink-tnel-0.1-SNAPSHOT.jar"),
+            "sha256": digest(omni_dir / "flink-tnel-0.1-SNAPSHOT.jar"),
+        },
+        "dependency_libraries": sorted(path.name for path in deps_dir.iterdir() if path.is_file()),
+        "activation": {
+            "flink_conf": [
+                "env.java.opts: -Djava.library.path=<private omnistream dir>",
+                "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
+                "table.exec.mini-batch.enabled: false",
+            ],
+            "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
+            "probes": [
+                "readelf reports an AArch64 ELF for libtnel.so",
+                "ldd resolves every libtnel.so dependency inside the private directories",
+                "TaskManager log must contain 'Loading Task Native Execution Library' during start",
+                "TaskManager log must contain 'welcome to native' or 'useOmniFlag is true' during test",
+            ],
+        },
+    },
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: could not write ${RESULTS_DIR}/build_variant.json"
+        return 30
+    }
+    log_message "wrote ${RESULTS_DIR}/build_variant.json with the OmniStream provenance"
+}
 
 build_flink_optimized() {
-    log_message 'ERROR: optimized Flink build is not implemented'
-    return 30
+    local package deps
+    initialize_runtime || return $?
+    omnistream_require_architecture || return $?
+    install_build_dependencies || return $?
+    omnistream_ensure_verification_tools || return $?
+    prepare_bisheng_jdk || return $?
+    prepare_flink_release || return $?
+    prepare_nexmark || return $?
+    omnistream_locate_archive "${OMNI_PACKAGE_NAME}" "${OMNI_PACKAGE_SHA256}" || return $?
+    package="${OMNI_ARCHIVE_PATH}"
+    omnistream_locate_archive "${OMNI_DEPS_NAME}" "${OMNI_DEPS_SHA256}" || return $?
+    deps="${OMNI_ARCHIVE_PATH}"
+    omnistream_extract_release "${package}" || return $?
+    omnistream_extract_dependencies "${deps}" || return $?
+    omnistream_deploy_adaptor || return $?
+    omnistream_verify_package "${package}" || return $?
+    omnistream_verify_shared_libraries || return $?
+    omnistream_configure_flink || return $?
+    omnistream_write_build_variant || return $?
 }
