@@ -60,6 +60,30 @@ def test_start_and_test_activate_native_only_for_optimized() -> None:
     assert "--require-native" in test
 
 
+def test_library_path_finds_the_jvm_libraries(tmp_path: Path) -> None:
+    """Bisheng JDK8 的 libjvm.so 在 jre/lib/<arch>/server，不能只给 jre/lib/<arch>。"""
+
+    java_home = tmp_path / "bisheng-jdk"
+    (java_home / "jre/lib/aarch64/server").mkdir(parents=True)
+    (java_home / "jre/lib/aarch64/server/libjvm.so").write_bytes(b"")
+    (java_home / "jre/lib/aarch64/libjawt.so").write_bytes(b"")
+    script = "\n".join([
+        f'source "{SCRIPTS}/common.sh"',
+        "OMNI_DIR=/opt/omnistream",
+        "OMNI_DEPS_DIR=/opt/omnistream-deps",
+        f'JAVA_HOME="{java_home}"',
+        "omnistream_library_path",
+    ])
+    completed = subprocess.run(["bash", "-c", script], capture_output=True, text=True, check=False)
+    assert completed.returncode == 0, completed.stderr
+    entries = completed.stdout.strip().split(":")
+    assert entries[0] == "/opt/omnistream"
+    assert entries[1] == "/opt/omnistream-deps"
+    assert f"{java_home}/jre/lib/aarch64/server" in entries
+    assert f"{java_home}/jre/lib/aarch64" in entries
+    assert len(entries) == len(set(entries))
+
+
 def test_count_markers_splits_native_and_fallback_tasks() -> None:
     text = (
         "Loading Task Native Execution Library\n"

@@ -111,6 +111,27 @@ with_network_proxy() {
     fi
 }
 
+# libtnel.so 的 DT_NEEDED 含 libjvm.so / libjawt.so，而它们不在 JDK 顶层：JDK8 通
+# 常在 jre/lib/<arch>/server 与 jre/lib/<arch>，JDK17 在 lib/server 与 lib。这里
+# 既枚举常见目录，也按实际目录树找一遍 libjvm/libjawt，避免绑死某一套布局。
+omnistream_library_path() {
+    local path dir home="${JAVA_HOME:-}" library
+    path="${OMNI_DIR}:${OMNI_DEPS_DIR}"
+    if [[ -n "${home}" && -d "${home}" ]]; then
+        for dir in "${home}/jre/lib/aarch64/server" "${home}/jre/lib/aarch64" \
+                   "${home}/lib/server" "${home}/lib"; do
+            [[ -d "${dir}" ]] || continue
+            [[ ":${path}:" == *":${dir}:"* ]] || path="${path}:${dir}"
+        done
+        while IFS= read -r library; do
+            dir="$(dirname "${library}")"
+            [[ ":${path}:" == *":${dir}:"* ]] || path="${path}:${dir}"
+        done < <(find "${home}" -maxdepth 5 -type f \
+            \( -name 'libjvm.so' -o -name 'libjawt.so' \) 2>/dev/null)
+    fi
+    printf '%s' "${path}"
+}
+
 omnistream_task_logs() {
     local log
     for log in "${FLINK_HOME}"/log/*taskexecutor*.log "${FLINK_HOME}"/log/*taskmanager*.log; do
@@ -122,7 +143,6 @@ omnistream_task_logs() {
 # FLINK_PERFORMANCE 决定算子支持表，因此 TM 和客户端必须看到同一份取值：两个阶段
 # 各自在启动进程前调用本函数，从当前 shell 导出，而不是只写进 flink-conf.yaml。
 export_omnistream_environment() {
-    local jvm_library_dir
     [[ "${PERF_VARIANT}" == optimized ]] || return 0
     [[ -s "${OMNI_DIR}/${OMNI_LIBRARY}" ]] || {
         log_message "ERROR: OmniStream native library is missing: ${OMNI_DIR}/${OMNI_LIBRARY}"
@@ -136,10 +156,9 @@ export_omnistream_environment() {
         log_message "ERROR: OmniStream dependency directory is missing: ${OMNI_DEPS_DIR}"
         return 40
     }
-    jvm_library_dir="${JAVA_HOME:-${PERF_WORK_DIR}/bisheng-jdk}/jre/lib/aarch64"
     OMNI_HOME="${OMNI_DEPS_DIR}"
     FLINK_PERFORMANCE=false
-    LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${jvm_library_dir}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    LD_LIBRARY_PATH="$(omnistream_library_path)${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
     export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH
     log_message "OmniStream environment: OMNI_HOME=${OMNI_HOME} FLINK_PERFORMANCE=false"
 }
