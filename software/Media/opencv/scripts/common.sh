@@ -12,8 +12,9 @@
 #
 # Layout inside the per-run work directory (${PERF_WORK_DIR}):
 #   downloads/opencv-4.10.0.tar.gz   verified source archive
-#   opencv-4.10.0/build-bench-python OpenCV build tree
-#   opencv-4.10.0/opencv_install     installed libraries + python3 bindings
+#   opencv-4.10.0/build-bench-python base build tree
+#   opencv-4.10.0/opencv_install     base installed libraries + python3 bindings
+#   opencv-4.10.0-optimized/...      optimized variant (fresh tree, never reuses base)
 #   bench                            per-run scratch files
 set -euo pipefail
 
@@ -47,6 +48,29 @@ OPENCV_SOURCE_ARCHIVE_DIR="${OPENCV_SOURCE_ARCHIVE_DIR:-/home/runner/software/op
 OPENCV_SOURCE_URL="https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/${SOFTWARE_VERSION}"
 
 # ------------------------------------------------------------------------------
+# Optimized variant: the same OpenCV 4.10.0 source tree plus the three BoostKit
+# Kunpeng patches.  The patches and their digests are vendored in fixtures/, so a
+# runner never depends on a live gitcode clone and every build can be audited.
+# ------------------------------------------------------------------------------
+OPENCV_OPT_SOURCE_REPO="https://gitcode.com/boostkit/opencv"
+OPENCV_OPT_SOURCE_COMMIT="d67805242f5e3709f86afaf54dc9c9d0354f125f"
+OPENCV_OPT_PATCH_DIR="${SCRIPT_DIR}/fixtures"
+OPENCV_OPT_PATCH_FILES=(
+    "0001-opencv_4.10.0-optimize-core-v1.0.1.patch"
+    "0002-opencv_4.10.0-optimize-imgproc-v1.0.1.patch"
+    "0003-opencv_4.10.0-optimize-v1.0.0.patch"
+)
+OPENCV_OPT_PATCH_SHA256=(
+    "c63fc717844a9121ef20d180e86d6bf1877ee2af141fdaf1011ee8c4d53eb2a9"
+    "3973c515c545468ba7bf21f06e25ce86dacb98a5ce346fa50384ed2370d8a43e"
+    "23be693c4d58c0ae073fbb8b542f7e87e783c3d191fa77c42f94c1fd4f2c67db"
+)
+OPENCV_OPT_PATCH_BYTES=("86613" "13954" "152760")
+# The patched cv::norm spawns getenvT("KCV_NORM_T", 16) OpenMP threads.  The
+# benchmark contract is single-threaded, so the harness exports 1.
+OPENCV_OPT_NORM_THREADS="${OPENCV_OPT_NORM_THREADS:-1}"
+
+# ------------------------------------------------------------------------------
 # Open-box media (archived on the runners, never committed to git).
 # ------------------------------------------------------------------------------
 OPENCV_MEDIA_JSON="${SCRIPT_DIR}/fixtures/media.json"
@@ -73,6 +97,8 @@ OPENCV_BENCH_DIR=""
 OPENCV_RUNS_DIR=""
 OPENCV_MEDIA_DIR="${OPENCV_MEDIA_DIR:-}"
 OPENCV_LOG=""
+OPENCV_OPT_SRC_DIR=""
+OPENCV_BUILD_LOG_DIR=""
 
 log_message() {
     printf '[opencv] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
@@ -147,12 +173,19 @@ configure_runtime_paths() {
     fi
 
     OPENCV_SRC_DIR="${PERF_WORK_DIR}/opencv-${SOFTWARE_VERSION}"
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        # Keep the optimized tree separate even when PERF_WORK_DIR is reused, so
+        # no compiled object or install prefix from a base build can leak in.
+        OPENCV_OPT_SRC_DIR="${PERF_WORK_DIR}/opencv-${SOFTWARE_VERSION}-optimized"
+        OPENCV_SRC_DIR="${OPENCV_OPT_SRC_DIR}"
+    fi
     OPENCV_BUILD_DIR="${OPENCV_SRC_DIR}/build-bench-python"
     OPENCV_INSTALL_DIR="${OPENCV_SRC_DIR}/opencv_install"
     OPENCV_PYTHON_DIR="${OPENCV_INSTALL_DIR}/python"
     OPENCV_BENCH_DIR="${PERF_WORK_DIR}/bench"
     OPENCV_RUNS_DIR="${RESULTS_DIR}/runs"
     OPENCV_LOG="${RESULTS_DIR}/benchmark_norm.txt"
+    OPENCV_BUILD_LOG_DIR="${RESULTS_DIR}/build"
 
     export SOFTWARE_NAME SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT
     export PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR PERF_ACTUAL_VERSION_FILE TMPDIR
@@ -161,12 +194,14 @@ configure_runtime_paths() {
     export OPENCV_BENCH_DIR OPENCV_RUNS_DIR OPENCV_MEDIA_DIR OPENCV_LOG
     export OPENCV_ARCHIVE_NAME OPENCV_ARCHIVE_SHA256 OPENCV_SOURCE_ARCHIVE_DIR
     export OPENCV_BUILD_JOBS OPENCV_MEDIA_JSON OPENCV_MEDIA_CONTAINER_DIR
+    export OPENCV_OPT_SRC_DIR OPENCV_BUILD_LOG_DIR OPENCV_OPT_NORM_THREADS
+    export OPENCV_OPT_SOURCE_REPO OPENCV_OPT_SOURCE_COMMIT OPENCV_OPT_PATCH_DIR
 }
 
 initialize_runtime() {
     configure_runtime_paths || return $?
     mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${TMPDIR}" "${OPENCV_RUNS_DIR}" \
-        "${OPENCV_BENCH_DIR}" "${PERF_WORK_DIR}/downloads"
+        "${OPENCV_BENCH_DIR}" "${PERF_WORK_DIR}/downloads" "${OPENCV_BUILD_LOG_DIR}"
 }
 
 # ------------------------------------------------------------------------------
@@ -282,6 +317,45 @@ opencv_verify_runtime_payload() {
         *) log_message "ERROR: cv2 reports '${version}', expected ${SOFTWARE_VERSION}"; return 30 ;;
     esac
     log_message "container payload verified: cv2 ${version}"
+}
+
+# The optimized variant must prove that the Kunpeng patch is actually loaded and
+# that its patched cv::norm path is reachable, not merely that compilation
+# succeeded.  A missing symbol, a missing KCV_NORM_T knob, a build without
+# OpenMP, or a stock non-contiguous norm accepting the probe all fail here.
+opencv_verify_optimized_activation() {
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    local lib="${OPENCV_INSTALL_DIR}/lib/libopencv_core.so"
+    local probe="${SCRIPT_DIR}/scripts/harness/check_optimized.py"
+    local output
+    mkdir -p "${OPENCV_BUILD_LOG_DIR}" || return 30
+
+    opencv_container_exec test -f "${lib}" || {
+        log_message "ERROR: optimized libopencv_core.so is missing: ${lib}"
+        return 30
+    }
+    opencv_container_exec bash -c "nm -D --defined-only '${lib}' | grep -q 'getenvT'" || {
+        log_message "ERROR: the optimized library does not export getenvT (Kunpeng core patch missing)"
+        return 30
+    }
+    opencv_container_exec bash -c "grep -aq 'KCV_NORM_T' '${lib}'" || {
+        log_message "ERROR: the optimized library has no KCV_NORM_T knob (patched cv::norm missing)"
+        return 30
+    }
+    output="$(opencv_container_exec env KCV_NORM_T=1 \
+        PYTHONPATH="${OPENCV_PYTHON_DIR}" LD_LIBRARY_PATH="${OPENCV_INSTALL_DIR}/lib" \
+        python3 "${probe}" --install-dir "${OPENCV_INSTALL_DIR}" \
+        --expected-version "${SOFTWARE_VERSION}" 2>&1)" || {
+        log_message "ERROR: optimized activation probe failed"
+        printf '%s\n' "${output}" | tail -n 20
+        return 30
+    }
+    case "${output}" in
+        *OPENCV_OPTIMIZED_ACTIVE*) ;;
+        *) log_message "ERROR: optimized activation probe printed no activation marker"; return 30 ;;
+    esac
+    printf '%s\n' "${output}" > "${OPENCV_BUILD_LOG_DIR}/activation.log" || return 30
+    log_message "optimized activation verified: patched cv::norm with KCV_NORM_T=1"
 }
 
 opencv_media_probe() {
