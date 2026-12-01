@@ -94,9 +94,13 @@ RGB 与 RGBA，单次构建内构造不出标量对照。evidence 为每个场�
 触发方式（`optimized` 仅 aarch64 有效）：
 
 ```bash
-PERF_VARIANT=optimized python3 framework/run_case.py --case software/Media/libavif/case.yaml \
-    --version 0.9.3 --architecture aarch64 --run-id "$PERF_RUN_ID"
+# aarch64 + docker 环境，四个阶段一次跑完；程序入口拒绝在其它架构上建 optimized
+cd software/Media/libavif
+bash libavif_test.sh --variant optimized
 ```
+
+`framework` 侧变体只通过 `PERF_VARIANT` 环境变量透传（`framework/run_case.py` 没有
+`--variant` 参数，工作流在 env 里设置它）。
 
 Blue 工作流（`.github/workflows/performance-test-blue.yml`）：`software=libavif`、
 `version=0.9.3`、`architecture=aarch64`、`variant=optimized`、`update_baseline=false`。
