@@ -332,7 +332,7 @@ def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
         "**/*.rej",
         "LIBWEBP_OPT_PATCH_SHA256",
         "nm -a --defined-only",
-        "objdump -d --disassemble=",
+        "objdump -d",
         r"v[0-9]+\.",
         "PNGRowToARGB",
         "libwebp_optimized_probe",

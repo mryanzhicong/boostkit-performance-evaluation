@@ -184,12 +184,14 @@ libwebp_optimized_configure_and_build() {
 # The patch-only symbols are address-taken function pointers assigned in
 # VP8LEncDspInitNEON/WebPInitAlphaProcessingNEON and the libpng row callback, so
 # they survive -O3 and exist only in the patched build.
-# gcc renames some static kernels at -O3 (`name.constprop.0`, `name.isra.0`), so
-# the lookup tolerates a suffix but still requires the fragment itself.
-libwebp_optimized_resolve_symbol() {
+# gcc renames and splits static kernels at -O3 (`name.constprop.0`,
+# `name.part.0`), so every symbol beginning with the fragment is collected and
+# the richest body decides; a cold wrapper alone must not look like a scalar
+# fallback.
+libwebp_optimized_symbol_candidates() {
     local dump="$1" name="$2"
     grep -oE "[[:space:]]${name}([.][^[:space:]]*)?\$" <<<"${dump}" |
-        head -n 1 | tr -d '[:space:]'
+        tr -d '[:space:]' | sort -u
 }
 
 # AArch64 objdump prints vector operands as `v0.16b`/`v1.8b`..., so counting
@@ -198,10 +200,48 @@ libwebp_optimized_vector_ops() {
     grep -cE '\bv[0-9]+\.(8b|16b|4h|8h|2s|4s|2d|1d)' <<<"$1" || true
 }
 
+# Disassemble the whole binary and cut bodies out by label instead of using
+# `objdump --disassemble=<sym>`, which prints nothing when the symbol has no size
+# entry and once made a compiled NEON path look like a scalar stub.
+libwebp_optimized_dump_disassembly() {
+    libwebp_container_exec objdump -d "$1" >"$2" || return 1
+    [[ -s "$2" ]]
+}
+
+libwebp_optimized_symbol_body() {
+    awk -v label="<$2>:" 'index($0, label) > 0 { inside = 1 } inside && /^$/ { exit } inside' "$1"
+}
+
+libwebp_optimized_require_vector_work() {
+    local disassembly="$1" dump="$2" name="$3" minimum="$4"
+    local candidate body ops best=0 found=0
+    while IFS= read -r candidate; do
+        [[ -n "${candidate}" ]] || continue
+        found=1
+        body="$(libwebp_optimized_symbol_body "${disassembly}" "${candidate}")"
+        [[ -n "${body}" ]] || continue
+        ops="$(libwebp_optimized_vector_ops "${body}")"
+        if [[ "${ops}" -gt "${best}" ]]; then
+            best="${ops}"
+        fi
+    done <<<"$(libwebp_optimized_symbol_candidates "${dump}" "${name}")"
+    if [[ "${found}" -eq 0 ]]; then
+        log_message "ERROR: ${name} is missing from the optimized artifact"
+        return 40
+    fi
+    if [[ "${best}" -lt "${minimum}" ]]; then
+        log_message "ERROR: ${name} uses only ${best} vector operands (minimum ${minimum}); the NEON path did not compile"
+        return 40
+    fi
+    log_message "verified ${name}: ${best} vector operands"
+}
+
 libwebp_optimized_verify_generated_code() {
     local library="${LIBWEBP_INSTALL_DIR}/lib/libwebp.so"
     local cwebp="${LIBWEBP_INSTALL_DIR}/bin/cwebp"
-    local library_symbols cwebp_symbols symbol resolved disassembly vector_ops
+    local library_symbols cwebp_symbols symbol
+    local library_dis="${PERF_WORK_DIR}/libwebp-disassembly.txt"
+    local cwebp_dis="${PERF_WORK_DIR}/cwebp-disassembly.txt"
     local -a required=(
         PackRGB_NEON
         HasAlpha8b_NEON
@@ -216,7 +256,7 @@ libwebp_optimized_verify_generated_code() {
         return 40
     }
     for symbol in "${required[@]}"; do
-        if [[ -z "$(libwebp_optimized_resolve_symbol "${library_symbols}" "${symbol}")" ]]; then
+        if [[ -z "$(libwebp_optimized_symbol_candidates "${library_symbols}" "${symbol}")" ]]; then
             log_message "ERROR: the optimized artifact is missing the patch symbol ${symbol} in ${library}"
             return 40
         fi
@@ -228,34 +268,22 @@ libwebp_optimized_verify_generated_code() {
         log_message "ERROR: cannot read symbols from ${cwebp}"
         return 40
     }
-    resolved="$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "PNGRowToARGB")"
-    if [[ -z "${resolved}" ]]; then
+    if [[ -z "$(libwebp_optimized_symbol_candidates "${cwebp_symbols}" "PNGRowToARGB")" ]]; then
         log_message "ERROR: ${cwebp} does not carry the patched PNG row callback (PNGRowToARGB)"
         return 40
     fi
-    disassembly="$(libwebp_container_exec objdump -d --disassemble="${resolved}" "${cwebp}")" || {
-        log_message "ERROR: cannot disassemble ${resolved} in ${cwebp}"
+    libwebp_optimized_dump_disassembly "${library}" "${library_dis}" || {
+        log_message "ERROR: cannot disassemble ${library}"
         return 40
     }
-    vector_ops="$(libwebp_optimized_vector_ops "${disassembly}")"
-    if [[ "${vector_ops}" -lt 2 ]]; then
-        log_message "ERROR: ${resolved} carries no vector swap; the NEON ARGB path did not compile"
+    libwebp_optimized_dump_disassembly "${cwebp}" "${cwebp_dis}" || {
+        log_message "ERROR: cannot disassemble ${cwebp}"
         return 40
-    fi
-    # Finally make sure the NEON kernels really contain NEON instructions: a
-    # symbol could otherwise be a scalar stub that never uses the vector unit.
+    }
     for symbol in PackRGB_NEON VectorMismatch_NEON PredictorSub11_NEON; do
-        resolved="$(libwebp_optimized_resolve_symbol "${library_symbols}" "${symbol}")"
-        disassembly="$(libwebp_container_exec objdump -d --disassemble="${resolved}" "${library}")" || {
-            log_message "ERROR: cannot disassemble ${resolved} in ${library}"
-            return 40
-        }
-        vector_ops="$(libwebp_optimized_vector_ops "${disassembly}")"
-        if [[ "${vector_ops}" -lt 4 ]]; then
-            log_message "ERROR: ${resolved} uses only ${vector_ops} vector operands; the NEON path did not compile"
-            return 40
-        fi
+        libwebp_optimized_require_vector_work "${library_dis}" "${library_symbols}" "${symbol}" 4 || return $?
     done
+    libwebp_optimized_require_vector_work "${cwebp_dis}" "${cwebp_symbols}" "PNGRowToARGB" 2 || return $?
     log_message "verified optimized artifact: patch symbols, NEON ARGB row callback and NEON kernels"
 }
 

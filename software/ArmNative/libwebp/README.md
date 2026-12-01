@@ -99,10 +99,11 @@ base 运行 `evidence.json` 里 `dashboard_lossless_z0` 的 `output_sha256` 对�
    `VectorMismatch_NEON`、`PredictorSub{0,1,2,11}_NEON`（gcc 克隆后缀
    `.constprop.N`/`.isra.N` 视为命中）；`cwebp` 必须带 `PNGRowToARGB`——PNG 快速解码的
    静态辅助函数在 `-O3` 下会被内联进 `ReadPNG`，因此不要求它们留下独立符号；
-6. 反汇编确认 NEON 真的编译进去了（避免"符号存在但走标量"的假优化）：按 AArch64 向量
-   寄存器操作数（`v0.16b` 这类）计数，`PackRGB_NEON`、`VectorMismatch_NEON`、
-   `PredictorSub11_NEON` 各需 ≥4 个，`cwebp` 的 `PNGRowToARGB` 需 ≥2 个（`vqtbl1q`
-   通道交换）；
+6. 反汇编确认 NEON 真的编译进去了（避免"符号存在但走标量"的假优化）：整二进制
+   `objdump -d` 按符号标签切出函数体，按 AArch64 向量寄存器操作数（`v0.16b` 这类）计数，
+   `PackRGB_NEON`、`VectorMismatch_NEON`、`PredictorSub11_NEON` 各需 ≥4 个，`cwebp` 的
+   `PNGRowToARGB` 需 ≥2 个（`vqtbl1q` 通道交换）；gcc 的克隆段（`.constprop.N`、
+   `.part.N`）逐个取最大值判定；
 7. probe 编码成功并记录输入/输出摘要（见上）。
 
 同时在安装目录写标记 `.libwebp-variant`（内容 `aarch64-patched`），`bench_encode.py`
