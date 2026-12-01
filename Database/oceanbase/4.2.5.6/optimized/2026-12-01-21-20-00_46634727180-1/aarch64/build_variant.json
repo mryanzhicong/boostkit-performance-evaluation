@@ -1,0 +1,37 @@
+{
+  "parameters": {
+    "variant": "optimized"
+  },
+  "provenance": {
+    "activation_probe": "SHOW PARAMETERS LIKE 'log_apply_thread_factor' returned the patched parameter",
+    "build_command": "bash build.sh rpm --init --make",
+    "build_type": "rpm (RelWithDebInfo, ThinLTO, auto FDO)",
+    "observer_sha256": "db13d0cf546b6ba63e330f07adca7acf9cb233d8de7d074f196fe16048ac5676",
+    "observer_version": "/home/runner/boostkit-perf/oceanbase/4.2.5.6/aarch64/46634727180-1/optimized/observer -V",
+    "patches": [
+      {
+        "file": "0001-update-arm64-tx-data-processing.patch",
+        "sha256": "6c78eb95c3e93af42dd755d0152ce1f4782df74c5d940777f700fb7e698c0870"
+      },
+      {
+        "file": "0002-arm-atomic-reference-micro-block-cache.patch",
+        "sha256": "6e6ad18e6af5f19e63ab62472439e756599ded1c54ce4574f1b94f9cfdae8750"
+      },
+      {
+        "file": "0003-add-log-apply-thread-factor.patch",
+        "sha256": "d031b6a93a15f79e4b9fde18b493e0343114e257958a157b44ae457158225eb5"
+      },
+      {
+        "file": "0004-memtable-keybtree-rightmost-leaf-contention.patch",
+        "sha256": "adea82994174ffa54f80e4a4791c8449df3fce000d558d4042c34134843af6eb"
+      }
+    ],
+    "source_commit": "69711158c2c965d735f9513257aaccab8b921834",
+    "source_repository": "https://github.com/oceanbase/oceanbase.git",
+    "source_tag": "v4.2.5_CE_BP6",
+    "tenant_parameters": {
+      "log_apply_thread_factor": "1"
+    }
+  },
+  "variant": "optimized"
+}
