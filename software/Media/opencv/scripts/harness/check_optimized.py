@@ -6,6 +6,12 @@ and checks the loaded build, then exercises a code path that only the patched
 cv::norm implements.  The Kunpeng core patch rejects a non-contiguous CV_8U
 matrix (CV_Assert(src.isContinuous())) while the stock implementation accepts
 it, so the rejection is a functional fingerprint of the patch being active.
+
+The probe must hand cv2 a genuinely non-contiguous Mat.  A plain numpy slice is
+copied to a contiguous buffer by the Python binding, so the row-padded view
+below is built with as_strided: its last-axis stride is 1 (the binding accepts
+it without a copy) while its row stride is 3840 instead of 1920, so the Mat
+header is non-contiguous.
 """
 
 import argparse
@@ -50,10 +56,18 @@ def main():
         return fail(f"cv2.norm returned {value}, expected {expected}")
 
     # The patched kcv_norm_L1 asserts continuity.  A stock norm would happily
-    # compute this strided view, so an exception proves the patched entry point
-    # is the code the library actually runs.
+    # compute this row-padded view, so an exception proves the patched entry
+    # point is the code the library actually runs.  A numpy slice (e.g.
+    # gray[:, ::2]) is copied to a contiguous buffer by the binding and would
+    # not exercise the assert, hence the explicit padded strides.
+    buffer = np.zeros(1080 * 3840 + 1, dtype=np.uint8)
+    padded = np.lib.stride_tricks.as_strided(
+        buffer, shape=(1080, 1920), strides=(3840, 1)
+    )
+    if padded.flags.c_contiguous:
+        return fail("probe bug: the padded view is unexpectedly contiguous")
     try:
-        cv2.norm(gray[:, ::2], cv2.NORM_L1)
+        cv2.norm(padded, cv2.NORM_L1)
     except cv2.error:
         rejected = True
     else:
