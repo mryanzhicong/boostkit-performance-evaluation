@@ -50,7 +50,10 @@ def validate(
     warmups: int,
     samples: int,
     calls: int,
+    variant: str = "base",
 ) -> dict:
+    if variant not in ("base", "optimized"):
+        raise ValidationError(f"unknown build variant: {variant!r}")
     expected = [scenario["name"] for scenario in manifest["scenarios"]]
     names = [row["scenario"] for row in csv_rows]
     if names != expected:
@@ -71,16 +74,26 @@ def validate(
     native_threads = int(manifest["native_threads"])
     if int(evidence.get("native_threads", 0)) != native_threads:
         raise ValidationError("evidence native thread count differs from the manifest")
-    if evidence.get("source_mode") != "unpatched":
-        raise ValidationError("evidence does not declare an unpatched source tree")
+    if evidence.get("source_mode") != ("patched" if variant == "optimized" else "unpatched"):
+        raise ValidationError(
+            f"evidence does not declare a {variant} source tree"
+        )
     build = evidence.get("build")
     if not isinstance(build, str) or "Parallel framework:" not in build:
         raise ValidationError("evidence is missing the OpenCV build information")
-    if "-fopenmp" in build:
-        raise ValidationError("the OpenCV build reports OpenMP")
     parallel = [line for line in build.splitlines() if "Parallel framework:" in line]
-    if "none" not in parallel[0].lower():
-        raise ValidationError(f"OpenCV parallel framework is not none: {parallel[0]!r}")
+    if variant == "optimized":
+        if "-fopenmp" not in build:
+            raise ValidationError("the optimized OpenCV build does not report OpenMP")
+        if "openmp" not in parallel[0].lower():
+            raise ValidationError(f"OpenCV parallel framework is not OpenMP: {parallel[0]!r}")
+        if int(evidence.get("norm_threads", 0)) != 1:
+            raise ValidationError("the optimized measurement is not single-threaded (norm_threads != 1)")
+    else:
+        if "-fopenmp" in build:
+            raise ValidationError("the OpenCV build reports OpenMP")
+        if "none" not in parallel[0].lower():
+            raise ValidationError(f"OpenCV parallel framework is not none: {parallel[0]!r}")
 
     cases = evidence.get("cases")
     if not isinstance(cases, dict):
@@ -171,7 +184,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--calls", required=True, type=int)
     parser.add_argument("--version", required=True)
     parser.add_argument("--architecture", required=True)
-    parser.add_argument("--variant", default="base")
+    parser.add_argument("--variant", choices=("base", "optimized"), default="base")
     args = parser.parse_args(argv)
 
     if args.samples < MIN_SAMPLES:
@@ -182,7 +195,7 @@ def main(argv: list[str] | None = None) -> int:
         csv_rows = read_reference_csv(args.csv)
         evidence = load_json(args.evidence)
         manifest = load_json(args.manifest)
-        results = validate(csv_rows, evidence, manifest, args.warmups, args.samples, args.calls)
+        results = validate(csv_rows, evidence, manifest, args.warmups, args.samples, args.calls, args.variant)
     except ValidationError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
@@ -208,6 +221,8 @@ def main(argv: list[str] | None = None) -> int:
             "cpu_pinning": "none",
             "memory_pinning": "none",
             "native_threads": int(manifest["native_threads"]),
+            "norm_threads": 1,
+            "source_mode": "patched" if args.variant == "optimized" else "unpatched",
             "media_directory": manifest["media_directory"],
         },
         "results": results,

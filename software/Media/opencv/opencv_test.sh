@@ -93,14 +93,15 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Build stock OpenCV ${SOFTWARE_VERSION} (core, imgproc, python3; every threading
-backend off) inside the private openEuler 24.03 LTS SP4 container, then measure
-cv2.norm(gray, cv2.NORM_L1) on three 1920x1080 frame-0 luma planes: 5 warm-up
-calls and 20 samples of 500 calls each, median reported.  No CPU or memory
-pinning is applied at any point.
+Build stock OpenCV ${SOFTWARE_VERSION} (base) or the BoostKit-patched aarch64
+build (optimized) inside the private openEuler 24.03 LTS SP4 container, then
+measure cv2.norm(gray, cv2.NORM_L1) on three 1920x1080 frame-0 luma planes:
+5 warm-up calls and 20 samples of 500 calls each, median reported.  No CPU or
+memory pinning is applied at any point.
 
 Options:
-  --variant base|optimized  Build variant (default: ${PERF_VARIANT}; only base exists)
+  --variant base|optimized  Build variant: base (stock) or optimized (Kunpeng
+                            patches, aarch64 only; default: ${PERF_VARIANT})
   --results-dir DIR         Persistent result directory
   --samples N               Measured samples per scenario (default: ${OPENCV_SAMPLES}, minimum 5)
   --calls N                 Calls per sample (default: ${OPENCV_CALLS_PER_SAMPLE})
