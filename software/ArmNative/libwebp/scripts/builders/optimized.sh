@@ -234,11 +234,23 @@ libwebp_optimized_verify_generated_code() {
 }
 
 libwebp_optimized_stamp_variant() {
-    printf '%s\n' "${LIBWEBP_OPT_SOURCE_MODE}" |
-        libwebp_container_exec tee "${LIBWEBP_INSTALL_DIR}/${LIBWEBP_OPT_VARIANT_MARKER}" >/dev/null || {
+    # `docker exec` attaches no stdin by default, so the marker is written with a
+    # shell redirection (a pipe into `tee` would silently create an empty file
+    # and the harness would report the stock source mode).
+    libwebp_container_exec sh -c \
+        "printf '%s\n' '${LIBWEBP_OPT_SOURCE_MODE}' > '${LIBWEBP_INSTALL_DIR}/${LIBWEBP_OPT_VARIANT_MARKER}'" || {
         log_message "ERROR: cannot stamp the variant marker into ${LIBWEBP_INSTALL_DIR}"
         return 40
     }
+    local stamped
+    stamped="$(libwebp_container_exec cat "${LIBWEBP_INSTALL_DIR}/${LIBWEBP_OPT_VARIANT_MARKER}" | tr -d '\n')" || {
+        log_message "ERROR: cannot read back the variant marker from ${LIBWEBP_INSTALL_DIR}"
+        return 40
+    }
+    if [[ "${stamped}" != "${LIBWEBP_OPT_SOURCE_MODE}" ]]; then
+        log_message "ERROR: the variant marker holds '${stamped}' instead of '${LIBWEBP_OPT_SOURCE_MODE}'"
+        return 40
+    fi
 }
 
 # Probe encode on the deterministic dashboard PNG.  The recorded digests are the
