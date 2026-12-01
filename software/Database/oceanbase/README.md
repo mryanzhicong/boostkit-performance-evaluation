@@ -7,18 +7,19 @@ Framework 通过 `case.yaml` 分别调用构建、启动、测试和停止脚本
 入口脚本也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 下载官方 RPM 并以私有 OBD `demo` 部署单机集群；
-调优版入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，选择后会在
-构建阶段明确失败，不会退回基础版。启动、测试和停止阶段共用
-`scripts/stages/` 下的脚本；`scripts/common.sh` 提供阶段间一致的私有路径、
-端口派发、数据库连接与日志遮盖函数（跨阶段共用），基准执行与结果解析位于
-`scripts/results/`。
+`scripts/builders/base.sh` 下载官方 RPM 并以私有 OBD `demo` 部署单机集群。
+调优版调用 `scripts/builders/optimized.sh`，从上游 `v4.2.5_CE_BP6` 源码合入
+四个 BoostKit 鲲鹏补丁后编译 `observer`，再用与基础版相同的 `obd demo` 参数
+部署私有集群，并在创建测试租户前把部署内的 `observer` 替换为补丁构建。
+启动、测试和停止阶段共用 `scripts/stages/` 下的脚本；`scripts/common.sh`
+提供阶段间一致的私有路径、端口派发、数据库连接与日志遮盖函数（跨阶段共用），
+基准执行与结果解析位于 `scripts/results/`。
 
 测试场景与参数参考用户提供的《OB applysrv线程优化insert性能提升5
 _20260910》：`read_only`、`insert`、`read_write`、`write_only`，每个场景
-从参考文档的并发档位中选取 1、64、256 线程，每档 300 秒。测试使用上游发布
-包，不应用文档中的 `log_apply_thread_factor` 优化补丁，也不修改系统内核、
-BIOS、swap、SELinux 或防火墙。
+从参考文档的并发档位中选取 1、64、256 线程，每档 300 秒。基础版只使用上游
+发布包，不应用任何补丁，也不修改系统内核、BIOS、swap、SELinux 或防火墙；
+调优版的补丁、编译和测试租户参数见“调优版构建（optimized）”。
 
 ## 安装与部署
 
@@ -121,6 +122,111 @@ obd cluster tenant create demo -n test --memory-size=32G
 分别依据 [OBD `demo` 说明](https://en.oceanbase.com/docs/community-obd-en-10000000002136401)
 和 [OBD 租户创建说明](https://www.oceanbase.com/docs/common-obd-cn-1000000006717719)。
 
+## 调优版构建（optimized）
+
+调优版只替换 `observer` 的来源和 ApplySrv 场景参数；部署拓扑、资源额度、
+端口派生、OBProxy 版本、Sysbench 命令、场景矩阵和指标解析与基础版完全一致，
+`start`、`test`、`stop` 三个阶段不做变体分支。
+
+### 调优来源
+
+| 项目 | 值 |
+|---|---|
+| 上游仓库 | <https://github.com/oceanbase/oceanbase.git> |
+| 源码 tag | `v4.2.5_CE_BP6`（该 tag 的 `rpm/oceanbase.spec` 为 `Version: 4.2.5.6`） |
+| 源码提交 | `69711158c2c965d735f9513257aaccab8b921834` |
+| 补丁目录 | `software/Database/oceanbase/patches/` |
+
+源码以 `git clone --depth 1 --branch v4.2.5_CE_BP6` 获取，构建前核对提交等于
+上表值。四个补丁按下面的顺序应用；清单 `patches/SHA256SUMS` 由构建脚本用
+`sha256sum -c` 校验，任一文件缺失、校验不符或不能干净应用时立即失败，不会
+回退基础版：
+
+| 顺序 | 补丁文件 | SHA-256 | 特性 |
+|---|---|---|---|
+| 1 | `0001-update-arm64-tx-data-processing.patch` | `6c78eb95c3e93af42dd755d0152ce1f4782df74c5d940777f700fb7e698c0870` | UPDATE 快速路径与 ARM64 tx-data 处理 |
+| 2 | `0002-arm-atomic-reference-micro-block-cache.patch` | `6e6ad18e6af5f19e63ab62472439e756599ded1c54ce4574f1b94f9cfdae8750` | ARM 原子引用与微块缓存复用 |
+| 3 | `0003-add-log-apply-thread-factor.patch` | `d031b6a93a15f79e4b9fde18b493e0343114e257958a157b44ae457158225eb5` | ApplySrv 租户参数 `log_apply_thread_factor` |
+| 4 | `0004-memtable-keybtree-rightmost-leaf-contention.patch` | `adea82994174ffa54f80e4a4791c8449df3fce000d558d4042c34134843af6eb` | keybtree 最右叶子节点写锁竞争 |
+
+### 编译
+
+OceanBase 需要直接在 Runner 上部署 observer，本用例不使用 Docker；源码、
+工具链和构建目录都放在本次任务的 `PERF_WORK_DIR` 内。实际编译命令为：
+
+```bash
+git clone --depth 1 --branch v4.2.5_CE_BP6 \
+  https://github.com/oceanbase/oceanbase.git \
+  "${PERF_WORK_DIR}/src/oceanbase-4.2.5.6"
+git -C "${PERF_WORK_DIR}/src/oceanbase-4.2.5.6" rev-parse HEAD   # 69711158...
+cd software/Database/oceanbase/patches && sha256sum -c SHA256SUMS
+cd "${PERF_WORK_DIR}/src/oceanbase-4.2.5.6"
+for patch in <按清单顺序的四个补丁>; do
+  git apply --check "${CASE_DIR}/patches/${patch}"
+  git apply --whitespace=nowarn "${CASE_DIR}/patches/${patch}"
+done
+bash build.sh rpm --init --make
+```
+
+`--init` 调用 `deps/init/dep_create.sh`，从 OceanBase 官方源下载 cmake、
+clang/ld.lld 等工具链和第三方依赖到 `deps/3rd`；`rpm` 模式的编译选项为
+RelWithDebInfo、ThinLTO 和 auto FDO，与官方发布包一致。产物为
+`build_rpm/src/observer/observer`，脚本执行 `observer -V` 确认版本包含
+`4.2.5.6` 后复制到 `${PERF_WORK_DIR}/optimized/observer`，并在结果目录记录
+`optimized-observer-version.txt` 和 `optimized-observer.sha256`。产物复制完成后
+删除 `build_rpm` 以释放部署所需空间，保留源码树和 `deps/3rd`。
+
+补丁需要 `bash`、`git`、`wget`、`cpio`、`rpm2cpio`、`binutils`、`glibc-devel`、
+`libstdc++-devel`、`libatomic`、`libaio`、`numactl` 等构建依赖；缺失时脚本
+用 `dnf` 安装，模式与基础版一致（root 直接执行，否则 `sudo -n dnf`）。
+
+`cmake/script/bitcode_to_elfobj` 使用 Python 2 shebang 和文本模式
+`subprocess`。构建前只在该私有源码副本中把 shebang 改为
+`#!/usr/bin/env python3`、为 `Popen` 增加 `universal_newlines=True`，并把 EOF
+判断改为空字符串；该修改只作用于构建辅助脚本，不改动被测源码和编译选项。
+
+### 部署与生效检查
+
+构建阶段复用基础版的 `obd demo` 参数部署同一套私有集群，然后：
+
+1. `obd cluster stop demo`，把 `${OB_DEPLOY_HOME}/oceanbase-ce/bin/observer`
+   替换为补丁构建，再 `obd cluster start demo`；
+2. 核对部署内 `observer` 的 SHA-256 与构建产物一致，`SELECT version()` 仍为
+   4.2.5.6；
+3. 在 sys 租户执行 `SHOW PARAMETERS LIKE 'log_apply_thread_factor'`；该参数
+   只由 ApplySrv 补丁提供，用来证明运行中的是补丁构建；
+4. 创建 `test` 租户后，按 ApplySrv 特性指南的场景建议值执行
+   `ALTER SYSTEM SET log_apply_thread_factor = 1 TENANT = 'test'`，再用
+   `SHOW PARAMETERS ... TENANT = 'test'` 核对。基础版保持上游默认值 `0`。
+
+任一项失败都返回非零，不创建测试租户、不写 `build_variant.json`。结果目录中
+`optimized-activation-probe.txt` 和 `optimized-tenant-parameter.txt` 保存上述
+两项检查的原始输出。
+
+调优版在基础版固定的 672G 部署空间之外，为源码、工具链和 `build_rpm` 额外
+要求 96G 可用空间；构建前空间不足时在编译前失败并打印实际可用字节。
+
+### 构建记录
+
+`build_variant.json` 的 `parameters` 只包含 `variant`，保证两个架构的工作负载
+参数可以配对；`provenance` 记录源码 tag/提交、四个补丁及 SHA-256、编译命令、
+`observer` 的 SHA-256 与 `-V` 输出，以及测试租户的
+`log_apply_thread_factor`。补丁应用后的 `git diff --stat`、源码提交和编译日志
+分别保存在 `optimized-source-diffstat.txt`、`optimized-source-commit.txt` 和
+`compile-summary.log`；编译失败时保存 `compile-failure.log`（日志末尾 20000 行）。
+
+### 与特性指南的差异
+
+- 指南中的 `admin` 用户、资源 limits、THP/swap/SELinux 和防火墙调整属于
+  宿主机预置，本用例不执行；基础版和调优版使用同一 Runner 默认环境。
+- 不使用 `tools/deploy` 的 YAML 和 `--with-local-obproxy`，而是沿用基础版的
+  `obd demo` 加官方 OBProxy RPM，部署后替换 observer 二进制；指南也说明可
+  直接替换 observer 并重启。
+- 不设置指南示例中的 `net_thread_count` 等集群参数，部署参数与基础版一致；
+  调优版只增加 `test` 租户的 `log_apply_thread_factor=1`。
+- 调优补丁面向鲲鹏 aarch64；本用例的调优结果以 aarch64 验收，x86_64 调优
+  结果不作为本次交付。
+
 ## 测试流程
 
 脚本先在 `test` 租户创建 `obtest` 数据库。每个场景、每个并发档位依次运行
@@ -167,6 +273,12 @@ Lua 脚本取自同一份上游源码，并通过 `LUA_PATH` 加载其 `oltp_com
 `cleanup`、`prepare`、`run` 的原始日志，`results.json` 保存结构化指标和
 相同的工作负载参数。
 
+调优版还会在结果目录保存 `optimized-observer-version.txt`、
+`optimized-observer.sha256`、`optimized-activation-probe.txt`、
+`optimized-tenant-parameter.txt`、`optimized-source-diffstat.txt`、
+`optimized-source-commit.txt` 和 `compile-summary.log`，用于核对补丁、
+observer 二进制和租户参数；编译失败时保存 `compile-failure.log`。
+
 部署失败时，脚本会在 stop 清理前把 `obd-trace.log` 和
 `obshell-diagnostic.log` 保存到结果目录；OBProxy 租户连接失败时还会保存
 `obproxy-connection-error.log`。每次 stop 都会在销毁部署前保存 observer 和
@@ -183,10 +295,11 @@ bash software/Database/oceanbase/oceanbase_test.sh \
 ```
 
 独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；不指定时调优版
-结果位于该版本下的 `optimized/` 子目录。目前调优版只验证入口与明确失败行为，
-不执行性能测试；正式工作流中调优版归档到
-`Database/oceanbase/4.2.5.6/optimized/<时间戳_Run ID>/`，且不会更新基础版的
-`baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择。
+结果位于该版本下的 `optimized/` 子目录。调优版执行与基础版相同的 build、
+start、test、stop 流程，构建阶段编译并部署补丁 observer；正式工作流中调优版
+归档到 `Database/oceanbase/4.2.5.6/optimized/<时间戳_Run ID>/`，且不会更新
+基础版的 `baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择
+和调优来源。
 
 独立运行和 Framework 均按 build、start、test、stop 执行。stop 阶段只销毁
 本次任务私有 `OBD_HOME` 内的 `demo` 集群。独立运行默认清理自身创建的工作
