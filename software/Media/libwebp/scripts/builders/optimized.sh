@@ -118,8 +118,10 @@ libwebp_optimized_apply_patch() {
         log_message "ERROR: failed to apply ${LIBWEBP_OPT_PATCH_FILE} to the extracted sources"
         return 40
     }
+    # The task container ships no findutils, so the reject scan uses bash globstar
+    # (bash is already required by the patch pipeline above).
     rejected="$(libwebp_container_exec_at "${LIBWEBP_SRC_DIR}" \
-        bash -c "find . -name '*.rej' -print")" || return 40
+        bash -c 'shopt -s globstar nullglob; for f in **/*.rej **/*.orig; do printf "%s\n" "${f}"; done')" || return 40
     if [[ -n "${rejected}" ]]; then
         log_message "ERROR: rejected hunks after applying ${LIBWEBP_OPT_PATCH_FILE}: ${rejected}"
         return 40
@@ -182,10 +184,18 @@ libwebp_optimized_configure_and_build() {
 # The patch-only symbols are address-taken function pointers assigned in
 # VP8LEncDspInitNEON/WebPInitAlphaProcessingNEON and the libpng row callback, so
 # they survive -O3 and exist only in the patched build.
+# gcc renames some static kernels at -O3 (`name.constprop.0`, `name.isra.0`), so
+# the lookup tolerates a suffix but still requires the fragment itself.
+libwebp_optimized_resolve_symbol() {
+    local dump="$1" name="$2"
+    grep -oE "[[:space:]]${name}([.][^[:space:]]*)?\$" <<<"${dump}" |
+        head -n 1 | tr -d '[:space:]'
+}
+
 libwebp_optimized_verify_generated_code() {
     local library="${LIBWEBP_INSTALL_DIR}/lib/libwebp.so"
     local cwebp="${LIBWEBP_INSTALL_DIR}/bin/cwebp"
-    local symbols symbol disassembly neon
+    local library_symbols cwebp_symbols symbol resolved fast disassembly neon
     local -a required=(
         PackRGB_NEON
         HasAlpha8b_NEON
@@ -195,38 +205,46 @@ libwebp_optimized_verify_generated_code() {
         PredictorSub2_NEON
         PredictorSub11_NEON
     )
-    symbols="$(libwebp_container_exec nm -a --defined-only "${library}")" || {
+    library_symbols="$(libwebp_container_exec nm -a --defined-only "${library}")" || {
         log_message "ERROR: cannot read symbols from ${library}"
         return 40
     }
     for symbol in "${required[@]}"; do
-        if ! grep -qE "[[:space:]]${symbol}\$" <<<"${symbols}"; then
+        if [[ -z "$(libwebp_optimized_resolve_symbol "${library_symbols}" "${symbol}")" ]]; then
             log_message "ERROR: the optimized artifact is missing the patch symbol ${symbol} in ${library}"
             return 40
         fi
     done
-    symbols="$(libwebp_container_exec nm -a --defined-only "${cwebp}")" || {
+    cwebp_symbols="$(libwebp_container_exec nm -a --defined-only "${cwebp}")" || {
         log_message "ERROR: cannot read symbols from ${cwebp}"
         return 40
     }
-    if ! grep -qE "[[:space:]]PNGRowToARGB\$" <<<"${symbols}"; then
+    if [[ -z "$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "PNGRowToARGB")" ]]; then
         log_message "ERROR: ${cwebp} does not carry the patched PNG row callback (PNGRowToARGB)"
         return 40
     fi
-    if ! grep -qE "[[:space:]](ReadPNGFast|PNGUnfilterRows|PNGConvertRGB|PNGConvertRGBA)\$" <<<"${symbols}"; then
+    fast=""
+    for symbol in ReadPNGFast PNGUnfilterRows PNGConvertRGB PNGConvertRGBA; do
+        fast="$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "${symbol}")"
+        if [[ -n "${fast}" ]]; then
+            break
+        fi
+    done
+    if [[ -z "${fast}" ]]; then
         log_message "ERROR: ${cwebp} does not carry the patched fast PNG decode helpers"
         return 40
     fi
     # Finally make sure the NEON kernels really contain NEON instructions: a
     # symbol could otherwise be a scalar stub that never uses the vector unit.
     for symbol in PackRGB_NEON VectorMismatch_NEON PredictorSub11_NEON; do
-        disassembly="$(libwebp_container_exec objdump -d --disassemble="${symbol}" "${library}")" || {
-            log_message "ERROR: cannot disassemble ${symbol} in ${library}"
+        resolved="$(libwebp_optimized_resolve_symbol "${library_symbols}" "${symbol}")"
+        disassembly="$(libwebp_container_exec objdump -d --disassemble="${resolved}" "${library}")" || {
+            log_message "ERROR: cannot disassemble ${resolved} in ${library}"
             return 40
         }
         neon="$(grep -cE '(^|[[:space:]])(vld1|vst1|vsub|vadd|veor|vmvn|vceq|vmov|vperm|vext|vuzp|vzip|vtrn|vtbl|vqtbl|vshr|vshl|vdup|vbsl)' <<<"${disassembly}" || true)"
         if [[ "${neon}" -lt 4 ]]; then
-            log_message "ERROR: ${symbol} carries only ${neon} NEON instructions; the NEON path did not compile"
+            log_message "ERROR: ${resolved} carries only ${neon} NEON instructions; the NEON path did not compile"
             return 40
         fi
     done

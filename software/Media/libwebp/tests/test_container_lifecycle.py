@@ -329,7 +329,7 @@ def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
     text = OPTIMIZED.read_text(encoding="utf-8")
     for token in (
         "patch -p1 --forward --fuzz=0",
-        "'*.rej'",
+        "**/*.rej",
         "LIBWEBP_OPT_PATCH_SHA256",
         "nm -a --defined-only",
         "objdump -d --disassemble=",
@@ -337,6 +337,8 @@ def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
         "LIBWEBP_OPT_VARIANT_MARKER",
     ):
         assert token in text, token
+    # The task container ships no findutils; the reject scan must stay in bash.
+    assert "find ." not in text
 
 
 def test_harness_labels_the_source_mode_from_the_install_stamp(tmp_path: Path) -> None:
