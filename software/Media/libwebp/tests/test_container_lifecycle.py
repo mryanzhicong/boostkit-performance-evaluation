@@ -333,7 +333,7 @@ def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
         "LIBWEBP_OPT_PATCH_SHA256",
         "nm -a --defined-only",
         "objdump -d --disassemble=",
-        "v[0-9]+[.]",
+        r"v[0-9]+\.",
         "PNGRowToARGB",
         "libwebp_optimized_probe",
         "LIBWEBP_OPT_VARIANT_MARKER",
