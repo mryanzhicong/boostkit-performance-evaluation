@@ -59,6 +59,30 @@ v1.5.7 源码逐文件一致；随后 lzbench 编译这份源码。`DONT_BUILD_D
 构建结束后 `build_variant.json` 记录变体、补丁来源与校验值、Zstd 与 lzbench 的实际
 commit、编译选项和额外编译进二进制的源文件，报告据此区分 base 与 optimized。
 
+调优版沿用基础版的整机直跑边界：直接在 Runner 宿主机上构建和测试，不使用容器，
+也不额外申请权限或绑核。调优只改变构建内容，测试命令、数据、指标和解析口径与
+基础版完全一致。
+
+### 通过 Blue 流水线运行
+
+正式对比固定使用蓝色区 `performance-test-blue.yml`
+（`Blue: Manual performance evaluation`）：
+
+```bash
+gh workflow run performance-test-blue.yml \
+  --ref <branch> \
+  -f software=zstd \
+  -f version=1.5.7 \
+  -f architecture=aarch64 \
+  -f variant=optimized \
+  -f update_baseline=false
+```
+
+蓝区 Runner 直连网络（`PERF_DIRECT_NETWORK=true`），结果通过 artifact
+`blue-result-HPC-zstd-1.5.7-aarch64` 保存；调优版落在版本目录的 `optimized/` 下，
+不更新基础版 `baseline.json`。并发组为 `dedicated-performance-runners`，同一时刻
+只允许一个运行和一个排队任务。
+
 ## 数据与测试
 
 脚本优先读取 `/home/runner/software/zstd/silesia.tar`。若不存在，则从
