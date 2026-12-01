@@ -118,7 +118,8 @@ libavif_optimized_verify_sources() {
         grep -q "avifRGB8ToYUV420NEON" "$1/src/reformat.c" || { echo "ERROR: the NEON reformat kernel is missing" >&2; exit 1; }
         grep -q "firstScalarRow" "$1/src/reformat.c" || { echo "ERROR: the scalar fallback hook is missing" >&2; exit 1; }
         grep -q "useRGB" "$1/apps/shared/avifpng.c" || { echo "ERROR: the RGB8 PNG read path is missing" >&2; exit 1; }
-        grep -q "aom_lpf_horizontal_4_dual_neon" "$2/aom_dsp/arm/loopfilter_neon.c" || { echo "ERROR: the NEON dual loop filters are missing" >&2; exit 1; }
+        grep -q "DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_4)" "$2/aom_dsp/arm/loopfilter_neon.c" || { echo "ERROR: the NEON horizontal dual loop filters are missing" >&2; exit 1; }
+        grep -q "DEFINE_LPF_VERTICAL_DUAL(aom_lpf_vertical_4)" "$2/aom_dsp/arm/loopfilter_neon.c" || { echo "ERROR: the NEON vertical dual loop filters are missing" >&2; exit 1; }
         grep -q "sse2 neon" "$2/aom_dsp/aom_dsp_rtcd_defs.pl" || { echo "ERROR: the RTCD defs do not offer the NEON dual loop filters" >&2; exit 1; }
         grep -q "aom_memalign_zeroed" "$2/aom_mem/aom_mem.c" || { echo "ERROR: the zeroed allocation helper is missing" >&2; exit 1; }
         grep -q "mi_buffers_fresh" "$2/av1/common/alloccommon.c" || { echo "ERROR: the mode-info reuse check is missing" >&2; exit 1; }
@@ -296,6 +297,10 @@ PY
 }
 
 libavif_optimized_write_build_variant() {
+    local cc_version
+    cc_version="$(libavif_container_exec bash -c 'cc --version 2>/dev/null | head -n 1')" || cc_version="unknown"
+    LIBAVIF_OPT_CC_VERSION="${cc_version:-unknown}"
+    export LIBAVIF_OPT_CC_VERSION
     python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 30
 import json
 import os
@@ -306,6 +311,15 @@ def env(name: str, default: str = "") -> str:
     return os.environ.get(name, default) or default
 
 
+actual_version = ""
+version_file = env("PERF_ACTUAL_VERSION_FILE")
+if version_file:
+    try:
+        with open(version_file, encoding="utf-8") as stream:
+            actual_version = stream.read().strip()
+    except OSError:
+        actual_version = ""
+
 document = {
     "variant": "optimized",
     "software": env("SOFTWARE_NAME", "libavif"),
@@ -315,6 +329,7 @@ document = {
     "architecture": env("EXPECTED_ARCH"),
     "run_id": env("PERF_RUN_ID"),
     "container_image": env("LIBAVIF_CONTAINER_IMAGE", "unknown"),
+    "actual_version": actual_version,
     "source": {
         "upstream": "libavif-" + env("SOFTWARE_VERSION"),
         "aom": "aom-" + env("AOM_VERSION"),
@@ -352,6 +367,7 @@ document = {
         },
     },
     "toolchain": {
+        "cc": env("LIBAVIF_OPT_CC_VERSION", "unknown"),
         "aom_c_flags": "-Ofast -ffp-contract=off -fPIC",
         "libavif_c_flags": "-O3 -ffp-contract=off",
         "build_type": "Release",

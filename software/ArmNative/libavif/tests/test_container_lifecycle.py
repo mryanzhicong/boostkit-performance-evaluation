@@ -195,6 +195,7 @@ def test_optimized_builder_proves_the_patched_code_reached_the_binaries() -> Non
     text = OPTIMIZED.read_text(encoding="utf-8")
     for marker in (
         'sed "s/\\r$//" "$2" | patch -p1 --forward --fuzz=0',
+        'grep -q "DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_4)"',
         'grep -q "aom_lpf_${direction}_${taps}_dual_neon"',
         'grep -qE "[Tt] ${symbol}$"',
         'grep -qE "[[:space:]]ld3[[:space:]]"',
