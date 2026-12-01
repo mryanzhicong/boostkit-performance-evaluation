@@ -422,7 +422,7 @@ jemalloc_verify_build() {
     macros="${results_dir}/${JEMALLOC_NGROUP_LOG_NAME}"
     if ! jemalloc_container_exec env JEMALLOC_SRC_DIR="${src}" JEMALLOC_PREFIX="${install}" bash -c '
         cppflags=$("$JEMALLOC_PREFIX/bin/jemalloc-config" --cppflags)
-        exec gcc -E -dM $cppflags -I"$JEMALLOC_SRC_DIR/include" -include jemalloc/internal/sc.h /dev/null
+        exec gcc -E -dM -x c $cppflags -I"$JEMALLOC_SRC_DIR/include" -include jemalloc/internal/sc.h /dev/null
     ' > "${macros}" 2>>"${log}"; then
         jemalloc_log 'ERROR: cannot preprocess jemalloc/internal/sc.h to read SC_LG_NGROUP' >&2
         jemalloc_tail_log "${log}"

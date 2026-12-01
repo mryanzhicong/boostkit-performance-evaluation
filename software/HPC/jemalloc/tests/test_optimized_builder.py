@@ -160,6 +160,8 @@ def test_builder_checks_tuning_instead_of_accepting_stock_build() -> None:
     assert "--disable-stats" in text
     assert "unrecognized option" in text
     assert "SC_LG_NGROUP" in text
+    # `/dev/null` has no C suffix; without -x c GCC emits no -dM macros.
+    assert "-dM -x c" in text
     assert "opt.oversize_threshold" in text
     assert "opt.abort_conf" in text
     assert "abort_conf:true,oversize_threshold:0" in common
