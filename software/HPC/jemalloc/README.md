@@ -16,7 +16,7 @@ Framework 根据 `case.yaml` 依次调用构建、启动校验、测试和停止
 | 项目 | 来源与版本 | 本次任务中的位置 |
 |---|---|---|
 | jemalloc（base） | 上游原版 5.4.0，不打补丁；优先读取 Runner 本地预置包，缺失时才从[官方发布页](https://github.com/jemalloc/jemalloc/releases/tag/5.4.0)下载 | 预置包：`/home/runner/software/jemalloc/jemalloc-5.4.0.tar.bz2`；私有安装目录：`${PERF_WORK_DIR}/jemalloc-install/` |
-| jemalloc（optimized） | [BoostKit jemalloc 分支](https://gitcode.com/boostkit/jemalloc)，默认 `master`；优先使用 Runner 预置的 BoostKit 源码/归档，缺失时才在容器内 `git clone`。git 源码时记录 commit、tree、branch，归档或源码树记录 SHA-256，均写入 `build_variant.json` | 预置归档：`/home/runner/software/jemalloc/jemalloc*boostkit*.tar.{xz,gz,bz2}`；预置源码树：`/home/runner/software/jemalloc/jemalloc-src/`；也可用 `JEMALLOC_SOURCE_ARCHIVE` 显式指定 |
+| jemalloc（optimized） | [BoostKit jemalloc 开发快照](https://gitcode.com/boostkit/jemalloc)，commit `6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b`；仓库内自带 `sources/jemalloc-dev.zip`，构建不再依赖 GitCode 凭据。也可用 Runner 预置的 BoostKit 源码/归档覆盖。源码 commit、归档 SHA-256、manifest、编译选项均写入 `build_variant.json` | 默认归档：`software/HPC/jemalloc/sources/jemalloc-dev.zip`；预置归档：`/home/runner/software/jemalloc/jemalloc*boostkit*.tar.{xz,gz,bz2}`；预置源码树：`/home/runner/software/jemalloc/jemalloc-src/`；也可用 `JEMALLOC_SOURCE_ARCHIVE` 显式指定 |
 | 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取 `/home/runner/software/openEuler-24.03-LTS-SP4/`；缺失时下载到 `${PERF_WORK_DIR}` |
 | `malloc_benchmark` | Runner 预置的可执行文件；当前未获得源码和版本号 | 预置于 `/home/runner/software/jemalloc/malloc_benchmark`，运行前复制到 `${PERF_WORK_DIR}/benchmark-tool/` |
 
@@ -73,25 +73,35 @@ make install
 `build_jemalloc_optimized`，仍使用同一个 `case.yaml`、容器和测试工具。调优版不会先跑
 基础版，也不读取基础版的 `jemalloc-install`；基础版也不会继承调优参数或环境变量。
 
-调优源码是 [BoostKit jemalloc](https://gitcode.com/boostkit/jemalloc)，默认 ref 为
-`master`。按以下顺序选择一个源码输入，找到即停止：
+调优源码是 [BoostKit jemalloc](https://gitcode.com/boostkit/jemalloc) 的开发快照，
+commit 为 `6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b`。为避免 Runner 访问 GitCode
+时需要凭据，仓库内自带 `software/HPC/jemalloc/sources/jemalloc-dev.zip`
+（SHA-256 `fc070f2e3c2ef6f23edd5d0f2e55c96eaa94f32820b7a49c40285400f06de419`），
+默认直接使用该归档。按以下顺序选择一个源码输入，找到即停止：
 
-1. `JEMALLOC_SOURCE_ARCHIVE` 显式指定的归档；
+1. `JEMALLOC_SOURCE_ARCHIVE`，默认仓库内 `sources/jemalloc-dev.zip`；
+   显式设为空字符串可跳过；
 2. `JEMALLOC_OFFLINE_SOURCE_DIR`（默认 `/home/runner/software/jemalloc/jemalloc-src`）
    下的源码树，需含 `configure` 或 `configure.ac`；
 3. `/home/runner/software/jemalloc/` 下唯一匹配
    `jemalloc*boostkit*.tar.{xz,gz,bz2}` 的归档；
 4. 以上都没有时，在容器内 `git clone "${JEMALLOC_REPOSITORY}"`，默认
    `https://gitcode.com/boostkit/jemalloc.git`；可用 `JEMALLOC_REF` 指定分支，
-   用 `JEMALLOC_COMMIT` 固定 commit。
+   用 `JEMALLOC_COMMIT` 固定 commit。该仓库当前是私有/受限仓库，需要只读凭据，
+   通常只作为离线归档缺失时的兜底。
 
 第 3 步只匹配文件名含 `boostkit` 的归档，避免误选基础版使用的上游
 `jemalloc-5.4.0.tar.bz2`。如果 Runner 只预置了一个未带 `boostkit` 字样的调优包，
 必须通过 `JEMALLOC_SOURCE_ARCHIVE` 或 `JEMALLOC_OFFLINE_SOURCE_DIR` 显式指定。
 所有源码复制/解压/克隆都发生在本次私有工作目录，不修改共享预置目录。
 
-容器内安装 GCC、Make、Tar、Bzip2、XZ、Autoconf、Automake、Libtool、M4、Perl；需要
-`git` 时再安装。源码没有 `configure` 但有 `autogen.sh` 时先执行 `bash ./autogen.sh`。
+zip 归档用 `unzip` 解压；其他归档用 `tar -xf`。该开发快照没有 `configure`，
+构建器会先执行 `autogen.sh`。它还缺少被 `.gitignore` 忽略的 `VERSION` 文件，
+构建器会在源码树中写入 `5.4.0-0-g6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b`，
+并在 `build_variant.json` 的 `source.version_seeded` 中记录这一事实。
+
+容器内安装 GCC、Make、Tar、Bzip2、Gzip、XZ、Coreutils、Autoconf、Automake、Libtool、M4；
+zip 归档时再安装 `unzip`，需要 `git` 时再安装 `git`。源码没有 `configure` 但有 `autogen.sh` 时先执行 `bash ./autogen.sh`。
 实际构建命令为：
 
 ```bash
@@ -146,11 +156,12 @@ PERF_RUN_ID=local-opt-1 EXPECTED_ARCH=aarch64 \
 正式工作流选择 `variant=optimized`。调优结果按仓库规则持久化到版本目录下的
 `optimized/`，只与另一架构的 optimized 结果比较，不更新基础版 baseline。
 
-已知限制：开发机无法访问 `gitcode.com/boostkit/jemalloc`，也没有 Docker daemon，
-因此本次只完成脚本与静态检查，未在 Runner 上做容器实测；BoostKit 分支的实际
-默认分支、commit 和 `jemalloc-config --version` 输出需在 Runner 首次运行时确认。
-如果 Runner 的代理或权限无法访问该仓库，请预置 BoostKit 源码包或源码树，并用
-`JEMALLOC_SOURCE_ARCHIVE`/`JEMALLOC_OFFLINE_SOURCE_DIR` 指定。
+已知限制：开发机没有 Docker daemon，因此本地只完成脚本与静态检查；Runner 上的
+容器构建与 benchmark 仍需由正式流水线验证。开发快照不是 Git 仓库，`source.tree`
+和 `branch` 为空，commit 取自 zip comment；`source.version_seeded=true` 时版本号来自
+构建器写入的 `VERSION`，不是上游发布标签。若 Runner 需要改用其他 BoostKit
+源码，请预置源码包或源码树，并用 `JEMALLOC_SOURCE_ARCHIVE`/
+`JEMALLOC_OFFLINE_SOURCE_DIR` 指定；git 兜底需要 GitCode 只读凭据。
 
 ## 数据与运行顺序
 

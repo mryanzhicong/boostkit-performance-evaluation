@@ -82,6 +82,30 @@ print(f"{manifest} {len(records)}")
 PY
 }
 
+# The GitCode source download used to carry the commit in the ZIP comment.
+# It is only metadata: the build still verifies the source tree and the
+# resulting VERSION/configure summary.
+jemalloc_archive_commit() {
+    local path="$1"
+    case "${path}" in
+        *.zip|*.ZIP) ;;
+        *) return 0 ;;
+    esac
+    python3 - "${path}" <<'PY'
+import re
+import sys
+import zipfile
+
+try:
+    with zipfile.ZipFile(sys.argv[1]) as archive:
+        comment = archive.comment.decode("utf-8", "replace").strip()
+except Exception:
+    sys.exit(0)
+if re.fullmatch(r"[0-9a-fA-F]{40}", comment):
+    print(comment.lower())
+PY
+}
+
 jemalloc_root_exec() {
     local -a proxy=()
     [[ -z "${PERF_PROXY:-}" ]] || proxy=(-e "http_proxy=${PERF_PROXY}" -e "https_proxy=${PERF_PROXY}")
@@ -241,11 +265,22 @@ jemalloc_prepare_source() {
             stage="${work}/jemalloc-extract"
             [[ ! -e "${stage}" ]] || jemalloc_remove_tree "${stage}" || return $?
             jemalloc_container_exec mkdir -p "${stage}" || return 30
-            if ! jemalloc_container_exec tar -xf "${archive}" -C "${stage}" >> "${log}" 2>&1; then
-                jemalloc_log 'ERROR: failed to extract the jemalloc source archive' >&2
-                jemalloc_tail_log "${log}"
-                return 30
-            fi
+            case "${archive}" in
+                *.zip|*.ZIP)
+                if ! jemalloc_container_exec unzip -q "${archive}" -d "${stage}" >> "${log}" 2>&1; then
+                    jemalloc_log 'ERROR: failed to extract the jemalloc source zip archive' >&2
+                    jemalloc_tail_log "${log}"
+                    return 30
+                fi
+                ;;
+                *)
+                    if ! jemalloc_container_exec tar -xf "${archive}" -C "${stage}" >> "${log}" 2>&1; then
+                        jemalloc_log 'ERROR: failed to extract the jemalloc source archive' >&2
+                        jemalloc_tail_log "${log}"
+                        return 30
+                    fi
+                    ;;
+            esac
             if ! jemalloc_container_exec bash -c '
                 set -e
                 stage="$1"
@@ -271,6 +306,20 @@ jemalloc_prepare_source() {
             return 30
             ;;
     esac
+}
+
+# The upstream dev tree keeps VERSION in .gitignore, so a source ZIP has no
+# VERSION file.  Seed it from the requested case version and the ZIP's commit
+# metadata before autogen/configure, otherwise jemalloc creates 0.0.0-... and
+# the Framework version check fails.
+jemalloc_seed_source_version() {
+    local src="$1" gid
+    [[ ! -e "${src}/VERSION" ]] || return 0
+    gid="${JEMALLOC_SOURCE_COMMIT:-}"
+    [[ "${gid}" =~ ^[0-9a-fA-F]{7,40}$ ]] || gid="0000000000000000000000000000000000000000"
+    printf '%s-0-g%s\n' "${SOFTWARE_VERSION:-5.4.0}" "${gid}" > "${src}/VERSION" || return 30
+    JEMALLOC_VERSION_SEEDED=true
+    jemalloc_log "seeded ${src}/VERSION with ${SOFTWARE_VERSION:-5.4.0}-0-g${gid} (dev source has no VERSION file)"
 }
 
 jemalloc_prepare_configure() {
@@ -563,6 +612,7 @@ jemalloc_write_build_variant() {
     JEMALLOC_MANIFEST_SHA="${manifest_sha}" \
     JEMALLOC_MANIFEST_FILES="${manifest_files}" \
     JEMALLOC_OFFLINE_PATH="${offline_path}" \
+    JEMALLOC_VERSION_SEEDED_VALUE="${JEMALLOC_VERSION_SEEDED}" \
     JEMALLOC_NGROUP_VALUE="${JEMALLOC_NGROUP}" \
     python3 - "${out}" <<'PY' || return 40
 import json
@@ -603,6 +653,7 @@ payload = {
             "manifest_sha256": os.environ["JEMALLOC_MANIFEST_SHA"],
             "manifest_files": int(os.environ["JEMALLOC_MANIFEST_FILES"]),
             "offline_path": os.environ["JEMALLOC_OFFLINE_PATH"],
+            "version_seeded": os.environ["JEMALLOC_VERSION_SEEDED_VALUE"] == "true",
         },
     },
     "verification": {
@@ -629,6 +680,11 @@ build_jemalloc_optimized() {
     local repository="" ref="" archive_sha="" manifest_sha="" manifest_files="" offline_path=""
     local options_text
     local src_path kind
+
+    JEMALLOC_VERSION_SEEDED=false
+    JEMALLOC_SOURCE_COMMIT=""
+    JEMALLOC_SOURCE_TREE=""
+    JEMALLOC_SOURCE_BRANCH=""
 
     local arch_value
     arch_value="$(jemalloc_arch "${EXPECTED_ARCH:-$(uname -m)}")" || return 20
@@ -683,6 +739,9 @@ build_jemalloc_optimized() {
     case "${kind}" in
         git) packages+=(git) ;;
     esac
+    case "${src_path}" in
+        *.zip|*.ZIP) packages+=(unzip) ;;
+    esac
 
     jemalloc_install_dependencies "${build_log}" "${packages[@]}" || return $?
 
@@ -693,6 +752,10 @@ build_jemalloc_optimized() {
 
     jemalloc_prepare_source "${kind}" "${src_path}" "${src}" "${work_dir}" "${build_log}" || return $?
     jemalloc_source_identity "${src}" || return $?
+    if [[ -z "${JEMALLOC_SOURCE_COMMIT}" ]]; then
+        JEMALLOC_SOURCE_COMMIT="$(jemalloc_archive_commit "${src_path}")"
+    fi
+    jemalloc_seed_source_version "${src}" || return $?
 
     if [[ "${kind}" == archive ]]; then
         archive_sha="$(jemalloc_sha256_file "${src_path}")" || return 30

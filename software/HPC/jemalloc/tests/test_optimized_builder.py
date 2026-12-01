@@ -12,16 +12,19 @@ SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 OPTIMIZED = SCRIPTS / "builders/optimized.sh"
 
 
-def _source_selection(tmp_path: Path, offline_dir: Path) -> tuple[str, str]:
+def _source_selection(
+    tmp_path: Path, offline_dir: Path, archive: str | None = ""
+) -> tuple[str, str]:
     """Run the real selector and return (kind, path) without Docker."""
     work = tmp_path / "work"
     work.mkdir()
+    archive_line = "" if archive is None else f"export JEMALLOC_SOURCE_ARCHIVE={archive}"
     script = f"""
 set -euo pipefail
 export PERF_WORK_DIR={work}
 export JEMALLOC_OFFLINE_DIR={offline_dir}
 export JEMALLOC_OFFLINE_SOURCE_DIR={offline_dir}/jemalloc-src
-export JEMALLOC_SOURCE_ARCHIVE=
+{archive_line}
 source {OPTIMIZED}
 jemalloc_select_source
 printf '%s\\n' "$JEMALLOC_SOURCE_KIND"
@@ -36,6 +39,40 @@ printf '%s\\n' "$JEMALLOC_SOURCE_PATH"
     )
     kind, path = completed.stdout.splitlines()
     return kind, path
+
+
+def test_bundled_dev_archive_is_the_default(tmp_path: Path) -> None:
+    offline = tmp_path / "offline"
+    offline.mkdir()
+    bundled = SCRIPTS.parent / "sources/jemalloc-dev.zip"
+
+    kind, path = _source_selection(tmp_path, offline, archive=None)
+
+    assert bundled.is_file()
+    assert kind == "archive"
+    assert path == str(bundled)
+
+
+def test_dev_archive_commit_and_version_are_derived(tmp_path: Path) -> None:
+    bundled = SCRIPTS.parent / "sources/jemalloc-dev.zip"
+    source = tmp_path / "source"
+    source.mkdir()
+    script = f"""
+set -euo pipefail
+export SOFTWARE_VERSION=5.4.0
+source {OPTIMIZED}
+JEMALLOC_SOURCE_COMMIT="$(jemalloc_archive_commit {bundled})"
+jemalloc_seed_source_version {source}
+printf '%s\\n' "$JEMALLOC_SOURCE_COMMIT"
+cat {source}/VERSION
+"""
+
+    output = subprocess.run(
+        ["bash", "-c", script], check=True, capture_output=True, text=True
+    ).stdout.splitlines()
+
+    assert output[-2] == "6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b"
+    assert output[-1] == "5.4.0-0-g6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b"
 
 
 def test_stock_upstream_archive_is_not_selected(tmp_path: Path) -> None:
@@ -126,6 +163,9 @@ def test_builder_checks_tuning_instead_of_accepting_stock_build() -> None:
     assert "opt.oversize_threshold" in text
     assert "opt.abort_conf" in text
     assert "abort_conf:true,oversize_threshold:0" in common
+    assert "sources/jemalloc-dev.zip" in common
+    assert "jemalloc_seed_source_version" in text
+    assert "unzip" in text
     assert "base.sh" not in text
 
 
