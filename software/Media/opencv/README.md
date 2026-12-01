@@ -211,7 +211,9 @@ OPENCV_SAMPLES=5 ./opencv_test.sh --variant optimized --keep-workdir
 `evidence.json`、`benchmark_opencv.json`、`runs/<scenario>/rep<i>.json`；
 优化版另有 `build/configure.log`、`build/build.log`、`build/activation.log`。
 `build_variant.json` 额外记录源码包 sha256、补丁仓库/提交、三个补丁的 sha256 与字节数、
-编译器/CMake 版本、OpenMP 开关和 `norm_threads`。
+编译器/CMake 版本、OpenMP 开关和 `norm_threads`。优化版在文件顶层写入
+`"parameters": {"variant": "optimized", ...}`；Framework 的归一化步骤按 output 名把它暴露为
+`normalized_result.parameters.build_variant`，永久历史步骤据此确认 optimized 结果确实来自优化构建。
 
 ## 采样契约
 
@@ -222,10 +224,7 @@ OPENCV_SAMPLES=5 ./opencv_test.sh --variant optimized --keep-workdir
   `evidence.cpu_pinning=none`、`memory_pinning=none`、输入与 RGB 摘要与清单一致；
 - base 要求 `source_mode=unpatched`、无 `-fopenmp`、`Parallel framework: none`；
 - optimized 要求 `source_mode=patched`、含 `-fopenmp`、`Parallel framework: OpenMP`、
-  `norm_threads=1`；
-- 解析器把 `build_variant.json` 原样嵌入 `benchmark_opencv.json` 的
-  `parameters.build_variant`；optimized 缺少该记录或记录中的 variant 不是 optimized 时直接失败，
-  避免流水线的永久历史步骤事后才报 “build variant does not match”。
+  `norm_threads=1`。
 
 ## 产物
 
