@@ -187,7 +187,9 @@ OPENCV_SAMPLES=5 ./opencv_test.sh --variant optimized --keep-workdir
 4. 同一探针验证 `cv2.norm(gray, cv2.NORM_L1) == gray.sum(dtype=np.uint64)`；
 5. 同一探针对**非连续** CV_8U 矩阵调用 `cv2.norm`，补丁版 `kcv_norm_L1` 的
    `CV_Assert(src.isContinuous())` 必须抛 `cv2.error`；stock 版会正常计算，因此该异常是补丁
-   真正被加载并执行的功能指纹；
+   真正被加载并执行的功能指纹。该矩阵用 `as_strided` 构造为 1080x1920、行跨度 3840 的带填充
+   视图：Python 绑定会把普通 numpy 切片复制成连续内存，只有这种“末轴步长为 1、行跨度大于列宽”
+   的视图才会被原样包装成非连续 `Mat`；
 6. 探针输出 `OPENCV_OPTIMIZED_ACTIVE`，完整输出存 `build/activation.log`。
 
 启动阶段会再次执行同一探针；测试阶段还会要求 evidence 中 `source_mode=patched`、
