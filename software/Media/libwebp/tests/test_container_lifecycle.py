@@ -75,6 +75,18 @@ def load_generator_module():
     return module
 
 
+def load_harness_module():
+    spec = importlib.util.spec_from_file_location("libwebp_bench_encode", HARNESS)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(HARNESS.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(HARNESS.parent))
+    return module
+
+
 def read_png_rgba(path: Path) -> tuple[int, int, bytes]:
     """Minimal PNG reader for the generator's 8-bit RGBA/filter-0 output."""
     data = path.read_bytes()
@@ -246,12 +258,22 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
+def test_optimized_variant_refuses_non_aarch64_targets(tmp_path: Path) -> None:
+    """The aarch64-only optimization must fail instead of measuring stock code."""
+    # common.sh sizes the build with nproc; keep the contract test runnable on a
+    # host without coreutils (the case itself only ever runs inside the Linux
+    # container, where nproc comes from the base image).
+    stub_bin = tmp_path / "bin"
+    stub_bin.mkdir()
+    nproc_stub = stub_bin / "nproc"
+    nproc_stub.write_text("#!/bin/sh\necho 4\n", encoding="utf-8")
+    nproc_stub.chmod(0o755)
     environment = {
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "PATH": f"{stub_bin}:/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
         "PERF_RUN_ID": "test-run",
+        "EXPECTED_ARCH": "x86_64",
     }
     result = subprocess.run(
         [
@@ -266,8 +288,66 @@ def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert result.returncode == 10
-    assert "not implemented" in result.stdout
+    assert result.returncode == 30, result.stdout + result.stderr
+    assert "aarch64-only" in result.stdout
+    assert not (tmp_path / "results" / "build_variant.json").exists()
+
+
+def test_optimized_patch_is_the_pinned_artifact() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    common = COMMON.read_text(encoding="utf-8")
+    pinned_sha = re.search(r'LIBWEBP_OPT_PATCH_SHA256="([0-9a-f]{64})"', common)
+    pinned_bytes = re.search(r'LIBWEBP_OPT_PATCH_BYTES="([0-9]+)"', common)
+    assert pinned_sha and pinned_bytes, "the patch digest must be pinned in common.sh"
+    patch = CASE_DIR / "patches" / "libwebp-1.2.1-aarch64-lossless.patch"
+    assert patch.is_file(), patch
+    assert "LIBWEBP_OPT_PATCH_FILE" in text
+    data = patch.read_bytes()
+    assert b"\r" not in data
+    assert len(data) == int(pinned_bytes.group(1))
+    assert sha256_bytes(data) == pinned_sha.group(1)
+    for marker in (
+        b"ReadPNGFast",
+        b"PackRGB_NEON",
+        b"VectorMismatch_NEON",
+        b"PredictorSub11_NEON",
+        b"defined(__aarch64__)",
+    ):
+        assert marker in data, marker
+
+
+def test_optimized_build_reuses_the_base_configuration() -> None:
+    base = BASE.read_text(encoding="utf-8")
+    optimized = OPTIMIZED.read_text(encoding="utf-8")
+    flags = set(re.findall(r'-D[A-Za-z0-9_]+=(?:"[^"]*"|\S+)', base))
+    assert "-DCMAKE_C_FLAGS_RELEASE=\"-O3 -DNDEBUG -ffp-contract=off\"" in flags
+    for flag in sorted(flags):
+        assert flag in optimized, f"the optimized build must not deviate from the base flag {flag}"
+
+
+def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    for token in (
+        "patch -p1 --forward --fuzz=0",
+        "'*.rej'",
+        "LIBWEBP_OPT_PATCH_SHA256",
+        "nm -a --defined-only",
+        "objdump -d --disassemble=",
+        "libwebp_optimized_probe",
+        "LIBWEBP_OPT_VARIANT_MARKER",
+    ):
+        assert token in text, token
+
+
+def test_harness_labels_the_source_mode_from_the_install_stamp(tmp_path: Path) -> None:
+    module = load_harness_module()
+    install = tmp_path / "install"
+    (install / "lib").mkdir(parents=True)
+    assert module.detect_source_mode(install) == "unpatched"
+    (install / ".libwebp-variant").write_text("aarch64-patched\n", encoding="utf-8")
+    assert module.detect_source_mode(install) == "aarch64-patched"
+    (install / ".libwebp-variant").write_text("not a label!", encoding="utf-8")
+    assert module.detect_source_mode(install) == "unpatched"
 
 
 # ---------------------------------------------------------------------------

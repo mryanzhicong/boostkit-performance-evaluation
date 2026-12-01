@@ -93,14 +93,16 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Build stock libwebp ${SOFTWARE_VERSION} inside the private openEuler 24.03 LTS SP4
+Build libwebp ${SOFTWARE_VERSION} inside the private openEuler 24.03 LTS SP4
 container, generate the dashboard PNGs, run the two lossless encode scenarios
 (cwebp -lossless -z 0 -exact -mt) and publish results/ with the reference CSV,
 the raw samples and benchmark_libwebp.json.
 No CPU or memory pinning is applied at any point.
+Variants: base = upstream sources; optimized = upstream sources + the pinned
+aarch64 lossless patch (aarch64 only, fails on other architectures).
 
 Options:
-  --variant base|optimized  Build variant (default: ${PERF_VARIANT}; only base exists)
+  --variant base|optimized  Build variant (default: ${PERF_VARIANT}; optimized is aarch64-only)
   --results-dir DIR         Persistent result directory
   --samples N               Measured samples (default: ${LIBWEBP_SAMPLES}, minimum 5)
   --warmups N               Warm-up iterations (default: ${LIBWEBP_WARMUPS}, minimum 1)
