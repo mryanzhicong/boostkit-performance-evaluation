@@ -1,0 +1,52 @@
+{
+  "architecture": "aarch64",
+  "compiler": {
+    "command": "gcc",
+    "image": "openeuler-24.03-lts-sp4:latest",
+    "version": "gcc (GCC) 12.3.1 (openEuler 12.3.1-110.oe2403sp4)"
+  },
+  "optimization": {
+    "component": "jemalloc",
+    "configure_options": [
+      "--with-lg-ngroup=1",
+      "--disable-stats"
+    ],
+    "configure_summary": "--prefix=/home/runner/boostkit-perf/jemalloc/5.4.0/aarch64/46593106293-1/jemalloc-install --with-lg-ngroup=1 --disable-stats",
+    "install_dir": "/home/runner/boostkit-perf/jemalloc/5.4.0/aarch64/46593106293-1/jemalloc-install",
+    "library": "/home/runner/boostkit-perf/jemalloc/5.4.0/aarch64/46593106293-1/jemalloc-install/lib/libjemalloc.so.2",
+    "library_sha256": "dbdb10279e59a09e5847106399a7fbc6fee3ba54397d0801b795851a7027dc98",
+    "runtime_environment": {
+      "LD_PRELOAD": "/home/runner/boostkit-perf/jemalloc/5.4.0/aarch64/46593106293-1/jemalloc-install/lib/libjemalloc.so.2",
+      "MALLOC_CONF": "abort_conf:true,oversize_threshold:0"
+    },
+    "source": {
+      "archive_sha256": "fc070f2e3c2ef6f23edd5d0f2e55c96eaa94f32820b7a49c40285400f06de419",
+      "branch": "",
+      "commit": "6e99e7e65920f0e3bf6ed43b01f3a7e510f1fe1b",
+      "kind": "archive",
+      "manifest_files": 563,
+      "manifest_sha256": "6f9c8db306f6c04a2411ad1ea0938b990a1c7f55d9da7047d6207aa16cbc907a",
+      "offline_path": "/home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/HPC/jemalloc/sources/jemalloc-dev.zip",
+      "ref": "",
+      "repository": "",
+      "tree": "",
+      "version_seeded": true
+    },
+    "version": "5.4.0"
+  },
+  "parameters": {
+    "variant": "optimized"
+  },
+  "run_id": "46593106293-1",
+  "software_version": "5.4.0",
+  "variant": "optimized",
+  "verification": {
+    "lg_ngroup": 1,
+    "ngroup_macros": "jemalloc-ngroup-macros.txt",
+    "preload": "passed",
+    "preload_log": "jemalloc-preload-check.txt",
+    "runtime_check": "passed",
+    "runtime_check_log": "jemalloc-runtime-check.txt",
+    "stats_disabled": true
+  }
+}
