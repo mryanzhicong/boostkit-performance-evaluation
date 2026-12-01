@@ -1,6 +1,6 @@
 # 开源组件开箱优化性能看板
 
-> - **更新时间**：`2026-11-30 17:55:40 UTC+8`
+> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
 > - **对比架构**：`aarch64 vs x86_64`
 > - **数据来源**：`config/categories.yaml` + `performance-results` 分支
 > - **状态图例**：`🟢 ≥ 1.0000`（优于或持平 x86_64）｜ `🟠 0.8500~0.9999` ｜ `🔴 < 0.8500` ｜ `⭐` 核心组件
@@ -115,7 +115,7 @@
 | `Virtualization` | 容器 / 虚拟化 | libvirt-virsh-lifecycle | `22.03-LTS-SP3` | 🟡 仅 aarch64 | — | — | — | — | 2026-11-28 | [趋势(1)](doc/dashboard/libvirt-virsh-lifecycle-22.03-LTS-SP3.md) · [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Virtualization/libvirt-virsh-lifecycle/22.03-LTS-SP3/2026-11-28-15-55-34_46121940649-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46121940649) |
 
 <details>
-<summary>其他历史归档记录（未在当前 <code>config/categories.yaml</code> 注册或非当前默认版本，共 49 条）</summary>
+<summary>其他历史归档记录（未在当前 <code>config/categories.yaml</code> 注册或非当前默认版本，共 51 条）</summary>
 
 | 领域（英文） | 领域（中文） | 软件 | 版本 | 状态 | Base 基线 | Optimized 基线 | 最近测试 | 报告 / 流水线 |
 | :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |
@@ -157,6 +157,8 @@
 | `Bigdata` | 大数据 | celeborn | `0.5.3` | 🟡 仅 aarch64 | — | — | 2026-11-28 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/celeborn/0.5.3/2026-11-28-02-11-28_46042734695-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46042734695) |
 | `Bigdata` | 大数据 | doris | `2.1.2` | 🟡 仅 aarch64 | — | — | 2026-11-25 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/doris/2.1.2/2026-11-25-16-53-16_45579684185-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45579684185) |
 | `Bigdata` | 大数据 | hbase | `2.4.14` | 🟡 仅 aarch64 | — | — | 2026-11-25 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/hbase/2.4.14/2026-11-25-14-51-24_45562997740-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45562997740) |
+| `Bigdata` | 大数据 | hudi | `0.15.0` | 🟡 仅 aarch64 | — | — | 2026-12-01 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/hudi/0.15.0/2026-12-01-04-30-06_46423448129-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46423448129) |
+| `Bigdata` | 大数据 | spark | `3.5.2` | 🟡 仅 aarch64 | — | — | 2026-11-30 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/spark/3.5.2/2026-11-30-15-27-58_46334025667-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46334025667) |
 | `Bigdata` | 大数据 | zookeeper | `3.6.2` | 🟡 仅 aarch64 | — | — | 2026-11-25 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/zookeeper/3.6.2/2026-11-25-10-22-23_45528331300-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45528331300) |
 | `Database` | 数据库 | milvus-hnsw | `2.5.4` | 🟡 仅 aarch64 | — | — | 2026-11-29 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/milvus-hnsw/2.5.4/2026-11-29-12-34-53_46224965612-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46224965612) |
 | `Database` | 数据库 | milvus-scann | `2.5.4` | 🟡 仅 aarch64 | — | — | 2026-11-29 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/milvus-scann/2.5.4/2026-11-29-12-40-42_46225519770-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46225519770) |
