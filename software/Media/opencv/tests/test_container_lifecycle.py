@@ -353,7 +353,10 @@ def write_inputs(tmp_path: Path, evidence: dict, csv_value: str | None = None) -
 
 
 def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int = SAMPLES,
-               variant: str = "base"):
+               variant: str = "base", build_variant: bool = True):
+    if build_variant:
+        record = {"variant": variant, "software": "opencv", "version": "4.10.0"}
+        (tmp_path / "build_variant.json").write_text(json.dumps(record), encoding="utf-8")
     output = tmp_path / "benchmark_opencv.json"
     result = subprocess.run(
         [
@@ -395,6 +398,29 @@ def test_parser_accepts_a_contract_conforming_run(tmp_path: Path) -> None:
         assert item["group"] == "图像处理"
         assert item["calls_per_sample"] == CALLS
         assert len(item["samples"]) == SAMPLES
+
+
+def test_optimized_parser_requires_build_variant(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, _ = run_parser(
+        tmp_path, csv_path, evidence_path, variant="optimized", build_variant=False
+    )
+    assert result.returncode == 1
+    assert "build_variant" in result.stderr
+
+
+def test_optimized_parser_rejects_a_base_build_variant(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    (tmp_path / "build_variant.json").write_text(
+        json.dumps({"variant": "base"}), encoding="utf-8"
+    )
+    result, _ = run_parser(
+        tmp_path, csv_path, evidence_path, variant="optimized", build_variant=False
+    )
+    assert result.returncode == 1
+    assert "does not declare" in result.stderr
 
 
 def test_parser_accepts_an_optimized_run(tmp_path: Path) -> None:
