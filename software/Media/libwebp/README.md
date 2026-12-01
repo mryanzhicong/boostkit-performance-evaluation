@@ -182,7 +182,7 @@ LIBWEBP_SAMPLES=5 ./libwebp_test.sh --variant optimized --keep-workdir
 
 | 文件 | 说明 |
 | --- | --- |
-| `build_variant.json` | 构建变体、源码包摘要、容器镜像；`optimized` 额外记录 `source_mode`、`optimization.{kind,patch,patch_sha256,patch_bytes,provenance}` 与 `probe.{input_sha256,output_sha256,output_bytes}` |
+| `build_variant.json` | 构建变体、源码包摘要、容器镜像；`optimized` 额外记录 `source_mode`、`optimization.{kind,patch,patch_sha256,patch_bytes,provenance}`、`parameters.{variant,patched,source_mode,warmups,samples,statistic,scenarios,encoder_options}`（框架结果历史阶段按 `parameters.build_variant.variant` 判定变体，缺失即拒绝写入 optimized 目录）与 `probe.{input_sha256,output_sha256,output_bytes}` |
 | `benchmark_encode.txt` | 容器内完整原始输出（含 `LIBWEBP_BENCH_COMPLETE` 完成标记） |
 | `result_bench-libwebp.csv` | 参考格式 CSV（`scenario,iterations,ms_per_image,status`，每场景一行） |
 | `evidence.json` | 每场景全部样本、均值、输入/输出 sha256、命令、`cpus_allowed`、无绑核声明（`statistic=mean`）、`source_mode`（`unpatched` / `aarch64-patched`） |
