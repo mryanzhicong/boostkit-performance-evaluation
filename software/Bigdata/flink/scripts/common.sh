@@ -22,6 +22,25 @@ NEXMARK_REPOSITORY="https://github.com/nexmark/nexmark.git"
 NEXMARK_REVISION="6b3646c3baec701f1fa74baf938d235f742e5d3c"
 FLINK_ARCHIVE_DIR="${FLINK_ARCHIVE_DIR:-/home/runner/software/flink}"
 
+# OmniStream (Kunpeng BoostKit) 1.4.0 release used by the optimized variant.
+# Every archive is pinned to the release asset of
+# tag_BoostKit_26.2.RC1.B024 published at gitcode.com/openeuler/OmniStream.
+OMNI_VERSION="1.4.0"
+OMNI_PRODUCT_VERSION="26.2.RC1"
+OMNI_RELEASE_TAG="tag_BoostKit_26.2.RC1.B024"
+OMNI_BASE_URL="https://gitcode.com/openeuler/OmniStream/releases/download/${OMNI_RELEASE_TAG}"
+OMNI_OS_TAG="openEuler24.03_JDK8"
+OMNI_PACKAGE_NAME="BoostKit-omniruntime-omnistream-${OMNI_VERSION}.zip"
+OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55"
+OMNI_DEPS_NAME="Dependency_library_OmniStream.zip"
+OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"
+OMNI_OFFLINE_DIR="${OMNI_OFFLINE_DIR:-/home/runner/software/flink}"
+OMNI_LIBRARY="libtnel.so"
+OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"
+OMNI_NATIVE_LOAD_MARKER="Loading Task Native Execution Library"
+OMNI_NATIVE_RUN_MARKER="welcome to native"
+OMNI_TASK_FLAG_MARKER="useOmniFlag is"
+
 log_message() { printf '[flink] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
 
 validate_variant() {
@@ -58,12 +77,15 @@ configure_runtime_paths() {
     NEXMARK_SOURCE="${PERF_WORK_DIR}/nexmark-source"
     NEXMARK_HOME="${PERF_WORK_DIR}/nexmark"
     FLINK_DATA="${PERF_WORK_DIR}/data"
+    OMNI_DIR="${PERF_WORK_DIR}/omnistream"
+    OMNI_DEPS_DIR="${PERF_WORK_DIR}/omnistream-deps"
     FLINK_PID_DIR="${PERF_WORK_DIR}/pids/main"
     FLINK_REST_PORT="$((20000 + $(printf '%s' "${PERF_RUN_ID}" | cksum | cut -d ' ' -f 1) % 20000))"
     FLINK_RPC_PORT="$((FLINK_REST_PORT + 1))"
     NEXMARK_METRIC_PORT="$((FLINK_REST_PORT + 2))"
     export SOFTWARE_VERSION PERF_VARIANT EXPECTED_ARCH PERF_RUN_ID PERF_WORK_DIR RESULTS_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR FLINK_HOME FLINK_PID_DIR NEXMARK_HOME
+    export OMNI_DIR OMNI_DEPS_DIR
 }
 
 initialize_runtime() {
@@ -88,3 +110,55 @@ with_network_proxy() {
         "$@"
     fi
 }
+
+omnistream_task_logs() {
+    local log
+    for log in "${FLINK_HOME}"/log/*taskexecutor*.log "${FLINK_HOME}"/log/*taskmanager*.log; do
+        [[ -f "${log}" ]] && printf '%s\n' "${log}"
+    done
+}
+
+# TaskManager native 侧通过 getenv 读取这些变量，而 `flink run` 的客户端 JVM 会读
+# FLINK_PERFORMANCE 决定算子支持表，因此 TM 和客户端必须看到同一份取值：两个阶段
+# 各自在启动进程前调用本函数，从当前 shell 导出，而不是只写进 flink-conf.yaml。
+export_omnistream_environment() {
+    local jvm_library_dir
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    [[ -s "${OMNI_DIR}/${OMNI_LIBRARY}" ]] || {
+        log_message "ERROR: OmniStream native library is missing: ${OMNI_DIR}/${OMNI_LIBRARY}"
+        return 40
+    }
+    [[ -s "${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}" ]] || {
+        log_message "ERROR: OmniStream adaptor jar is missing: ${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
+        return 40
+    }
+    [[ -d "${OMNI_DEPS_DIR}" ]] || {
+        log_message "ERROR: OmniStream dependency directory is missing: ${OMNI_DEPS_DIR}"
+        return 40
+    }
+    jvm_library_dir="${JAVA_HOME:-${PERF_WORK_DIR}/bisheng-jdk}/jre/lib/aarch64"
+    OMNI_HOME="${OMNI_DEPS_DIR}"
+    FLINK_PERFORMANCE=false
+    LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${jvm_library_dir}${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
+    export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH
+    log_message "OmniStream environment: OMNI_HOME=${OMNI_HOME} FLINK_PERFORMANCE=false"
+}
+
+# L3 自检：TM 进程启动后必须打出 adaptor jar 里的加载日志，否则说明
+# flink-tnel jar 没有进 TM 的 classpath（或 TM 起不来），后续用例一定全回退。
+omnistream_wait_for_tm_load() {
+    local attempt log
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    for ((attempt = 1; attempt <= 30; attempt++)); do
+        while IFS= read -r log; do
+            if grep -q "${OMNI_NATIVE_LOAD_MARKER}" "${log}" 2>/dev/null; then
+                log_message "TaskManager loaded the OmniStream native library: $(basename "${log}")"
+                return 0
+            fi
+        done < <(omnistream_task_logs)
+        sleep 2
+    done
+    log_message "ERROR: no TaskManager log contains '${OMNI_NATIVE_LOAD_MARKER}' under ${FLINK_HOME}/log"
+    return 40
+}
+

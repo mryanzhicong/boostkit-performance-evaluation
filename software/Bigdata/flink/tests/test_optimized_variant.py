@@ -1,0 +1,132 @@
+"""Checks for the OmniStream (optimized) variant wiring and native evidence parsing."""
+
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+
+CASE_DIR = Path(__file__).resolve().parents[1]
+SCRIPTS = CASE_DIR / "scripts"
+VERIFY = SCRIPTS / "results/verify_native.py"
+sys.path.insert(0, str(SCRIPTS))
+
+from results import verify_native  # noqa: E402
+
+
+def test_optimized_builder_deploys_the_pinned_release() -> None:
+    common = (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    builder = (SCRIPTS / "builders/optimized.sh").read_text(encoding="utf-8")
+
+    assert 'OMNI_VERSION="1.4.0"' in common
+    assert 'OMNI_RELEASE_TAG="tag_BoostKit_26.2.RC1.B024"' in common
+    assert 'OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55"' in common
+    assert 'OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"' in common
+    assert 'OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"' in common
+    # 调优构建必须自己完成校验、部署和配置，不能借基础版产物，也不能调用基础版构建。
+    assert "build_flink_base" not in builder
+    for call in (
+        "prepare_flink_release || return $?",
+        "prepare_nexmark || return $?",
+        "omnistream_verify_archive",
+        "omnistream_verify_package",
+        "omnistream_verify_shared_libraries",
+        "omnistream_configure_flink",
+        "omnistream_write_build_variant",
+    ):
+        assert call in builder
+
+
+def test_dispatch_keeps_the_optimized_provenance() -> None:
+    dispatch = (SCRIPTS / "builders/dispatch.sh").read_text(encoding="utf-8")
+
+    assert 'source "${SCRIPT_DIR}/scripts/builders/optimized.sh"' in dispatch
+    assert "build_flink_optimized || return $?" in dispatch
+    # 调优构建写出的 build_variant.json 不能被分流的兜底内容覆盖。
+    assert 'if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then' in dispatch
+
+
+def test_start_and_test_activate_native_only_for_optimized() -> None:
+    common = (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    start = (SCRIPTS / "stages/start.sh").read_text(encoding="utf-8")
+    test = (SCRIPTS / "stages/test.sh").read_text(encoding="utf-8")
+
+    assert '[[ "${PERF_VARIANT}" == optimized ]] || return 0' in common
+    assert 'export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH' in common
+    assert "omnistream_wait_for_tm_load || return $?" in start
+    assert "export_omnistream_environment || return $?" in start
+    assert "export_omnistream_environment || return $?" in test
+    assert "--require-native" in test
+
+
+def test_count_markers_splits_native_and_fallback_tasks() -> None:
+    text = (
+        "Loading Task Native Execution Library\n"
+        "Task name is Source -> Calc and useOmniFlag is true \n"
+        "Task name is Window -> Sink and useOmniFlag is false \n"
+        "welcome to native\n"
+    )
+    counts = verify_native.count_markers(text)
+    assert counts["loading_marker"] == 1
+    assert counts["use_omni_flag_true"] == 1
+    assert counts["use_omni_flag_false"] == 1
+    assert counts["welcome_to_native"] == 1
+    assert counts["native_tasks"] == ["Source -> Calc"]
+    assert counts["fallback_tasks"] == ["Window -> Sink"]
+
+
+def test_classify_requires_native_evidence() -> None:
+    assert verify_native.classify({"welcome_to_native": 2, "use_omni_flag_true": 3}) == verify_native.NATIVE
+    assert verify_native.classify({"welcome_to_native": 1, "use_omni_flag_true": 0}) == verify_native.PARTIAL
+    assert verify_native.classify({"welcome_to_native": 0, "use_omni_flag_true": 0}) == verify_native.FALLBACK
+
+
+def test_verify_native_fails_a_fully_fallback_run(tmp_path: Path) -> None:
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "taskexecutor-0-localhost.log").write_text(
+        "Loading Task Native Execution Library\n"
+        "Task name is Source -> Calc -> Sink and useOmniFlag is false \n",
+        encoding="utf-8",
+    )
+    review = subprocess.run(
+        [sys.executable, str(VERIFY), "--flink-log-dir", str(log_dir),
+         "--results-dir", str(tmp_path), "--require-native"],
+        capture_output=True, text=True, check=False,
+    )
+    assert review.returncode == 1
+    status = json.loads((tmp_path / "native_status.json").read_text(encoding="utf-8"))
+    assert status["status"] == verify_native.FALLBACK
+    assert status["use_omni_flag_false"] == 1
+
+
+def test_verify_native_accepts_a_native_run_and_keeps_per_query_evidence(tmp_path: Path) -> None:
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "taskexecutor-0-localhost.log").write_text(
+        "Loading Task Native Execution Library\n"
+        "Task name is Source -> Calc and useOmniFlag is true \n"
+        "welcome to native\n",
+        encoding="utf-8",
+    )
+    evidence = tmp_path / "native_evidence.json"
+    evidence.write_text(
+        json.dumps({"queries": [
+            {"phase": "warmup", "query": "q0", "use_omni_flag_true": 1,
+             "use_omni_flag_false": 0, "welcome_to_native": 1},
+            {"phase": "warmup", "query": "q1", "use_omni_flag_true": 0,
+             "use_omni_flag_false": 2, "welcome_to_native": 0},
+        ]}) + "\n",
+        encoding="utf-8",
+    )
+    review = subprocess.run(
+        [sys.executable, str(VERIFY), "--flink-log-dir", str(log_dir),
+         "--results-dir", str(tmp_path), "--evidence", str(evidence), "--require-native"],
+        capture_output=True, text=True, check=False,
+    )
+    assert review.returncode == 0
+    status = json.loads((tmp_path / "native_status.json").read_text(encoding="utf-8"))
+    assert status["status"] == verify_native.NATIVE
+    assert status["queries_with_native_tasks"] == ["q0"]
+    assert status["queries_without_native_tasks"] == ["q1"]

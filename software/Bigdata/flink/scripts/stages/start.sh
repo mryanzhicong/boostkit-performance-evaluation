@@ -21,6 +21,7 @@ wait_for_cluster() {
 start_flink_runtime() {
     initialize_runtime || return $?
     load_java || return $?
+    export_omnistream_environment || return $?
     [[ -s "${NEXMARK_HOME}/lib/nexmark-flink-0.3-SNAPSHOT.jar" ]] || return 40
     python3 - "${FLINK_REST_PORT}" "${FLINK_RPC_PORT}" "${NEXMARK_METRIC_PORT}" <<'PY' || return 40
 import socket
@@ -37,6 +38,7 @@ PY
     wait_for_cluster 8 || return $?
     FLINK_PID_DIR="${PERF_WORK_DIR}/pids/tm2" "${FLINK_HOME}/bin/taskmanager.sh" start || return 40
     wait_for_cluster 16 || return $?
+    omnistream_wait_for_tm_load || return $?
 
     log_message 'starting Nexmark CPU metric sender'
     NEXMARK_CONF_DIR="${NEXMARK_HOME}/conf" "${JAVA_HOME}/bin/java" \
