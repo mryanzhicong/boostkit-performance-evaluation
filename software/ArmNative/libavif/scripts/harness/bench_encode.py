@@ -160,6 +160,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--manifest", required=True, type=Path)
     parser.add_argument("--warmups", type=int, default=1)
     parser.add_argument("--samples", type=int, default=20)
+    parser.add_argument(
+        "--source-mode",
+        default="unpatched",
+        choices=("unpatched", "aarch64-patched"),
+        help="provenance of the measured binaries; recorded as evidence only",
+    )
     args = parser.parse_args(argv)
 
     if args.warmups < 1 or args.samples < 5:
@@ -186,6 +192,7 @@ def main(argv: list[str] | None = None) -> int:
 
     cpus_allowed = allowed_cpu_count()
     print(f"CPU affinity: unbound; allowed cpus: {cpus_allowed}", flush=True)
+    print(f"source mode: {args.source_mode}", flush=True)
     print(
         f"native encoding threads: {native_threads} (declared); "
         f"{args.warmups} warm-up(s) + {args.samples} timed samples per scenario",
@@ -208,7 +215,7 @@ def main(argv: list[str] | None = None) -> int:
         "warmups": args.warmups,
         "samples": args.samples,
         "statistic": "mean",
-        "source_mode": "unpatched",
+        "source_mode": args.source_mode,
         "cases": {},
     }
     failures = 0

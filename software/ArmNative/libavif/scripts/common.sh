@@ -57,6 +57,20 @@ LIBAVIF_SOURCE_ARCHIVE_DIR="${LIBAVIF_SOURCE_ARCHIVE_DIR:-/home/runner/software/
 LIBAVIF_SOURCE_REPOSITORY="https://gitcode.com/boostkit/libavif.git"
 
 # ------------------------------------------------------------------------------
+# Optimized variant: the two AArch64-only patches published by the reference
+# material (Test/libavif --arm-opt).  They are vendored under patches/ and pinned
+# by size and SHA-256; a missing or mismatching patch fails the optimized build
+# instead of publishing the unpatched trees under the optimized label.
+# ------------------------------------------------------------------------------
+LIBAVIF_OPT_PATCH_DIR="${SCRIPT_DIR}/patches"
+LIBAVIF_OPT_LIBAVIF_PATCH_FILE="libavif-${SOFTWARE_VERSION}-aarch64-rgb8-yuv420-png-fast-read.patch"
+LIBAVIF_OPT_LIBAVIF_PATCH_SHA256="9a5faa30e7a6cdd9ae150fd9f62b4fc455ce5ac8b262968f1a0eebf9fb135fee"
+LIBAVIF_OPT_LIBAVIF_PATCH_BYTES="10736"
+LIBAVIF_OPT_AOM_PATCH_FILE="aom-${AOM_VERSION}-aarch64-lifecycle-deblock.patch"
+LIBAVIF_OPT_AOM_PATCH_SHA256="364f27aacbbddb8031bbe424834fa433d26d8d3694be0db24ee7bbf71abb4536"
+LIBAVIF_OPT_AOM_PATCH_BYTES="12129"
+
+# ------------------------------------------------------------------------------
 # Open-box media (archived on the runners, never committed to git).
 # ------------------------------------------------------------------------------
 LIBAVIF_MEDIA_JSON="${SCRIPT_DIR}/fixtures/media.json"
@@ -71,6 +85,11 @@ LIBAVIF_CONTAINER_DEPS=(
 )
 if [[ "$(uname -m)" == x86_64 ]]; then
     LIBAVIF_CONTAINER_DEPS+=(nasm)
+fi
+if [[ "${PERF_VARIANT}" == optimized ]]; then
+    # patch applies the vendored AArch64 patches; binutils supplies the nm and
+    # objdump used to prove that the NEON code was really compiled and selected.
+    LIBAVIF_CONTAINER_DEPS+=(patch binutils)
 fi
 
 STANDALONE_OWNS_WORK_DIR="${STANDALONE_OWNS_WORK_DIR:-0}"
@@ -87,6 +106,8 @@ LIBAVIF_BENCH_DIR=""
 LIBAVIF_RUNS_DIR=""
 LIBAVIF_MEDIA_DIR="${LIBAVIF_MEDIA_DIR:-}"
 LIBAVIF_LOG=""
+LIBAVIF_SOURCE_MODE="unpatched"
+LIBAVIF_OPT_PROBE_SHA256=""
 
 log_message() {
     printf '[libavif] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
@@ -129,6 +150,7 @@ check_architecture() {
 }
 
 configure_runtime_paths() {
+    local flavour=""
     validate_variant || return $?
     validate_sampling || return $?
     if [[ -z "${PERF_RUN_ID}" ]]; then
@@ -156,10 +178,17 @@ configure_runtime_paths() {
         PERF_ACTUAL_VERSION_FILE="${RESULTS_DIR}/actual-version.txt"
     fi
 
-    LIBAVIF_SRC_DIR="${PERF_WORK_DIR}/libavif-${SOFTWARE_VERSION}"
+    # The patched trees are built in their own directories, so a base build that
+    # lives in the same work directory can never be reported as optimized and the
+    # build, start, test and stop stages all resolve the same installed tools.
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        flavour="-arm-opt"
+        LIBAVIF_SOURCE_MODE="aarch64-patched"
+    fi
+    LIBAVIF_SRC_DIR="${PERF_WORK_DIR}/libavif-${SOFTWARE_VERSION}${flavour}"
     LIBAVIF_BUILD_DIR="${LIBAVIF_SRC_DIR}/build"
     LIBAVIF_INSTALL_DIR="${LIBAVIF_SRC_DIR}/avif_install"
-    AOM_SRC_DIR="${PERF_WORK_DIR}/aom-${AOM_VERSION}"
+    AOM_SRC_DIR="${PERF_WORK_DIR}/aom-${AOM_VERSION}${flavour}"
     AOM_BUILD_DIR="${AOM_SRC_DIR}/build"
     LIBAVIF_BENCH_DIR="${PERF_WORK_DIR}/bench"
     LIBAVIF_RUNS_DIR="${RESULTS_DIR}/runs"
@@ -169,9 +198,12 @@ configure_runtime_paths() {
     export PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR PERF_ACTUAL_VERSION_FILE TMPDIR
     export LIBAVIF_WARMUPS LIBAVIF_SAMPLES LIBAVIF_STATISTIC
     export LIBAVIF_SRC_DIR LIBAVIF_BUILD_DIR LIBAVIF_INSTALL_DIR AOM_SRC_DIR AOM_BUILD_DIR
-    export LIBAVIF_BENCH_DIR LIBAVIF_RUNS_DIR LIBAVIF_MEDIA_DIR LIBAVIF_LOG
+    export LIBAVIF_BENCH_DIR LIBAVIF_RUNS_DIR LIBAVIF_MEDIA_DIR LIBAVIF_LOG LIBAVIF_SOURCE_MODE
     export LIBAVIF_ARCHIVE_NAME LIBAVIF_ARCHIVE_SHA256 LIBAVIF_SOURCE_ARCHIVE_DIR
     export AOM_ARCHIVE_NAME AOM_ARCHIVE_SHA256
+    export LIBAVIF_OPT_PATCH_DIR LIBAVIF_OPT_LIBAVIF_PATCH_FILE LIBAVIF_OPT_LIBAVIF_PATCH_SHA256
+    export LIBAVIF_OPT_LIBAVIF_PATCH_BYTES LIBAVIF_OPT_AOM_PATCH_FILE LIBAVIF_OPT_AOM_PATCH_SHA256
+    export LIBAVIF_OPT_AOM_PATCH_BYTES LIBAVIF_OPT_PROBE_SHA256
     export LIBAVIF_BUILD_JOBS LIBAVIF_MEDIA_JSON LIBAVIF_MEDIA_CONTAINER_DIR
 }
 
