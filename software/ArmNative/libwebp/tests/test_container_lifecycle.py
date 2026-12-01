@@ -343,6 +343,43 @@ def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
     assert "find ." not in text
 
 
+def test_optimized_declares_the_variant_for_result_history() -> None:
+    """The permanent-history step reads parameters.build_variant.variant."""
+    import json
+    import re
+
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    start = text.index("libwebp_optimized_write_build_variant()")
+    tail = text[start:]
+    match = re.search(r"printf '(\{.*?\})\\n'", tail, re.S)
+    assert match is not None
+    template = match.group(1)
+    document = json.loads(template.replace("%s", "1"))
+    parameters = document["parameters"]
+    assert parameters["variant"] == "1"
+    assert parameters["patched"] is True
+    assert parameters["source_mode"] == "1"
+    # Every placeholder must receive an argument, otherwise printf leaves holes
+    # in the document and the history step sees a variant-less build. The
+    # argument list is counted by bash itself so nested expansions inside an
+    # argument do not inflate the total.
+    lines: list[str] = []
+    for line in tail[match.end() :].splitlines():
+        lines.append(line)
+        if line.rstrip().endswith(')"'):
+            break
+    arguments = "\n".join(lines).rstrip()
+    # Drop the `)"` that closes the printf call, keeping the last argument.
+    assert arguments.endswith(')"')
+    arguments = arguments[:-2]
+    joined = arguments.replace("\\\n", " ")
+    script = "normalize_architecture() { :; }\nset -- " + joined + '\nprintf "%s" "$#"\n'
+    counted = subprocess.run(
+        ["bash", "-c", script], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    assert int(counted) == template.count("%s")
+
+
 def test_harness_labels_the_source_mode_from_the_install_stamp(tmp_path: Path) -> None:
     module = load_harness_module()
     install = tmp_path / "install"
