@@ -173,6 +173,25 @@ def validate(
     return results
 
 
+def load_build_variant(path: Path, variant: str) -> dict:
+    """Return the build record written by the build stage.
+
+    The permanent-history step reads parameters.build_variant to confirm that an
+    optimized run really used the optimized build; an optimized result without
+    the record is rejected here instead of failing the report job later.
+    """
+    if not path.is_file():
+        if variant == "optimized":
+            raise ValidationError(f"optimized result is missing {path}")
+        return {}
+    record = load_json(path)
+    if not isinstance(record, dict) or record.get("variant") != variant:
+        raise ValidationError(
+            f"build variant record {path} does not declare {variant!r}"
+        )
+    return record
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--csv", required=True, type=Path)
@@ -185,6 +204,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--architecture", required=True)
     parser.add_argument("--variant", choices=("base", "optimized"), default="base")
+    parser.add_argument("--build-variant", type=Path, default=None)
     args = parser.parse_args(argv)
 
     if args.samples < MIN_SAMPLES:
@@ -201,6 +221,13 @@ def main(argv: list[str] | None = None) -> int:
         return 1
     except KeyError as error:
         print(f"ERROR: result is missing a required field: {error}", file=sys.stderr)
+        return 1
+
+    build_variant_path = args.build_variant or args.output.parent / "build_variant.json"
+    try:
+        build_variant = load_build_variant(build_variant_path, args.variant)
+    except ValidationError as error:
+        print(f"ERROR: {error}", file=sys.stderr)
         return 1
 
     payload = {
@@ -224,6 +251,7 @@ def main(argv: list[str] | None = None) -> int:
             "norm_threads": 1,
             "source_mode": "patched" if args.variant == "optimized" else "unpatched",
             "media_directory": manifest["media_directory"],
+            "build_variant": build_variant,
         },
         "results": results,
     }

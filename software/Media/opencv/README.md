@@ -222,7 +222,10 @@ OPENCV_SAMPLES=5 ./opencv_test.sh --variant optimized --keep-workdir
   `evidence.cpu_pinning=none`、`memory_pinning=none`、输入与 RGB 摘要与清单一致；
 - base 要求 `source_mode=unpatched`、无 `-fopenmp`、`Parallel framework: none`；
 - optimized 要求 `source_mode=patched`、含 `-fopenmp`、`Parallel framework: OpenMP`、
-  `norm_threads=1`。
+  `norm_threads=1`；
+- 解析器把 `build_variant.json` 原样嵌入 `benchmark_opencv.json` 的
+  `parameters.build_variant`；optimized 缺少该记录或记录中的 variant 不是 optimized 时直接失败，
+  避免流水线的永久历史步骤事后才报 “build variant does not match”。
 
 ## 产物
 
