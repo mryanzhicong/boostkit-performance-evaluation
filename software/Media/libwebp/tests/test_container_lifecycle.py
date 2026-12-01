@@ -350,6 +350,19 @@ def test_harness_labels_the_source_mode_from_the_install_stamp(tmp_path: Path) -
     assert module.detect_source_mode(install) == "unpatched"
 
 
+def test_optimized_stamp_writes_without_docker_stdin() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    start = text.index("libwebp_optimized_stamp_variant()")
+    body = text[start : text.index("\n}", start)]
+    # `docker exec` attaches no stdin by default: piping the label into tee (or
+    # into another exec) silently produces an empty marker, and the harness would
+    # then report the stock source mode for a patched build.
+    assert "| tee" not in body
+    assert "| libwebp_container_exec" not in body
+    assert "sh -c" in body
+    assert "${LIBWEBP_OPT_VARIANT_MARKER}" in body
+
+
 # ---------------------------------------------------------------------------
 # scenario manifest
 # ---------------------------------------------------------------------------
