@@ -69,7 +69,9 @@ jobs:
           TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
         run: |
           WORKTREE="${RUNNER_TEMP}/dashboard-target"
-          git worktree add -B "${TARGET_BRANCH}" "${WORKTREE}" "refs/remotes/origin/${TARGET_BRANCH}"
+          rm -rf "${WORKTREE}"
+          git worktree add --detach "${WORKTREE}" "refs/remotes/origin/${TARGET_BRANCH}"
+          trap 'git worktree remove --force "${WORKTREE}" >/dev/null 2>&1 || true' EXIT
           cp "${RUNNER_TEMP}/dashboard-out/DASHBOARD.md" "${WORKTREE}/DASHBOARD.md"
           rm -rf "${WORKTREE}/doc/dashboard"
           mkdir -p "${WORKTREE}/doc/dashboard"
