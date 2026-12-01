@@ -205,9 +205,9 @@ def test_collect_and_render_dashboard(tmp_path: Path) -> None:
     assert by_sw["faiss"].base_score == pytest.approx(1.0)
     assert by_sw["faiss"].optimized_score == pytest.approx(1.25)
     assert by_sw["faiss"].baselineized is True
-    assert by_sw["faiss"].status_text == "✅ 已出基线"
-    assert by_sw["tensorflow"].status_text == "🟡 仅 aarch64"
-    assert by_sw["redis"].status_text == "⚪ 暂无结果"
+    assert by_sw["faiss"].status_text == "✅&nbsp;已出基线"
+    assert by_sw["tensorflow"].status_text == "🟡&nbsp;仅&nbsp;aarch64"
+    assert by_sw["redis"].status_text == "⚪&nbsp;暂无"
 
     fixed_time = datetime(2026, 11, 30, 15, 0, 0, tzinfo=timezone(timedelta(hours=8)))
     md = gd.render_markdown(
@@ -219,13 +219,13 @@ def test_collect_and_render_dashboard(tmp_path: Path) -> None:
         generated_at=fixed_time,
     )
     assert "# 开源组件开箱优化性能看板" in md
-    assert "⭐ **faiss**" in md
-    assert "🟢 **1.0000**" in md
-    assert "🟢 **1.2500**" in md
-    assert "+25.0%" in md
+    assert "### `AI` · AI / 搜推广" in md
+    assert "⭐&nbsp;**faiss**" in md
+    assert "🟢&nbsp;**1.0000**" in md
+    assert "🟢&nbsp;**1.2500**&nbsp;(+25.0%)" in md
     assert "https://github.com/example/perf-repo/blob/performance-results/AI/faiss/1.14.3/2026-11-08-12-00-00_200-1/combined-report.md" in md
-    assert "🟡 仅 aarch64" in md
-    assert "⚪ 暂无结果" in md
+    assert "🟡&nbsp;仅&nbsp;aarch64" in md
+    assert "⚪&nbsp;暂无" in md
     assert "legacy_lib" in md
 
     md_rel = gd.render_markdown(

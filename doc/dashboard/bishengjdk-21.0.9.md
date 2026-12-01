@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Toolchain` / 编译器工具链
-> - **当前 Base 基线**：🟢 **1.1904**（较上次：+1.9%）
+> - **当前 Base 基线**：🟢&nbsp;**1.1904**（较上次：+1.9%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -130,9 +130,9 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-13 04:16` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.1904** | +1.9% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-11-13-04-16-04_43261442723-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43261442723) |
-| `2026-11-12 16:02` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-11-12-16-02-08_43178331902-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43178331902) |
-| `2026-10-14 08:54` | [`10-14`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.1687** | — | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-10-14-08-54-12_38491944105-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38491944105) |
+| `2026-11-13 04:16` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.1904** | +1.9% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-11-13-04-16-04_43261442723-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43261442723) |
+| `2026-11-12 16:02` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-11-12-16-02-08_43178331902-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43178331902) |
+| `2026-10-14 08:54` | [`10-14`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.1687** | — | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/bishengjdk/21.0.9/2026-10-14-08-54-12_38491944105-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38491944105) |
 
 ---
 

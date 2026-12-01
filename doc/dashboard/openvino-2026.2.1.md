@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`AI` / AI / 搜推广
-> - **当前 Base 基线**：🟢 **1.0327**（较上次：+0.1%）
+> - **当前 Base 基线**：🟢&nbsp;**1.0327**（较上次：+0.1%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -92,8 +92,8 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-19 21:03` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0327** | +0.1% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openvino/2026.2.1/2026-11-19-21-03-16_44524732389-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44524732389) |
-| `2026-11-12 16:09` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0315** | — | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openvino/2026.2.1/2026-11-12-16-09-30_43180038271-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43180038271) |
+| `2026-11-19 21:03` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0327** | +0.1% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openvino/2026.2.1/2026-11-19-21-03-16_44524732389-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44524732389) |
+| `2026-11-12 16:09` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0315** | — | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openvino/2026.2.1/2026-11-12-16-09-30_43180038271-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43180038271) |
 
 ---
 

@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Database` / 数据库
-> - **当前 Base 基线**：🔴 **0.6245**（较上次：+8.3%）
+> - **当前 Base 基线**：🔴&nbsp;**0.6245**（较上次：+8.3%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 6 次（有效 Base 双架构对比 3 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -893,12 +893,12 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-26 18:23` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/optimized/2026-11-26-18-23-21_45773296271-2/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45773296271) |
-| `2026-11-13 16:32` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.6245** | +8.3% | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-11-13-16-32-01_43380442396-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43380442396) |
-| `2026-10-29 09:02` | [`10-29`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.5766** | -2.8% | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-29-09-02-40_40797799083-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40797799083) |
-| `2026-10-29 08:54` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-29-08-54-41_40652804056-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40652804056) |
-| `2026-10-28 14:57` | — | `base` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-28-14-57-35_40628396799-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40628396799) |
-| `2026-10-13 19:22` | [`10-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.5932** | — | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-13-19-22-04_38382776346-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38382776346) |
+| `2026-11-26 18:23` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/optimized/2026-11-26-18-23-21_45773296271-2/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45773296271) |
+| `2026-11-13 16:32` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.6245** | +8.3% | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-11-13-16-32-01_43380442396-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43380442396) |
+| `2026-10-29 09:02` | [`10-29`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.5766** | -2.8% | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-29-09-02-40_40797799083-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40797799083) |
+| `2026-10-29 08:54` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-29-08-54-41_40652804056-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40652804056) |
+| `2026-10-28 14:57` | — | `base` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-28-14-57-35_40628396799-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/40628396799) |
+| `2026-10-13 19:22` | [`10-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.5932** | — | 36 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/mysql/8.0.43/2026-10-13-19-22-04_38382776346-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38382776346) |
 
 ---
 

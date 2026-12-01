@@ -2,17 +2,17 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Database` / 数据库
-> - **当前 Base 基线**：🔴 **0.8380**（较上次：—）
+> - **当前 Base 基线**：🔴&nbsp;**0.8380**（较上次：—）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 2 次（有效 Base 双架构对比 1 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 ## 历次跑测记录
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-11 07:31` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/oceanbase/4.2.5.6/2026-11-11-07-31-52_42912889291-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42912889291) |
-| `2026-10-14 15:38` | — | `base` | `aarch64, x86_64` | 🔴 **0.8380** | — | 48 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/oceanbase/4.2.5.6/2026-10-14-15-38-00_38521075145-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38521075145) |
+| `2026-11-11 07:31` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/oceanbase/4.2.5.6/2026-11-11-07-31-52_42912889291-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42912889291) |
+| `2026-10-14 15:38` | — | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8380** | — | 48 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/oceanbase/4.2.5.6/2026-10-14-15-38-00_38521075145-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38521075145) |
 
 ---
 

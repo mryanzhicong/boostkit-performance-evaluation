@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Media` / 多媒体
-> - **当前 Base 基线**：🟢 **1.0326**（较上次：+0.6%）
+> - **当前 Base 基线**：🟢&nbsp;**1.0326**（较上次：+0.6%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -72,8 +72,8 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-19 21:20` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0326** | +0.6% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Media/dav1d/1.5.4/2026-11-19-21-20-06_44529825617-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44529825617) |
-| `2026-11-12 10:44` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0263** | — | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Media/dav1d/1.5.4/2026-11-12-10-44-47_43142563220-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43142563220) |
+| `2026-11-19 21:20` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0326** | +0.6% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Media/dav1d/1.5.4/2026-11-19-21-20-06_44529825617-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44529825617) |
+| `2026-11-12 10:44` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0263** | — | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Media/dav1d/1.5.4/2026-11-12-10-44-47_43142563220-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43142563220) |
 
 ---
 

@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`HPC` / HPC / 基础库
-> - **当前 Base 基线**：🔴 **0.8048**（较上次：+6.7%）
+> - **当前 Base 基线**：🔴&nbsp;**0.8048**（较上次：+6.7%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -12945,8 +12945,8 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-13 08:52` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.8048** | +6.7% | 560 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/folly/2022.11.14.00/2026-11-13-08-52-04_43309743549-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43309743549) |
-| `2026-11-07 02:13` | [`11-07`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.7543** | — | 560 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/folly/2022.11.14.00/2026-11-07-02-13-54_42238964705-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42238964705) |
+| `2026-11-13 08:52` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8048** | +6.7% | 560 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/folly/2022.11.14.00/2026-11-13-08-52-04_43309743549-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43309743549) |
+| `2026-11-07 02:13` | [`11-07`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7543** | — | 560 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/folly/2022.11.14.00/2026-11-07-02-13-54_42238964705-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42238964705) |
 
 ---
 

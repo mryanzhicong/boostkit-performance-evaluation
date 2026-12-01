@@ -85,17 +85,17 @@ class DashboardRow:
     @property
     def status_text(self) -> str:
         if self.has_baseline:
-            return "✅ 已出基线"
+            return "✅&nbsp;已出基线"
         if self.latest_manifest_run is not None:
             arches = sorted(set(self.latest_manifest_run.architectures))
             if arches == ["aarch64"]:
-                return "🟡 仅 aarch64"
+                return "🟡&nbsp;仅&nbsp;aarch64"
             if arches == ["x86_64"]:
-                return "🟡 仅 x86_64"
+                return "🟡&nbsp;仅&nbsp;x86_64"
             if len(arches) >= 2:
-                return "🟡 已跑待对比"
-            return "🟡 已有单次记录"
-        return "⚪ 暂无结果"
+                return "🟡&nbsp;待对比"
+            return "🟡&nbsp;单次记录"
+        return "⚪&nbsp;暂无"
 
 
 def load_dashboard_config(root: Path = ROOT, config_path: Path | None = None) -> dict[str, Any]:
@@ -573,7 +573,15 @@ def _fmt_score(score: float | None) -> str:
         icon = "🟠"
     else:
         icon = "🔴"
-    return f"{icon} **{score:.4f}**"
+    return f"{icon}&nbsp;**{score:.4f}**"
+
+
+def _fmt_opt_cell(base_score: float | None, opt_score: float | None) -> str:
+    if opt_score is None:
+        return "—"
+    score_str = _fmt_score(opt_score)
+    gain = _fmt_gain(base_score, opt_score)
+    return f"{score_str}&nbsp;({gain})" if gain != "—" else score_str
 
 
 def _fmt_gain(base_score: float | None, opt_score: float | None) -> str:
@@ -587,7 +595,7 @@ def _fmt_gain(base_score: float | None, opt_score: float | None) -> str:
 def _fmt_date(iso_text: str) -> str:
     if not iso_text:
         return "—"
-    return iso_text[:10]
+    return iso_text[:10].replace("-", "&#8209;")
 
 
 def _build_report_link(
@@ -608,8 +616,8 @@ def _build_report_link(
             url = f"https://github.com/{repository}/blob/{results_branch}/{encoded}"
         parts.append(f"[报告]({url})")
     if run.workflow_url:
-        parts.append(f"[Actions]({run.workflow_url})")
-    return " · ".join(parts) if parts else "—"
+        parts.append(f"[CI]({run.workflow_url})")
+    return "&nbsp;·&nbsp;".join(parts) if parts else "—"
 
 
 def _pct(numerator: int, denominator: int) -> str:
@@ -782,10 +790,8 @@ def render_markdown(
         ]
     )
 
-    # Main table: baseline-ready rows first, then single-arch, then unadapted
-    cat_rank = {cat: idx for idx, cat in enumerate(category_order)}
-
-    def row_sort_key(row: DashboardRow) -> tuple[int, int, int, str, str]:
+    # Main section: grouped by category subsections (8 compact columns, no wrapping)
+    def row_sort_key(row: DashboardRow) -> tuple[int, int, str, str]:
         if row.has_baseline:
             group = 0
         elif row.latest_manifest_run is not None:
@@ -794,43 +800,47 @@ def render_markdown(
             group = 2
         return (
             group,
-            cat_rank.get(row.category, 999),
             0 if row.core else 1,
             row.software.lower(),
             row.version,
         )
 
-    lines.extend(
-        [
-            "",
-            "## 开源组件开箱性能清单",
-            "",
-            "| 领域（英文） | 领域（中文） | 软件 | 版本 | 状态 | Base 基线 | Optimized 基线 | 优化提升 | 指标数 | 最近测试 | 趋势 / 报告 / 流水线 |",
-            "| :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :---: | :---: | :--- |",
-        ]
-    )
+    lines.extend(["", "## 开源组件开箱性能清单"])
 
-    for row in sorted(registered_rows, key=row_sort_key):
-        sw_display = f"⭐ **{row.software}**" if row.core else row.software
-        active_run = row.base_run or row.latest_manifest_run
-        metric_count = str(row.base_run.metric_count) if row.base_run else "—"
-        latest_date = _fmt_date(active_run.created_at if active_run else "")
-        link = _build_report_link(
-            active_run,
-            report_link_mode=report_link_mode,
-            repository=repository,
-            results_branch=results_branch,
+    for cat in category_order:
+        cat_rows = [r for r in registered_rows if r.category == cat]
+        if not cat_rows:
+            continue
+        label = cat_rows[0].category_label
+        lines.extend(
+            [
+                "",
+                f"### `{cat}` · {label}",
+                "",
+                "| 软件 | 版本 | 状态 | Base | Optimized | 指标 | 最近测试 | 链接 |",
+                "| :--- | :--- | :--- | :---: | :---: | :---: | :---: | :--- |",
+            ]
         )
-        history_url = (history_links or {}).get((row.category, row.software, row.version))
-        if history_url and row.history_count > 0:
-            trend_link = f"[趋势({row.history_count})]({history_url})"
-            link = f"{trend_link} · {link}" if link != "—" else trend_link
-        lines.append(
-            f"| `{row.category}` | {row.category_label} | {sw_display} | `{row.version}` | {row.status_text} "
-            f"| {_fmt_score(row.base_score)} | {_fmt_score(row.optimized_score)} "
-            f"| {_fmt_gain(row.base_score, row.optimized_score)} | {metric_count} "
-            f"| {latest_date} | {link} |"
-        )
+        for row in sorted(cat_rows, key=row_sort_key):
+            sw_display = f"⭐&nbsp;**{row.software}**" if row.core else row.software
+            active_run = row.base_run or row.latest_manifest_run
+            metric_count = str(row.base_run.metric_count) if row.base_run else "—"
+            latest_date = _fmt_date(active_run.created_at if active_run else "")
+            link = _build_report_link(
+                active_run,
+                report_link_mode=report_link_mode,
+                repository=repository,
+                results_branch=results_branch,
+            )
+            history_url = (history_links or {}).get((row.category, row.software, row.version))
+            if history_url and row.history_count > 0:
+                trend_link = f"[趋势({row.history_count})]({history_url})"
+                link = f"{trend_link}&nbsp;·&nbsp;{link}" if link != "—" else trend_link
+            lines.append(
+                f"| {sw_display} | `{row.version}` | {row.status_text} "
+                f"| {_fmt_score(row.base_score)} | {_fmt_opt_cell(row.base_score, row.optimized_score)} "
+                f"| {metric_count} | {latest_date} | {link} |"
+            )
 
     if archive_rows:
         archive_scored = sorted(
@@ -840,11 +850,11 @@ def render_markdown(
         lines.extend(
             [
                 "",
-                f"<details>",
+                "<details>",
                 f"<summary>其他历史归档记录（未在当前 <code>config/categories.yaml</code> 注册或非当前默认版本，共 {len(archive_scored)} 条）</summary>",
                 "",
-                "| 领域（英文） | 领域（中文） | 软件 | 版本 | 状态 | Base 基线 | Optimized 基线 | 最近测试 | 报告 / 流水线 |",
-                "| :--- | :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
+                "| 领域 | 软件 | 版本 | 状态 | Base | Optimized | 最近测试 | 链接 |",
+                "| :--- | :--- | :--- | :--- | :---: | :---: | :---: | :--- |",
             ]
         )
         for row in archive_scored:
@@ -857,8 +867,8 @@ def render_markdown(
                 results_branch=results_branch,
             )
             lines.append(
-                f"| `{row.category}` | {row.category_label} | {row.software} | `{row.version}` | {row.status_text} "
-                f"| {_fmt_score(row.base_score)} | {_fmt_score(row.optimized_score)} "
+                f"| `{row.category}` | {row.software} | `{row.version}` | {row.status_text} "
+                f"| {_fmt_score(row.base_score)} | {_fmt_opt_cell(row.base_score, row.optimized_score)} "
                 f"| {latest_date} | {link} |"
             )
         lines.extend(["", "</details>"])

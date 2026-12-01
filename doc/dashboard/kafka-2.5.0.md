@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Bigdata` / 大数据
-> - **当前 Base 基线**：🟠 **0.8541**（较上次：-0.7%）
+> - **当前 Base 基线**：🟠&nbsp;**0.8541**（较上次：-0.7%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 9 次（有效 Base 双架构对比 7 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -83,15 +83,15 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-20 04:06` | [`11-20`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.8541** | -0.7% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-20-04-06-47_44604535352-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44604535352) |
-| `2026-11-13 14:37` | [`11-13 #3`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.8605** | +12.9% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-14-37-04_43378905387-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43378905387) |
-| `2026-11-13 14:26` | [`11-13 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.7623** | -21.4% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-14-26-18_43369848201-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43369848201) |
-| `2026-11-13 12:19` | [`11-13 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.9703** | +170.7% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-12-19-53_43364353216-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43364353216) |
-| `2026-11-11 04:28` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-11-04-28-14_42895078390-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42895078390) |
-| `2026-11-08 09:03` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.3585** | -57.6% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-08-09-03-32_42432214663-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42432214663) |
-| `2026-11-05 14:46` | [`11-05 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.8457** | +78.9% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-05-14-46-55_41982336564-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41982336564) |
-| `2026-11-05 13:58` | [`11-05 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.4728** | — | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-05-13-58-30_41976995857-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41976995857) |
-| `2026-11-03 15:20` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-03-15-20-58_41594400448-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41594400448) |
+| `2026-11-20 04:06` | [`11-20`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8541** | -0.7% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-20-04-06-47_44604535352-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44604535352) |
+| `2026-11-13 14:37` | [`11-13 #3`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8605** | +12.9% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-14-37-04_43378905387-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43378905387) |
+| `2026-11-13 14:26` | [`11-13 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7623** | -21.4% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-14-26-18_43369848201-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43369848201) |
+| `2026-11-13 12:19` | [`11-13 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9703** | +170.7% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-13-12-19-53_43364353216-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43364353216) |
+| `2026-11-11 04:28` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-11-04-28-14_42895078390-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42895078390) |
+| `2026-11-08 09:03` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.3585** | -57.6% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-08-09-03-32_42432214663-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42432214663) |
+| `2026-11-05 14:46` | [`11-05 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8457** | +78.9% | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-05-14-46-55_41982336564-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41982336564) |
+| `2026-11-05 13:58` | [`11-05 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.4728** | — | 2 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-05-13-58-30_41976995857-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41976995857) |
+| `2026-11-03 15:20` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Bigdata/kafka/2.5.0/2026-11-03-15-20-58_41594400448-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41594400448) |
 
 ---
 

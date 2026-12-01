@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`HPC` / HPC / 基础库
-> - **当前 Base 基线**：🟢 **1.0793**（较上次：-0.0%）
+> - **当前 Base 基线**：🟢&nbsp;**1.0793**（较上次：-0.0%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 6 次（有效 Base 双架构对比 5 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -104,12 +104,12 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-13 05:22` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0793** | -0.0% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-11-13-05-22-04_43307381728-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43307381728) |
-| `2026-11-12 17:47` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-11-12-17-47-00_43193912030-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43193912030) |
-| `2026-10-10 17:54` | [`10-10`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.0795** | +33.0% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-10-10-17-54-59_38042780834-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38042780834) |
-| `2026-09-04 17:52` | [`09-04`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.8116** | -12.6% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-09-04-17-52-08_33859586745-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/33859586745) |
-| `2026-08-26 14:14` | [`08-26`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.9289** | +0.3% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-08-26-14-14-14_32936945030-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/32936945030) |
-| `2026-08-18 17:24` | [`08-18`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.9262** | — | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-08-18-17-24-33_32121046352-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/32121046352) |
+| `2026-11-13 05:22` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0793** | -0.0% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-11-13-05-22-04_43307381728-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43307381728) |
+| `2026-11-12 17:47` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-11-12-17-47-00_43193912030-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43193912030) |
+| `2026-10-10 17:54` | [`10-10`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0795** | +33.0% | 3 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-10-10-17-54-59_38042780834-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38042780834) |
+| `2026-09-04 17:52` | [`09-04`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8116** | -12.6% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-09-04-17-52-08_33859586745-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/33859586745) |
+| `2026-08-26 14:14` | [`08-26`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9289** | +0.3% | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-08-26-14-14-14_32936945030-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/32936945030) |
+| `2026-08-18 17:24` | [`08-18`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9262** | — | 4 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/snappy/1.2.2/2026-08-18-17-24-33_32121046352-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/32121046352) |
 
 ---
 

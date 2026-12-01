@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`Others` / 其他
-> - **当前 Base 基线**：🟢 **1.2516**（较上次：+34.4%）
+> - **当前 Base 基线**：🟢&nbsp;**1.2516**（较上次：+34.4%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 7 次（有效 Base 双架构对比 3 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -354,13 +354,13 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-12 20:53` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.2516** | +34.4% | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-12-20-53-41_43213001323-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43213001323) |
-| `2026-11-11 20:16` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-20-16-55_43010641428-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43010641428) |
-| `2026-11-11 01:14` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-01-14-10_42852183253-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42852183253) |
-| `2026-11-11 00:07` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-00-07-16_42839904386-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42839904386) |
-| `2026-11-08 18:30` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.9310** | +0.1% | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-08-18-30-29_42467420068-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42467420068) |
-| `2026-11-06 04:56` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.9300** | — | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-06-04-56-53_42066487970-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42066487970) |
-| `2026-11-02 15:16` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-02-15-16-50_41397610662-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41397610662) |
+| `2026-11-12 20:53` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.2516** | +34.4% | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-12-20-53-41_43213001323-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43213001323) |
+| `2026-11-11 20:16` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-20-16-55_43010641428-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43010641428) |
+| `2026-11-11 01:14` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-01-14-10_42852183253-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42852183253) |
+| `2026-11-11 00:07` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-11-00-07-16_42839904386-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42839904386) |
+| `2026-11-08 18:30` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9310** | +0.1% | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-08-18-30-29_42467420068-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42467420068) |
+| `2026-11-06 04:56` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9300** | — | 26 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-06-04-56-53_42066487970-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42066487970) |
+| `2026-11-02 15:16` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Others/unixbench/6.0.1/2026-11-02-15-16-50_41397610662-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41397610662) |
 
 ---
 

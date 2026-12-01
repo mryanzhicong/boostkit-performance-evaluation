@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`HPC` / HPC / 基础库
-> - **当前 Base 基线**：🟢 **1.1989**（较上次：+0.5%）
+> - **当前 Base 基线**：🟢&nbsp;**1.1989**（较上次：+0.5%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -1606,9 +1606,9 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-13 14:33` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.1989** | +0.5% | 72 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-11-13-14-33-27_43378288883-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43378288883) |
-| `2026-10-13 12:37` | [`10-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.1928** | — | 72 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-10-13-12-37-45_38346769632-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38346769632) |
-| `2026-09-03 11:05` | — | `base` | `aarch64, x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-09-03-11-05-08_33709140448-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/33709140448) |
+| `2026-11-13 14:33` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.1989** | +0.5% | 72 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-11-13-14-33-27_43378288883-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43378288883) |
+| `2026-10-13 12:37` | [`10-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.1928** | — | 72 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-10-13-12-37-45_38346769632-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38346769632) |
+| `2026-09-03 11:05` | — | `base` | `aarch64, x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-go/1.15.2/2026-09-03-11-05-08_33709140448-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/33709140448) |
 
 ---
 

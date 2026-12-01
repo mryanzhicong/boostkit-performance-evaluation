@@ -2,10 +2,10 @@
 
 > [← 返回总览看板](../../DASHBOARD.md)
 > - **领域**：`AI` / AI / 搜推广
-> - **当前 Base 基线**：🟢 **1.2117**（较上次：+6.3%）
+> - **当前 Base 基线**：🟢&nbsp;**1.2117**（较上次：+6.3%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
 > - **历史记录数**：共 5 次（有效 Base 双架构对比 4 次）
-> - **更新时间**：`2026-12-01 08:58:07 UTC+8`
+> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -261,11 +261,11 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-10 23:07` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-23-07-13_42839590583-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42839590583) |
-| `2026-11-10 20:37` | [`11-10 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.2117** | +6.3% | 11 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-20-37-31_42813872543-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42813872543) |
-| `2026-11-10 19:16` | [`11-10 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢 **1.1396** | +28.6% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-19-16-27_42794255360-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42794255360) |
-| `2026-11-08 22:51` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠 **0.8862** | +20.4% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-08-22-51-59_42491161789-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42491161789) |
-| `2026-11-06 19:25` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴 **0.7360** | — | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-06-19-25-03_42209079326-1/combined-report.md) · [Actions](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42209079326) |
+| `2026-11-10 23:07` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-23-07-13_42839590583-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42839590583) |
+| `2026-11-10 20:37` | [`11-10 #2`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.2117** | +6.3% | 11 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-20-37-31_42813872543-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42813872543) |
+| `2026-11-10 19:16` | [`11-10 #1`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.1396** | +28.6% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-10-19-16-27_42794255360-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42794255360) |
+| `2026-11-08 22:51` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8862** | +20.4% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-08-22-51-59_42491161789-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42491161789) |
+| `2026-11-06 19:25` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7360** | — | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/openviking/0.5.0/2026-11-06-19-25-03_42209079326-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42209079326) |
 
 ---
 
