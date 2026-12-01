@@ -1,0 +1,434 @@
+# Gluten 1.3.0（Velox 后端）on Spark 3.5.2 单节点 TPC-DS 性能测试
+
+本用例在单台 aarch64（鲲鹏）服务器上，用 openEuler 24.03 LTS SP4 官方容器镜像启动**一个私有容器**，
+在容器内构建完整的单机大数据栈——ZooKeeper 3.4.6、HDFS/YARN（Hadoop 3.2.0）、MariaDB、Hive 3.1.0
+（Metastore + HiveServer2）、Tez 0.10.0 与 Spark 3.5.2——先用 Hive-on-Tez 生成 TPC-DS SF100 的
+24 张 ORC 表，再让**加载了 Gluten 1.3.0（Velox 后端）插件的 Spark**（YARN client 模式）直接在这 24 张
+ORC 表上执行 TPC-DS SF100 的 103 个查询：`spark.plugins=org.apache.gluten.GlutenPlugin`，
+`spark.shuffle.manager=ColumnarShuffleManager`，列式缓冲放在 35g off-heap 里。容器**不设置 CPU、
+内存或 NUMA 配额**（不传 `--cpus`/`--cpuset-cpus`/`--cpuset-mems`/`--memory`，也不做绑核），宿主机只提供
+Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、不修改宿主机配置。
+同一批阶段函数既是 Framework 六阶段（`prepare/build/start/test/stop/finalize`）的实现，也是独立入口
+`velox_test.sh` 的实现；两条路径产出同一份结果目录（Framework 下为
+`.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：
+`--variant base` 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
+选择后会在构建阶段（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。
+本次只在 aarch64 上验证；x86_64 的包映射已提供（bundle 的 x86_64 变体自带 native 库），但不宣称实测通过。
+
+## 软件与测试工具
+
+| 项目 | 来源与版本 | 本次任务内的位置 |
+|---|---|---|
+| 被测软件 | Gluten 1.3.0 Velox 后端（`gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar`，内含 `linux/aarch64/libgluten.so` 与 `libvelox.so`）+ Spark 3.5.2（`spark-3.5.2-bin-hadoop3`，配 Hadoop 3.2.0、Hive 3.1.0、Tez 0.10.0、ZooKeeper 3.4.6、MariaDB（openEuler 24.03 发行源版本）、OpenJDK 8u252-b09） | 全部安装在同一私有容器内；bundle 落到 `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`；`libgluten.so`/`libvelox.so` 解包到 `/opt/velox/` 由 `ldconfig` 登记；随包的第三方 native 库落到 `/usr/lib64`；`libvelox.so` 需要的 Boost 1.84 七个库在容器内现场编译后装入 `/usr/lib64`；版本与 RPM 清单写入 `versions.json`、`rpm-packages.txt`，库清单写入 `velox-libraries.json` |
+| 测试工具 | TPC-DS 工具包 `hive-testbench-hdp3-arm.zip`（OmniOperatorDebugAgent `tpcds` release，提交 `5bd9edd86452ca27d9d2a34812f34d626168c449`，sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de`）；用其中的 `tpcds-gen/target/`（`dsdgen`/`dsqgen`）、`settings/`、`ddl-tpcds/`、`tpcds-setup.sh` 与 `spark-queries-tpcds/`；计时由自研 `runtime.py` 读取 `spark-sql` 的 `Time taken:` 行完成 | 103 份 SQL 的 SHA-256 冻结在 `scripts/reference/queries.sha256.json`，安装与测量前各校验一次；工具包解包到 `${PERF_WORK_DIR}/packages`，`spark-sql` 在容器内调用 |
+| 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：ORC + decimal + 分区表，库名 `tpcds_bin_partitioned_decimal_orc_100`（由 `tpcds-setup.sh 100` 现场生成，与同机 Spark/Hudi/Iceberg 用例同一份负载定义） | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`ddl/`、`table-counts/`、`data-files.log` |
+| 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取公共目录 `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz` 与其 `.sha256sum`，缺失时下载到 `${PERF_WORK_DIR}`；校验 SHA-256 后 `docker load`，并在 `docker run` 前核对发行版与镜像架构 |
+
+> 内网加速地址 `https://mirrors.tools.huawei.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/` 与官方
+> `repo.openeuler.org` 目录结构一致。容器内的 openEuler 源在装包前改写为
+> `repo.huaweicloud.com/openeuler`（并注释 `meta` 元数据地址），只影响本次容器；装包命令带
+> `--setopt=retries=5 --setopt=timeout=60 --setopt=minrate=1000` 并在失败时重试 5 次（每次间隔 15 秒）。
+
+## Gluten/Velox 获取、构建与容器启动
+
+### 1. 获取顺序与校验
+
+三段式：公共离线目录 `/home/runner/software/velox/packages/`（同机 Spark 用例的
+`/home/runner/software/spark/packages/` 作为 Apache 包的命中点）→ 本任务 `${PERF_WORK_DIR}/downloads/`
+→ 官方发布地址。命中缓存的判定标准是**发布校验值逐字相符**，不只看文件名。按架构的包与校验值：
+
+| 组件 | 归档 | 校验算法与发布校验值 | 获取方式 |
+|---|---|---|---|
+| Gluten/Velox bundle（aarch64） | `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox 内部件，离线 runner 不可下载，由运维预置到上述公共目录，构建时只做校验与复制 |
+| Velox 第三方 native 库（aarch64） | `velox-deps-aarch64-openEuler_24.03.tar.gz` | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 同上（onebox `lib64/` 目录，238 个 soname） |
+| Boost 1.84.0 源码（补 `libvelox.so` 的 soname，两架构共用） | `boost-1.84.0.tar.gz` | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release；命中公共目录缓存时直接复制，容器内只编 `atomic/thread/system/regex/program_options/filesystem/context` 七个库 |
+| Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 同一内部件（未实测） |
+| Spark | `spark-3.5.2-bin-hadoop3.tgz` | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org/dist/spark/spark-3.5.2/` |
+| Hadoop | `hadoop-3.2.0.tar.gz` | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org/dist/hadoop/common/hadoop-3.2.0/` |
+| Hive | `apache-hive-3.1.0-bin.tar.gz` | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `archive.apache.org/dist/hive/hive-3.1.0/` |
+| Tez | `apache-tez-0.10.0-bin.tar.gz` | sha512 `bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e` | `archive.apache.org/dist/tez/0.10.0/` |
+| ZooKeeper | `zookeeper-3.4.6.tar.gz` | sha1 `2a9e53f5990dfe0965834a525fbcad226bf93474` | `archive.apache.org/dist/zookeeper/zookeeper-3.4.6/` |
+| JDBC | `mysql-connector-java-5.1.49.jar` | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` | Maven Central |
+| JDK（aarch64） | `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` | AdoptOpenJDK `jdk8u252-b09` release |
+| JDK（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上（未实测） |
+| TPC-DS（aarch64） | `hive-testbench-hdp3-arm.zip` | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` | gitcode `helloxteen_/OmniOperatorDebugAgent` release |
+| TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上（未实测） |
+
+ZooKeeper 3.4.6 与 MySQL Connector/J 5.1.49 的上游只发布 SHA-1，这里保留该事实并在 `sources.json`
+里记录算法，其余包使用 SHA-256/SHA-512。Gluten/Velox 的两个内部件不联网下载：预置件缺失或校验不符时
+构建阶段立即报错（提示把文件放进 `/home/runner/software/velox/packages/`），不会退化到公共 x86_64 包。
+Boost 1.84.0 是公开归档，但离线 runner 直连 GitHub release 只有几十 KB/s，因此同样预置在上述公共目录；
+缓存缺失时才会回落到 `github.com/boostorg/boost` 的 1.84.0 release 下载路径。
+以下是实际命令形态（`${PERF_WORK_DIR}` 由 `PERF_WORK_DIR` 环境变量或默认值
+`/home/runner/boostkit-perf/velox/local-<run-id>` 给出）：
+
+```bash
+# 1) 资源预检：CPU、可用内存、剩余磁盘任一不足即失败（不改 SF、不降资源）
+python3 software/Bigdata/velox/scripts/assets.py preflight      # 写 preflight.json
+
+# 2) 校验并按需下载/复制（缓存命中时只做校验，不联网）
+python3 software/Bigdata/velox/scripts/assets.py download       # 写 sources.json
+sha256sum "${PERF_WORK_DIR}/downloads/gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar"
+sha256sum "${PERF_WORK_DIR}/downloads/velox-deps-aarch64-openEuler_24.03.tar.gz"
+
+# 3) 校验基础镜像归档后再 docker load
+sha256sum "/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.${ARCH}.tar.xz"
+docker load --input "/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.${ARCH}.tar.xz"
+docker image inspect --format '{{.Architecture}}' "${IMAGE}"    # 必须是 arm64
+docker run --rm --network=none "${IMAGE}" cat /etc/os-release   # 必须是 24.03 LTS SP4
+```
+
+### 2. 容器创建与容器内安装
+
+容器只跑本用例的服务栈，`--hostname server1` 是 HDFS/YARN/Hive 互相寻址的唯一名字；
+工作目录、结果目录按相同绝对路径挂进容器，用例自身目录只读挂载：
+
+```bash
+docker run --detach --name "boostkit-velox-${EXPECTED_ARCH}-${PERF_RUN_ID}" \
+  --hostname server1 --network bridge \
+  --label "boostkit.velox.run-id=${PERF_RUN_ID}" \
+  --ulimit "nofile=1048576:1048576" \
+  --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
+  --mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}" \
+  --mount "type=bind,source=${SCRIPT_DIR},target=${SCRIPT_DIR},readonly" \
+  "${IMAGE}" sleep infinity
+
+docker exec "boostkit-velox-${EXPECTED_ARCH}-${PERF_RUN_ID}" sed -i \
+  -e '/^meta/ s/^/#/' -e 's,repo.openeuler.org,repo.huaweicloud.com/openeuler,g' \
+  /etc/yum.repos.d/openEuler.repo
+docker exec "boostkit-velox-${EXPECTED_ARCH}-${PERF_RUN_ID}" dnf install -y \
+  --setopt=retries=5 --setopt=timeout=60 --setopt=minrate=1000 \
+  python3 mariadb-server mariadb procps-ng util-linux coreutils findutils tar gzip unzip \
+  hostname shadow libaio openssl-libs zlib snappy which make gcc gcc-c++ \
+  abseil-cpp libicu libsodium double-conversion
+docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID="$(id -g)" \
+  "boostkit-velox-${EXPECTED_ARCH}-${PERF_RUN_ID}" \
+  python3 "${SCRIPT_DIR}/scripts/runtime.py" install
+```
+
+- **不设置 CPU、内存或 NUMA 配额**：不传 `--cpus`/`--cpuset-cpus`/`--cpuset-mems`/`--memory`，
+  资源约束来自宿主机本身；YARN 自己的 64 vcore / 371200 MB 是**被测软件配置**，不是容器配额。
+  `--ulimit nofile=1048576:1048576` 只是文件描述符上限（openEuler 镜像默认软/硬都是 1024，
+  YARN NodeManager 启动时就会 `Too many open files`），与 CPU、内存、NUMA 配额无关。
+- **与其它容器用例的差异（有意取舍）**：本用例不使用 `--network=host`——HDFS DataNode、YARN
+  NodeManager、Hive Metastore 与 Spark executor 全部通过 `server1` 在容器网络内互访，host 网络会与
+  宿主已有的 9000/8088/9083 冲突；容器以 root 启动守护进程，再以与 runner 相同 UID/GID 的 `bench`
+  用户运行全部计算进程，因此也没有 `--user`；宿主不新增任何监听项，无需映射。
+- 容器内 `install` 做十件事：按上面表格解包并逐项核对版本；把 Tez 客户端 jar（仅 `tez-*.jar`）
+  与 `tez-site.xml` 放进 Hive 目录（`HADOOP_CLASSPATH` 保持不设，否则会顶掉 Hive 启动脚本自建的
+  classpath）；从 `hive-exec-3.1.0.jar` 里删掉它自带打包的 `com/google/common/**`（原因见下）；用容器
+  自带的 gcc 重编 `dsdgen` 并重打 `tpcds-gen/target/lib/dsdgen.jar`（原因见下）；把 bundle 复制到
+  `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`（Spark 替换的 shuffle manager 在插件启动前就要解析，
+  只给 `extraClassPath` 太晚）；从 bundle 里解出 `linux/aarch64/libgluten.so` 与 `libvelox.so` 到
+  `/opt/velox/`，写 `/etc/ld.so.conf.d/velox.conf` 并执行 `ldconfig`；把随包的 238 个 native **soname
+  中容器缺失的那些**复制进 `/usr/lib64`（已存在同名库一律跳过，绝不覆盖发行版库）；用容器自带 gcc 按
+  固定源码包现场编译 Boost 1.84 的七个库并装进 `/usr/lib64`（原因见下）；写 `core-site.xml`、
+  `hdfs-site.xml`、`yarn-site.xml`、`hive-site.xml`、`tez-site.xml`、`spark-defaults.conf`；写
+  `runtime-context.json`（含 `velox_conf` 与库名 `tpcds_bin_partitioned_decimal_orc_100`）。
+- Gluten/Velox 的加载方式：bundle 里带 `linux/aarch64/libgluten.so`（28 MB）与 `libvelox.so`（177 MB），
+  文档的 onebox 部署就是把这两个 `.so` 解到 `/opt/velox/`、用 `loadLibFromJar=false` 从目录加载；
+  本用例照此执行（`ldconfig` 里登记 `/opt/velox`），不依赖 `java.library.path`。
+- **为什么要在容器里编 Boost 1.84**：`libvelox.so` 的 `DT_NEEDED` 里写着
+  `libboost_{atomic,thread,system,regex,program_options,filesystem,context}.so.1.84.0`，而 openEuler
+  24.03 SP4 发行源只提供 Boost 1.83（`dnf list boost` = 1.83.0-8.oe2403sp4），Gluten 的加载器在缺这些
+  soname 时直接 `FileNotFoundException` 起不来。发行版的 1.83 与 1.84 在这些库上并非同一 soname，改名
+  软链属于拿 ABI 做赌注；用例改为按 `assets.py` 里固定的源码包（`boost-1.84.0.tar.gz`，SHA-256 落盘在
+  `sources.json`）在容器内 `bootstrap.sh` + `b2 --with-... link=shared` 编译这七个库，装到 `/usr/lib64`，
+  只补 soname、不动发行版已有的 1.83。编译约 2 分钟，日志 `boost-bootstrap.log`/`boost-build.log`。
+- **为什么要显式声明 `spark.gluten.loadLibOS`**：onebox 的 aarch64 bundle 是在 openEuler 上编的，而上游
+  Gluten 1.3.0 的加载器只认 Ubuntu/CentOS/Debian/Oracle/阿里/Anolis/TencentOS/RedHat 的白名单，碰到
+  `openEuler` 直接抛 `Found unsupported OS(...)`；官方留了 `spark.gluten.loadLibOS` /
+  `spark.gluten.loadLibOSVersion` 两个开关，本用例声明 ABI 兼容的 `CentOS Linux` / `8`。这两个开关只决定
+  加载器走哪张库清单，不改变算子实现；证据是同一 bundle 在声明前后报的是加载器的 OS 白名单错误，声明后
+  `libvelox.so` 正常加载、`select 1` 与 ORC 聚合都走 Velox（见"验证"一节的真机日志）。
+- 三处 guava 处理都是为 arm64 容器内的 Tez 链路服务的，且都不能省：Hive 自带的 guava-19 与 Hadoop 的
+  guava-11 互相不替换（Hadoop 3.2 仍随包 guava-11，Hive 3.1 的 Calcite 1.16 需要 guava-19，替换会让
+  Calcite 报 `ImmutableSortedMap` 的 `IncompatibleClassChangeError`）；`hive-exec` 里打包的 guava-19 必须
+  删掉，因为 YARN 把该 jar 放进 Tez AM 的 `$PWD/*`，排在 Tez 归档之前，会让 AM 里的 Hadoop 3.2 报
+  `NoSuchMethodError: Preconditions.checkArgument`；删掉后 HiveServer2 仍从 `$HIVE_HOME/lib` 取 guava-19，
+  AM 改从 Tez 归档取 guava-27。
+- 上传到 HDFS 的 `/apps/tez/tez.tar.gz` 由 Tez 随包的 `share/tez.tar.gz` 重打包：该归档的根目录必须直接放
+  `tez-*.jar`（AM 的 classpath 是 `tezlib/*`），并且要把 Spark 自带的 `snappy-java-1.1.10.5.jar` 放到归档根目录
+  覆盖 Tez 自带的 `lib/snappy-java-1.0.5.jar`——后者不含 aarch64 native，`DAGAppMaster` 会在
+  `TezUtils.createByteStringFromConf` 处报 `FAILED_TO_LOAD_NATIVE_LIBRARY`。
+- TPC-DS 的 `dsdgen` 把整条命令行重建进 201 字节的静态缓冲，参数累计超过 200 字节就报
+  `QERR_CMDLINE_TOO_LONG`，而负责打印的函数又直接解引用当时为空的 `pCurrentFile`，于是生成任务不是
+  打印错误而是段错误——表现为每个 map 任务都以退出码 139 失败。容器里的 YARN 任务目录
+  （`.../usercache/bench/appcache/application_*/container_*`）经 `-dir` 拼进命令行后必然超过 200 字节，
+  因此 `install` 把该缓冲放大到 4096 字节、给报错函数补上空指针保护，然后用容器自带的 gcc 按工具包里的
+  `makefile` 重编 `dsdgen`（本机架构直接编译，无交叉编译），再用重编后的 `tools/` 重打
+  `tpcds-gen/target/lib/dsdgen.jar`：`GenTable` 正是把这个 jar 作为分布式缓存发给 map 任务，任务解包后
+  执行的就是其中的 `dsdgen`。重编后会以与真实任务等长的 `-dir` 跑一次 `call_center` 生成作为自检。
+- 删除容器前必须核对 `boostkit.velox.run-id` 标签与本次 `PERF_RUN_ID` 相等，不等则拒绝清理（退出码 70）。
+
+- **脚本出处**：`scripts/assets.py`、`scripts/builders/base.sh`、`scripts/runtime.py`
+
+## 数据与运行顺序
+
+1. **启动服务栈**：容器内依次启动 ZooKeeper（2181）、HDFS（NameNode/DataNode/SecondaryNameNode/
+   JournalNode，9000 与 50070）、YARN（ResourceManager/NodeManager/TimelineServer，8088）、MariaDB（3306）、
+   Hive Metastore（9083）与 HiveServer2（10000），每个服务都等到可连接才继续；NodeManager 注册进
+   ResourceManager 后把 `yarn node -list` 的等价快照写进 `yarn-ready.json`。
+   日志与 `services/` 快照留在结果目录。
+2. **生成 TPC-DS SF100 数据**：在容器内的工具包目录执行 `bash tpcds-setup.sh 100`，由 `dsdgen` 生成并
+   转换成 ORC（decimal schema），落到私有 HDFS 的 `tpcds_bin_partitioned_decimal_orc_100` 库；
+   随后校验 24 张表齐全、格式为 ORC、每张表行数非零，并把 DDL、文件清单、行数写入结果目录。
+   数据生成上限 12 小时，超时失败。
+3. **补齐 q30 依赖的列**：该工具包把 v2.13 的 DDL 与 v2.4 的查询集配在一起——DDL 里 `customer` 的最后
+   一列叫 `c_last_review_date_sk`，而 q30 取的是 `c_last_review_date`。为不改动 103 份已冻结校验值的
+   SQL，数据集侧给 `customer` 补出该列并用 `date_dim` 回填真实日期，再用改名把新表换回原表名；
+   其余 102 份查询的列名与该 DDL 逐列比对一致。
+4. **确认 Gluten/Velox 已就绪**：`install` 后 `/opt/velox/<bundle>.jar` 存在且 SHA-256 与 `sources.json`
+   一致，`velox-libraries.json` 记录本次新增的 soname 清单（已存在的一律跳过），`ldconfig -p` 能查到
+   `libvelox` 依赖的 arrow/absl 等库；这三项缺任何一项即判失败，绝不带病测量。
+5. **执行查询**：4 轮全部查询，第 0 轮预热（不计入指标），第 1–3 轮测量；每轮按自然顺序执行
+   `q1 … q99`（其中 q14/q23/q24/q39 各有 a/b 两个文件，共 103 个），单查询上限 30 分钟。
+   数据表直接是第 2 步的 24 张 ORC 表，不做任何数据湖迁移/改写。
+6. **采样与计时**：每份 SQL 单独起一个 `spark-sql` 进程，读取 CLI 的 `Time taken: N seconds` 作为该次
+   查询耗时（含规划、执行与结果获取），同时记录返回行数与 YARN 分配采样。
+7. **快照与清理**：停止服务前收集 `services/`、`effective-config/`、`spark-events/`（HDFS 上的事件日志），
+   把工作目录与结果目录归还 runner 属主，然后停止并删除本 run-id 的容器；Framework 随后清理工作目录，
+   独立入口在清理成功后同样删除工作目录。
+
+实际执行形态（单查询，全部在容器内，客户端就是容器里的 `spark-sql` 进程；配置来自被参考的
+测试文档第 10.2 节，数据库为本用例的 SF100 decimal ORC 库）：
+
+```bash
+docker exec -e JAVA_HOME -e HADOOP_CONF_DIR -e HIVE_CONF_DIR -e TEZ_CONF_DIR \
+  -e HADOOP_CLASSPATH -e SPARK_HOME "boostkit-velox-${EXPECTED_ARCH}-${PERF_RUN_ID}" \
+  "${SPARK_HOME}/bin/spark-sql" --master yarn --deploy-mode client \
+  --driver-cores 8 --driver-memory 20G \
+  --num-executors 200 --executor-cores 8 --executor-memory 5g \
+  --conf spark.executor.extraJavaOptions='-XX:+UseG1GC -XX:ActiveProcessorCount=8' \
+  --conf spark.task.cpus=1 --conf spark.sql.orc.impl=native \
+  --conf spark.sql.autoBroadcastJoinThreshold=100M \
+  --conf spark.default.parallelism=960 --conf spark.sql.shuffle.partitions=960 \
+  --conf spark.sql.adaptive.enabled=true --conf spark.sql.adaptive.join.enabled=true \
+  --conf spark.sql.adaptive.skewedJoin.enabled=true \
+  --conf spark.sql.adaptive.coalescePartitions.initialPartitionNum=400 \
+  --conf spark.serializer=org.apache.spark.serializer.KryoSerializer \
+  --conf spark.network.timeout=600 --conf spark.sql.broadcastTimeout=600 \
+  --conf spark.locality.wait=0 \
+  --conf spark.sql.sources.parallelPartitionDiscovery.parallelism=60 \
+  --conf spark.memory.offHeap.enabled=true --conf spark.memory.offHeap.size=35g \
+  --conf spark.plugins=org.apache.gluten.GlutenPlugin \
+  --conf spark.shuffle.manager=org.apache.spark.shuffle.sort.ColumnarShuffleManager \
+  --conf spark.gluten.loadLibFromJar=false \
+  --conf spark.gluten.loadLibOS="CentOS Linux" --conf spark.gluten.loadLibOSVersion=8 \
+  --conf spark.gluten.sql.columnar.backend.lib=velox \
+  --conf spark.gluten.sql.columnar.maxBatchSize=8192 \
+  --conf spark.gluten.sql.columnar.physicalJoinOptimizeEnable=true \
+  --conf spark.gluten.sql.columnar.physicalJoinOptimizationLevel=19 \
+  --conf spark.gluten.sql.orc.charType.scan.fallback.enabled=false \
+  --conf spark.sql.sources.useV1SourceList=avro \
+  --conf spark.sql.optimizer.runtime.bloomFilter.enabled=true \
+  --conf spark.driver.extraClassPath=/opt/velox/gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
+  --conf spark.executor.extraClassPath=/opt/velox/gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
+  --database tpcds_bin_partitioned_decimal_orc_100 -f q1.sql
+```
+
+| 项目 | 取值（保留文档配置，不自动缩减） |
+|---|---|
+| YARN CPU / 内存 | 64 vcore / 371200 MB |
+| driver | 8 核、20G |
+| executor 请求 | 200 个，每个 8 核、5g 堆 + 35g off-heap（单机 64 vcore 不可能同时满足，保留原参数并记录实际获配） |
+| 并行度 / shuffle partitions | 960 / 960（`spark.sql.adaptive.coalescePartitions.initialPartitionNum=400`） |
+| 列式算子 | `GlutenPlugin` + Velox 后端，`maxBatchSize=8192`，`ColumnarShuffleManager`，ORC char 扫描不回退 |
+
+## 指标与产物
+
+| 指标 | 单位 | 方向 | 含义 |
+|---|---|---|---|
+| `q<N>[a|b]/query_time`（103 项） | s | `lower_is_better` | 单条 TPC-DS 查询的 `spark-sql` 墙钟耗时（`Time taken:` 行），取第 1–3 轮中位数 |
+
+- 指标：103 项 `q<N>[a|b]/query_time`，单位秒，方向 `lower_is_better`，`group` 为
+  `TPC-DS SF100 / Spark 3.5.2 + Gluten 1.3.0 (Velox) / ORC`；每项为第 1–3 轮的中位数，样本全部保留，
+  预热轮（第 0 轮）单独记录不参与中位数。解析器严格：缺轮次、重复执行、退出码非零、日志里出现
+  错误关键字、`Time taken` 行数不为 1 都直接失败，绝不补零。错误特征只在**该查询完成之前**的输出现判：
+  查询结果与 `Time taken` 行之后、Spark 关闭阶段偶发的 `Could not find CoarseGrainedScheduler`
+  （YARN 晚到的 `RemoveExecutor` 消息，退出码仍为 0）不属于测量，原样保留在 `queries/` 日志里但不计为
+  失败；查询完成之前出现同样特征仍判失败。
+- 与整机直跑的差异：本用例的客户端（`spark-sql`）与被测服务端（YARN/DataNode/Hive/Spark executor）
+  全部在同一个容器内，不限制 CPU 与内存；因此指标是**整机资源下的容器内单机结果**，与裸机直跑的差异
+  只来自容器（bridge 网络、文件描述符上限），不来自配额或跨机网络。
+- 产物（结果目录内）：`preflight.json`、`sources.json`、`versions.json`、`rpm-packages.txt`、
+  `velox-libraries.json`、`container-image.json`、`build_variant.json`、`runtime-context.json`、
+  `dataset.json`、`timings.jsonl`（412 条执行记录）、
+  `benchmark_velox_raw.log`（全部原始输出）、`benchmark_velox.json`（规范化结果）、`queries/round-*/`、
+  `ddl/`、`table-counts/`、`services/`、`effective-config/`、`spark-events/`。
+
+## 独立运行
+
+```bash
+cd software/Bigdata/velox
+bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-results
+
+# 1) 构建：预检 + 下载/复制校验 + docker load + docker run + 容器内 install（见「获取、构建与容器启动」）
+# 2) 启动：容器内起 ZooKeeper/HDFS/YARN/MariaDB/Hive/Tez，并做服务自检
+# 3) 数据：bash tpcds-setup.sh 100，校验 24 张表
+# 4) 就绪：核对 /opt/velox 下的 bundle 与 native 库清单
+# 5) 测量：4 轮 × 103 查询，逐条 spark-sql；详见上节命令
+# 6) 解析：python3 scripts/results/parse_benchmark.py <结果目录>
+# 7) 收尾：python3 scripts/results/standalone_runtime.py 生成 results.json / report.md
+```
+
+## 与参考材料的关系
+
+- 被测对象（Spark 3.5.2 + Gluten 1.3.0 Velox 后端）、栈版本与 Velox 相关 `--conf`
+  （`spark.plugins`、`spark.shuffle.manager`、`spark.memory.offHeap.*`、`spark.gluten.*`、
+  `spark.sql.adaptive.coalescePartitions.initialPartitionNum`、`spark.sql.optimizer.runtime.bloomFilter.enabled`
+  等）均按被参考的测试文档第 10.2 节执行；数据库换成与本机其它用例同一份 SF100 decimal ORC 负载。
+- **有意偏差**：
+  1. 文档的 bundle 与 `.so` 包只在内网 onebox 文件服务上分发，离线 runner 不可达；本用例由运维预置到
+     `/home/runner/software/velox/packages/`，构建时按 SHA-256 校验后复制，任何一项缺失即失败
+     （公共 Maven/Apache 归档里只有 x86_64 的 bundle）。
+  2. 加载方式按文档：`spark.gluten.loadLibFromJar=false`，`libgluten.so`/`libvelox.so` 解到 `/opt/velox/`
+     并由 `ldconfig` 登记；与文档的唯一差别是 bundle 另存一份进 `$SPARK_HOME/jars/`——Spark 的
+     `ColumnarShuffleManager` 在插件初始化之前就要被解析，只配 `extraClassPath` 会先报
+     `ClassNotFoundException`（本机实测过），`extraClassPath` 仍保留给 executor。
+  3. 文档第 10.2 节还给了 `spark.executorEnv.LIBHDFS3_CONF=/opt/gluten-velox/hdfs-client.xml`；onebox 包里
+     不含该配置文件，本用例省略该变量，HDFS 访问沿用 Spark 容器内的 `core-site.xml`/`hdfs-site.xml`
+     （`fs.defaultFS=hdfs://server1:9000`）。
+  4. 文档示例的数据集是 `tpcds_bin_partitioned_varchar_orc_1000`（varchar、SF1000）；本用例统一用与同机
+     Spark/Hudi/Iceberg 用例完全相同的 SF100 decimal ORC 源表 `tpcds_bin_partitioned_decimal_orc_100`，
+     便于同一份运维负载横向比较。
+  5. 文档给 `--num-executors 2`；单机 64 vcore 下 2×8 核只有 16 vcore，4 轮 ×103 查询会超出用例 24 小时
+     上限，因此保留文档的每-executor 形状（8 核 / 5g 堆 + 35g off-heap / 并行度 960），只把 executor
+     **请求数**提到 200——与 Spark 用例同一口径，实际获配由 YARN 决定并记录在 `runtime-context.json`。
+  6. Boost 1.84 由容器内现场编译（文档没提到这一步，因为其 onebox 机器上预装了这套库）：openEuler 24.03
+     SP4 只发 1.83，而 `libvelox.so` 的 `DT_NEEDED` 写死 1.84 的 soname，缺了它 Gluten 直接起不来。
+     源码包来自公开的 Boost 1.84.0 归档（SHA-256 见 `sources.json`），只编 velox 实际链接的七个库。
+  7. 显式声明 `spark.gluten.loadLibOS="CentOS Linux"` + `spark.gluten.loadLibOSVersion=8`：onebox 的
+     aarch64 bundle 在 openEuler 上构建，但上游 Gluten 1.3.0 的加载器白名单没有 openEuler，不声明就抛
+     `Found unsupported OS(...)`；两个开关只选加载器清单，不改变算子实现，详见上文"为什么要显式声明"。
+
+## 已知限制
+
+- 仅验证 aarch64 + openEuler 24.03 LTS SP4；x86_64 只有包映射（其 bundle 自带 native 库），未实测。
+- 数据集只用 Hive-on-Tez 生成（不测量 Tez 性能）；103 个查询全部由 Spark + Gluten/Velox 执行，不经 Hive。
+- 负载定义是"同一份 SF100 ORC 表 + 同一批冻结 SQL + 同一套 Gluten 配置"，不随优化目标变化；如果要评估
+  不同的 batch size、off-heap 比例或拆分 `GlutenPlugin` 的子开关，应作为另一个用例或优化变体。
+- 不评估 Velox 的增量读、物化视图与多引擎混跑；这些属于后续优化变体的范围。
+
+## 实测结果
+
+以下数值来自 aarch64 单容器 Blue 运行 `46699206571`（base 变体）：24 张 decimal ORC 表（SF100）上的 Spark 3.5.2 + Gluten 1.3.0（Velox 后端）执行被冻结的 103 个 TPC-DS 查询（1 轮预热 + 3 轮测量）。回填本节后在同一棵代码树上重跑一次 Blue 作为 PR 正式证据，提交与运行一一对应。
+
+| 项目 | 结果 |
+|---|---|
+| 运行 | [`46699206571`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46699206571)，aarch64，单容器 |
+| 负载 | 24 张 decimal ORC 表（SF100，`tpcds_bin_partitioned_decimal_orc_100`，959,037,905 行） |
+| 数据生成 | Hive-on-Tez 生成 24 张 decimal ORC 表（SF100），合计 959,037,905 行 |
+| 原生库 | onebox bundle 的 `libgluten.so` / `libvelox.so` 解包到 `/opt/velox`，`spark.gluten.loadLibFromJar=false` 从目录加载；`ldd` 检查 0 个未解析依赖 |
+| 加载器声明 | `spark.gluten.loadLibOS="CentOS Linux"` + `spark.gluten.loadLibOSVersion=8`（上游白名单无 openEuler） |
+| 执行 | 412 次 `spark-sql` 进程，全部退出码 0 且各含唯一 `Time taken:` |
+| 测量阶段墙钟 | 2026-12-01 23:21 – 2026-12-02 05:50 UTC，约 6.5 h |
+| 预热轮（第 0 轮） | 合计 1988.9 s，单查询 3.97–163.68 s |
+| 测量轮（第 1–3 轮） | 每轮合计 1974.6 / 1953.6 / 1966.8 s；103 项中位数合计 1966.4 s |
+| 单查询中位数 | 最快 `q32` 3.95 s，最慢 `q4` 142.24 s，中位数 13.56 s |
+
+| 查询 | 中位数 (s) | 预热 (s) | 3 轮样本 (s) | 返回行数（预热/3 轮测量） |
+|---|---|---|---|---|
+| `q1` | 11.94 | 12.89 | 12.12/11.94/11.68 | 100/100/100/100 |
+| `q2` | 17.77 | 19.76 | 18.70/17.22/17.77 | 2513/2513/2513/2513 |
+| `q3` | 9.25 | 8.83 | 9.27/8.35/9.25 | 100/100/100/100 |
+| `q4` | 142.24 | 163.68 | 141.88/142.24/142.34 | 100/100/100/100 |
+| `q5` | 17.20 | 18.89 | 17.92/17.20/17.20 | 100/100/100/100 |
+| `q6` | 9.16 | 8.72 | 9.16/9.30/9.03 | 52/52/52/52 |
+| `q7` | 11.89 | 12.44 | 11.89/11.55/11.90 | 100/100/100/100 |
+| `q8` | 9.14 | 9.20 | 9.12/9.71/9.14 | 10/10/10/10 |
+| `q9` | 14.95 | 15.01 | 14.40/14.95/15.18 | 1/1/1/1 |
+| `q10` | 14.07 | 13.28 | 14.07/14.09/13.56 | 100/100/100/100 |
+| `q11` | 91.16 | 90.55 | 91.52/91.16/91.14 | 100/100/100/100 |
+| `q12` | 8.07 | 7.85 | 8.08/7.60/8.07 | 100/100/100/100 |
+| `q13` | 11.90 | 11.85 | 11.80/12.17/11.90 | 1/1/1/1 |
+| `q14a` | 46.62 | 44.83 | 45.79/46.62/47.82 | 100/100/100/100 |
+| `q14b` | 40.59 | 41.72 | 41.21/39.73/40.59 | 100/100/100/100 |
+| `q15` | 8.79 | 9.08 | 8.79/8.80/8.77 | 100/100/100/100 |
+| `q16` | 18.58 | 18.19 | 18.58/19.20/18.36 | 1/1/1/1 |
+| `q17` | 16.89 | 16.52 | 16.49/16.89/17.12 | 37/37/37/37 |
+| `q18` | 18.06 | 17.70 | 17.69/18.19/18.06 | 100/100/100/100 |
+| `q19` | 8.97 | 9.67 | 8.96/8.97/9.12 | 100/100/100/100 |
+| `q20` | 7.97 | 8.34 | 7.97/7.77/8.34 | 100/100/100/100 |
+| `q21` | 7.33 | 7.44 | 7.24/7.33/7.84 | 100/100/100/100 |
+| `q22` | 15.33 | 15.15 | 15.44/15.33/15.06 | 100/100/100/100 |
+| `q23a` | 41.72 | 39.49 | 41.77/41.72/41.40 | 1/1/1/1 |
+| `q23b` | 44.22 | 42.48 | 44.94/44.22/42.63 | 100/100/100/100 |
+| `q24a` | 44.10 | 43.92 | 44.10/44.02/44.51 | 187/187/187/187 |
+| `q24b` | 43.50 | 43.51 | 43.50/43.50/44.00 | 30/30/30/30 |
+| `q25` | 16.07 | 16.60 | 16.07/16.07/16.47 | 14/14/14/14 |
+| `q26` | 11.34 | 11.38 | 11.23/11.34/11.47 | 100/100/100/100 |
+| `q27` | 12.08 | 12.18 | 11.79/12.59/12.08 | 100/100/100/100 |
+| `q28` | 19.83 | 20.44 | 19.83/19.76/20.35 | 1/1/1/1 |
+| `q29` | 20.00 | 19.74 | 19.70/20.00/20.07 | 62/62/62/62 |
+| `q30` | 17.55 | 16.78 | 17.94/17.09/17.55 | 100/100/100/100 |
+| `q31` | 16.49 | 16.66 | 17.14/16.49/16.15 | 275/275/275/275 |
+| `q32` | 3.95 | 3.97 | 3.95/3.96/3.88 | 0/0/0/0 |
+| `q33` | 10.43 | 10.27 | 10.49/10.43/10.18 | 100/100/100/100 |
+| `q34` | 13.56 | 13.43 | 13.79/13.42/13.56 | 2900/2900/2900/2900 |
+| `q35` | 16.99 | 16.70 | 17.19/16.13/16.99 | 100/100/100/100 |
+| `q36` | 11.15 | 11.20 | 11.29/10.93/11.15 | 100/100/100/100 |
+| `q37` | 11.29 | 11.92 | 11.29/10.62/11.83 | 3/3/3/3 |
+| `q38` | 33.11 | 32.65 | 33.32/33.11/32.76 | 1/1/1/1 |
+| `q39a` | 11.88 | 11.46 | 11.74/12.12/11.88 | 7367/7367/7367/7367 |
+| `q39b` | 11.13 | 11.52 | 12.24/11.13/11.10 | 297/297/297/297 |
+| `q40` | 13.86 | 13.32 | 14.20/12.67/13.86 | 100/100/100/100 |
+| `q41` | 6.41 | 6.95 | 5.49/6.67/6.41 | 100/100/100/100 |
+| `q42` | 7.00 | 7.38 | 7.00/6.85/7.15 | 11/11/11/11 |
+| `q43` | 9.95 | 9.55 | 9.95/10.16/9.50 | 100/100/100/100 |
+| `q44` | 12.65 | 12.67 | 12.66/12.65/12.45 | 10/10/10/10 |
+| `q45` | 9.50 | 9.37 | 9.74/9.49/9.50 | 100/100/100/100 |
+| `q46` | 13.46 | 13.43 | 13.46/13.79/13.11 | 100/100/100/100 |
+| `q47` | 16.69 | 16.32 | 16.83/16.20/16.69 | 100/100/100/100 |
+| `q48` | 11.11 | 11.25 | 11.11/10.85/11.27 | 1/1/1/1 |
+| `q49` | 16.61 | 15.94 | 17.21/16.61/16.54 | 100/100/100/100 |
+| `q50` | 14.89 | 15.54 | 14.89/14.81/15.79 | 100/100/100/100 |
+| `q51` | 17.18 | 17.30 | 18.20/16.93/17.18 | 100/100/100/100 |
+| `q52` | 7.13 | 7.51 | 7.36/7.13/7.12 | 100/100/100/100 |
+| `q53` | 10.70 | 10.95 | 10.61/10.70/10.70 | 100/100/100/100 |
+| `q54` | 14.57 | 14.94 | 13.76/15.16/14.57 | 100/100/100/100 |
+| `q55` | 7.28 | 7.14 | 7.35/6.88/7.28 | 100/100/100/100 |
+| `q56` | 9.90 | 9.78 | 9.90/10.10/9.53 | 100/100/100/100 |
+| `q57` | 16.25 | 16.20 | 16.25/16.70/16.01 | 100/100/100/100 |
+| `q58` | 10.01 | 10.12 | 10.10/10.01/9.82 | 100/100/100/100 |
+| `q59` | 14.26 | 14.77 | 13.90/14.66/14.26 | 100/100/100/100 |
+| `q60` | 10.88 | 11.00 | 11.49/10.88/10.84 | 100/100/100/100 |
+| `q61` | 11.47 | 11.19 | 12.28/11.47/11.19 | 1/1/1/1 |
+| `q62` | 13.68 | 14.19 | 13.68/13.48/14.20 | 100/100/100/100 |
+| `q63` | 10.79 | 10.72 | 10.85/10.53/10.79 | 100/100/100/100 |
+| `q64` | 46.17 | 45.45 | 46.17/44.74/48.40 | 466/466/466/466 |
+| `q65` | 16.87 | 16.87 | 17.14/16.87/16.23 | 100/100/100/100 |
+| `q66` | 15.16 | 14.31 | 15.33/15.03/15.16 | 15/15/15/15 |
+| `q67` | 23.10 | 22.73 | 23.24/23.10/22.59 | 100/100/100/100 |
+| `q68` | 9.94 | 9.85 | 9.89/9.94/10.16 | 100/100/100/100 |
+| `q69` | 12.17 | 12.89 | 12.49/11.80/12.17 | 100/100/100/100 |
+| `q70` | 15.29 | 15.96 | 15.29/16.09/14.82 | 20/20/20/20 |
+| `q71` | 12.74 | 13.78 | 14.28/12.13/12.74 | 59606/59606/59606/59606 |
+| `q72` | 32.46 | 31.94 | 32.46/33.09/32.12 | 100/100/100/100 |
+| `q73` | 11.24 | 11.94 | 11.24/11.02/11.30 | 58/58/58/58 |
+| `q74` | 51.66 | 51.77 | 51.58/51.82/51.66 | 100/100/100/100 |
+| `q75` | 48.34 | 47.25 | 48.54/43.64/48.34 | 100/100/100/100 |
+| `q76` | 23.78 | 25.43 | 24.07/22.98/23.78 | 100/100/100/100 |
+| `q77` | 13.06 | 13.18 | 13.11/12.85/13.06 | 100/100/100/100 |
+| `q78` | 28.02 | 28.34 | 28.78/26.66/28.02 | 1/1/1/1 |
+| `q79` | 10.53 | 10.80 | 10.80/10.24/10.53 | 100/100/100/100 |
+| `q80` | 23.96 | 23.83 | 23.99/23.96/23.62 | 100/100/100/100 |
+| `q81` | 16.43 | 16.20 | 16.65/16.42/16.43 | 100/100/100/100 |
+| `q82` | 11.65 | 11.65 | 11.65/10.92/11.76 | 14/14/14/14 |
+| `q83` | 10.22 | 10.96 | 10.40/10.22/10.17 | 100/100/100/100 |
+| `q84` | 8.00 | 8.63 | 8.40/7.71/8.00 | 100/100/100/100 |
+| `q85` | 22.36 | 22.61 | 22.05/22.42/22.36 | 50/50/50/50 |
+| `q86` | 10.88 | 9.93 | 10.88/11.41/10.40 | 100/100/100/100 |
+| `q87` | 32.86 | 32.23 | 32.87/32.57/32.86 | 1/1/1/1 |
+| `q88` | 36.23 | 37.08 | 35.39/36.23/36.73 | 1/1/1/1 |
+| `q89` | 11.51 | 11.58 | 11.36/11.54/11.51 | 100/100/100/100 |
+| `q90` | 16.07 | 16.05 | 16.09/16.07/15.66 | 1/1/1/1 |
+| `q91` | 10.71 | 10.69 | 10.60/11.24/10.71 | 30/30/30/30 |
+| `q92` | 8.42 | 8.20 | 8.38/8.42/8.59 | 1/1/1/1 |
+| `q93` | 16.15 | 15.69 | 16.14/16.36/16.15 | 100/100/100/100 |
+| `q94` | 24.14 | 23.92 | 24.14/24.20/24.02 | 1/1/1/1 |
+| `q95` | 33.92 | 33.30 | 33.01/34.62/33.92 | 1/1/1/1 |
+| `q96` | 11.52 | 11.50 | 11.52/11.11/11.60 | 1/1/1/1 |
+| `q97` | 13.16 | 13.68 | 13.31/13.16/13.02 | 1/1/1/1 |
+| `q98` | 9.95 | 9.69 | 10.09/9.40/9.95 | 30579/30579/30579/30579 |
+| `q99` | 13.25 | 13.58 | 13.61/13.25/13.25 | 100/100/100/100 |
