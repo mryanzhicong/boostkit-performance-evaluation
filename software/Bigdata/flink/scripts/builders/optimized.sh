@@ -151,7 +151,7 @@ omnistream_verify_package() {
 # xxhash、boundscheck）必须在本次任务的私有目录或 JDK 里解析得到。
 omnistream_verify_shared_libraries() {
     local output missing
-    output="$(LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch64" \
+    output="$(LD_LIBRARY_PATH="$(omnistream_library_path)" \
         ldd "${OMNI_DIR}/${OMNI_LIBRARY}" 2>&1 || true)"
     if grep -q 'not a dynamic executable' <<< "${output}"; then
         log_message "ERROR: ${OMNI_LIBRARY} is not a dynamic executable"
