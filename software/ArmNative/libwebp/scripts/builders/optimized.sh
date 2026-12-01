@@ -192,10 +192,16 @@ libwebp_optimized_resolve_symbol() {
         head -n 1 | tr -d '[:space:]'
 }
 
+# AArch64 objdump prints vector operands as `v0.16b`/`v1.8b`..., so counting
+# operands is robust across instruction names (`ld1`, `st1`, `tbl`, `eor`...).
+libwebp_optimized_vector_ops() {
+    grep -cE '\bv[0-9]+\.(8b|16b|4h|8h|2s|4s|2d|1d)' <<<"$1" || true
+}
+
 libwebp_optimized_verify_generated_code() {
     local library="${LIBWEBP_INSTALL_DIR}/lib/libwebp.so"
     local cwebp="${LIBWEBP_INSTALL_DIR}/bin/cwebp"
-    local library_symbols cwebp_symbols symbol resolved fast disassembly neon
+    local library_symbols cwebp_symbols symbol resolved disassembly vector_ops
     local -a required=(
         PackRGB_NEON
         HasAlpha8b_NEON
@@ -215,23 +221,25 @@ libwebp_optimized_verify_generated_code() {
             return 40
         fi
     done
+    # The PNG fast-decode helpers are static and get inlined into ReadPNG at -O3;
+    # what must survive is the address-taken row callback, and it must still carry
+    # the NEON channel swap (vqtbl1q -> `tbl` against a vector register).
     cwebp_symbols="$(libwebp_container_exec nm -a --defined-only "${cwebp}")" || {
         log_message "ERROR: cannot read symbols from ${cwebp}"
         return 40
     }
-    if [[ -z "$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "PNGRowToARGB")" ]]; then
+    resolved="$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "PNGRowToARGB")"
+    if [[ -z "${resolved}" ]]; then
         log_message "ERROR: ${cwebp} does not carry the patched PNG row callback (PNGRowToARGB)"
         return 40
     fi
-    fast=""
-    for symbol in ReadPNGFast PNGUnfilterRows PNGConvertRGB PNGConvertRGBA; do
-        fast="$(libwebp_optimized_resolve_symbol "${cwebp_symbols}" "${symbol}")"
-        if [[ -n "${fast}" ]]; then
-            break
-        fi
-    done
-    if [[ -z "${fast}" ]]; then
-        log_message "ERROR: ${cwebp} does not carry the patched fast PNG decode helpers"
+    disassembly="$(libwebp_container_exec objdump -d --disassemble="${resolved}" "${cwebp}")" || {
+        log_message "ERROR: cannot disassemble ${resolved} in ${cwebp}"
+        return 40
+    }
+    vector_ops="$(libwebp_optimized_vector_ops "${disassembly}")"
+    if [[ "${vector_ops}" -lt 2 ]]; then
+        log_message "ERROR: ${resolved} carries no vector swap; the NEON ARGB path did not compile"
         return 40
     fi
     # Finally make sure the NEON kernels really contain NEON instructions: a
@@ -242,13 +250,13 @@ libwebp_optimized_verify_generated_code() {
             log_message "ERROR: cannot disassemble ${resolved} in ${library}"
             return 40
         }
-        neon="$(grep -cE '(^|[[:space:]])(vld1|vst1|vsub|vadd|veor|vmvn|vceq|vmov|vperm|vext|vuzp|vzip|vtrn|vtbl|vqtbl|vshr|vshl|vdup|vbsl)' <<<"${disassembly}" || true)"
-        if [[ "${neon}" -lt 4 ]]; then
-            log_message "ERROR: ${resolved} carries only ${neon} NEON instructions; the NEON path did not compile"
+        vector_ops="$(libwebp_optimized_vector_ops "${disassembly}")"
+        if [[ "${vector_ops}" -lt 4 ]]; then
+            log_message "ERROR: ${resolved} uses only ${vector_ops} vector operands; the NEON path did not compile"
             return 40
         fi
     done
-    log_message "verified optimized artifact: patch symbols, patched PNG decode path and NEON instructions"
+    log_message "verified optimized artifact: patch symbols, NEON ARGB row callback and NEON kernels"
 }
 
 libwebp_optimized_stamp_variant() {
