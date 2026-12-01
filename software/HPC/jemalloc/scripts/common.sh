@@ -15,7 +15,11 @@ JEMALLOC_REF="${JEMALLOC_REF:-master}"
 JEMALLOC_COMMIT="${JEMALLOC_COMMIT:-}"
 JEMALLOC_OFFLINE_DIR="${JEMALLOC_OFFLINE_DIR:-${JEMALLOC_SOURCE_DIR}}"
 JEMALLOC_OFFLINE_SOURCE_DIR="${JEMALLOC_OFFLINE_SOURCE_DIR:-${JEMALLOC_OFFLINE_DIR}/jemalloc-src}"
-JEMALLOC_SOURCE_ARCHIVE="${JEMALLOC_SOURCE_ARCHIVE:-}"
+# The dev snapshot is vendored in the repository so the optimized build does
+# not depend on GitCode credentials.  Use ${VAR-default} (not :-) so an
+# explicitly empty value still selects the offline-directory / git fallbacks.
+JEMALLOC_SOURCE_ARCHIVE="${JEMALLOC_SOURCE_ARCHIVE-${SCRIPT_DIR}/sources/jemalloc-dev.zip}"
+JEMALLOC_VERSION_SEEDED=false
 JEMALLOC_MALLOC_CONF="abort_conf:true,oversize_threshold:0"
 JEMALLOC_CONFIGURE_OPTIONS=(--with-lg-ngroup=1 --disable-stats)
 
