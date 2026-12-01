@@ -194,10 +194,11 @@ libwebp_optimized_symbol_candidates() {
         tr -d '[:space:]' | sort -u
 }
 
-# AArch64 objdump prints vector operands as `v0.16b`/`v1.8b`..., so counting
-# operands is robust across instruction names (`ld1`, `st1`, `tbl`, `eor`...).
+# Count vector-register operands instead of NEON mnemonics: AArch64 objdump
+# prints them as `v0.16b`, and plain loads/stores spell the same register as
+# `q0`/`d0`, so all three forms count (`ld1`, `st1`, `tbl`, `ldr q0`, ...).
 libwebp_optimized_vector_ops() {
-    grep -cE '\bv[0-9]+\.(8b|16b|4h|8h|2s|4s|2d|1d)' <<<"$1" || true
+    grep -cE '\b(v[0-9]+\.[0-9]+[bhsd]|q[0-9]+|d[0-9]+)\b' <<<"$1" || true
 }
 
 # Disassemble the whole binary and cut bodies out by label instead of using
