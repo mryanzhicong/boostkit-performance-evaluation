@@ -7,6 +7,7 @@ contract, the strict parser or the case registration fails in a plain pytest run
 
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import subprocess
@@ -23,10 +24,19 @@ BASE = CASE_DIR / "scripts" / "builders" / "base.sh"
 OPTIMIZED = CASE_DIR / "scripts" / "builders" / "optimized.sh"
 TEST_STAGE = CASE_DIR / "scripts" / "stages" / "test.sh"
 HARNESS = CASE_DIR / "scripts" / "harness" / "bench_norm.py"
+CHECK_OPTIMIZED = CASE_DIR / "scripts" / "harness" / "check_optimized.py"
 PARSER = CASE_DIR / "scripts" / "results" / "parse_benchmark.py"
 MANIFEST = CASE_DIR / "fixtures" / "media.json"
 CASE_YAML = CASE_DIR / "case.yaml"
 STANDALONE = CASE_DIR / "opencv_test.sh"
+PATCHES = (
+    ("0001-opencv_4.10.0-optimize-core-v1.0.1.patch",
+     "c63fc717844a9121ef20d180e86d6bf1877ee2af141fdaf1011ee8c4d53eb2a9", 86613),
+    ("0002-opencv_4.10.0-optimize-imgproc-v1.0.1.patch",
+     "3973c515c545468ba7bf21f06e25ce86dacb98a5ce346fa50384ed2370d8a43e", 13954),
+    ("0003-opencv_4.10.0-optimize-v1.0.0.patch",
+     "23be693c4d58c0ae073fbb8b542f7e87e783c3d191fa77c42f94c1fd4f2c67db", 152760),
+)
 
 SAMPLES = 5
 CALLS = 500
@@ -38,6 +48,12 @@ SHELL_FILES = sorted(path for path in CASE_DIR.rglob("*.sh"))
 BUILD_INFO = """
 General configuration for OpenCV 4.10.0
   Parallel framework:            none
+"""
+
+OPTIMIZED_BUILD_INFO = """
+General configuration for OpenCV 4.10.0
+  Parallel framework:            OpenMP
+  CXX flags:                     -O3 -ffp-contract=off -fopenmp
 """
 
 
@@ -84,7 +100,9 @@ def test_case_tree_is_complete() -> None:
         CASE_DIR / "scripts" / "stages" / "start.sh",
         CASE_DIR / "scripts" / "stages" / "stop.sh",
         HARNESS,
+        CHECK_OPTIMIZED,
         PARSER,
+        *(CASE_DIR / "fixtures" / name for name, _, _ in PATCHES),
     ):
         assert path.is_file(), path
 
@@ -157,6 +175,29 @@ def test_build_disables_every_threading_backend() -> None:
         assert flag in text, flag
 
 
+def test_optimized_patches_are_vendored_and_pinned() -> None:
+    common = COMMON.read_text(encoding="utf-8")
+    for name, sha256, size in PATCHES:
+        assert name in common
+        assert sha256 in common
+        assert str(size) in common
+        payload = (CASE_DIR / "fixtures" / name).read_bytes()
+        assert len(payload) == size, name
+        assert hashlib.sha256(payload).hexdigest() == sha256, name
+
+
+def test_optimized_build_enables_openmp_and_never_falls_back() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    for flag in ("-DWITH_OPENMP=ON", "-DWITH_IPP=OFF", "-DWITH_OPENCL=OFF",
+                 "-DOPENCV_SKIP_PYTHON_LOADER=ON", "-DBUILD_LIST=core,imgproc,python3"):
+        assert flag in text, flag
+    assert "aarch64" in text
+    assert "return 30" in text
+    assert "KCV_NORM_T" in COMMON.read_text(encoding="utf-8")
+    assert "opencv_verify_optimized_activation" in text
+    assert "opencv_verify_optimized_activation" in (CASE_DIR / "scripts" / "stages" / "start.sh").read_text(encoding="utf-8")
+
+
 def test_every_shell_file_parses() -> None:
     for script in SHELL_FILES:
         result = subprocess.run(
@@ -165,12 +206,14 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
+def test_optimized_variant_rejects_non_aarch64(tmp_path: Path) -> None:
     environment = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
         "PERF_RUN_ID": "test-run",
+        "EXPECTED_ARCH": "x86_64",
+        "OPENCV_BUILD_JOBS": "1",
     }
     result = subprocess.run(
         ["bash", "--noprofile", "--norc", "-c", f"source {DISPATCH}; PERF_VARIANT=optimized; build_opencv"],
@@ -179,8 +222,10 @@ def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
         text=True,
         check=False,
     )
-    assert result.returncode == 10
-    assert "not implemented" in result.stdout
+    assert result.returncode == 30
+    assert "aarch64" in result.stdout
+    assert "not implemented" not in result.stdout
+    assert not (tmp_path / "results" / "build_variant.json").exists()
 
 
 # ---------------------------------------------------------------------------
@@ -246,6 +291,9 @@ def test_harness_enforces_the_sampling_and_correctness_contract() -> None:
     assert "cv2.norm does not match the reference sum" in text
     assert "cv2.norm result changed during the measurement" in text
     assert "setNumThreads" in text
+    assert '"--variant"' in text
+    assert 'KCV_NORM_T' in text
+    assert 'source_mode' in text
 
 
 def good_evidence(values: list[float]) -> dict:
@@ -280,6 +328,12 @@ def good_evidence(values: list[float]) -> dict:
     }
 
 
+def optimized_evidence(values: list[float]) -> dict:
+    evidence = good_evidence(values)
+    evidence.update(build=OPTIMIZED_BUILD_INFO, source_mode="patched", norm_threads=1)
+    return evidence
+
+
 def write_inputs(tmp_path: Path, evidence: dict, csv_value: str | None = None) -> tuple[Path, Path]:
     manifest = manifest_document()
     values = evidence["cases"][manifest["scenarios"][0]["name"]]["samples_ms"]
@@ -298,7 +352,8 @@ def write_inputs(tmp_path: Path, evidence: dict, csv_value: str | None = None) -
     return csv_path, evidence_path
 
 
-def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int = SAMPLES):
+def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int = SAMPLES,
+               variant: str = "base"):
     output = tmp_path / "benchmark_opencv.json"
     result = subprocess.run(
         [
@@ -312,8 +367,8 @@ def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int
             "--samples", str(samples),
             "--calls", str(CALLS),
             "--version", "4.10.0",
-            "--architecture", "x86_64",
-            "--variant", "base",
+            "--architecture", "aarch64",
+            "--variant", variant,
         ],
         capture_output=True,
         text=True,
@@ -342,6 +397,44 @@ def test_parser_accepts_a_contract_conforming_run(tmp_path: Path) -> None:
         assert len(item["samples"]) == SAMPLES
 
 
+def test_parser_accepts_an_optimized_run(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, output = run_parser(tmp_path, csv_path, evidence_path, variant="optimized")
+    assert result.returncode == 0, result.stderr
+    document = json.loads(output.read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["parameters"]["source_mode"] == "patched"
+    assert document["parameters"]["norm_threads"] == 1
+
+
+def test_parser_rejects_optimized_without_openmp(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    evidence["build"] = "Parallel framework:            OpenMP"
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, _ = run_parser(tmp_path, csv_path, evidence_path, variant="optimized")
+    assert result.returncode == 1
+    assert "does not report OpenMP" in result.stderr
+
+
+def test_parser_rejects_optimized_multithreaded(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    evidence["norm_threads"] = 2
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, _ = run_parser(tmp_path, csv_path, evidence_path, variant="optimized")
+    assert result.returncode == 1
+    assert "single-threaded" in result.stderr
+
+
+def test_parser_rejects_optimized_with_unpatched_source(tmp_path: Path) -> None:
+    evidence = optimized_evidence([0.5, 0.52, 0.48, 0.51, 0.49])
+    evidence["source_mode"] = "unpatched"
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, _ = run_parser(tmp_path, csv_path, evidence_path, variant="optimized")
+    assert result.returncode == 1
+    assert "optimized source tree" in result.stderr
+
+
 @pytest.mark.parametrize(
     ("mutate", "message"),
     [
@@ -351,7 +444,7 @@ def test_parser_accepts_a_contract_conforming_run(tmp_path: Path) -> None:
         (lambda item: item.update(warmups=0), "warm-ups"),
         (lambda item: item.update(samples=7), "samples"),
         (lambda item: item.update(calls_per_sample=250), "calls per sample"),
-        (lambda item: item.update(source_mode="patched"), "unpatched"),
+        (lambda item: item.update(source_mode="patched"), "base"),
         (lambda item: item.update(build="Parallel framework:            TBB"), "not none"),
         (lambda item: item["cases"]["Film2012_norm_l1_gray8"].update(samples_ms=[1.0]), "expected 5"),
         (lambda item: item["cases"]["Film2012_norm_l1_gray8"].update(frame0_sha256="0" * 64), "pinned frame"),
@@ -407,6 +500,7 @@ def test_standalone_help_and_unknown_option(tmp_path: Path) -> None:
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
+        "OPENCV_BUILD_JOBS": "1",
     }
     help_result = subprocess.run(
         ["bash", str(STANDALONE), "--help"],
