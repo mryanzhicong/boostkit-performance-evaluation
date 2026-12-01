@@ -50,6 +50,21 @@ LIBWEBP_SOURCE_URLS=(
     "https://gh-proxy.com/https://storage.googleapis.com/downloads.webmproject.org/releases/webp/${LIBWEBP_ARCHIVE_NAME}"
 )
 
+# ------------------------------------------------------------------------------
+# Pinned aarch64 lossless optimization patch, used by the optimized variant only.
+# Provenance: tasks repository Test/libwebp @ e2eed0e6 (2026-11-30), file
+# libwebp-1.2.1-aarch64-lossless.patch.  The patch lives inside the case so the
+# build reads it from its read-only mount, and every build re-verifies the
+# pinned digest instead of trusting whatever is on disk.
+# ------------------------------------------------------------------------------
+LIBWEBP_OPT_PATCH_DIR="${SCRIPT_DIR}/patches"
+LIBWEBP_OPT_PATCH_FILE="libwebp-1.2.1-aarch64-lossless.patch"
+LIBWEBP_OPT_PATCH_SHA256="5e785a0261b70336d0cda6f8c3215785efdc19b78eec6a201ee9bb98c60484b9"
+LIBWEBP_OPT_PATCH_BYTES="35202"
+# Stamped into the install tree so the harness can label the measured sources.
+LIBWEBP_OPT_SOURCE_MODE="aarch64-patched"
+LIBWEBP_OPT_VARIANT_MARKER=".libwebp-variant"
+
 LIBWEBP_BUILD_JOBS="${LIBWEBP_BUILD_JOBS:-$(nproc)}"
 # The lossless encoder reads RGBA PNGs, so the container needs the libpng/zlib
 # headers (and libjpeg for the reference dependency set) on top of the build
@@ -154,6 +169,8 @@ configure_runtime_paths() {
     export LIBWEBP_SRC_DIR LIBWEBP_BUILD_DIR LIBWEBP_INSTALL_DIR LIBWEBP_BENCH_DIR
     export LIBWEBP_RUNS_DIR LIBWEBP_LOG
     export LIBWEBP_ARCHIVE_NAME LIBWEBP_ARCHIVE_SHA256 LIBWEBP_SOURCE_ARCHIVE_DIR
+    export LIBWEBP_OPT_PATCH_DIR LIBWEBP_OPT_PATCH_FILE LIBWEBP_OPT_PATCH_SHA256
+    export LIBWEBP_OPT_PATCH_BYTES LIBWEBP_OPT_SOURCE_MODE LIBWEBP_OPT_VARIANT_MARKER
     export LIBWEBP_BUILD_JOBS
 }
 
