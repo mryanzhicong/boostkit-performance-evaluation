@@ -15,12 +15,41 @@ from pathlib import Path
 from urllib.request import ProxyHandler, build_opener
 
 from results.parse_benchmark import BENCH_EVENTS, QUERIES, RESULT_RE, parse_result
+from results.verify_native import count_markers, merge_counts, task_logs
 
 WARMUP_EVENTS = 500_000
 BENCH_TPS = 1_000_000
 WARMUP_TPS = 5_000
 SLOTS = 16
+# 调优版跑完前三个 warmup 用例后仍看不到任何 native 证据时立刻失败：否则要跑完
+# 23 条 10M 事件的正式用例才能发现“整条回退”，那是几小时的无效负载。
+NATIVE_GATE_QUERIES = 3
 DIRECT_OPENER = build_opener(ProxyHandler({}))
+
+
+class NativeTracker:
+    """按查询读取 TaskManager 日志增量，避免把整段历史重复计数。"""
+
+    def __init__(self, log_dir: Path):
+        self.log_dir = log_dir
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+
+    def snapshot(self) -> dict[Path, int]:
+        return {path: path.stat().st_size for path in task_logs(self.log_dir)}
+
+    def collect(self, before: dict[Path, int]) -> dict:
+        counts: dict = {}
+        for path in task_logs(self.log_dir):
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            offset = before.get(path, 0)
+            if len(data) < offset:
+                offset = 0
+            merge_counts(counts, count_markers(data[offset:].decode("utf-8", "replace")))
+        return counts
+
 
 
 def rest_json(port: int, endpoint: str) -> dict:
@@ -142,6 +171,9 @@ def execute(args: argparse.Namespace) -> None:
     home = args.nexmark_home
     result_dir = args.results_dir
     result_dir.mkdir(parents=True, exist_ok=True)
+    tracker = NativeTracker(args.native_log_dir) if args.native_log_dir else None
+    evidence: list[dict] = []
+    native_signals = 0
     raw = result_dir / "benchmark_flink_raw.log"
     with raw.open("w", encoding="utf-8") as record:
         for phase, events, tps in (
@@ -153,10 +185,38 @@ def execute(args: argparse.Namespace) -> None:
                 log_path = result_dir / f"{phase}-{query}.log"
                 wait_idle(args.rest_port)
                 print(f"[flink] {phase} {index}/{len(QUERIES)}: {query}", flush=True)
+                before = tracker.snapshot() if tracker else None
                 rc, observed_finish = run_query(home, args.rest_port, phase, query, log_path)
                 output = log_path.read_text(encoding="utf-8", errors="replace")
                 record.write(f"## {phase}/{query} rc={rc}\n{output}\n")
                 record.flush()
+                if tracker is not None:
+                    counts = tracker.collect(before or {})
+                    entry = {
+                        "phase": phase,
+                        "query": query,
+                        "loading_marker": counts.get("loading_marker", 0),
+                        "use_omni_flag_true": counts.get("use_omni_flag_true", 0),
+                        "use_omni_flag_false": counts.get("use_omni_flag_false", 0),
+                        "welcome_to_native": counts.get("welcome_to_native", 0),
+                        "native_task_names": counts.get("native_tasks", []),
+                        "fallback_task_names": counts.get("fallback_tasks", []),
+                    }
+                    evidence.append(entry)
+                    native_signals += entry["use_omni_flag_true"] + entry["welcome_to_native"]
+                    if args.native_evidence is not None:
+                        args.native_evidence.parent.mkdir(parents=True, exist_ok=True)
+                        args.native_evidence.write_text(
+                            json.dumps({"queries": evidence}, indent=2, sort_keys=True) + "\n",
+                            encoding="utf-8",
+                        )
+                    if phase == "warmup" and index >= NATIVE_GATE_QUERIES and native_signals == 0:
+                        raise RuntimeError(
+                            "no TaskManager task ran OmniStream native during the first "
+                            f"{NATIVE_GATE_QUERIES} warmup queries; the optimized cluster is "
+                            "fully falling back, so the 10M benchmark would only measure stock "
+                            f"Flink. Check {args.native_log_dir} and the OmniStream configuration"
+                        )
                 if phase == "warmup":
                     if not observed_finish and not any(RESULT_RE.match(line) for line in output.splitlines()):
                         raise RuntimeError(f"warmup/{query} has no FINISHED Flink job or Nexmark result row")
@@ -177,6 +237,8 @@ def main() -> int:
     parser.add_argument("--flink-home", required=True, type=Path)
     parser.add_argument("--rest-port", required=True, type=int)
     parser.add_argument("--results-dir", required=True, type=Path)
+    parser.add_argument("--native-log-dir", type=Path, default=None)
+    parser.add_argument("--native-evidence", type=Path, default=None)
     args = parser.parse_args()
     os.environ["FLINK_HOME"] = str(args.flink_home)
     try:
