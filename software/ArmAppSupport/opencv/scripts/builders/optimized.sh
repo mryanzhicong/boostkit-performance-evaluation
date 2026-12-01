@@ -40,6 +40,8 @@ opencv_write_optimized_variant() {
     {
         printf '{\n'
         printf '  "variant": "optimized",\n'
+        printf '  "parameters": {"variant": "optimized", "source_mode": "patched", "norm_threads": %s},\n' \
+            "${OPENCV_OPT_NORM_THREADS}"
         printf '  "software": "%s",\n' "${SOFTWARE_NAME}"
         printf '  "version": "%s",\n' "${SOFTWARE_VERSION}"
         printf '  "architecture": "%s",\n' "$(normalize_architecture "${EXPECTED_ARCH}")"
