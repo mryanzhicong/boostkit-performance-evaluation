@@ -117,7 +117,7 @@ omnistream_extract_dependencies() {
 # adaptor jar 必须包含 TNELLibrary 与被打补丁的 TaskManagerRunner，避免拿到
 # 22.03/JDK17 变体或残缺包后在集群上才报 UnsatisfiedLinkError。
 omnistream_verify_package() {
-    local archive="$1" version_file machine adaptor="${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
+    local archive="$1" version_file machine listing adaptor="${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
     version_file="${PERF_WORK_DIR}/omnistream-version.txt"
     unzip -p "${archive}" version.txt > "${version_file}" 2>/dev/null || {
         log_message "ERROR: ${archive} has no version.txt"
@@ -133,12 +133,14 @@ omnistream_verify_package() {
         log_message "ERROR: ${OMNI_DIR}/${OMNI_LIBRARY} is not an aarch64 ELF (Machine: ${machine:-unknown})"
         return 30
     fi
-    unzip -l "${adaptor}" >/dev/null 2>&1 || {
+    # 一次取完整 listing 再匹配：`unzip -l | grep -q` 在 pipefail 下会因为 grep
+    # 提前退出触发 SIGPIPE，把完整的包误判成残缺包。
+    listing="$(unzip -l "${adaptor}" 2>/dev/null)" || {
         log_message "ERROR: ${adaptor} is not a readable jar"
         return 30
     }
-    if ! unzip -l "${adaptor}" | grep -q 'com/huawei/omniruntime/flink/TNELLibrary.class' ||
-       ! unzip -l "${adaptor}" | grep -q 'org/apache/flink/runtime/taskexecutor/TaskManagerRunner'; then
+    if [[ "${listing}" != *'com/huawei/omniruntime/flink/TNELLibrary.class'* ||
+          "${listing}" != *'org/apache/flink/runtime/taskexecutor/TaskManagerRunner'* ]]; then
         log_message "ERROR: ${adaptor} does not contain the OmniStream adaptor classes"
         return 30
     fi
