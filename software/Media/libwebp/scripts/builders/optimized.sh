@@ -344,14 +344,20 @@ libwebp_optimized_probe() {
 
 # build_variant.json of the optimized variant additionally records the patch
 # provenance and the probe digests, so a run can be audited without the log.
+# The "parameters" block is part of the framework contract: the permanent
+# history step reads parameters.build_variant.variant and refuses an optimized
+# run whose declaration is missing or different.
 libwebp_optimized_write_build_variant() {
     local payload
-    payload="$(printf '{"variant":"%s","software":"%s","version":"%s","architecture":"%s","source_archive":"%s","source_sha256":"%s","container_image":"%s","source_mode":"%s","optimization":{"kind":"aarch64-lossless-neon","patch":"%s","patch_sha256":"%s","patch_bytes":"%s","provenance":"tasks Test/libwebp @ e2eed0e6 (2026-11-30)","configure":"identical to the base variant"},"probe":{"input_sha256":"%s","output_sha256":"%s","output_bytes":"%s"}}\n' \
+    payload="$(printf '{"variant":"%s","software":"%s","version":"%s","architecture":"%s","source_archive":"%s","source_sha256":"%s","container_image":"%s","source_mode":"%s","optimization":{"kind":"aarch64-lossless-neon","patch":"%s","patch_sha256":"%s","patch_bytes":"%s","provenance":"tasks Test/libwebp @ e2eed0e6 (2026-11-30)","configure":"identical to the base variant"},"parameters":{"variant":"%s","patched":true,"source_mode":"%s","patch":"%s","patch_sha256":"%s","warmups":%s,"samples":%s,"statistic":"%s","scenarios":2,"encoder_options":["-lossless","-z","0","-exact","-mt"]},"probe":{"input_sha256":"%s","output_sha256":"%s","output_bytes":"%s"}}\n' \
         "${PERF_VARIANT}" "${SOFTWARE_NAME}" "${SOFTWARE_VERSION}" \
         "$(normalize_architecture "${EXPECTED_ARCH}")" \
         "${LIBWEBP_ARCHIVE_NAME}" "${LIBWEBP_ARCHIVE_SHA256}" "${LIBWEBP_CONTAINER_IMAGE:-unknown}" \
         "${LIBWEBP_OPT_SOURCE_MODE}" \
         "${LIBWEBP_OPT_PATCH_FILE}" "${LIBWEBP_OPT_PATCH_SHA256}" "${LIBWEBP_OPT_PATCH_BYTES}" \
+        "${PERF_VARIANT}" "${LIBWEBP_OPT_SOURCE_MODE}" "${LIBWEBP_OPT_PATCH_FILE}" \
+        "${LIBWEBP_OPT_PATCH_SHA256}" "${LIBWEBP_WARMUPS}" "${LIBWEBP_SAMPLES}" \
+        "${LIBWEBP_STATISTIC}" \
         "${LIBWEBP_OPT_PROBE_INPUT_SHA256}" "${LIBWEBP_OPT_PROBE_OUTPUT_SHA256}" \
         "${LIBWEBP_OPT_PROBE_OUTPUT_BYTES}")"
     printf '%s' "${payload}" >"${RESULTS_DIR}/build_variant.json" || return 30
