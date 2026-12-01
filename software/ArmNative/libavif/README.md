@@ -70,7 +70,8 @@ libavif `-O3 -ffp-contract=off`），因此两个变体的差异只有补丁本�
 任一层失败即整体失败并返回非零，**不回退 base**：
 
 1. **源码标记**：`avifRGB8ToYUV420NEON`、`firstScalarRow`、`useRGB`、
-   `aom_lpf_horizontal_4_dual_neon`、`sse2 neon`、`aom_memalign_zeroed`、`mi_buffers_fresh`；
+   `DEFINE_LPF_HORIZONTAL_DUAL` / `DEFINE_LPF_VERTICAL_DUAL`（补丁以宏展开生成 8 个 dual
+   内核，源码里没有展开后的名字）、`sse2 neon`、`aom_memalign_zeroed`、`mi_buffers_fresh`；
 2. **生成物**：`aom_dsp_rtcd.h` 中 8 个 `aom_lpf_{horizontal,vertical}_{4,6,8,14}_dual_neon` 全部生成；
    `libaom.a` 中能 `nm` 到 NEON dual 循环滤波与 `aom_memalign_zeroed` 符号；
 3. **目标文件**：`reformat.c.o` 反汇编含 NEON `ld3`（标量 RGB→YUV 路径不会产生）；
@@ -180,7 +181,7 @@ harness 按 `filename` → `alternate_filenames` 顺序解析，全部缺失时�
 
 | 文件 | 说明 |
 | --- | --- |
-| `build_variant.json` | `base`：构建变体、两个源码包摘要、容器镜像；`optimized` 额外记录补丁 provenance（文件名/sha256/字节/适用源码）、四层验证结果与 `probe_encoded_sha256` |
+| `build_variant.json` | `base`：构建变体、两个源码包摘要、容器镜像；`optimized` 额外记录补丁 provenance（文件名/sha256/字节/适用源码）、四层验证结果与 `probe_encoded_sha256`，以及编译器版本与安装后的实际版本 |
 | `benchmark_encode.txt` | 容器内完整原始输出（含 `LIBAVIF_BENCH_COMPLETE` 完成标记） |
 | `result_bench-libavif.csv` | 参考格式 CSV（6 行，`scenario,iterations,ms_per_image,status`，值为均值） |
 | `evidence.json` | `cpus_allowed`（可用 CPU 数）、`cpu_pinning="none"`、`memory_pinning="none"`、`affinity="unbound"`、声明的 `native_threads`、`warmups`、`samples`、`statistic="mean"`、`source_mode`（`base` 为 `unpatched`，`optimized` 为 `aarch64-patched`）；每个场景的 `group/subgroup/qp`、`samples_ms`、`mean_ms`、预热 `encoded_sha256` / `decoded_yuv_sha256` |
