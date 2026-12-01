@@ -82,6 +82,9 @@ libavif `-O3 -ffp-contract=off`），因此两个变体的差异只有补丁本�
 RGB 与 RGBA，单次构建内构造不出标量对照。evidence 为每个场景记录 `encoded_sha256` 与
 `decoded_yuv_sha256`，流水线跑完后与**同架构 base 结果**按场景比对即可确认。
 
+两个变体的 aarch64 运行已按此方式核对过：6 个场景的 `encoded_sha256` 与
+`decoded_yuv_sha256` 与 base **逐场景全等**，即补丁只改变耗时、不改变码流。
+
 与参考材料 `--arm-opt` 的有意差异：
 
 - 参考材料在 x86_64 上只打印告警并**回退到 stock**；本用例返回 `rc=30` 并提示改用
