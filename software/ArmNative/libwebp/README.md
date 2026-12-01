@@ -74,11 +74,24 @@ base/optimized 的差值就是补丁的净效果。
 | `src/dsp/alpha_processing_neon.c` | `PackRGB_NEON`、`HasAlpha8b_NEON`、`HasAlpha32b_NEON` |
 | `imageio/pngdec.c` | `ReadPNGFast` / `PNGUnfilterRows` / `PNGConvertRGB(A)` / `PNGRowToARGB`：PNG 快速解码 + NEON ARGB 转换 + chunk CRC |
 
-补丁是**位精确**的：编码输出的 WebP 字节不变，收益只来自产生这些字节的代码。
-构建阶段会写一个 probe 编码（`dashboard.png`，`cwebp -lossless -z 0 -exact -mt`），
-把 `probe.input_sha256` / `probe.output_sha256` 记进 `build_variant.json`；把它与
-base 运行 `evidence.json` 里 `dashboard_lossless_z0` 的 `output_sha256` 对比即可确认
-两侧输出逐字节一致。
+参考材料声明补丁是**位精确**的：编码输出的 WebP 字节不变，收益只来自产生这些字节的代码。
+本用例不自动做这项对比（`optimized` 流水线不跑 `base` 变体），但会把构建阶段的一次 probe
+编码（`dashboard.png`，`cwebp -lossless -z 0 -exact -mt`）的 `probe.input_sha256` /
+`probe.output_sha256` 记进 `build_variant.json`，随时可以拿来和任一次 `base` 运行的
+`evidence.json`（`dashboard_lossless_z0.output_sha256`）或本地 stock 构建的输出比对。
+
+### 流水线实测（2026-12-01，run 46593283781，aarch64 + optimized）
+
+| 场景 | 均值 | 状态 |
+| --- | --- | --- |
+| `dashboard_lossless_z0`（1920x1080） | 19.218501 ms | `OK` |
+| `dashboard_720p_lossless_z0`（1280x720） | 10.257663 ms | `OK` |
+
+两行均为 1 次预热 + 20 次采样的均值、无 CPU/内存绑核；`status.json` 为
+`passed`/`passed`、`exit_code=0`，`evidence.json` 的 `source_mode` 为
+`aarch64-patched`，永久结果落在 `performance-results` 分支的
+`Media/libwebp/1.2.1/optimized/2026-12-01-14-58-44_46593283781-1/`。此表只是本次记录，
+判定请以流水线产出的 CSV/报告为准。
 
 ### 编译参数
 
