@@ -6,6 +6,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import os
 import re
 import subprocess
 from dataclasses import dataclass, field
@@ -18,9 +19,11 @@ import catalog
 
 ROOT = Path(__file__).resolve().parents[1]
 RESULT_TIMEZONE = timezone(timedelta(hours=8))
-DEFAULT_REPOSITORY = "mryanzhicong/boostkit-performance-evaluation"
 DEFAULT_RESULTS_BRANCH = "performance-results"
 RUN_DIR_PATTERN = re.compile(r"^\d{4}-\d{2}-\d{2}-\d{2}-\d{2}-\d{2}_.+$")
+GITHUB_REMOTE_PATTERN = re.compile(
+    r"(?:github\.com[:/])([A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+?)(?:\.git)?/?$"
+)
 
 
 @dataclass
@@ -101,6 +104,39 @@ def load_dashboard_config(root: Path = ROOT, config_path: Path | None = None) ->
         return {}
     data = catalog.load_yaml(path)
     return data if isinstance(data, dict) else {}
+
+
+def detect_git_origin_repository(root: Path = ROOT) -> str:
+    try:
+        proc = subprocess.run(
+            ["git", "-C", str(root), "remote", "get-url", "origin"],
+            stdout=subprocess.PIPE,
+            stderr=subprocess.PIPE,
+            text=True,
+            check=True,
+        )
+    except (OSError, subprocess.CalledProcessError):
+        return ""
+    url = proc.stdout.strip()
+    match = GITHUB_REMOTE_PATTERN.search(url)
+    return match.group(1) if match else ""
+
+
+def resolve_repository(
+    root: Path = ROOT,
+    cfg: dict[str, Any] | None = None,
+    *,
+    cli_repository: str | None = None,
+) -> str:
+    if cli_repository and cli_repository.strip():
+        return cli_repository.strip()
+    env_repo = os.environ.get("GITHUB_REPOSITORY", "").strip()
+    if env_repo:
+        return env_repo
+    cfg_repo = str((cfg or {}).get("repository") or "").strip()
+    if cfg_repo:
+        return cfg_repo
+    return detect_git_origin_repository(root)
 
 
 def _detect_benchmark_name(case_data: dict[str, Any]) -> str:
@@ -336,8 +372,11 @@ def collect_dashboard_rows(
     results_ref: str | None = DEFAULT_RESULTS_BRANCH,
     results_dir: Path | None = None,
     config_path: Path | None = None,
+    cli_repository: str | None = None,
 ) -> tuple[list[DashboardRow], list[DashboardRow], list[str], dict[str, Any]]:
     cfg = load_dashboard_config(root, config_path)
+    cfg = dict(cfg)
+    cfg["repository"] = resolve_repository(root, cfg, cli_repository=cli_repository)
     aggregation = str(cfg.get("aggregation", "mean"))
     if aggregation not in {"mean", "geomean"}:
         aggregation = "mean"
@@ -563,7 +602,7 @@ def _build_report_link(
     parts: list[str] = []
     if run.has_report:
         encoded = quote(f"{run.rel_path}/combined-report.md", safe="/")
-        if report_link_mode == "relative":
+        if report_link_mode == "relative" or not repository:
             url = encoded
         else:
             url = f"https://github.com/{repository}/blob/{results_branch}/{encoded}"
@@ -677,7 +716,7 @@ def render_markdown(
 ) -> str:
     now = generated_at or datetime.now(RESULT_TIMEZONE)
     now_str = now.astimezone(RESULT_TIMEZONE).strftime("%Y-%m-%d %H:%M:%S UTC+8")
-    repository = str(cfg.get("repository", DEFAULT_REPOSITORY))
+    repository = str(cfg.get("repository") or "")
     results_branch = str(cfg.get("results_branch", DEFAULT_RESULTS_BRANCH))
     aggregation = str(cfg.get("aggregation", "mean"))
     agg_label = "几何平均值" if aggregation == "geomean" else "算术平均值"
@@ -878,7 +917,7 @@ def build_json_payload(
     adapted = [r for r in registered_rows if r.has_baseline]
     return {
         "generated_at": now.astimezone(RESULT_TIMEZONE).isoformat(timespec="seconds"),
-        "repository": str(cfg.get("repository", DEFAULT_REPOSITORY)),
+        "repository": str(cfg.get("repository") or ""),
         "results_branch": str(cfg.get("results_branch", DEFAULT_RESULTS_BRANCH)),
         "aggregation": str(cfg.get("aggregation", "mean")),
         "summary": {
@@ -1032,7 +1071,7 @@ def render_software_history_markdown(
 ) -> str:
     now = generated_at or datetime.now(RESULT_TIMEZONE)
     now_str = now.astimezone(RESULT_TIMEZONE).strftime("%Y-%m-%d %H:%M:%S UTC+8")
-    repository = str(cfg.get("repository", DEFAULT_REPOSITORY))
+    repository = str(cfg.get("repository") or "")
     results_branch = str(cfg.get("results_branch", DEFAULT_RESULTS_BRANCH))
 
     base_delta = _fmt_gain(row.prev_base_score, row.base_score)
@@ -1222,6 +1261,11 @@ def main() -> int:
         help="Optional README.md path to sync the summary block between DASHBOARD markers",
     )
     parser.add_argument(
+        "--repository",
+        default=None,
+        help="Optional GitHub repository (owner/repo); defaults to GITHUB_REPOSITORY, config, or git origin",
+    )
+    parser.add_argument(
         "--report-link-mode",
         choices=("github", "relative"),
         default="github",
@@ -1234,6 +1278,7 @@ def main() -> int:
         results_ref=None if args.results_dir is not None else args.results_ref,
         results_dir=args.results_dir,
         config_path=args.config,
+        cli_repository=args.repository,
     )
 
     history_links: dict[tuple[str, str, str], str] = {}

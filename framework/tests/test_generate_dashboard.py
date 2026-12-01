@@ -271,3 +271,15 @@ def test_collect_and_render_dashboard(tmp_path: Path) -> None:
     assert "| **Total** | **总计** | **3** | **2** | **1** | **1** | **1** |" in updated_readme
     assert "Footer" in updated_readme
     assert "old" not in updated_readme
+
+
+def test_resolve_repository_priority(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    cfg = {"repository": "cfg-org/cfg-repo"}
+
+    monkeypatch.setenv("GITHUB_REPOSITORY", "env-org/env-repo")
+    assert gd.resolve_repository(tmp_path, cfg, cli_repository="cli-org/cli-repo") == "cli-org/cli-repo"
+    assert gd.resolve_repository(tmp_path, cfg) == "env-org/env-repo"
+
+    monkeypatch.delenv("GITHUB_REPOSITORY", raising=False)
+    assert gd.resolve_repository(tmp_path, cfg) == "cfg-org/cfg-repo"
+    assert gd.resolve_repository(tmp_path, {}) == ""
