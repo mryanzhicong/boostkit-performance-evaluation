@@ -1,0 +1,49 @@
+{
+  "architecture": "aarch64",
+  "benchmark": {
+    "block_size_kib": 4,
+    "command": "lzbench -ezstd,5 -b4 -t20u20 silesia.tar",
+    "compression_level": 5,
+    "tool": "lzbench",
+    "version": "2.2"
+  },
+  "optimization": {
+    "applied_to": "lzbench lz/zstd/lib, replaced before the build",
+    "architecture_guard": "aarch64 only (__aarch64__ C paths, __aarch64__ && __ELF__ assembly)",
+    "compiled_extra_sources": [
+      "lz/zstd/lib/compress/zstd_double_fast_l3.c",
+      "lz/zstd/lib/compress/WRC_small_block_HcUpdateWindow.S",
+      "lz/zstd/lib/compress/predict_min_match.S"
+    ],
+    "imported_from": "boostkit/zstd@f55ed4d44662557f457e8f02f6bd3872964772a3",
+    "level_3_path": "ZSTD_compressBlock_doubleFast_l3 for large dfast inputs",
+    "level_5_path": "ZSTD_compressBlock_WRC_no_dict with WRC_small_block_HcUpdateWindow",
+    "name": "BoostKit Kunpeng Zstd fast paths",
+    "patch": {
+      "bytes": 265183,
+      "file": "zstd-1.5.7-kunpeng.patch",
+      "sha256": "6ab2430a37aeb04238e7055563d3f7fb691890ec564f0fbc9a8c036af7aec9a0"
+    },
+    "provenance": "https://atomgit.com/src-openeuler/zstd/pull/101"
+  },
+  "parameters": {
+    "patch_sha256": "6ab2430a37aeb04238e7055563d3f7fb691890ec564f0fbc9a8c036af7aec9a0",
+    "patched_zstd_library": true,
+    "variant": "optimized"
+  },
+  "run_id": "46579129264-1",
+  "source": {
+    "benchmark_driver": "inikep/lzbench",
+    "benchmark_driver_commit": "74d7438dbfc8119055796053b24abd29e65617a0",
+    "benchmark_driver_tag": "v2.2",
+    "commit": "f8745da6ff1ad1e7bab384bd1f9d742439278e99",
+    "tag": "v1.5.7",
+    "upstream": "facebook/zstd"
+  },
+  "toolchain": {
+    "cc": "cc (GCC) 12.3.1 (openEuler 12.3.1-111.oe2403sp3)",
+    "make_flags": "-j4 BUILD_STATIC=0 DONT_BUILD_DENSITY=1"
+  },
+  "variant": "optimized",
+  "version": "1.5.7"
+}
