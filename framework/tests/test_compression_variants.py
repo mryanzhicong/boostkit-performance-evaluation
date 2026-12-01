@@ -1,6 +1,7 @@
 """Check compression cases keep a safe base/optimized build selection."""
 
 import os
+import platform
 import subprocess
 
 import pytest
@@ -8,7 +9,7 @@ import pytest
 from catalog import ROOT, validate_case
 
 
-@pytest.mark.parametrize("software", ["lz4", "snappy", "zstd"])
+@pytest.mark.parametrize("software", ["lz4", "snappy"])
 def test_compression_variant_dispatch(software, tmp_path):
     case_dir = ROOT / "software" / "HPC" / software
     case, errors = validate_case(case_dir / "case.yaml", ROOT)
@@ -36,6 +37,41 @@ def test_compression_variant_dispatch(software, tmp_path):
     )
     assert completed.returncode == 30
     assert f"optimized {software} build is not implemented" in completed.stdout
+    assert not work_dir.exists()
+    assert not (result_dir / "build_variant.json").exists()
+
+
+def test_zstd_optimized_build_refuses_outside_aarch64(tmp_path):
+    """The Kunpeng patch ships AArch64 code only, so optimized must refuse elsewhere.
+
+    An implemented optimized variant may not fall back to the base build either:
+    it has to fail and leave no work directory or build_variant.json behind.
+    """
+
+    if platform.machine().lower() in {"aarch64", "arm64"}:
+        pytest.skip("zstd optimized performs a real aarch64 build on this host")
+
+    case_dir = ROOT / "software" / "HPC" / "zstd"
+    work_dir = tmp_path / "work"
+    result_dir = tmp_path / "results"
+    completed = subprocess.run(
+        [
+            "bash", "-c", 'source "$1"; "build_$2"', "bash",
+            str(case_dir / "scripts" / "builders" / "dispatch.sh"), "zstd",
+        ],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "PERF_WORK_DIR": str(work_dir),
+            "RESULTS_DIR": str(result_dir),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 30
+    assert "optimized is aarch64-only" in completed.stdout
+    assert "refusing to label" in completed.stdout
     assert not work_dir.exists()
     assert not (result_dir / "build_variant.json").exists()
 
