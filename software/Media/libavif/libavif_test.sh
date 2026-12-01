@@ -93,7 +93,7 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Build stock libavif ${SOFTWARE_VERSION} + AOM ${AOM_VERSION} inside the private
+Build libavif ${SOFTWARE_VERSION} + AOM ${AOM_VERSION} inside the private
 openEuler 24.03 LTS SP4 container, encode three 1080p frame-0 images at QP 20/32
 with avifenc (AOM, speed 8, 8 jobs, 1x4 tiles), report the mean of the timed
 samples and publish results/ with the reference CSV, the raw samples and
@@ -101,7 +101,8 @@ benchmark_libavif.json.
 No CPU or memory pinning is applied at any point.
 
 Options:
-  --variant base|optimized  Build variant (default: ${PERF_VARIANT}; only base exists)
+  --variant base|optimized  Build variant (default: ${PERF_VARIANT}); "optimized"
+                            applies the two arm-opt patches and is aarch64-only
   --results-dir DIR         Persistent result directory
   --samples N               Measured samples per scenario (default: ${LIBAVIF_SAMPLES}, minimum 5)
   --warmups N               Warm-up iterations (default: ${LIBAVIF_WARMUPS}, minimum 1)
