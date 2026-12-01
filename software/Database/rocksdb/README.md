@@ -8,11 +8,12 @@ YCSB。RocksDB 是嵌入式库，不启动独立服务；YCSB 与 RocksDB 在同
 测试和停止脚本，独立入口也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 构建上游原版；调优版入口位于
-`scripts/builders/optimized.sh`，目前尚未实现，选择后会在构建阶段明确失败。
-启动、测试和停止阶段共用 `scripts/stages/` 下的脚本。私有路径和容器管理位于
-`scripts/common.sh`，Maven 私有配置由 `scripts/write_maven_settings.py` 生成，
-YCSB 执行与结果解析位于 `scripts/results/`。
+`scripts/builders/base.sh` 构建上游原版；调优版调用
+`scripts/builders/optimized.sh`，在上游 `v6.26.1` 上按顺序合入鲲鹏五特性补丁
+（详见[调优版构建](#调优版构建鲲鹏五特性补丁)）。两个变体共用
+`scripts/stages/` 下的启动、测试和停止脚本，测试命令、数据、指标与解析器完全一致。
+私有路径和容器管理位于 `scripts/common.sh`，Maven 私有配置由
+`scripts/write_maven_settings.py` 生成，YCSB 执行与结果解析位于 `scripts/results/`。
 
 ## 软件与测试工具
 
@@ -94,6 +95,78 @@ docker run --detach --name "${ROCKSDB_CONTAINER_NAME}" \
 安装 Java 11、Python 3 和 RocksDB/JNI 运行库，并校验运行环境。容器内的
 `dnf` 在启用代理时使用 `--setopt=proxy=${PERF_PROXY}`；这些证书和软件源操作
 都不修改宿主机配置。
+
+## 调优版构建（鲲鹏五特性补丁）
+
+调优版与基础版的唯一差别是构建输入：在同一个上游 `v6.26.1` 源码副本上按顺序应用
+[boostkit/rocksdb 的 6.26.1 feature-patches](https://gitcode.com/boostkit/rocksdb/tree/master/src/rocksdb-6.26.1/feature-patches)，
+之后仍使用基础版相同的 `make rocksdbjava` 命令编译。测试命令、YCSB 版本、数据规模、
+预热、指标和解析器都不变，因此两个变体的结果口径可以直接比较。
+
+| 顺序 | 补丁 | SHA-256 | 作用 |
+|---|---|---|---|
+| 1 | `0001_prefetch_opt.patch` | `870ad9f673b8f5a96dd2cc0d5a31211a5984de9317b7676852522e4acf6fbc4a` | aarch64 `prfm pldl1keep` 预取 InlineSkipList 与 Block 读路径 |
+| 2 | `0002_crc32c_opt.patch` | `235438978773216e17ea62f39b0e07824ea4e2df1e69466a465d433965b72030` | SVE2 CRC32C 汇编，≥1 KiB 数据走 SVE2 路径 |
+| 3 | `0003_bloomfilter_opt.patch` | `9511b4ce4d7528f8e671d8dcd5540af619763db5ea36c4e97d43589c9c047f34` | BloomFilter 探测位置 SVE2 向量化 |
+| 4 | `0004_dynamic_capacity_opt.patch` | `d0167b84af4e850afb236cbe995f5d1a53dc4816c71037db1c9644aa90b34dd5` | 新增 `autumn_c` 选项，动态调整层间容量比 |
+| 5 | `0005_fix_hashsearch_problem.patch` | `f1f0bd2e3dd0b90719dae957bde140900b50652daa3ca02dc80e5db0493eb2e9` | HashSearch 前缀配置匹配、元数据加载与 block 解析优化 |
+
+补丁获取顺序为：预置目录
+`/home/runner/software/rocksdb/rocksdb-6.26.1-feature-patches/`（可用
+`ROCKSDB_OPTIMIZATION_OFFLINE_DIR` 指定其他父目录）→ 稀疏克隆
+`https://gitcode.com/boostkit/rocksdb.git` 并固定提交
+`b849747f2cd865fe86ac7591170d8ab750b634d2`。固定提交不在浅克隆中时会显式
+`git fetch` 该提交；仍然拿不到时回退到分支 tip，并逐个补丁按上表 SHA-256 校验内容，
+校验不一致直接构建失败，不会带病继续。每个补丁先 `git apply --check` 再应用，
+随后用源码标记逐项确认确实生效：
+
+| 补丁 | 生效标记 |
+|---|---|
+| 0001 | `memtable/inlineskiplist.h` 中出现 `prfm pldl1keep` |
+| 0002 | `util/crc32c.cc` 中出现 `HAVE_ARMCRC_SVE2`，且 `util/crc32c_p8c10.S` 已加入 `src.mk` |
+| 0003 | `util/bloom_impl.h` 中出现 `sve2_available` |
+| 0004 | `include/rocksdb/advanced_options.h` 中出现 `autumn_c` |
+| 0005 | `table/block_based/hash_index_reader.cc` 中出现 `table_prefix_extractor` |
+
+构建命令与基础版一致，只额外打开 `V=1`，把完整编译命令行写入
+`${RESULTS_DIR}/optimized-build.log`：
+
+```bash
+cd "$WORK/rocksdb-source"
+PORTABLE=1 DEBUG_LEVEL=0 make rocksdbjava -j"$(nproc)" V=1 \
+  DISABLE_WARNING_AS_ERROR=1 DISABLE_JEMALLOC=1
+```
+
+`$WORK` 为 `${PERF_WORK_DIR}`。aarch64 上构建器会检查日志中同时出现
+`crc32c_p8c10.S` 和 `sve2-aes`：说明编译器接受 SVE2 选项、补丁的汇编目标确实
+被编进 `librocksdbjni-linux64.so`，否则构建失败。随后执行运行时探针：从新 JAR
+中解出 `librocksdbjni-linux64.so`，用 JDK 11 编译并运行 `RocksdbOptimizedProbe`，
+写入/回读 2000 条 4 KiB 记录并 flush，覆盖 WAL 与 SST 的 CRC32C 路径；探针通过
+才继续安装 JAR、构建 YCSB 绑定，避免把加载即崩溃的库带进正式测试。
+
+调优来源、请求/实际提交、补丁清单与 SHA-256、编译器版本和探针结果写入
+`${RESULTS_DIR}/build_provenance.json`。`build_variant.json` 仍由
+`dispatch.sh` 统一写成 `{"variant":"optimized",...}`。
+
+调优版的启用边界需要说明：
+
+- 0002 和 0003 在运行时通过 `HWCAP2` 位判断 SVE2，非 SVE2 CPU 自动回退到原实现，
+  不会产生非法指令；鲲鹏 950 具备 SVE2，正式测试会走到新路径。
+- 0003、0004 和 HashSearch 的加速效果依赖表选项。基础版 YCSB 使用默认
+  `ColumnFamilyOptions`（无 BloomFilter、无 prefix extractor、`autumn_c=1.0`），
+  这三个特性在正式测试中处于"已编译、负载未触发"状态。为保证两架构、两变体口径
+  一致，调优版**不**向 YCSB 传 `rocksdb.optionsfile`，也不改 workload 参数。
+- [GCC PGO 指南](https://gitcode.com/boostkit/rocksdb/blob/master/docs/zh/rocksdb_6.26.1_gcc_optimization_feature_guide.md)
+  需要一次插桩编译和一轮 YCSB 采样，会改变构建耗时与采样口径，未纳入本调优版。
+
+调优版单独运行：
+
+```bash
+bash software/Database/rocksdb/rocksdb_test.sh \
+  --version 6.26.1 \
+  --variant optimized \
+  --results-dir /home/runner/rocksdb-results/6.26.1/optimized
+```
 
 ## 数据与运行顺序
 
