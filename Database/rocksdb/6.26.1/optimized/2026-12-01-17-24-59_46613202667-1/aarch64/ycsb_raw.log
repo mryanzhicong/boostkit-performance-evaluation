@@ -1,0 +1,449 @@
+
+=== load ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb load rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -load
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -load
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:15:56:929 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:16:06:912 10 sec: 1042815 operations; 104271.07 current ops/sec; est completion in 1 minute [INSERT: Count=1043061, Max=69503, Min=3, Avg=39.66, 50=13, 90=15, 99=21, 99.9=162, 99.99=64031] 
+2026-12-01 17:16:16:912 20 sec: 2256749 operations; 121405.54 current ops/sec; est completion in 1 minute [INSERT: Count=1213688, Max=69823, Min=4, Avg=38.34, 50=12, 90=15, 99=21, 99.9=34, 99.99=63391] 
+2026-12-01 17:16:26:912 30 sec: 3483734 operations; 122698.5 current ops/sec; est completion in 57 seconds [INSERT: Count=1226985, Max=68991, Min=3, Avg=38.29, 50=13, 90=15, 99=22, 99.9=41, 99.99=61119] 
+2026-12-01 17:16:36:912 40 sec: 4583977 operations; 110024.3 current ops/sec; est completion in 48 seconds [INSERT: Count=1100243, Max=70015, Min=4, Avg=43.05, 50=13, 90=15, 99=21, 99.9=29, 99.99=68927] 
+2026-12-01 17:16:46:912 50 sec: 5723462 operations; 113948.5 current ops/sec; est completion in 38 seconds [INSERT: Count=1139485, Max=69503, Min=3, Avg=41.39, 50=13, 90=15, 99=22, 99.9=35, 99.99=68927] 
+2026-12-01 17:16:56:912 60 sec: 6906079 operations; 118261.7 current ops/sec; est completion in 27 seconds [INSERT: Count=1182617, Max=69055, Min=3, Avg=39.83, 50=13, 90=15, 99=21, 99.9=35, 99.99=66687] 
+2026-12-01 17:17:06:912 70 sec: 7968393 operations; 106231.4 current ops/sec; est completion in 18 seconds [INSERT: Count=1062314, Max=72255, Min=3, Avg=44.69, 50=13, 90=15, 99=22, 99.9=37, 99.99=68991] 
+2026-12-01 17:17:16:912 80 sec: 9110634 operations; 114224.1 current ops/sec; est completion in 8 second [INSERT: Count=1142241, Max=69759, Min=3, Avg=41.3, 50=13, 90=15, 99=21, 99.9=29, 99.99=68927] 
+2026-12-01 17:17:25:110 88 sec: 10000000 operations; 108472.5 current ops/sec; [CLEANUP: Count=5, Max=24847, Min=3, Avg=4971.4, 50=3, 90=24847, 99=24847, 99.9=24847, 99.99=24847] [INSERT: Count=889366, Max=73983, Min=2, Avg=43.54, 50=13, 90=15, 99=21, 99.9=35, 99.99=68991] 
+[OVERALL], RunTime(ms), 88199
+[OVERALL], Throughput(ops/sec), 113379.97029444778
+[TOTAL_GCS_G1_Young_Generation], Count, 176
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 43
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.04875338722661254
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 176
+[TOTAL_GC_TIME], Time(ms), 43
+[TOTAL_GC_TIME_%], Time(%), 0.04875338722661254
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 4971.4
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 24847
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 24847
+[CLEANUP], 99thPercentileLatency(us), 24847
+[INSERT], Operations, 10000000
+[INSERT], AverageLatency(us), 40.9892748
+[INSERT], MinLatency(us), 2
+[INSERT], MaxLatency(us), 73983
+[INSERT], 50thPercentileLatency(us), 13
+[INSERT], 95thPercentileLatency(us), 16
+[INSERT], 99thPercentileLatency(us), 21
+[INSERT], Return=OK, 10000000
+
+=== warmup before snapshot ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-2] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:17:25:326 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:17:35:307 10 sec: 721772 operations; 72177.2 current ops/sec; est completion in 1 minute [READ: Count=722190, Max=61727, Min=1, Avg=27.39, 50=11, 90=27, 99=36, 99.9=46, 99.99=49599] 
+2026-12-01 17:17:45:307 20 sec: 2391781 operations; 167000.9 current ops/sec; est completion in 22 seconds [READ: Count=1669761, Max=64831, Min=1, Avg=15.56, 50=7, 90=12, 99=18, 99.9=24, 99.99=49407] 
+2026-12-01 17:17:55:307 30 sec: 4637206 operations; 224542.5 current ops/sec; est completion in 3 second [READ: Count=2245380, Max=37407, Min=1, Avg=11.06, 50=6, 90=11, 99=15, 99.9=21, 99.99=29647] 
+2026-12-01 17:17:56:947 31 sec: 5000000 operations; 221215.85 current ops/sec; [READ: Count=362669, Max=36191, Min=1, Avg=10.55, 50=6, 90=11, 99=15, 99.9=21, 99.99=29407] [CLEANUP: Count=3, Max=6475, Min=3, Avg=2161.67, 50=8, 90=6475, 99=6475, 99.9=6475, 99.99=6475] 
+[OVERALL], RunTime(ms), 31640
+[OVERALL], Throughput(ops/sec), 158027.81289506954
+[TOTAL_GCS_G1_Young_Generation], Count, 56
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 72
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.2275600505689001
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 56
+[TOTAL_GC_TIME], Time(ms), 72
+[TOTAL_GC_TIME_%], Time(%), 0.2275600505689001
+[READ], Operations, 5000000
+[READ], AverageLatency(us), 14.8821182
+[READ], MinLatency(us), 1
+[READ], MaxLatency(us), 64831
+[READ], 50thPercentileLatency(us), 6
+[READ], 95thPercentileLatency(us), 17
+[READ], 99thPercentileLatency(us), 29
+[READ], Return=OK, 5000000
+[CLEANUP], Operations, 3
+[CLEANUP], AverageLatency(us), 2161.6666666666665
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 6475
+[CLEANUP], 50thPercentileLatency(us), 8
+[CLEANUP], 95thPercentileLatency(us), 6475
+[CLEANUP], 99thPercentileLatency(us), 6475
+
+=== warmup after restore ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 3 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-2] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:17:58:187 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:18:08:167 10 sec: 1914193 operations; 191419.3 current ops/sec; est completion in 17 seconds [READ: Count=1914675, Max=52543, Min=1, Avg=11.41, 50=6, 90=11, 99=15, 99.9=22, 99.99=30991] 
+2026-12-01 17:18:18:167 20 sec: 4114716 operations; 220052.3 current ops/sec; est completion in 5 second [READ: Count=2200183, Max=53407, Min=1, Avg=11.19, 50=6, 90=11, 99=15, 99.9=21, 99.99=31055] 
+2026-12-01 17:18:22:143 23 sec: 5000000 operations; 222656.94 current ops/sec; [READ: Count=885142, Max=40607, Min=1, Avg=10.96, 50=6, 90=11, 99=15, 99.9=21, 99.99=29407] [CLEANUP: Count=3, Max=4207, Min=3, Avg=1405.67, 50=8, 90=4207, 99=4207, 99.9=4207, 99.99=4207] 
+[OVERALL], RunTime(ms), 23976
+[OVERALL], Throughput(ops/sec), 208541.87520854187
+[TOTAL_GCS_G1_Young_Generation], Count, 46
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 80
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.333667000333667
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 46
+[TOTAL_GC_TIME], Time(ms), 80
+[TOTAL_GC_TIME_%], Time(%), 0.333667000333667
+[READ], Operations, 5000000
+[READ], AverageLatency(us), 11.2334302
+[READ], MinLatency(us), 1
+[READ], MaxLatency(us), 53407
+[READ], 50thPercentileLatency(us), 6
+[READ], 95thPercentileLatency(us), 12
+[READ], 99thPercentileLatency(us), 15
+[READ], Return=OK, 5000000
+[CLEANUP], Operations, 3
+[CLEANUP], AverageLatency(us), 1405.6666666666667
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 4207
+[CLEANUP], 50thPercentileLatency(us), 8
+[CLEANUP], 95thPercentileLatency(us), 4207
+[CLEANUP], 99thPercentileLatency(us), 4207
+
+=== formal workloada ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloada -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:18:22:350 0 sec: 0 operations; est completion in 106751991167300 days 15 hours 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:18:32:332 10 sec: 1007801 operations; 100780.1 current ops/sec; est completion in 40 seconds [READ: Count=504147, Max=4847, Min=0, Avg=7.97, 50=9, 90=15, 99=18, 99.9=25, 99.99=59] [UPDATE: Count=504101, Max=68991, Min=3, Avg=73.06, 50=17, 90=26, 99=34, 99.9=5163, 99.99=68351] 
+2026-12-01 17:18:42:332 20 sec: 2247663 operations; 123986.2 current ops/sec; est completion in 25 seconds [READ: Count=618897, Max=489, Min=0, Avg=9.02, 50=10, 90=18, 99=23, 99.9=29, 99.99=39] [UPDATE: Count=620518, Max=67903, Min=3, Avg=66.73, 50=18, 90=28, 99=34, 99.9=5163, 99.99=61471] 
+2026-12-01 17:18:52:332 30 sec: 3390965 operations; 114330.2 current ops/sec; est completion in 15 seconds [READ: Count=571706, Max=61407, Min=0, Avg=11.07, 50=10, 90=22, 99=27, 99.9=33, 99.99=52] [UPDATE: Count=571828, Max=67519, Min=3, Avg=72.55, 50=19, 90=31, 99=39, 99.9=5179, 99.99=61183] 
+2026-12-01 17:19:02:332 40 sec: 4394759 operations; 100379.4 current ops/sec; est completion in 6 second [READ: Count=501700, Max=68415, Min=0, Avg=11.19, 50=9, 90=21, 99=31, 99.9=39, 99.99=51] [UPDATE: Count=501862, Max=71295, Min=3, Avg=83.46, 50=17, 90=31, 99=41, 99.9=5187, 99.99=68351] 
+2026-12-01 17:19:07:499 45 sec: 5000000 operations; 117135.86 current ops/sec; [READ: Count=301962, Max=13407, Min=0, Avg=9.19, 50=10, 90=18, 99=22, 99.9=30, 99.99=49] [CLEANUP: Count=5, Max=234111, Min=3, Avg=46812.8, 50=3, 90=234111, 99=234111, 99.9=234111, 99.99=234111] [UPDATE: Count=303279, Max=61471, Min=3, Avg=65.91, 50=17, 90=28, 99=34, 99.9=5163, 99.99=60959] 
+[OVERALL], RunTime(ms), 45167
+[OVERALL], Throughput(ops/sec), 110700.29003475989
+[TOTAL_GCS_G1_Young_Generation], Count, 100
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 33
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.07306219142294153
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 100
+[TOTAL_GC_TIME], Time(ms), 33
+[TOTAL_GC_TIME_%], Time(%), 0.07306219142294153
+[READ], Operations, 2498412
+[READ], AverageLatency(us), 9.73140698971987
+[READ], MinLatency(us), 0
+[READ], MaxLatency(us), 68415
+[READ], 50thPercentileLatency(us), 9
+[READ], 95thPercentileLatency(us), 22
+[READ], 99thPercentileLatency(us), 27
+[READ], Return=OK, 2498412
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 46812.8
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 234111
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 234111
+[CLEANUP], 99thPercentileLatency(us), 234111
+[UPDATE], Operations, 2501588
+[UPDATE], AverageLatency(us), 72.59400708669853
+[UPDATE], MinLatency(us), 3
+[UPDATE], MaxLatency(us), 71295
+[UPDATE], 50thPercentileLatency(us), 18
+[UPDATE], 95thPercentileLatency(us), 32
+[UPDATE], 99thPercentileLatency(us), 38
+[UPDATE], Return=OK, 2501588
+
+=== formal workloadb ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadb -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadb -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadb -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:19:07:719 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:19:17:700 10 sec: 981870 operations; 98187 current ops/sec; est completion in 41 seconds [READ: Count=933463, Max=73471, Min=0, Avg=27.12, 50=8, 90=23, 99=32, 99.9=42, 99.99=66367] [UPDATE: Count=49355, Max=72319, Min=3, Avg=160.56, 50=16, 90=32, 99=45, 99.9=66367, 99.99=71999] 
+2026-12-01 17:19:27:700 20 sec: 2993928 operations; 201205.8 current ops/sec; est completion in 14 seconds [READ: Count=1911203, Max=66047, Min=0, Avg=16.29, 50=7, 90=14, 99=19, 99.9=26, 99.99=58655] [UPDATE: Count=100172, Max=70655, Min=3, Avg=131.1, 50=14, 90=22, 99=29, 99.9=59999, 99.99=64607] 
+2026-12-01 17:19:37:700 30 sec: 4982696 operations; 198876.8 current ops/sec; est completion in 1 second [READ: Count=1889527, Max=65599, Min=0, Avg=16.44, 50=7, 90=15, 99=20, 99.9=26, 99.99=58975] [CLEANUP: Count=3, Max=8, Min=2, Avg=4.33, 50=3, 90=8, 99=8, 99.9=8, 99.99=8] [UPDATE: Count=99086, Max=62687, Min=3, Avg=130.66, 50=14, 90=22, 99=30, 99.9=60063, 99.99=61983] 
+2026-12-01 17:19:37:857 30 sec: 5000000 operations; 110216.56 current ops/sec; [READ: Count=16379, Max=148, Min=0, Avg=6.19, 50=6, 90=12, 99=15, 99.9=21, 99.99=25] [CLEANUP: Count=2, Max=12471, Min=3, Avg=6235.5, 50=3, 90=12471, 99=12471, 99.9=12471, 99.99=12471] [UPDATE: Count=815, Max=42367, Min=4, Avg=115.12, 50=11, 90=18, 99=24, 99.9=42367, 99.99=42367] 
+[OVERALL], RunTime(ms), 30157
+[OVERALL], Throughput(ops/sec), 165798.98531020992
+[TOTAL_GCS_G1_Young_Generation], Count, 49
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 150
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.4973969559306297
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 49
+[TOTAL_GC_TIME], Time(ms), 150
+[TOTAL_GC_TIME_%], Time(%), 0.4973969559306297
+[READ], Operations, 4750572
+[READ], AverageLatency(us), 18.444385434006684
+[READ], MinLatency(us), 0
+[READ], MaxLatency(us), 73471
+[READ], 50thPercentileLatency(us), 7
+[READ], 95thPercentileLatency(us), 17
+[READ], 99thPercentileLatency(us), 26
+[READ], Return=OK, 4750572
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 2496.8
+[CLEANUP], MinLatency(us), 2
+[CLEANUP], MaxLatency(us), 12471
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 12471
+[CLEANUP], 99thPercentileLatency(us), 12471
+[UPDATE], Operations, 249428
+[UPDATE], AverageLatency(us), 136.7019420433953
+[UPDATE], MinLatency(us), 3
+[UPDATE], MaxLatency(us), 72319
+[UPDATE], 50thPercentileLatency(us), 14
+[UPDATE], 95thPercentileLatency(us), 27
+[UPDATE], 99thPercentileLatency(us), 38
+[UPDATE], Return=OK, 249428
+
+=== formal workloadc ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadc -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:19:38:076 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:19:48:057 10 sec: 1287833 operations; 128770.42 current ops/sec; est completion in 29 seconds [READ: Count=1287833, Max=69439, Min=1, Avg=28.84, 50=11, 90=19, 99=26, 99.9=34, 99.99=60415] 
+2026-12-01 17:19:58:056 20 sec: 2827614 operations; 153993.5 current ops/sec; est completion in 16 seconds [READ: Count=1539781, Max=70207, Min=1, Avg=29.34, 50=11, 90=19, 99=26, 99.9=33, 99.99=60607] 
+2026-12-01 17:20:08:056 30 sec: 4422835 operations; 159522.1 current ops/sec; est completion in 4 second [READ: Count=1595221, Max=63647, Min=1, Avg=28.64, 50=11, 90=19, 99=26, 99.9=33, 99.99=60415] 
+2026-12-01 17:20:11:634 33 sec: 5000000 operations; 161309.39 current ops/sec; [READ: Count=577165, Max=61503, Min=1, Avg=28.84, 50=11, 90=19, 99=26, 99.9=33, 99.99=60447] [CLEANUP: Count=5, Max=4787, Min=3, Avg=960.6, 50=3, 90=4787, 99=4787, 99.9=4787, 99.99=4787] 
+[OVERALL], RunTime(ms), 33578
+[OVERALL], Throughput(ops/sec), 148907.022455179
+[TOTAL_GCS_G1_Young_Generation], Count, 47
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 99
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.2948359044612544
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 47
+[TOTAL_GC_TIME], Time(ms), 99
+[TOTAL_GC_TIME_%], Time(%), 0.2948359044612544
+[READ], Operations, 5000000
+[READ], AverageLatency(us), 28.93265
+[READ], MinLatency(us), 1
+[READ], MaxLatency(us), 70207
+[READ], 50thPercentileLatency(us), 11
+[READ], 95thPercentileLatency(us), 21
+[READ], 99thPercentileLatency(us), 26
+[READ], Return=OK, 5000000
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 960.6
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 4787
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 4787
+[CLEANUP], 99thPercentileLatency(us), 4787
+
+=== formal workloadd ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadd -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadd -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadd -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:20:12:307 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:20:22:288 10 sec: 1872848 operations; 187284.8 current ops/sec; est completion in 17 seconds [READ: Count=1780291, Max=69503, Min=0, Avg=16.04, 50=1, 90=18, 99=24, 99.9=32, 99.99=59807] [INSERT: Count=93803, Max=68991, Min=2, Avg=100.36, 50=7, 90=11, 99=17, 99.9=60095, 99.99=67455] 
+2026-12-01 17:20:32:288 20 sec: 4408252 operations; 253540.4 current ops/sec; est completion in 3 second [READ: Count=2408104, Max=65439, Min=0, Avg=9.8, 50=2, 90=18, 99=23, 99.9=30, 99.99=359] [INSERT: Count=126388, Max=62591, Min=2, Avg=151.04, 50=7, 90=11, 99=17, 99.9=60223, 99.99=62079] 
+2026-12-01 17:20:34:600 22 sec: 5000000 operations; 255946.37 current ops/sec; [READ: Count=562316, Max=62271, Min=0, Avg=10.02, 50=2, 90=18, 99=23, 99.9=29, 99.99=48] [CLEANUP: Count=5, Max=11199, Min=2, Avg=2241.8, 50=2, 90=11199, 99=11199, 99.9=11199, 99.99=11199] [INSERT: Count=29098, Max=63967, Min=2, Avg=135.61, 50=7, 90=11, 99=17, 99.9=60031, 99.99=63871] 
+[OVERALL], RunTime(ms), 22312
+[OVERALL], Throughput(ops/sec), 224094.6575833632
+[TOTAL_GCS_G1_Young_Generation], Count, 44
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 137
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.6140193617784152
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 44
+[TOTAL_GC_TIME], Time(ms), 137
+[TOTAL_GC_TIME_%], Time(%), 0.6140193617784152
+[READ], Operations, 4750711
+[READ], AverageLatency(us), 12.165254842906672
+[READ], MinLatency(us), 0
+[READ], MaxLatency(us), 69503
+[READ], 50thPercentileLatency(us), 2
+[READ], 95thPercentileLatency(us), 20
+[READ], 99thPercentileLatency(us), 23
+[READ], Return=OK, 4750711
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 2241.8
+[CLEANUP], MinLatency(us), 2
+[CLEANUP], MaxLatency(us), 11199
+[CLEANUP], 50thPercentileLatency(us), 2
+[CLEANUP], 95thPercentileLatency(us), 11199
+[CLEANUP], 99thPercentileLatency(us), 11199
+[INSERT], Operations, 249289
+[INSERT], AverageLatency(us), 130.17042468781213
+[INSERT], MinLatency(us), 2
+[INSERT], MaxLatency(us), 68991
+[INSERT], 50thPercentileLatency(us), 7
+[INSERT], 95thPercentileLatency(us), 13
+[INSERT], 99thPercentileLatency(us), 17
+[INSERT], Return=OK, 249289
+
+=== formal workloade ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloade -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloade -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloade -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:20:34:816 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:20:44:797 10 sec: 216348 operations; 21634.8 current ops/sec; est completion in 3 minutes [SCAN-LATENCY-PER-RECORD: Count=205541, Max=61439, Min=0, Avg=5.72, 50=1, 90=3, 99=18, 99.9=1027, 99.99=5523] [INSERT: Count=10924, Max=66175, Min=2, Avg=28.93, 50=10, 90=15, 99=26, 99.9=75, 99.99=65727] [SCAN: Count=206160, Max=73663, Min=6, Avg=195.84, 50=59, 90=95, 99=133, 99.9=66751, 99.99=71551] 
+2026-12-01 17:20:54:797 20 sec: 579511 operations; 36316.3 current ops/sec; est completion in 2 minutes [SCAN-LATENCY-PER-RECORD: Count=344955, Max=61407, Min=0, Avg=4.2, 50=1, 90=2, 99=14, 99.9=719, 99.99=3839] [INSERT: Count=18164, Max=66175, Min=2, Avg=31.72, 50=8, 90=12, 99=17, 99.9=24, 99.99=60511] [SCAN: Count=345026, Max=73471, Min=5, Avg=136.96, 50=52, 90=84, 99=101, 99.9=57727, 99.99=63615] 
+2026-12-01 17:21:04:797 30 sec: 944365 operations; 36485.4 current ops/sec; est completion in 2 minutes [SCAN-LATENCY-PER-RECORD: Count=346438, Max=61407, Min=0, Avg=3.6, 50=1, 90=2, 99=14, 99.9=735, 99.99=4075] [INSERT: Count=18372, Max=65407, Min=3, Avg=91.4, 50=9, 90=12, 99=17, 99.9=58303, 99.99=65215] [SCAN: Count=346172, Max=65855, Min=5, Avg=134.72, 50=52, 90=85, 99=103, 99.9=57535, 99.99=61567] 
+2026-12-01 17:21:14:797 40 sec: 1309992 operations; 36562.7 current ops/sec; est completion in 1 minute [SCAN-LATENCY-PER-RECORD: Count=347418, Max=61407, Min=0, Avg=3.46, 50=1, 90=2, 99=14, 99.9=718, 99.99=3275] [INSERT: Count=18225, Max=62399, Min=2, Avg=64.96, 50=9, 90=13, 99=18, 99.9=56, 99.99=62335] [SCAN: Count=347396, Max=65471, Min=6, Avg=135.69, 50=52, 90=85, 99=101, 99.9=57503, 99.99=61503] 
+2026-12-01 17:21:24:797 50 sec: 1673870 operations; 36387.8 current ops/sec; est completion in 1 minute [SCAN-LATENCY-PER-RECORD: Count=345690, Max=61951, Min=0, Avg=4.26, 50=1, 90=2, 99=14, 99.9=758, 99.99=3105] [INSERT: Count=18193, Max=61407, Min=3, Avg=39.01, 50=9, 90=13, 99=18, 99.9=30, 99.99=61215] [SCAN: Count=345750, Max=65535, Min=5, Avg=137.52, 50=52, 90=85, 99=101, 99.9=58431, 99.99=61567] 
+2026-12-01 17:21:34:797 60 sec: 2036674 operations; 36280.4 current ops/sec; est completion in 1 minute [SCAN-LATENCY-PER-RECORD: Count=344449, Max=20751, Min=0, Avg=3.25, 50=1, 90=2, 99=14, 99.9=732, 99.99=2871] [INSERT: Count=18345, Max=62783, Min=3, Avg=46.12, 50=9, 90=13, 99=18, 99.9=26, 99.99=61567] [SCAN: Count=344225, Max=65503, Min=5, Avg=136.08, 50=52, 90=85, 99=102, 99.9=58335, 99.99=61759] 
+2026-12-01 17:21:44:797 70 sec: 2399837 operations; 36316.3 current ops/sec; est completion in 1 minute [SCAN-LATENCY-PER-RECORD: Count=345094, Max=57439, Min=0, Avg=3.49, 50=1, 90=2, 99=14, 99.9=727, 99.99=3377] [INSERT: Count=18082, Max=62207, Min=3, Avg=107.54, 50=9, 90=13, 99=19, 99.9=58943, 99.99=62015] [SCAN: Count=345377, Max=65471, Min=5, Avg=135.44, 50=53, 90=86, 99=102, 99.9=57503, 99.99=61567] 
+2026-12-01 17:21:54:797 80 sec: 2762275 operations; 36243.8 current ops/sec; est completion in 1 minute [SCAN-LATENCY-PER-RECORD: Count=344266, Max=61439, Min=0, Avg=3.78, 50=1, 90=2, 99=14, 99.9=718, 99.99=3563] [INSERT: Count=18157, Max=61247, Min=3, Avg=48.86, 50=9, 90=13, 99=19, 99.9=42, 99.99=61087] [SCAN: Count=344198, Max=65919, Min=5, Avg=137.05, 50=53, 90=86, 99=102, 99.9=57759, 99.99=61599] 
+2026-12-01 17:22:04:797 90 sec: 3123384 operations; 36110.9 current ops/sec; est completion in 55 seconds [SCAN-LATENCY-PER-RECORD: Count=343061, Max=61503, Min=0, Avg=3.58, 50=1, 90=2, 99=15, 99.9=756, 99.99=3839] [INSERT: Count=18047, Max=61407, Min=3, Avg=62.56, 50=9, 90=13, 99=19, 99.9=29, 99.99=61151] [SCAN: Count=342845, Max=66495, Min=6, Avg=136.62, 50=53, 90=86, 99=102, 99.9=57535, 99.99=61535] 
+2026-12-01 17:22:14:797 100 sec: 3482796 operations; 35941.2 current ops/sec; est completion in 44 seconds [SCAN-LATENCY-PER-RECORD: Count=341411, Max=61599, Min=0, Avg=3.77, 50=1, 90=2, 99=15, 99.9=723, 99.99=3829] [INSERT: Count=18015, Max=61439, Min=3, Avg=59.88, 50=9, 90=13, 99=18, 99.9=149, 99.99=61407] [SCAN: Count=341682, Max=65471, Min=5, Avg=139.11, 50=53, 90=86, 99=102, 99.9=58399, 99.99=61535] 
+2026-12-01 17:22:24:797 110 sec: 3839009 operations; 35621.3 current ops/sec; est completion in 34 seconds [SCAN-LATENCY-PER-RECORD: Count=338601, Max=61439, Min=0, Avg=4.43, 50=1, 90=2, 99=15, 99.9=736, 99.99=4387] [INSERT: Count=17618, Max=62143, Min=3, Avg=47.61, 50=10, 90=14, 99=19, 99.9=29, 99.99=61663] [SCAN: Count=338429, Max=65279, Min=5, Avg=139.98, 50=53, 90=86, 99=103, 99.9=57759, 99.99=61535] 
+2026-12-01 17:22:34:797 120 sec: 4198996 operations; 35998.7 current ops/sec; est completion in 23 seconds [SCAN-LATENCY-PER-RECORD: Count=341836, Max=53439, Min=0, Avg=3.53, 50=1, 90=2, 99=14, 99.9=746, 99.99=3393] [INSERT: Count=18134, Max=61439, Min=3, Avg=46.77, 50=10, 90=14, 99=19, 99.9=33, 99.99=61407] [SCAN: Count=341729, Max=64351, Min=6, Avg=137.72, 50=53, 90=86, 99=102, 99.9=58111, 99.99=61919] 
+2026-12-01 17:22:44:797 130 sec: 4559138 operations; 36014.2 current ops/sec; est completion in 13 seconds [SCAN-LATENCY-PER-RECORD: Count=342155, Max=57951, Min=0, Avg=3.74, 50=1, 90=2, 99=15, 99.9=739, 99.99=3233] [INSERT: Count=17994, Max=61727, Min=3, Avg=72.62, 50=10, 90=14, 99=19, 99.9=57567, 99.99=61503] [SCAN: Count=342490, Max=69439, Min=4, Avg=137.13, 50=53, 90=86, 99=102, 99.9=57823, 99.99=61567] 
+2026-12-01 17:22:54:797 140 sec: 4920540 operations; 36140.2 current ops/sec; est completion in 3 second [CLEANUP: Count=2, Max=7, Min=3, Avg=5, 50=3, 90=7, 99=7, 99.9=7, 99.99=7] [SCAN-LATENCY-PER-RECORD: Count=343473, Max=58271, Min=0, Avg=3.07, 50=1, 90=2, 99=14, 99.9=660, 99.99=2671] [INSERT: Count=17928, Max=60319, Min=3, Avg=33.26, 50=10, 90=13, 99=19, 99.9=26, 99.99=60287] [SCAN: Count=343056, Max=65471, Min=5, Avg=127.48, 50=53, 90=85, 99=101, 99.9=57471, 99.99=61535] 
+2026-12-01 17:22:57:175 142 sec: 5000000 operations; 33414.63 current ops/sec; [CLEANUP: Count=3, Max=10655, Min=3, Avg=3552.67, 50=3, 90=10655, 99=10655, 99.9=10655, 99.99=10655] [SCAN-LATENCY-PER-RECORD: Count=75362, Max=2387, Min=0, Avg=1.24, 50=1, 90=2, 99=10, 99.9=22, 99.99=835] [INSERT: Count=4052, Max=30, Min=3, Avg=9.57, 50=9, 90=13, 99=18, 99.9=24, 99.99=30] [SCAN: Count=75215, Max=37503, Min=5, Avg=64.41, 50=46, 90=78, 99=94, 99.9=109, 99.99=36767] 
+[OVERALL], RunTime(ms), 142378
+[OVERALL], Throughput(ops/sec), 35117.78505106126
+[TOTAL_GCS_G1_Young_Generation], Count, 582
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 2925
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 2.054390425487084
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 582
+[TOTAL_GC_TIME], Time(ms), 2925
+[TOTAL_GC_TIME_%], Time(%), 2.054390425487084
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 2133.6
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 10655
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 10655
+[CLEANUP], 99thPercentileLatency(us), 10655
+[SCAN-LATENCY-PER-RECORD], Operations, 4749750
+[SCAN-LATENCY-PER-RECORD], AverageLatency(us), 3.751592189062582
+[SCAN-LATENCY-PER-RECORD], MinLatency(us), 0
+[SCAN-LATENCY-PER-RECORD], MaxLatency(us), 61951
+[SCAN-LATENCY-PER-RECORD], 50thPercentileLatency(us), 1
+[SCAN-LATENCY-PER-RECORD], 95thPercentileLatency(us), 4
+[SCAN-LATENCY-PER-RECORD], 99thPercentileLatency(us), 15
+[INSERT], Operations, 250250
+[INSERT], AverageLatency(us), 55.86037162837163
+[INSERT], MinLatency(us), 2
+[INSERT], MaxLatency(us), 66175
+[INSERT], 50thPercentileLatency(us), 9
+[INSERT], 95thPercentileLatency(us), 15
+[INSERT], 99thPercentileLatency(us), 19
+[INSERT], Return=OK, 250250
+[SCAN], Operations, 4749750
+[SCAN], AverageLatency(us), 137.7099236801937
+[SCAN], MinLatency(us), 4
+[SCAN], MaxLatency(us), 73663
+[SCAN], 50thPercentileLatency(us), 53
+[SCAN], 95thPercentileLatency(us), 92
+[SCAN], 99thPercentileLatency(us), 103
+[SCAN], Return=OK, 4749750
+
+=== formal workloadf ===
+$ /usr/bin/python3 /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/bin/ycsb run rocksdb -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadf -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5
+java -cp /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/rocksdb-binding/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/conf:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-core-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jackson-mapper-asl-1.9.4.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/HdrHistogram-2.1.12.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/htrace-core4-4.1.0-incubating.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdb-binding-0.18.0-SNAPSHOT.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/rocksdbjni-6.26.1.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-simple-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/slf4j-api-1.7.25.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/jcip-annotations-1.0.jar:/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/lib/core-0.18.0-SNAPSHOT.jar site.ycsb.Client -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadf -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+Command line: -db site.ycsb.db.rocksdb.RocksDBClient -s -P /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/ycsb-dist/workloads/workloadf -p rocksdb.dir=/home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data -p recordcount=10000000 -p operationcount=5000000 -p fieldlength=256 -p fieldcount=1 -threads 5 -t
+YCSB Client 0.18.0-SNAPSHOT
+
+Loading workload...
+Starting test.
+[Thread-6] INFO site.ycsb.db.rocksdb.RocksDBClient - RocksDB data dir: /home/runner/boostkit-perf/rocksdb/6.26.1/aarch64/46613202667-1/data/workload_data
+2026-12-01 17:22:57:380 0 sec: 0 operations; est completion in 0 second 
+DBWrapper: report latency for each error is false and specific error codes to track for latency are: []
+2026-12-01 17:23:07:362 10 sec: 755835 operations; 75583.5 current ops/sec; est completion in 57 seconds [READ: Count=756026, Max=68415, Min=0, Avg=11.79, 50=13, 90=21, 99=26, 99.9=34, 99.99=166] [READ-MODIFY-WRITE: Count=378814, Max=70783, Min=5, Avg=93.89, 50=28, 90=39, 99=50, 99.9=55007, 99.99=68479] [UPDATE: Count=379769, Max=69759, Min=3, Avg=78.94, 50=12, 90=17, 99=24, 99.9=54719, 99.99=68415] 
+2026-12-01 17:23:17:362 20 sec: 1684884 operations; 92904.9 current ops/sec; est completion in 40 seconds [READ: Count=928941, Max=62463, Min=0, Avg=12.5, 50=14, 90=23, 99=29, 99.9=36, 99.99=70] [READ-MODIFY-WRITE: Count=463790, Max=69119, Min=4, Avg=91.56, 50=28, 90=42, 99=51, 99.9=50495, 99.99=61119] [UPDATE: Count=463122, Max=68479, Min=3, Avg=76.09, 50=12, 90=17, 99=22, 99.9=50175, 99.99=61087] 
+2026-12-01 17:23:27:362 30 sec: 2598717 operations; 91383.3 current ops/sec; est completion in 28 seconds [READ: Count=913875, Max=68287, Min=0, Avg=10.79, 50=9, 90=23, 99=32, 99.9=40, 99.99=54] [READ-MODIFY-WRITE: Count=456994, Max=68991, Min=5, Avg=94.76, 50=22, 90=40, 99=53, 99.9=58367, 99.99=68095] [UPDATE: Count=457036, Max=68927, Min=3, Avg=80.96, 50=11, 90=16, 99=22, 99.9=55583, 99.99=68031] 
+2026-12-01 17:23:37:362 40 sec: 3657234 operations; 105851.7 current ops/sec; est completion in 15 seconds [READ: Count=1058503, Max=62719, Min=0, Avg=9.92, 50=10, 90=19, 99=23, 99.9=31, 99.99=56] [READ-MODIFY-WRITE: Count=528730, Max=68287, Min=5, Avg=80.43, 50=23, 90=36, 99=44, 99.9=5203, 99.99=61439] [UPDATE: Count=528639, Max=68287, Min=3, Avg=67.88, 50=11, 90=15, 99=20, 99.9=5183, 99.99=61439] 
+2026-12-01 17:23:47:362 50 sec: 4639726 operations; 98249.2 current ops/sec; est completion in 4 second [READ: Count=982481, Max=61503, Min=0, Avg=11.79, 50=10, 90=22, 99=28, 99.9=35, 99.99=55] [READ-MODIFY-WRITE: Count=491563, Max=64511, Min=5, Avg=85.96, 50=25, 90=40, 99=49, 99.9=49503, 99.99=61023] [UPDATE: Count=491536, Max=64255, Min=3, Avg=71.4, 50=11, 90=16, 99=22, 99.9=5223, 99.99=60927] 
+2026-12-01 17:23:51:540 54 sec: 5000000 operations; 86231.21 current ops/sec; [READ: Count=360174, Max=69439, Min=0, Avg=13.53, 50=11, 90=25, 99=31, 99.9=38, 99.99=267] [READ-MODIFY-WRITE: Count=179567, Max=69759, Min=4, Avg=94.64, 50=24, 90=43, 99=52, 99.9=54783, 99.99=67839] [CLEANUP: Count=5, Max=21551, Min=3, Avg=4312.2, 50=3, 90=21551, 99=21551, 99.9=21551, 99.99=21551] [UPDATE: Count=179356, Max=68543, Min=3, Avg=77.79, 50=11, 90=16, 99=22, 99.9=50431, 99.99=67327] 
+[OVERALL], RunTime(ms), 54178
+[OVERALL], Throughput(ops/sec), 92288.3827383809
+[TOTAL_GCS_G1_Young_Generation], Count, 118
+[TOTAL_GC_TIME_G1_Young_Generation], Time(ms), 41
+[TOTAL_GC_TIME_%_G1_Young_Generation], Time(%), 0.07567647384547233
+[TOTAL_GCS_G1_Old_Generation], Count, 0
+[TOTAL_GC_TIME_G1_Old_Generation], Time(ms), 0
+[TOTAL_GC_TIME_%_G1_Old_Generation], Time(%), 0.0
+[TOTAL_GCs], Count, 118
+[TOTAL_GC_TIME], Time(ms), 41
+[TOTAL_GC_TIME_%], Time(%), 0.07567647384547233
+[READ], Operations, 5000000
+[READ], AverageLatency(us), 11.4719078
+[READ], MinLatency(us), 0
+[READ], MaxLatency(us), 69439
+[READ], 50thPercentileLatency(us), 11
+[READ], 95thPercentileLatency(us), 24
+[READ], 99thPercentileLatency(us), 28
+[READ], Return=OK, 5000000
+[READ-MODIFY-WRITE], Operations, 2499458
+[READ-MODIFY-WRITE], AverageLatency(us), 89.263924418814
+[READ-MODIFY-WRITE], MinLatency(us), 4
+[READ-MODIFY-WRITE], MaxLatency(us), 70783
+[READ-MODIFY-WRITE], 50thPercentileLatency(us), 25
+[READ-MODIFY-WRITE], 95thPercentileLatency(us), 43
+[READ-MODIFY-WRITE], 99thPercentileLatency(us), 50
+[CLEANUP], Operations, 5
+[CLEANUP], AverageLatency(us), 4312.2
+[CLEANUP], MinLatency(us), 3
+[CLEANUP], MaxLatency(us), 21551
+[CLEANUP], 50thPercentileLatency(us), 3
+[CLEANUP], 95thPercentileLatency(us), 21551
+[CLEANUP], 99thPercentileLatency(us), 21551
+[UPDATE], Operations, 2499458
+[UPDATE], AverageLatency(us), 74.87907618371663
+[UPDATE], MinLatency(us), 3
+[UPDATE], MaxLatency(us), 69759
+[UPDATE], 50thPercentileLatency(us), 11
+[UPDATE], 95thPercentileLatency(us), 18
+[UPDATE], 99thPercentileLatency(us), 22
+[UPDATE], Return=OK, 2499458

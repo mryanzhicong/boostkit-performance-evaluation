@@ -1,0 +1,51 @@
+{
+  "variant": "optimized",
+  "optimization": {
+    "description": "RocksDB 6.26.1 Kunpeng feature patches (prefetch, CRC32C SVE2, BloomFilter SVE2, dynamic capacity, HashSearch)",
+    "repository": "https://gitcode.com/boostkit/rocksdb.git",
+    "requested_commit": "b849747f2cd865fe86ac7591170d8ab750b634d2",
+    "pinned_commit_verified": true,
+    "resolved_commit": "b849747f2cd865fe86ac7591170d8ab750b634d2",
+    "patch_subdir": "src/rocksdb-6.26.1/feature-patches",
+    "patches": [
+      {
+        "name": "0001_prefetch_opt.patch",
+        "sha256": "870ad9f673b8f5a96dd2cc0d5a31211a5984de9317b7676852522e4acf6fbc4a"
+      },
+      {
+        "name": "0002_crc32c_opt.patch",
+        "sha256": "235438978773216e17ea62f39b0e07824ea4e2df1e69466a465d433965b72030"
+      },
+      {
+        "name": "0003_bloomfilter_opt.patch",
+        "sha256": "9511b4ce4d7528f8e671d8dcd5540af619763db5ea36c4e97d43589c9c047f34"
+      },
+      {
+        "name": "0004_dynamic_capacity_opt.patch",
+        "sha256": "d0167b84af4e850afb236cbe995f5d1a53dc4816c71037db1c9644aa90b34dd5"
+      },
+      {
+        "name": "0005_fix_hashsearch_problem.patch",
+        "sha256": "f1f0bd2e3dd0b90719dae957bde140900b50652daa3ca02dc80e5db0493eb2e9"
+      }
+    ]
+  },
+  "upstream": {
+    "repository": "https://github.com/facebook/rocksdb.git",
+    "tag": "v6.26.1",
+    "commit": "4d57a393a8f1563c0dff1ff468756c23d89e3601"
+  },
+  "build": {
+    "command": "PORTABLE=1 DEBUG_LEVEL=0 make rocksdbjava -j$(nproc) V=1 DISABLE_WARNING_AS_ERROR=1 DISABLE_JEMALLOC=1",
+    "sve2_enabled": true,
+    "gcc": "gcc (GCC) 12.3.1 (openEuler 12.3.1-111.oe2403sp3)",
+    "java": "javac 11.0.33",
+    "architecture": "aarch64"
+  },
+  "verification": {
+    "patch_markers": "verified",
+    "sve2_object_compiled": true,
+    "sve2_symbol_probe": "present",
+    "runtime_probe": "passed"
+  }
+}
