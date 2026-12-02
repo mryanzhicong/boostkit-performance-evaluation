@@ -15,6 +15,7 @@ wait_for_cluster() {
         sleep 2
     done
     log_message "ERROR: Flink did not register ${expected_slots} slots on ${FLINK_REST_PORT}"
+    dump_runtime_log_tails
     return 40
 }
 
