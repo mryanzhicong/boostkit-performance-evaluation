@@ -10,12 +10,12 @@ import re
 import statistics
 from pathlib import Path
 
-QUERY_ID = re.compile(r"-r(?P<round>\d+)-q(?P<query>\d{2})$")
+QUERY_ID = re.compile(r"-r(?P<round>warmup|[1-9]\d*)-q(?P<query>\d{2})$")
 QUERY_COUNT = 22
 
 
-def read_query_log(path: Path) -> dict[tuple[int, int], dict]:
-    rows: dict[tuple[int, int], dict] = {}
+def read_query_log(path: Path) -> dict[tuple[str, int], dict]:
+    rows: dict[tuple[str, int], dict] = {}
     for number, line in enumerate(path.read_text(encoding="utf-8", errors="replace").splitlines(), 1):
         if not line.strip():
             continue
@@ -25,7 +25,7 @@ def read_query_log(path: Path) -> dict[tuple[int, int], dict]:
         match = QUERY_ID.search(fields[0])
         if not match:
             raise ValueError(f"query log line {number} has an unexpected query_id: {fields[0]}")
-        round_number = int(match["round"])
+        round_tag = match["round"]
         query_number = int(match["query"])
         if not 1 <= query_number <= QUERY_COUNT:
             raise ValueError(f"query number out of range: {query_number}")
@@ -35,9 +35,9 @@ def read_query_log(path: Path) -> dict[tuple[int, int], dict]:
             raise ValueError(f"query log line {number} has a non-numeric duration") from exc
         if not math.isfinite(duration) or duration <= 0:
             raise ValueError(f"query log line {number} has a non-positive duration")
-        key = (round_number, query_number)
+        key = (round_tag, query_number)
         if key in rows:
-            raise ValueError(f"duplicate QueryFinish row for round {round_number} q{query_number}")
+            raise ValueError(f"duplicate QueryFinish row for round {round_tag} q{query_number}")
         rows[key] = {
             "duration_ms": duration,
             "read_rows": int(float(fields[2])) if len(fields) > 2 and fields[2] else 0,
@@ -46,11 +46,13 @@ def read_query_log(path: Path) -> dict[tuple[int, int], dict]:
     return rows
 
 
-def build_result(rows: dict[tuple[int, int], dict], rounds: int, sf: int,
+def build_result(rows: dict[tuple[str, int], dict], rounds: int, sf: int,
                  max_threads: int, max_memory_usage: int, max_server_memory_usage: int) -> dict:
-    if rounds <= 0 or sf <= 0:
-        raise ValueError("rounds and sf must be positive")
-    expected = {(round_number, query) for round_number in range(1, rounds + 1)
+    if rounds < 2 or sf <= 0:
+        raise ValueError("rounds must be >= 2 (1 warmup + measured rounds) and sf must be positive")
+    measured_rounds = [str(round_number) for round_number in range(2, rounds + 1)]
+    expected_rounds = ["warmup", *measured_rounds]
+    expected = {(round_tag, query) for round_tag in expected_rounds
                 for query in range(1, QUERY_COUNT + 1)}
     missing = expected - set(rows)
     extra = set(rows) - expected
@@ -61,8 +63,8 @@ def build_result(rows: dict[tuple[int, int], dict], rounds: int, sf: int,
 
     results: dict[str, dict] = {}
     totals: list[float] = []
-    for round_number in range(1, rounds + 1):
-        totals.append(sum(rows[(round_number, query)]["duration_ms"]
+    for round_tag in measured_rounds:
+        totals.append(sum(rows[(round_tag, query)]["duration_ms"]
                           for query in range(1, QUERY_COUNT + 1)))
     total_median = statistics.median(totals) / 1000.0
     results["tpch-22-total/total_time"] = {
@@ -72,8 +74,8 @@ def build_result(rows: dict[tuple[int, int], dict], rounds: int, sf: int,
         "group": "tpch-22-total",
     }
     for query in range(1, QUERY_COUNT + 1):
-        median = statistics.median(rows[(round_number, query)]["duration_ms"]
-                                   for round_number in range(1, rounds + 1))
+        median = statistics.median(rows[(round_tag, query)]["duration_ms"]
+                                   for round_tag in measured_rounds)
         group = f"tpch-q{query:02d}"
         results[f"{group}/duration_ms"] = {
             "value": round(median, 3),
@@ -85,6 +87,8 @@ def build_result(rows: dict[tuple[int, int], dict], rounds: int, sf: int,
         "parameters": {
             "sf": sf,
             "rounds": rounds,
+            "warmup_rounds": 1,
+            "measured_rounds": len(measured_rounds),
             "queries": QUERY_COUNT,
             "max_threads": max_threads,
             "max_memory_usage_bytes": max_memory_usage,

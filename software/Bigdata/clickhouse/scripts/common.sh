@@ -28,8 +28,8 @@ CH_MAX_THREADS="${CLICKHOUSE_MAX_THREADS:-32}"
 CH_MAX_MEMORY_USAGE="${CLICKHOUSE_MAX_MEMORY_USAGE:-110000000000}"
 CH_MAX_SERVER_MEMORY_USAGE="${CLICKHOUSE_MAX_SERVER_MEMORY_USAGE:-120000000000}"
 CH_MARK_CACHE_SIZE="${CLICKHOUSE_MARK_CACHE_SIZE:-5368709120}"
-CH_SF="${CLICKHOUSE_SF:-1}"
-CH_ROUNDS="${CLICKHOUSE_ROUNDS:-3}"
+CH_SF="${CLICKHOUSE_SF:-50}"
+CH_ROUNDS="${CLICKHOUSE_ROUNDS:-4}"
 CH_DATABASE="tpch_sf${CH_SF}"
 
 log_message() { printf '[clickhouse] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
@@ -83,7 +83,9 @@ configure_runtime_paths() {
     checksum="$(printf '%s' "${PERF_RUN_ID}" | cksum)"
     CH_TCP_PORT="$((19000 + ${checksum%% *} % 400))"
     CH_HTTP_PORT="$((19500 + ${checksum%% *} % 400))"
-    [[ "${CH_ROUNDS}" =~ ^[1-9][0-9]*$ ]] || { log_error "CLICKHOUSE_ROUNDS must be positive"; return 10; }
+    [[ "${CH_ROUNDS}" =~ ^[1-9][0-9]*$ ]] && (( CH_ROUNDS >= 2 )) || {
+        log_error "CLICKHOUSE_ROUNDS must be an integer >= 2 (1 warmup + measured rounds)"; return 10;
+    }
     [[ "${CH_SF}" =~ ^[1-9][0-9]*$ ]] || { log_error "CLICKHOUSE_SF must be positive"; return 10; }
     export PERF_WORK_DIR RESULTS_DIR PERF_ACTUAL_VERSION_FILE
     export CH_PKG_DIR CH_HOME CH_BIN CH_CONF CH_USERS CH_DATA CH_LOG_DIR CH_RESULT_DIR

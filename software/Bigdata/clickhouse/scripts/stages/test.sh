@@ -95,33 +95,45 @@ load_tpch_data() {
 }
 
 verify_row_counts() {
-    local expected table actual
+    local data_dir="${PERF_WORK_DIR}/tpch-data/sf${CH_SF}"
+    local expected table actual file_rows
+    declare -A expected_counts=(
+        [region]=5 [nation]=25
+    )
     case "${CH_SF}" in
         1)
-            declare -A expected_counts=(
-                [region]=5 [nation]=25 [supplier]=10000 [customer]=150000
+            expected_counts+=(
+                [supplier]=10000 [customer]=150000
                 [part]=200000 [partsupp]=800000 [orders]=1500000 [lineitem]=6001215
             ) ;;
+        50)
+            expected_counts+=(
+                [supplier]=500000 [customer]=7500000
+                [part]=10000000 [partsupp]=40000000 [orders]=75000000
+            ) ;;
         100)
-            declare -A expected_counts=(
-                [region]=5 [nation]=25 [supplier]=1000000 [customer]=15000000
+            expected_counts+=(
+                [supplier]=1000000 [customer]=15000000
                 [part]=20000000 [partsupp]=80000000 [orders]=150000000 [lineitem]=600037902
             ) ;;
-        *)
-            log_message "SF${CH_SF}: skipping the fixed row-count assertions"
-            return 0 ;;
     esac
-    for table in "${!expected_counts[@]}"; do
-        expected="${expected_counts[${table}]}"
+    for table in region nation supplier customer part partsupp orders lineitem; do
         actual="$(ch_client --query "SELECT count() FROM ${CH_DATABASE}.${table}" 2>/dev/null | tr -d '[:space:]')"
-        [[ "${actual}" == "${expected}" ]] || {
-            log_error "${table} has ${actual:-unknown} rows, expected ${expected}"; return 50;
+        if [[ -n "${expected_counts[${table}]:-}" ]]; then
+            expected="${expected_counts[${table}]}"
+            [[ "${actual}" == "${expected}" ]] || {
+                log_error "${table} has ${actual:-unknown} rows, expected ${expected}"; return 50;
+            }
+        fi
+        file_rows="$(wc -l < "${data_dir}/${table}.tbl" | tr -d '[:space:]')"
+        [[ "${actual}" == "${file_rows}" ]] || {
+            log_error "${table} has ${actual:-unknown} rows, generated file has ${file_rows}"; return 50;
         }
     done
 }
 
 run_tpch_queries() {
-    local round query_number qfile qid output
+    local round round_tag query_number qfile qid output
     local query_log="${CH_RESULT_DIR}/query_log.tsv"
     # Only PERF_WORK_DIR/RESULTS_DIR are mounted into the container; copy the
     # SQL files there instead of reading them from the repository path.
@@ -130,24 +142,29 @@ run_tpch_queries() {
     cp -a "${CASE_DIR}/scripts/queries" "${query_dir}" || return 50
     : > "${query_log}"
     for round in $(seq 1 "${CH_ROUNDS}"); do
-        log_message "TPC-H round ${round}/${CH_ROUNDS}"
+        if (( round == 1 )); then
+            round_tag="warmup"
+        else
+            round_tag="${round}"
+        fi
+        log_message "TPC-H round ${round}/${CH_ROUNDS} (${round_tag})"
         for query_number in $(seq 1 22); do
-            printf -v qid 'ck-%s-r%s-q%02d' "${PERF_RUN_ID}" "${round}" "${query_number}"
+            printf -v qid 'ck-%s-r%s-q%02d' "${PERF_RUN_ID}" "${round_tag}" "${query_number}"
             printf -v qfile '%s/q%d.sql' "${query_dir}" "${query_number}"
-            local out_file="${CH_RESULT_DIR}/q${query_number}_r${round}.out"
+            local out_file="${CH_RESULT_DIR}/q${query_number}_r${round_tag}.out"
             local free_gib min_free_gib
             free_gib=$(( $(df -B1 --output=avail "${PERF_WORK_DIR}" | tail -n 1 | tr -d ' ') / 1024 / 1024 / 1024 ))
             min_free_gib=$(( CH_SF < 10 ? CH_SF : 10 ))
             (( free_gib >= min_free_gib )) || {
-                log_error "only ${free_gib} GiB free before q${query_number} in round ${round}; aborting"
+                log_error "only ${free_gib} GiB free before q${query_number} in round ${round_tag}; aborting"
                 df -h "${PERF_WORK_DIR}" >&2 || true
                 return 50
             }
-            log_message "round ${round} q${query_number}/22 (${qid}, free ${free_gib} GiB)"
+            log_message "round ${round_tag} q${query_number}/22 (${qid}, free ${free_gib} GiB)"
             if ! ch_exec bash -c "'${CH_BIN}' client --host 127.0.0.1 --port '${CH_TCP_PORT}' \
                     --database '${CH_DATABASE}' --query_id '${qid}' --multiquery < '${qfile}'" \
                     > "${out_file}" 2>&1; then
-                log_error "TPC-H q${query_number} failed in round ${round}; last output:"
+                log_error "TPC-H q${query_number} failed in round ${round_tag}; last output:"
                 tail -n 20 "${out_file}" >&2 || true
                 df -h "${PERF_WORK_DIR}" >&2 || true
                 return 50
@@ -158,13 +175,13 @@ run_tpch_queries() {
         # QueryFinish rows of this round are visible.
         local attempt rows=0
         for attempt in {1..15}; do
-            output="$(ch_client --query "SELECT query_id, query_duration_ms, read_rows, memory_usage FROM system.query_log WHERE type = 'QueryFinish' AND query_id LIKE 'ck-${PERF_RUN_ID}-r${round}-%' FORMAT TSV" 2>/dev/null)" || return 50
-            rows="$(printf '%s\n' "${output}" | grep -c "ck-${PERF_RUN_ID}-r${round}-q" || true)"
+            output="$(ch_client --query "SELECT query_id, query_duration_ms, read_rows, memory_usage FROM system.query_log WHERE type = 'QueryFinish' AND query_id LIKE 'ck-${PERF_RUN_ID}-r${round_tag}-%' FORMAT TSV" 2>/dev/null)" || return 50
+            rows="$(printf '%s\n' "${output}" | grep -c "ck-${PERF_RUN_ID}-r${round_tag}-q" || true)"
             (( rows >= 22 )) && break
             sleep 1
         done
         (( rows >= 22 )) || {
-            log_error "round ${round}: only ${rows} of 22 queries reached system.query_log"
+            log_error "round ${round_tag}: only ${rows} of 22 queries reached system.query_log"
             return 50
         }
         printf '%s\n' "${output}" >> "${query_log}"

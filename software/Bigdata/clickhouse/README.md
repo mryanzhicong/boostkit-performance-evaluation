@@ -1,7 +1,7 @@
 # ClickHouse 24.5.1.1763 性能测试
 
 本用例在单容器内运行单节点 ClickHouse 24.5.1.1763，用 TPC-H 22 条查询测量
-**SF1（约 1.1GB 原始数据）**下的查询耗时：主指标是 22 条查询的服务端耗时合计，辅助指标是每条查询
+**SF50（约 55GB 原始数据）**下的查询耗时：主指标是 22 条查询的服务端耗时合计，辅助指标是每条查询
 的中位耗时。ClickHouse 的安装包、容器和正式测试都在本次任务的私有容器内完成；
 `start`、`test`、`stop` 复用 `build` 创建的那一个容器。
 
@@ -181,9 +181,9 @@ docker exec --detach -e HOME="${PERF_WORK_DIR}" \
 
 ## 测试负载
 
-默认规模是 **SF1**（约 1.1GB 原始 `.tbl`，数据库 `tpch_sf1`），与 bdperf 参考包实际验证通过的规模及默认脚本参数一致；也可通过 `CLICKHOUSE_SF` 覆盖规模。
+默认规模是 **SF50**（约 55GB 原始 `.tbl`，数据库 `tpch_sf50`），对齐 bdperf 新版文档与手册 6.4.1 正文口径（`dbgen -f -s 50`）；快速回归可用 `CLICKHOUSE_SF=1` 覆盖。
 
-开始前检查工作目录可用空间，要求至少 `SF × 3 GiB`（SF1 即 3 GiB），不足直接
+开始前检查工作目录可用空间，要求至少 `SF × 3 GiB`（SF50 即 150 GiB），不足直接
 失败：
 
 ```bash
@@ -193,21 +193,21 @@ df -B1 --output=avail "${PERF_WORK_DIR}"
 1. 使用构建阶段编译好的 `${PERF_WORK_DIR}/tpch-kit/dbgen/dbgen` 生成数据：
 
    ```bash
-   cd "${PERF_WORK_DIR}/tpch-kit/dbgen" && ./dbgen -f -s 1
-   mkdir -p "${PERF_WORK_DIR}/tpch-data/sf1"
+   cd "${PERF_WORK_DIR}/tpch-kit/dbgen" && ./dbgen -f -s 50
+   mkdir -p "${PERF_WORK_DIR}/tpch-data/sf50"
    for t in customer lineitem nation orders part partsupp region supplier; do
-       mv "${t}.tbl" "${PERF_WORK_DIR}/tpch-data/sf1/${t}.tbl"
+       mv "${t}.tbl" "${PERF_WORK_DIR}/tpch-data/sf50/${t}.tbl"
    done
    ```
 
    `dbgen` 每行结尾带 `|`，导入时用 `sed 's/|$//'` 流式去掉，不原地重写文件。
-2. 建库 `${CH_DATABASE}`（`tpch_sf1`）与 8 张 MergeTree 表，全部 `ORDER BY` 主键，
+2. 建库 `${CH_DATABASE}`（`tpch_sf50`）与 8 张 MergeTree 表，全部 `ORDER BY` 主键，
    不设分区键；金额列 `Decimal(15,2)`、日期列 `Date`、`l_orderkey/o_orderkey` 为
    `Int64`，其余整数 `Int32`。同时创建 q15 依赖的视图 `revenue0`。
 3. 逐表导入，`--format_csv_delimiter='|'`。以 lineitem 为例：
 
    ```bash
-   sed 's/|$//' "${PERF_WORK_DIR}/tpch-data/sf1/lineitem.tbl" | \
+   sed 's/|$//' "${PERF_WORK_DIR}/tpch-data/sf50/lineitem.tbl" | \
      "${CH_BIN}" client --host 127.0.0.1 --port "${CH_TCP_PORT}" \
        --format_csv_delimiter='|' \
        --query "INSERT INTO ${CH_DATABASE}.lineitem FORMAT CSV"
@@ -215,11 +215,13 @@ df -B1 --output=avail "${PERF_WORK_DIR}"
 
    其余 `orders`、`part`、`partsupp`、`customer`、`supplier`、`nation`、`region`
    把命令里的 `lineitem` 换成对应表名后重复执行。
-4. 校验 SF1 行数：lineitem 6,001,215、orders 1,500,000、partsupp 800,000、
-   part 200,000、customer 150,000、supplier 10,000、nation 25、region 5。
-   校验通过后删除 `${PERF_WORK_DIR}/tpch-data` 释放空间，并要求至少
-   `SF × 1 GiB`（SF1 为 1 GiB）可用，否则直接失败。
-5. 22 条查询串行执行 3 轮，每条查询带唯一 `query_id=ck-<run-id>-r<轮>-q<编号>`；
+4. 校验导入行数：所有规模都校验 `region=5`、`nation=25` 以及每张表的 `SELECT count()`
+   与对应 `.tbl` 文件的 `wc -l` 完全一致；SF50 另校验固定行数（`supplier=500,000`、
+   `customer=7,500,000`、`part=10,000,000`、`partsupp=40,000,000`、`orders=75,000,000`，
+   `lineitem` 约 3 亿行按 `.tbl` 精确比对）。校验通过后删除 `${PERF_WORK_DIR}/tpch-data`
+   释放空间，并要求至少 `SF × 1 GiB`（SF50 为 50 GiB）可用，否则直接失败。
+5. 22 条查询串行执行 **4 轮**（第 1 轮为 `warmup` 预热轮，第 2–4 轮为 3 个测量轮），
+   每条查询带唯一 `query_id=ck-<run-id>-r<warmup|2|3|4>-q<编号>`；
    每轮结束后 `SYSTEM FLUSH LOGS`，轮询到 22 条 `QueryFinish` 后再从
    `system.query_log` 取 `query_duration_ms`，写入 `${CH_RESULT_DIR}/query_log.tsv`。
 
@@ -231,8 +233,8 @@ df -B1 --output=avail "${PERF_WORK_DIR}"
 
 | 指标 | 原始字段 | 单位 | 方向 |
 |---|---|---|---|
-| `tpch-22-total/total_time` | 22 条 `query_duration_ms` 每轮求和后取中位数 ÷ 1000 | s | 越小越好 |
-| `tpch-qNN/duration_ms` | 每条查询 3 轮 `query_duration_ms` 的中位数 | ms | 越小越好 |
+| `tpch-22-total/total_time` | 剔除 `warmup` 轮后，3 个测量轮的 22 条 `query_duration_ms` 求和取中位数 ÷ 1000 | s | 越小越好 |
+| `tpch-qNN/duration_ms` | 剔除 `warmup` 轮后，每条查询 3 个测量轮 `query_duration_ms` 的中位数 | ms | 越小越好 |
 
 共 23 项指标，分组为 `tpch-22-total` 与 `tpch-qNN`。固定负载参数写入 JSON 的
 `parameters`：SF、轮次、查询数、`max_threads`、内存上限、`max_block_size` 和计时口径。
@@ -268,14 +270,14 @@ bash software/Bigdata/clickhouse/clickhouse_test.sh \
 | 容器规格 | 32U/128G（未写 cpuset 细节），`--privileged` | 32U/128G + cpuset 保留；**去掉 privileged** | 不再需要特权操作 |
 | 软件参数 | `max_threads=32`、110G/120G 内存、5G mark cache、外部聚合阈值；文档 §7.2 的三条查询设置 | 前四项与源脚本一致；**三条查询设置不采用** | `40_run_queries.sh` 实际未设置这三项，文档与脚本冲突时以脚本为准 |
 | 端口 | 19000/18123 | 19000–19399 / 19500–19899，按 run ID 派生 | 同机并行隔离 |
-| 数据规模 | 实测仅 SF1（脚本默认 `SF=1`，文档另提 SF100 口径但未跑） | **默认 SF1**；可通过 `CLICKHOUSE_SF` 覆盖 | 与 bdperf 实际验证口径及 22 条原样 SQL 对齐 |
+| 数据规模与轮次 | 正式口径 **SF50**，4 轮（1 `warmup` + 3 测量轮取中位数）；实测仅 SF1 | **默认 SF50**，4 轮（剔除 `warmup` 后取 3 测量轮中位数）；`CLICKHOUSE_SF=1` 可做冒烟 | 与 bdperf 2026-11-30 新版文档与脚本口径一致 |
 | 系统用户 | 容器内 root | Runner UID/GID | 宿主可读可删 |
 | 结果对照 | `results_arm/ck_tpch_sf1_aarch64.csv` | 不引用 | 对方未做本用例口径的容器/内核对齐 |
 
 ## 未验证与限制
 
-- 本机适配只验证了构建、启动与健康检查，**未执行 TPC-H 查询**；SF1 正式数字以流水线为准，`timeout_minutes` 设为 300。
-- `bdperf` 原版 `q8.sql` / `q9.sql` 使用 `FROM part, supplier, lineitem, ...` 逗号连接，在 ClickHouse 24.5 上会先对无连接条件的 `part` 与 `supplier` 做笛卡尔积；在 SF100 下 `q9` 耗时超 70 分钟并触发外部聚合临时文件耗尽磁盘/inode（`errno: 28, No space left on device`），因此在不改写参考 SQL 的前提下默认采用 SF1。
+- SF1 已在 Blue aarch64 流水线跑通；**SF50 + 4 轮（1 预热 + 3 测量）需在流水线实测验证**，`timeout_minutes` 设为 600。
+- `bdperf` 原版 `q8.sql` / `q9.sql` 使用 `FROM part, supplier, lineitem, ...` 逗号连接，在 ClickHouse 24.5 上会先对无连接条件的 `part` 与 `supplier` 做笛卡尔积（此前 SF100 实测时 `q9` 触发外部聚合临时文件写满磁盘）；若 SF50 流水线仍暴露相同瓶颈，需评估改写 `q8`/`q9` 为显式 JOIN。
 - 数据生成依赖 tpch-kit 的 `dbgen` 与容器内 gcc/make；离线环境下需要预置
   `tpch-kit-master.zip`，否则首次运行会联网下载。
 - `optimized` 变体未实现，选择后构建阶段明确返回非零。
