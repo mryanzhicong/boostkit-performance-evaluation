@@ -212,13 +212,22 @@ def execute(args: argparse.Namespace) -> None:
                             json.dumps({"queries": evidence}, indent=2, sort_keys=True) + "\n",
                             encoding="utf-8",
                         )
-                    if phase == "warmup" and index == len(QUERIES) and native_signals == 0:
-                        raise RuntimeError(
-                            "no TaskManager task ran OmniStream native during any of the "
-                            f"{len(QUERIES)} warmup queries; the optimized cluster is fully "
-                            "falling back, so the 10M benchmark would only measure stock Flink. "
-                            f"Check {args.native_log_dir} and the OmniStream configuration"
-                        )
+                    if phase == "warmup" and index == len(QUERIES):
+                        silent = [
+                            entry["query"]
+                            for entry in evidence
+                            if entry["phase"] == "warmup"
+                            and entry["use_omni_flag_true"] == 0
+                            and entry["welcome_to_native"] == 0
+                        ]
+                        if silent:
+                            raise RuntimeError(
+                                "OmniStream ran stock Flink for "
+                                f"{len(silent)}/{len(QUERIES)} warmup queries: "
+                                f"{', '.join(silent)}. Every Nexmark query must be able to run "
+                                "natively, so the 10M benchmark will not start. Check "
+                                f"{args.native_log_dir} and the OmniStream configuration"
+                            )
                 if phase == "warmup":
                     if not observed_finish and not any(RESULT_RE.match(line) for line in output.splitlines()):
                         raise RuntimeError(f"warmup/{query} has no FINISHED Flink job or Nexmark result row")

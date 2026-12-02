@@ -134,6 +134,13 @@ pipeline.operator-chaining: false
 注意键名是 `pipeline.operator-chaining`（Flink 1.16 `PipelineOptions`）；写成
 `pipeline.operator-chaining.enabled` 是未知键，会被静默忽略。
 
+optimized 侧还把 checkpoint 关掉（`execution.checkpointing.interval: 0`）。基础版保留
+附件实测的 180 秒间隔，但开着 checkpoint 时 OmniStream 会对“没有受支持的状态算子
+（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
+`will roll back to Original` 并整体回退，`q0`/`q1`/`q2` 这类无状态查询因此永远无法
+native。调优版要求 **23 条 Nexmark 全部 native**：`test` 阶段若某条查询没有 native
+证据就失败（`native_status.json` 的 `queries_without_native_tasks` 会列出它）。
+
 关 chaining 是使能 native 的前提，不是性能开关：Nexmark 的 `datagen` source 与
 `nexmark_qN` sink 都是自定义 Java 算子，不在 OmniStream 支持表里；chaining 打开时
 它们与 `Calc`、`WatermarkAssigner` 被串成同一条 task（实测
@@ -176,7 +183,7 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 | build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（60 秒内有界等待） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
-| test | 不能整体回退 | warmup 阶段 23 条用例跑完后仍无任何 native 证据时立刻失败，不跑 10M 正式负载 |
+| test | 23 条全部 native | warmup 阶段逐条判定，任一查询没有 native 证据即失败，不跑 10M 正式负载 |
 
 集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
 直接打进流水线日志（每行前缀 `[flink-log]`），不需要等 artifact 就能看到

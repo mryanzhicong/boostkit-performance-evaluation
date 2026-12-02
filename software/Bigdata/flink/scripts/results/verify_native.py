@@ -115,6 +115,7 @@ def main() -> int:
     parser.add_argument("--results-dir", required=True, type=Path)
     parser.add_argument("--evidence", type=Path, default=None)
     parser.add_argument("--require-native", action="store_true")
+    parser.add_argument("--require-all-queries-native", action="store_true")
     args = parser.parse_args()
 
     status = build_status(args.flink_log_dir, args.evidence)
@@ -132,6 +133,16 @@ def main() -> int:
         ),
         flush=True,
     )
+    if args.require_all_queries_native:
+        missed = status.get("queries_without_native_tasks", [])
+        if missed:
+            print(
+                "[flink] ERROR: OmniStream did not run natively for "
+                f"{len(missed)} Nexmark queries: {', '.join(missed)}. See {output}",
+                file=sys.stderr,
+                flush=True,
+            )
+            return 1
     if args.require_native and status["status"] == FALLBACK:
         print(
             "[flink] ERROR: no TaskManager task ran natively; the optimized run only "
