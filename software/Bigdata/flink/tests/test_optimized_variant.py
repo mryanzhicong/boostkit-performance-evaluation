@@ -44,6 +44,8 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     ):
         assert call in builder
     assert '"flink_runtime_jars"' in builder
+    # native 使能需要关掉算子链（否则自定义 source/sink 把整条链拖入回退）。
+    assert "pipeline.operator-chaining.enabled: false" in builder
     assert 'cp -f "${target}" "${FLINK_HOME}/lib/"' in builder
 
 

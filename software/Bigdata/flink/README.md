@@ -122,13 +122,22 @@ cp -f "${PERF_WORK_DIR}/gson-2.11.0.jar" "${FLINK_HOME}/lib/"
 
 ### 使能配置
 
-`flink-conf.yaml` 在基础版配置之上追加两行，并把 mini-batch 关掉：
+`flink-conf.yaml` 在基础版配置之上追加两行，并把 mini-batch 与算子链都关掉：
 
 ```yaml
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/libtnel.so
 table.exec.mini-batch.enabled: false
+pipeline.operator-chaining.enabled: false
 ```
+
+关 chaining 是使能 native 的前提，不是性能开关：Nexmark 的 `datagen` source 与
+`nexmark_qN` sink 都是自定义 Java 算子，不在 OmniStream 支持表里；chaining 打开时
+它们与 `Calc`、`WatermarkAssigner` 被串成同一条 task（实测
+`Source: datagen[1] -> Calc[2] -> WatermarkAssigner[3] -> Calc[4] -> Sink: nexmark_q1[5]`
+8/8 子任务 `useOmniFlag is false`），整条 task 回退。关掉之后每个算子独立成 task，
+source/sink 各自回退，中间的 `Calc`/`WatermarkAssigner`/聚合类算子仍可 native。
+代价是 task 数与网络交互比基础版多，因此 optimized 结果不与 base 做同架构对照。
 
 `start`、`test` 两个阶段在启动进程前导出同一份环境变量（TM 由 C++ 侧 `getenv`
 读取，客户端由 `OmniGraphOverride` 读取，两者必须一致）：
