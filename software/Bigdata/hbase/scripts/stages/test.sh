@@ -18,6 +18,16 @@ flush_and_compact() {
         > "${HBASE_RESULT_DIR}/flush.log" 2>&1 || true
     hbase_exec bash -c "echo \"major_compact 'Test_${HBASE_DATA_SIZE_GB}GB'\" | ${HBASE_HOME}/bin/hbase shell -n" \
         > "${HBASE_RESULT_DIR}/major_compact.log" 2>&1 || true
+    local attempt jmx
+    for attempt in $(seq 1 60); do
+        sleep 5
+        jmx="$(hbase_exec bash -c "curl -fsS 'http://127.0.0.1:${HBASE_RS_INFO_PORT}/jmx' 2>/dev/null || true")"
+        if [[ -n "${jmx}" ]] && ! grep -q '"compactionQueueLength":[1-9]' <<< "${jmx}"; then
+            log_message "compaction queue drained (check ${attempt})"
+            return 0
+        fi
+    done
+    log_message 'compaction queue wait reached limit; continuing to read rounds'
 }
 
 run_pe_read() {
@@ -45,13 +55,18 @@ run_hbase_benchmark() {
 
     flush_and_compact || return $?
 
-    local round read_log
+    local round round_tag read_log
     for round in $(seq 1 "${HBASE_ROUNDS}"); do
-        read_log="${HBASE_RESULT_DIR}/pe_randomRead_round${round}.log"
-        log_message "randomRead round ${round}/${HBASE_ROUNDS}"
+        if (( round == 1 )); then
+            round_tag="warmup"
+        else
+            round_tag="${round}"
+        fi
+        read_log="${HBASE_RESULT_DIR}/pe_randomRead_round${round_tag}.log"
+        log_message "randomRead round ${round}/${HBASE_ROUNDS} (${round_tag})"
         run_pe_read "${read_log}" || return $?
         {
-            printf '\n===== randomRead round %s =====\n' "${round}"
+            printf '\n===== randomRead round %s =====\n' "${round_tag}"
             cat "${read_log}"
         } >> "${raw}"
     done

@@ -20,40 +20,54 @@ Row count=2097152
 """
 
 
-def read_section(round_number: int, tps: float, latency: float) -> str:
+def read_section(round_tag: str | int, tps: float, latency: float) -> str:
     return f"""
-===== randomRead round {round_number} =====
+===== randomRead round {round_tag} =====
 [RandomReadTest duration ]   Min: 199453ms   Max: 209255ms   Avg: 203626ms
 [ Avg latency (us)]   {latency}
 [ Avg TPS/QPS]        {tps}    row per second
 """
 
 
-def raw(rounds: int = 3) -> str:
-    return WRITE + "".join(read_section(index, 40000.0 + index, 190.0 + index)
-                           for index in range(1, rounds + 1))
+def raw(rounds: int = 4) -> str:
+    sections = []
+    for index in range(1, rounds + 1):
+        if index == 1:
+            sections.append(read_section("warmup", 10000.0, 9999.0))
+        else:
+            sections.append(read_section(index, 40000.0 + index, 190.0 + index))
+    return WRITE + "".join(sections)
 
 
-def test_extracts_three_metrics() -> None:
-    result = MODULE.build_result(raw(), 3, 2, 16, 8, 100000)
+def test_extracts_three_metrics_excluding_warmup() -> None:
+    result = MODULE.build_result(raw(), 4, 2, 16, 8, 100000)
     assert set(result["results"]) == {
         "pe-randomWrite/throughput", "pe-randomRead/throughput",
         "pe-randomRead/avg_latency",
     }
     assert result["results"]["pe-randomWrite/throughput"]["value"] == pytest.approx(83752.0, rel=1e-3)
-    assert result["results"]["pe-randomRead/throughput"]["value"] == 40002.0
-    assert result["results"]["pe-randomRead/avg_latency"]["value"] == pytest.approx(0.192, abs=1e-4)
+    # Measured rounds are 2, 3, 4 -> median is 40003.0 and 193 us (warmup excluded).
+    assert result["results"]["pe-randomRead/throughput"]["value"] == 40003.0
+    assert result["results"]["pe-randomRead/avg_latency"]["value"] == pytest.approx(0.193, abs=1e-4)
     assert result["parameters"]["presplit_regions"] == 16
+    assert result["parameters"]["rounds"] == 4
+    assert result["parameters"]["warmup_rounds"] == 1
+    assert result["parameters"]["measured_rounds"] == 3
 
 
 def test_does_not_use_the_duration_average_as_throughput() -> None:
-    result = MODULE.build_result(raw(), 3, 2, 16, 8, 100000)
+    result = MODULE.build_result(raw(), 4, 2, 16, 8, 100000)
     assert result["results"]["pe-randomRead/throughput"]["value"] != 203626
 
 
-def test_rejects_missing_read_round() -> None:
+def test_rejects_missing_read_or_warmup_round() -> None:
     with pytest.raises(ValueError):
-        MODULE.build_result(raw(rounds=2), 3, 2, 16, 8, 100000)
+        MODULE.build_result(raw(rounds=3), 4, 2, 16, 8, 100000)
+    without_warmup = WRITE + "".join(
+        read_section(index, 40000.0 + index, 190.0 + index) for index in range(1, 5)
+    )
+    with pytest.raises(ValueError):
+        MODULE.build_result(without_warmup, 4, 2, 16, 8, 100000)
 
 
 def test_uses_the_driver_summary_after_per_map_summaries() -> None:
@@ -63,7 +77,7 @@ def test_uses_the_driver_summary_after_per_map_summaries() -> None:
     )
     driver = "\t\tElapsed time in milliseconds=22765\n\t\tRow count=2097152\n"
     write = "===== randomWrite =====\n" + per_map + driver
-    result = MODULE.build_result(write + raw()[len(WRITE):], 3, 2, 16, 8, 100000)
+    result = MODULE.build_result(write + raw()[len(WRITE):], 4, 2, 16, 8, 100000)
     assert result["results"]["pe-randomWrite/throughput"]["value"] == pytest.approx(
         2097152 / 22.765, rel=1e-6
     )
@@ -76,13 +90,18 @@ def test_uses_the_driver_summary_after_per_map_summaries() -> None:
 ])
 def test_rejects_incomplete_write_output(body: str) -> None:
     with pytest.raises(ValueError):
-        MODULE.build_result(body + raw()[len(WRITE):], 3, 2, 16, 8, 100000)
+        MODULE.build_result(body + raw()[len(WRITE):], 4, 2, 16, 8, 100000)
 
 
 def test_rejects_zero_read_metrics() -> None:
-    bad = WRITE + "".join(
+    bad = WRITE + read_section("warmup", 10000.0, 500.0) + "".join(
         read_section(index, 0.0 if index == 2 else 40000.0 + index, 190.0)
-        for index in range(1, 4)
+        for index in range(2, 5)
     )
     with pytest.raises(ValueError):
-        MODULE.build_result(bad, 3, 2, 16, 8, 100000)
+        MODULE.build_result(bad, 4, 2, 16, 8, 100000)
+
+
+def test_rejects_fewer_than_two_rounds() -> None:
+    with pytest.raises(ValueError):
+        MODULE.build_result(raw(), 1, 2, 16, 8, 100000)

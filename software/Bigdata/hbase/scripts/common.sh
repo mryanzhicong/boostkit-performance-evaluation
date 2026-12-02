@@ -38,7 +38,7 @@ HBASE_PRESPLIT="${HBASE_PRESPLIT:-16}"
 HBASE_WRITE_MAPS="${HBASE_WRITE_MAPS:-4}"
 HBASE_READ_THREADS="${HBASE_READ_THREADS:-8}"
 HBASE_READ_ROWS="${HBASE_READ_ROWS:-100000}"
-HBASE_ROUNDS="${HBASE_ROUNDS:-3}"
+HBASE_ROUNDS="${HBASE_ROUNDS:-4}"
 
 log_message() { printf '[hbase] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
 log_error() { printf '[hbase] [%s] ERROR: %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*" >&2; }
@@ -105,6 +105,9 @@ configure_runtime_paths() {
     HBASE_MASTER_INFO_PORT="$((24001 + offset))"
     HBASE_RS_PORT="$((24002 + offset))"
     HBASE_RS_INFO_PORT="$((24003 + offset))"
+    [[ "${HBASE_ROUNDS}" =~ ^[1-9][0-9]*$ ]] && (( HBASE_ROUNDS >= 2 )) || {
+        log_error "HBASE_ROUNDS must be an integer >= 2 (1 warmup + measured rounds)"; return 10;
+    }
     export PERF_WORK_DIR RESULTS_DIR PERF_ACTUAL_VERSION_FILE
     export HBASE_HOME HADOOP_HOME ZK_HOME JDK_HOME HBASE_CONF_DIR HBASE_DATA HBASE_LOG_DIR HBASE_RESULT_DIR
     export CONTAINER_NAME ZK_CLIENT_PORT HDFS_NN_PORT HDFS_NN_HTTP_PORT HDFS_DN_PORT HDFS_DN_HTTP_PORT

@@ -3,7 +3,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 write_private_configs() {
     mkdir -p "${HBASE_CONF_DIR}" "${HBASE_DATA}/hdfs/name" "${HBASE_DATA}/hdfs/data" \
-        "${HBASE_DATA}/wal" "${HBASE_DATA}/zk" "${HBASE_LOG_DIR}" "${PERF_WORK_DIR}/pids"
+        "${HBASE_DATA}/tmp" "${HBASE_DATA}/wal" "${HBASE_DATA}/zk" "${HBASE_LOG_DIR}" "${PERF_WORK_DIR}/pids"
     cat > "${HBASE_CONF_DIR}/core-site.xml" <<EOF
 <?xml version="1.0"?>
 <configuration>
@@ -38,6 +38,7 @@ EOF
 <configuration>
   <property><name>hbase.rootdir</name><value>hdfs://127.0.0.1:${HDFS_NN_PORT}/HBase</value></property>
   <property><name>hbase.cluster.distributed</name><value>true</value></property>
+  <property><name>hbase.tmp.dir</name><value>${HBASE_DATA}/tmp</value></property>
   <property><name>hbase.wal.dir</name><value>file://${HBASE_DATA}/wal</value></property>
   <property><name>hbase.unsafe.stream.capability.enforce</name><value>false</value></property>
   <property><name>hbase.zookeeper.quorum</name><value>127.0.0.1</value></property>

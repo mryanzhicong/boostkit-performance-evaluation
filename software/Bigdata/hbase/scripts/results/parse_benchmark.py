@@ -14,7 +14,7 @@ ROW_COUNT = re.compile(r"Row count=(\d+)")
 ELAPSED_MS = re.compile(r"Elapsed time in milliseconds=(\d+)")
 READ_TPS = re.compile(r"\[\s*Avg TPS/QPS\s*\]\s*([\d.]+)")
 READ_LATENCY = re.compile(r"\[\s*Avg latency \(us\)\s*\]\s*([\d.]+)")
-READ_SECTION = re.compile(r"^===== randomRead round (\d+) =====$", re.MULTILINE)
+READ_SECTION = re.compile(r"^===== randomRead round (warmup|[1-9]\d*) =====$", re.MULTILINE)
 
 
 def positive(value: float, name: str) -> float:
@@ -40,10 +40,14 @@ def parse_write(text: str) -> float:
 
 
 def parse_reads(text: str, rounds: int) -> list[tuple[float, float]]:
+    if rounds < 2:
+        raise ValueError("rounds must be >= 2 (1 warmup + measured rounds)")
     matches = list(READ_SECTION.finditer(text))
-    if len(matches) != rounds:
-        raise ValueError(f"expected {rounds} randomRead rounds, found {len(matches)}")
-    results = []
+    expected_tags = ["warmup", *(str(number) for number in range(2, rounds + 1))]
+    found_tags = [match.group(1) for match in matches]
+    if found_tags != expected_tags:
+        raise ValueError(f"expected randomRead rounds {expected_tags}, found {found_tags}")
+    measured: list[tuple[float, float]] = []
     for index, match in enumerate(matches):
         start = match.end()
         end = matches[index + 1].start() if index + 1 < len(matches) else len(text)
@@ -52,15 +56,17 @@ def parse_reads(text: str, rounds: int) -> list[tuple[float, float]]:
         latency = READ_LATENCY.findall(body)
         if len(tps) != 1 or len(latency) != 1:
             raise ValueError(f"round {match.group(1)} must report one TPS and one latency")
-        results.append((positive(float(tps[0]), "read throughput"),
-                        positive(float(latency[0]), "read latency")))
-    return results
+        pair = (positive(float(tps[0]), "read throughput"),
+                positive(float(latency[0]), "read latency"))
+        if match.group(1) != "warmup":
+            measured.append(pair)
+    return measured
 
 
 def build_result(text: str, rounds: int, size_gb: int, presplit: int,
                  read_threads: int, read_rows: int) -> dict:
-    if rounds <= 0 or size_gb <= 0 or presplit <= 0 or read_threads <= 0 or read_rows <= 0:
-        raise ValueError("workload parameters must be positive")
+    if rounds < 2 or size_gb <= 0 or presplit <= 0 or read_threads <= 0 or read_rows <= 0:
+        raise ValueError("workload parameters must be positive and rounds must be >= 2")
     write_throughput = parse_write(text)
     reads = parse_reads(text, rounds)
     read_tps = statistics.median(item[0] for item in reads)
@@ -72,6 +78,8 @@ def build_result(text: str, rounds: int, size_gb: int, presplit: int,
             "read_threads": read_threads,
             "rows_per_thread": read_rows,
             "rounds": rounds,
+            "warmup_rounds": 1,
+            "measured_rounds": len(reads),
             "write_mode": "mapreduce randomWrite",
             "read_mode": "client randomRead --nomapred",
         },

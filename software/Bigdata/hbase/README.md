@@ -116,8 +116,8 @@ docker exec --user 0 "${CONTAINER_NAME}" sed -i \
 
 - HDFS 单机、副本 1，NameNode/DataNode 端口由 run ID 派生（23000+offset）并绑定
   `127.0.0.1`，避免与同机其他任务冲突；
-- `hbase.rootdir=hdfs://127.0.0.1:<nn>/HBase`，`hbase.wal.dir` 落本地盘
-  `${HBASE_DATA}/wal`；
+- `hbase.rootdir=hdfs://127.0.0.1:<nn>/HBase`，`hbase.tmp.dir=${HBASE_DATA}/tmp`，
+  `hbase.wal.dir` 落本地盘 `${HBASE_DATA}/wal`；
 - `hbase.zookeeper.quorum=127.0.0.1`、`zookeeper.session.timeout=90000`、
   `znode.parent=/hbase`，ZooKeeper 由本用例启动，`HBASE_MANAGES_ZK=false`；
 - `HBASE_OPTS` 显式 `UseG1GC`，Master 8G、RegionServer 30G、
@@ -153,8 +153,9 @@ hbase org.apache.hadoop.hbase.PerformanceEvaluation \
 ```
 
 - 随机写用 mapreduce 模式，`--size` 单位 GB（必须 > 1），`--presplit` 是 region 数；
-- 随机读用客户端多线程模式，`--rows` 是每线程行数，读 3 轮，第 1 轮同样计入并取
-  3 轮中位数（本用例没有单独的预热轮，读前已 flush+major_compact）；
+  写完后执行 `flush` + `major_compact`，并轮询 RegionServer JMX 等待 `compactionQueueLength` 排空；
+- 随机读用客户端多线程模式，`--rows` 是每线程行数，共跑 **4 轮**（第 1 轮标记 `warmup`
+  预热作废不参与聚合，取第 2–4 轮 3 个测量轮的中位数，对齐 bdperf 新版 `00 §0.5` 口径）；
 - 写吞吐 = `Row count / (Elapsed time in milliseconds / 1000)`。mapreduce 模式下 PE
 会先为每个 map 打印一组 `Elapsed time`/`Row count`，最后再打印 driver 的 job 汇总；
 解析器只取**最后一组**（driver 总量），不能把 per-map 行当成整体。读吞吐只取
@@ -173,15 +174,16 @@ hbase org.apache.hadoop.hbase.PerformanceEvaluation \
 | `pe-randomRead/throughput` | `[ Avg TPS/QPS]` | ops/s | 越大越好 |
 | `pe-randomRead/avg_latency` | `[ Avg latency (us)]` ÷ 1000 | ms | 越小越好 |
 
-解析器要求：写段恰好一组 `Row count` 与 `Elapsed`；读段数等于 3，每段恰好一组
-TPS 与 latency；全部为正有限值。缺段、重复段、零值都会失败。固定负载参数写入
-`parameters`（数据量、region 数、读线程与行数、轮次、读写模式）。
+解析器要求：写段至少一组 `Row count` 与 `Elapsed`（取最后一组 driver 汇总）；
+读段必须依次包含 `warmup` 及第 `2..4` 轮，每段恰好一组 TPS 与 latency；全部为正有限值，
+聚合时剔除 `warmup` 轮、对 3 个测量轮取中位数。缺段、重复段、零值都会失败。固定负载参数写入
+`parameters`（数据量、region 数、读线程与行数、总轮次、预热轮次、测量轮次、读写模式）。
 
 | 产物 | 内容 |
 |---|---|
 | `hbase-official/pe_randomWrite.log`、`pe_randomRead_round*.log` | 原始 PE 输出 |
 | `hbase-official/hbase_status.txt`、`hdfs_report.txt`、`hbase_version.txt` | 拓扑与健康状态 |
-| `benchmark_hbase_raw.log` | 写段与 3 轮读段的完整输出 |
+| `benchmark_hbase_raw.log` | 写段与 4 轮读段（1 预热 + 3 测量）的完整输出 |
 | `benchmark_hbase.json` | 3 项指标与固定参数 |
 | `build_variant.json` | 本次选择的构建类型 |
 | `service-logs/` | 停止阶段保存的 HBase/HDFS/ZK 日志 |
