@@ -40,6 +40,19 @@ OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"
 OMNI_NATIVE_LOAD_MARKER="Loading Task Native Execution Library"
 OMNI_NATIVE_RUN_MARKER="welcome to native"
 OMNI_TASK_FLAG_MARKER="useOmniFlag is"
+# 打过补丁的 TaskManagerRunner 依赖 org.json 与 gson（部署指南「安装必要依赖」要求
+# 补进 $FLINK_HOME/lib）。SHA-256 取自官方发布产物，sha1 与 Maven Central /
+# 华为镜像发布的 .sha1 逐位一致。
+OMNI_JSON_JAR="json-20240303.jar"
+OMNI_JSON_SHA256="3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed"
+OMNI_JSON_MAVEN_PATH="org/json/json/20240303/json-20240303.jar"
+OMNI_GSON_JAR="gson-2.11.0.jar"
+OMNI_GSON_SHA256="57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"
+OMNI_GSON_MAVEN_PATH="com/google/code/gson/gson/2.11.0/gson-2.11.0.jar"
+OMNI_MAVEN_BASE_URLS=(
+    "https://repo.maven.apache.org/maven2"
+    "https://repo.huaweicloud.com/repository/maven"
+)
 
 log_message() { printf '[flink] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
 
