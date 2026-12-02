@@ -1,6 +1,9 @@
 """Hnswlib build variants must preserve the base benchmark path."""
 
+import hashlib
 import os
+import platform
+import re
 import subprocess
 
 import pytest
@@ -19,9 +22,25 @@ def test_case_uses_split_stages():
     assert case["outputs"]["build_variant"]["required"] is True
 
 
+def _bash_handles_lowercase_expansion():
+    """common.sh uses ${VAR,,}, which needs bash >= 4 (macOS ships 3.2)."""
+    completed = subprocess.run(
+        ["bash", "-c", 'x=AB; printf "%s" "${x,,}"'],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    return completed.returncode == 0 and completed.stdout == "ab"
+
+
 def test_optimized_build_never_falls_back(tmp_path):
+    """An unsupported target fails before building, and never runs the base build."""
+    if not _bash_handles_lowercase_expansion():
+        pytest.skip("host bash does not support ${VAR,,} (needs bash >= 4)")
     work_dir = tmp_path / "work"
     result_dir = tmp_path / "results"
+    native = platform.machine().lower()
+    other_arch = "x86_64" if native in ("aarch64", "arm64") else "aarch64"
     completed = subprocess.run(
         ["bash", "-c", 'source "$1"; build_hnswlib', "bash",
          str(CASE_DIR / "scripts" / "builders" / "dispatch.sh")],
@@ -30,15 +49,37 @@ def test_optimized_build_never_falls_back(tmp_path):
             "PERF_VARIANT": "optimized",
             "PERF_WORK_DIR": str(work_dir),
             "RESULTS_DIR": str(result_dir),
+            "EXPECTED_ARCH": other_arch,
         },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 30
-    assert "optimized hnswlib build is not implemented" in completed.stdout
+    assert completed.returncode != 0
+    assert "runner is" in completed.stdout
+    assert "not implemented" not in completed.stdout
     assert not work_dir.exists()
     assert not (result_dir / "build_variant.json").exists()
+
+
+def test_optimized_builder_never_calls_the_base_build():
+    """The optimized variant owns its whole build; it may not reuse base output."""
+    text = (CASE_DIR / "scripts" / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert not re.search(r"^\s*build_hnswlib_base\b", text, re.MULTILINE)
+    assert "aarch64-only" in text
+    assert 'EXTRA_DEFINES' in text
+
+
+def test_neon_patch_matches_declared_checksum():
+    """The builder's pinned checksum must describe the patch shipped in the repo."""
+    text = (CASE_DIR / "scripts" / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    declared = re.search(r'HNSWLIB_OPT_PATCH_SHA256="([0-9a-f]{64})"', text)
+    assert declared is not None
+    patch = CASE_DIR / "patches" / "hnswlib-0.8.0-neon.patch"
+    assert patch.is_file()
+    assert hashlib.sha256(patch.read_bytes()).hexdigest() == declared.group(1)
+    assert "L2SqrSIMD16ExtNEON" in patch.read_text(encoding="utf-8")
+    assert "InnerProductSIMD16ExtNEON" in patch.read_text(encoding="utf-8")
 
 
 def test_standalone_rejects_unknown_variant():
