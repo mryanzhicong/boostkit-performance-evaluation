@@ -155,6 +155,10 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
 | test | 不能整条回退 | 前 3 条 warmup 用例仍无任何 native 证据时立刻失败，不跑 10M 正式负载 |
 
+集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
+直接打进流水线日志（每行前缀 `[flink-log]`），不需要等 artifact 就能看到
+`UnsatisfiedLinkError`、`NoClassDefFoundError` 这类决定性证据。
+
 最后两条由 `scripts/results/verify_native.py` 汇总成
 `${RESULTS_DIR}/native_status.json`（`status` 为 `native` / `partial` / `fallback`，
 并给出每条查询的 `useOmniFlag` 计数、native/回退 task 名和
