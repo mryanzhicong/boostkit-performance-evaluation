@@ -212,6 +212,28 @@ omnistream_deploy_adaptor() {
 # 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
 # 配置，并把 mini-batch 关掉（发行包默认值会让计划插入 MiniBatchAssigner，
 # 使 Calc 链必回退，见 OmniStream 部署指南 5.3）。
+# sql-client 的作业图由它自己的会话配置生成：flink-conf.yaml 里的
+# pipeline.operator-chaining.enabled 会被 GlobalConfiguration 读到，但作业仍然
+# 按链式部署（实测 run 46833233274 只部署了一条 5 算子 task）。Nexmark 把 SQL 逐行
+# 喂给 `flink sql-client.sh embedded`，因此把 SET 作为第一条语句写进部署副本的
+# queries/ddl_gen.sql —— 这是 sql-client 官方的会话配置开关，只改部署副本，
+# 上游源码与基础版都不动。
+omnistream_disable_chaining_in_queries() {
+    local ddl="${NEXMARK_HOME}/queries/ddl_gen.sql"
+    local statement="SET 'pipeline.operator-chaining.enabled' = 'false';"
+    [[ -s "${ddl}" ]] || { log_message "ERROR: ${ddl} is missing"; return 40; }
+    if grep -qF "${statement}" "${ddl}"; then
+        return 0
+    fi
+    { printf '%s\n' "${statement}"; cat "${ddl}"; } > "${ddl}.tmp" || return 40
+    mv -f "${ddl}.tmp" "${ddl}" || return 40
+    grep -qF "${statement}" "${ddl}" || {
+        log_message "ERROR: could not prepend the chaining opt-out to ${ddl}"
+        return 40
+    }
+    log_message "prepended the chaining opt-out to the deployed ${ddl}"
+}
+
 omnistream_configure_flink() {
     local conf="${FLINK_HOME}/conf/flink-conf.yaml"
     configure_flink || return $?
@@ -299,6 +321,7 @@ payload = {
                 "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
                 "table.exec.mini-batch.enabled: false",
                 "pipeline.operator-chaining.enabled: false",
+                "SET 'pipeline.operator-chaining.enabled' = 'false'; prepended to the deployed queries/ddl_gen.sql",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
             "probes": [
@@ -338,6 +361,7 @@ build_flink_optimized() {
     omnistream_install_runtime_jars || return $?
     omnistream_verify_package "${package}" || return $?
     omnistream_verify_shared_libraries || return $?
+    omnistream_disable_chaining_in_queries || return $?
     omnistream_configure_flink || return $?
     omnistream_write_build_variant || return $?
 }
