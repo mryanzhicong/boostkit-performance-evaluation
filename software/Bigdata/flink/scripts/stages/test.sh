@@ -35,7 +35,8 @@ run_flink_benchmark() {
             --flink-log-dir "${FLINK_HOME}/log" \
             --results-dir "${RESULTS_DIR}" \
             --evidence "${RESULTS_DIR}/native_evidence.json" \
-            --require-native || {
+            --require-native \
+            --require-all-queries-native || {
             log_message 'ERROR: OmniStream did not run natively; refusing to report stock results as optimized'
             return 50
         }

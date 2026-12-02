@@ -113,7 +113,9 @@ def test_native_gate_runs_after_the_whole_warmup_phase() -> None:
     """q0/q1/q2 无状态查询在开着 checkpoint 时本就整体回退，不能据此提前失败。"""
 
     runner = (SCRIPTS / "run_nexmark.py").read_text(encoding="utf-8")
-    assert "index == len(QUERIES) and native_signals == 0" in runner
+    assert "Every Nexmark query must be able to run" in runner
+    assert "--require-all-queries-native" in (SCRIPTS / "stages/test.sh").read_text(encoding="utf-8")
+    assert "--require-all-queries-native" in (SCRIPTS / "results/verify_native.py").read_text(encoding="utf-8")
     assert "NATIVE_GATE_QUERIES" not in runner
 
 
