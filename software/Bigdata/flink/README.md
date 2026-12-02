@@ -128,8 +128,11 @@ cp -f "${PERF_WORK_DIR}/gson-2.11.0.jar" "${FLINK_HOME}/lib/"
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/libtnel.so
 table.exec.mini-batch.enabled: false
-pipeline.operator-chaining.enabled: false
+pipeline.operator-chaining: false
 ```
+
+注意键名是 `pipeline.operator-chaining`（Flink 1.16 `PipelineOptions`）；写成
+`pipeline.operator-chaining.enabled` 是未知键，会被静默忽略。
 
 关 chaining 是使能 native 的前提，不是性能开关：Nexmark 的 `datagen` source 与
 `nexmark_qN` sink 都是自定义 Java 算子，不在 OmniStream 支持表里；chaining 打开时
@@ -143,7 +146,7 @@ pipeline.operator-chaining.enabled: false
 逐行喂给 `flink sql-client.sh embedded`，这是 sql-client 官方的会话配置开关）：
 
 ```sql
-SET 'pipeline.operator-chaining.enabled' = 'false';
+SET 'pipeline.operator-chaining' = 'false';
 ```
 
 上游源码与基础版的 SQL 不改。关掉之后每个算子独立成 task，source/sink 各自回退，
