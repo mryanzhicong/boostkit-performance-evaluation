@@ -134,7 +134,9 @@ pipeline.operator-chaining: false
 注意键名是 `pipeline.operator-chaining`（Flink 1.16 `PipelineOptions`）；写成
 `pipeline.operator-chaining.enabled` 是未知键，会被静默忽略。
 
-optimized 侧还把 checkpoint 关掉（`execution.checkpointing.interval: 0`）。基础版保留
+optimized 侧还把 checkpoint 关掉：直接删除 `execution.checkpointing.*` 三行
+（**不能**写 `interval: 0`，Flink 的 `CheckpointConfig` 要求间隔 ≥ 10 ms，0 会让
+sql-client 启动即抛 `IllegalArgumentException`）。基础版保留
 附件实测的 180 秒间隔，但开着 checkpoint 时 OmniStream 会对“没有受支持的状态算子
 （`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
 `will roll back to Original` 并整体回退，`q0`/`q1`/`q2` 这类无状态查询因此永远无法
@@ -184,6 +186,7 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（60 秒内有界等待） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
 | test | 23 条全部 native | warmup 阶段逐条判定，任一查询没有 native 证据即失败，不跑 10M 正式负载 |
+| test | 客户端不挂死 | warmup 180 秒 / bench 600 秒内既看不到作业也没有结果时，先杀客户端再按规则判失败 |
 
 集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
 直接打进流水线日志（每行前缀 `[flink-log]`），不需要等 artifact 就能看到

@@ -137,6 +137,10 @@ def run_query(home: Path, port: int, phase: str, query: str, log_path: Path) -> 
         observed_finish = False
         started_at = time.monotonic()
         next_status = started_at + 60
+        # sql-client 侧异常退出时，Nexmark 的非守护线程会让客户端进程一直不退出，
+        # 而集群里已经没有作业（states 恒为空）。没有这个上界就会像 run 46854310147
+        # 那样在 q0 上挂 7 小时。上界之外先杀客户端，再按下面已有的判定收口。
+        no_job_deadline = started_at + (180 if phase == "warmup" else 600)
         while process.poll() is None:
             output.flush()
             with log_path.open(encoding="utf-8", errors="replace") as reader:
@@ -155,6 +159,14 @@ def run_query(home: Path, port: int, phase: str, query: str, log_path: Path) -> 
             if finished_at is not None and time.monotonic() - finished_at > (5 if phase == "warmup" else 15):
                 terminate(process)
                 break
+            if not states and time.monotonic() > no_job_deadline:
+                terminate(process)
+                raise RuntimeError(
+                    f"{phase}/{query}: the client never exposed a running Flink job and "
+                    f"produced no result after {int(time.monotonic() - started_at)}s; "
+                    "see the client output above (a sql-client startup failure looks like "
+                    "'Process execution failed due error')"
+                )
             if time.monotonic() >= next_status:
                 print(
                     f"[flink] {phase}/{query} still running after "
