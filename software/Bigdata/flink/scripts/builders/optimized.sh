@@ -166,6 +166,43 @@ omnistream_verify_shared_libraries() {
     log_message "all ${OMNI_LIBRARY} shared libraries resolve inside the private directories"
 }
 
+# 补丁版 TaskManagerRunner 在 runTaskManagerProcessSecurely 里直接引用
+# org.json.JSONObject，缺这两个 jar 时 TM 会在 native 初始化之后抛
+# NoClassDefFoundError 并退出（0 槽位）。取包顺序与发布包一致：离线目录 →
+# 本次任务目录 → Maven Central → 华为镜像，全部按 SHA-256 校验。
+omnistream_fetch_runtime_jar() {
+    local name="$1" checksum="$2" maven_path="$3" offline target base
+    offline="${OMNI_OFFLINE_DIR}/${name}"
+    target="${PERF_WORK_DIR}/${name}"
+    if [[ -s "${offline}" ]]; then
+        omnistream_verify_archive "${offline}" "${checksum}" "${name}" || return $?
+        target="${offline}"
+    else
+        if [[ ! -s "${target}" ]]; then
+            for base in "${OMNI_MAVEN_BASE_URLS[@]}"; do
+                rm -f "${target}.part"
+                log_message "downloading ${name} from ${base}"
+                with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 600 \
+                    -o "${target}.part" "${base}/${maven_path}" && break
+                rm -f "${target}.part"
+            done
+            [[ -s "${target}.part" ]] || {
+                log_message "ERROR: could not download ${name} for the Flink lib directory"
+                return 30
+            }
+            mv -f "${target}.part" "${target}" || return 30
+        fi
+        omnistream_verify_archive "${target}" "${checksum}" "${name}" || return $?
+    fi
+    cp -f "${target}" "${FLINK_HOME}/lib/" || return 30
+}
+
+omnistream_install_runtime_jars() {
+    omnistream_fetch_runtime_jar "${OMNI_JSON_JAR}" "${OMNI_JSON_SHA256}" "${OMNI_JSON_MAVEN_PATH}" || return $?
+    omnistream_fetch_runtime_jar "${OMNI_GSON_JAR}" "${OMNI_GSON_SHA256}" "${OMNI_GSON_MAVEN_PATH}" || return $?
+    log_message "installed the json/gson jars required by the patched TaskManagerRunner"
+}
+
 omnistream_deploy_adaptor() {
     mkdir -p "${FLINK_HOME}/lib" || return 30
     cp -f "${OMNI_DIR}/${OMNI_ADAPTOR_JAR}" "${FLINK_HOME}/lib/" || return 30
@@ -237,6 +274,16 @@ payload = {
             "sha256": digest(omni_dir / "flink-tnel-0.1-SNAPSHOT.jar"),
         },
         "dependency_libraries": sorted(path.name for path in deps_dir.iterdir() if path.is_file()),
+        "flink_runtime_jars": [
+            {
+                "name": "json-20240303.jar",
+                "sha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed",
+            },
+            {
+                "name": "gson-2.11.0.jar",
+                "sha256": "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b",
+            },
+        ],
         "activation": {
             "flink_conf": [
                 "env.java.opts: -Djava.library.path=<private omnistream dir>",
@@ -278,6 +325,7 @@ build_flink_optimized() {
     omnistream_extract_release "${package}" || return $?
     omnistream_extract_dependencies "${deps}" || return $?
     omnistream_deploy_adaptor || return $?
+    omnistream_install_runtime_jars || return $?
     omnistream_verify_package "${package}" || return $?
     omnistream_verify_shared_libraries || return $?
     omnistream_configure_flink || return $?
