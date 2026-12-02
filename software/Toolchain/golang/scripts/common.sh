@@ -16,10 +16,46 @@ BENT_MODULE_CACHE_DIR="${BENT_MODULE_CACHE_DIR:-${GO_OFFLINE_DIR}/bent-modules}"
 GO_RUNTIME_ROOT="${GO_RUNTIME_ROOT:-}"
 BENT_MODULE_VERSION="v0.0.0-20261009192853-4a545adeb0d5"
 
+# Optimized variant: the Kunpeng Go fork published on the openEuler Go
+# repository.  The go1.26.4 branch is the newest published branch of the 1.26
+# line; it carries the nine GOEXPERIMENT features, the compiler optimizations and
+# the GOARM64 extensions.  The builder syncs it to the requested 1.26.9 release
+# with the verified upstream patch series, so the built toolchain reports
+# go1.26.9 and the Framework version check holds.
+GOLANG_FORK_URL="${GOLANG_FORK_URL:-https://gitcode.com/openeuler/golang.git}"
+GOLANG_FORK_BRANCH="${GOLANG_FORK_BRANCH:-go1.26.4}"
+GOLANG_FORK_COMMIT="${GOLANG_FORK_COMMIT:-8e75a03739a276bd299eda04ff41b7d4725d8ef9}"
+GOLANG_UPSTREAM_BASE_VERSION="1.26.4"
+GOLANG_UPSTREAM_PATCH_URL="https://github.com/golang/go/compare/go1.26.4...go1.26.9.diff"
+GOLANG_UPSTREAM_PATCH_SHA256="be36b5ce3426028c8af6b907f5a6217975e486bc587587a77ff5a780f194ff15"
+GOLANG_UPSTREAM_SYNC_STATUS="not-applied"
+# Requested optimized switch set.  GOARM64 uses the fork spelling "rprfm" for
+# range prefetch (the guide's "rpfrm" is rejected as invalid GOARM64).  The
+# builder probes every entry and records the supported subset, because a
+# published fork branch does not implement the full list.
+GOLANG_OPT_GOARM64="${GOLANG_OPT_GOARM64:-v9.0,kpmemopt,intrinsicmatchh2,rcpc,abiinternal,rprfm}"
+GOLANG_OPT_GOEXPERIMENT="${GOLANG_OPT_GOEXPERIMENT:-widetrie,stepopt,revertcopyhashkeys,clearspan,tinysize,reflectrwlock,atomicvar,prefetchmalloc,memmoveopt}"
+GOLANG_OPT_GCFLAGS="${GOLANG_OPT_GCFLAGS:-all=-aggressivepatterns -d=forceinline=1 -ccmp_gen -aggressivelooprotate -bytesstringbytesopt -aggressivedse -d=aarch64ldst=all -d=blockpredict=2 -aggressiveprove}"
+GOLANG_OPT_LDFLAGS="${GOLANG_OPT_LDFLAGS:-all=-funcalign=32}"
+GOLANG_OPT_STRICT="${GOLANG_OPT_STRICT:-0}"
+GOLANG_OPTIONS_FILE=""
+
 GO_INSTALL_DIR=""
 GO_BIN=""
 GO_ARCH=""
 GO_RUNTIME_DIR=""
+GOLANG_BOOTSTRAP_DIR=""
+GOLANG_BOOTSTRAP_SHA256=""
+GOLANG_EFFECTIVE_GOARM64=""
+GOLANG_EFFECTIVE_GOEXPERIMENT=""
+GOLANG_EFFECTIVE_GCFLAGS=""
+GOLANG_EFFECTIVE_LDFLAGS=""
+GOLANG_DROPPED_GOARM64=""
+GOLANG_DROPPED_GOEXPERIMENT=""
+GOLANG_DROPPED_GCFLAGS=""
+GOLANG_DROPPED_LDFLAGS=""
+GOLANG_PROBE_VERSION=""
+GOLANG_FORK_ACTUAL_COMMIT=""
 GCC_VERSION_STRING=""
 STANDALONE_OWNS_WORK_DIR="${STANDALONE_OWNS_WORK_DIR:-0}"
 STANDALONE_KEEP_WORK_DIR="${STANDALONE_KEEP_WORK_DIR:-0}"
@@ -93,8 +129,10 @@ configure_runtime_paths() {
     GO_RUNTIME_DIR="${GO_RUNTIME_ROOT}"
     GO_INSTALL_DIR="${PERF_WORK_DIR}/go-install"
     GO_BIN="${GO_INSTALL_DIR}/bin/go"
+    GOLANG_BOOTSTRAP_DIR="${PERF_WORK_DIR}/bootstrap-go"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE
+    export GOLANG_BOOTSTRAP_DIR
 }
 
 initialize_runtime() {
