@@ -145,6 +145,48 @@ omnistream_library_path() {
     printf '%s' "${path}"
 }
 
+# Nexmark 的 CpuMetricSender 用 `jps` 找 TaskManagerRunner 进程，再按 PID 采集
+# /proc/<pid>/stat 的 CPU。真实 `jps` 只反映同 task 的 hsperfdata 视图，在这个
+# Runner 上返回空列表（TM 进程其实活着，stop 阶段还能正常按 pid 停掉），使
+# sender 直接抛 "There is no Flink TaskManager is running."。这里放一个只列本任务
+# 私有 pid 文件登记、且 cmdline 确实是 TaskManagerRunner 的 shim，让 sender 采到的
+# 就是我们起的 TM，而不是全机 JVM。
+prepare_nexmark_jps_shim() {
+    local shim_dir="${PERF_WORK_DIR}/tools"
+    mkdir -p "${shim_dir}" || return 40
+    cat > "${shim_dir}/jps" <<'SHIM'
+#!/usr/bin/env bash
+# 只输出本任务登记过的 TaskManager 进程，格式与 jps 一致：<pid> TaskManagerRunner
+shopt -s nullglob
+for pid_file in "${FLINK_PID_DIR}"/*.pid "${PERF_WORK_DIR}"/pids/tm2/*.pid; do
+    while IFS= read -r pid; do
+        [[ "${pid}" =~ ^[0-9]+$ ]] || continue
+        [[ -r "/proc/${pid}/cmdline" ]] || continue
+        tr '\0' ' ' < "/proc/${pid}/cmdline" | grep -q 'org.apache.flink.runtime.taskexecutor.TaskManagerRunner' || continue
+        printf '%s TaskManagerRunner\n' "${pid}"
+    done < "${pid_file}"
+done
+SHIM
+    chmod 755 "${shim_dir}/jps" || return 40
+}
+
+# sender 启动后必须真的开始在采 TM 的 CPU，否则后面每条查询的 Cores 指标都是空的。
+wait_for_cpu_metric_sender() {
+    local attempt log="${NEXMARK_HOME}/log/metric-client.log"
+    for ((attempt = 1; attempt <= 20; attempt++)); do
+        grep -q 'Start to monitor process' "${log}" 2>/dev/null && return 0
+        sleep 1
+    done
+    log_message "ERROR: Nexmark CpuMetricSender did not start monitoring any TaskManager"
+    log_message "---- jps shim output ----"
+    PATH="${PERF_WORK_DIR}/tools:${PATH}" jps 2>&1 | sed 's/^/[flink-log] /' || true
+    log_message "---- last 20 lines of metric-client.log ----"
+    tail -n 20 "${log}" 2>/dev/null | sed 's/^/[flink-log] /' || true
+    log_message "---- last 20 lines of metric-client-console.log ----"
+    tail -n 20 "${NEXMARK_HOME}/log/metric-client-console.log" 2>/dev/null | sed 's/^/[flink-log] /' || true
+    return 40
+}
+
 # 集群/进程起不来时把 JM、TM 日志尾部直接打进流水线日志：否则只能等 artifact
 # 上传后才能看到 NoClassDefFoundError、native 初始化失败这类决定性证据。
 dump_runtime_log_tails() {

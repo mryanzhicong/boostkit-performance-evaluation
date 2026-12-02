@@ -67,6 +67,11 @@ def test_start_and_test_activate_native_only_for_optimized() -> None:
     # 集群起不来时要把 JM/TM 日志尾部打到流水线日志，便于直接定位。
     assert "dump_runtime_log_tails" in common
     assert "dump_runtime_log_tails" in start
+    # sender 用 jps 找 TM：Runner 上 jps 返回空，改用本任务 pid 文件驱动的 shim。
+    assert "prepare_nexmark_jps_shim" in common
+    assert "prepare_nexmark_jps_shim || return $?" in start
+    assert "wait_for_cpu_metric_sender || return $?" in start
+    assert "Start to monitor process" in common
     assert "export_omnistream_environment || return $?" in start
     assert "export_omnistream_environment || return $?" in test
     assert "--require-native" in test

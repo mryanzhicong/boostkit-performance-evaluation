@@ -191,7 +191,15 @@ RocksDB 后端、mini-batch `2s/50000`、checkpoint 间隔 **180 秒**，与附�
 基础版相同。
 
 脚本启动 Nexmark 自带的 `CpuMetricSender`，并调用其原始
-`SideInputGenerator --num 10000` 生成 q13 的输入。随后 `test` 阶段按附件的
+`SideInputGenerator --num 10000` 生成 q13 的输入。`CpuMetricSender` 原本用
+`jps` 找 `TaskManagerRunner` 进程再按 PID 读 `/proc/<pid>` 的 CPU 计数；在本
+Runner 上 `jps` 返回空列表（TM 进程实际存活，`stop` 仍能按 pid 停掉），sender
+会直接报 `There is no Flink TaskManager is running.`。`start` 因此把
+`${PERF_WORK_DIR}/tools/jps` 放在 `PATH` 最前面：这个 shim 只列出本任务私有 pid
+文件登记、且 `/proc/<pid>/cmdline` 确实是 `TaskManagerRunner` 的进程，采集对象
+仍是本任务的两个 TM，不会扫到全机 JVM。sender 启动后还要在 20 秒内出现
+`Start to monitor process`，否则 `start` 失败并打印 shim 输出与 sender 日志。
+随后 `test` 阶段按附件的
 两阶段次序运行原始命令：
 
 ```bash
