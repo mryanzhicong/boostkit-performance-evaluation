@@ -1,0 +1,70 @@
+{
+  "actual_version": "1.26.9",
+  "architecture": "aarch64",
+  "bootstrap": {
+    "distribution": "official go.dev release",
+    "sha256": "4a97373d49fcacdcf3694fea368a500b00ee3e963974f3e7514132717632f052",
+    "version": "1.26.9"
+  },
+  "parameters": {
+    "gcflags": "all=-d=forceinline=1 -ccmp_gen -bytesstringbytesopt -d=aarch64ldst=all -d=blockpredict=2 -aggressiveprove",
+    "goarm64": "v9.0,intrinsicmatchh2,rcpc,rprfm",
+    "goexperiment": "widetrie,stepopt,revertcopyhashkeys,clearspan,tinysize,reflectrwlock,atomicvar,prefetchmalloc,memmoveopt",
+    "ldflags": "all=-funcalign=32",
+    "toolchain": "openEuler Kunpeng Go fork",
+    "toolchain_version": "1.26.9",
+    "variant": "optimized"
+  },
+  "probes": {
+    "flag_compile": "passed",
+    "flag_run": "passed",
+    "probe_binary_version": "/home/runner/boostkit-perf/golang/1.26.9/aarch64/46847759629-1/flag-probe/probe: go1.26.9-X:stepopt,widetrie,memmoveopt,atomicvar,revertcopyhashkeys,clearspan,reflectrwlock,tinysize,prefetchmalloc",
+    "std_rebuild": "passed"
+  },
+  "run_id": "46847759629-1",
+  "source": {
+    "architectures": [
+      "aarch64"
+    ],
+    "branch": "go1.26.4",
+    "commit": "8e75a03739a276bd299eda04ff41b7d4725d8ef9",
+    "pinned_commit": "8e75a03739a276bd299eda04ff41b7d4725d8ef9",
+    "repository": "https://gitcode.com/openeuler/golang.git",
+    "upstream_release_excluded_paths": [
+      "src/cmd/compile/internal/ssa/prove.go",
+      "src/debug/elf/testdata/*"
+    ],
+    "upstream_release_patch": "https://github.com/golang/go/compare/go1.26.4...go1.26.9.diff",
+    "upstream_release_patch_sha256": "be36b5ce3426028c8af6b907f5a6217975e486bc587587a77ff5a780f194ff15",
+    "upstream_release_sync": "applied"
+  },
+  "switches": {
+    "dropped": {
+      "gcflags": [
+        "-aggressivepatterns",
+        "-aggressivelooprotate",
+        "-aggressivedse"
+      ],
+      "goarm64": [
+        "kpmemopt",
+        "abiinternal"
+      ],
+      "goexperiment": [],
+      "ldflags": []
+    },
+    "effective": {
+      "gcflags": "all=-d=forceinline=1 -ccmp_gen -bytesstringbytesopt -d=aarch64ldst=all -d=blockpredict=2 -aggressiveprove",
+      "goarm64": "v9.0,intrinsicmatchh2,rcpc,rprfm",
+      "goexperiment": "widetrie,stepopt,revertcopyhashkeys,clearspan,tinysize,reflectrwlock,atomicvar,prefetchmalloc,memmoveopt",
+      "ldflags": "all=-funcalign=32"
+    },
+    "requested": {
+      "gcflags": "all=-aggressivepatterns -d=forceinline=1 -ccmp_gen -aggressivelooprotate -bytesstringbytesopt -aggressivedse -d=aarch64ldst=all -d=blockpredict=2 -aggressiveprove",
+      "goarm64": "v9.0,kpmemopt,intrinsicmatchh2,rcpc,abiinternal,rprfm",
+      "goexperiment": "widetrie,stepopt,revertcopyhashkeys,clearspan,tinysize,reflectrwlock,atomicvar,prefetchmalloc,memmoveopt",
+      "ldflags": "all=-funcalign=32"
+    },
+    "strict": false
+  },
+  "variant": "optimized"
+}
