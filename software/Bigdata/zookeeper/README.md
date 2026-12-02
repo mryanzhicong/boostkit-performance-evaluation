@@ -183,7 +183,8 @@ java -cp "${ZK_BENCH_DIR}:${ZK_HOME}/lib/*" ZkBench \
 | `<mode>-t64` | create/read/update/mixed | 64 | 6250 |
 
 总操作数由并发档决定（20000 / 40000 / 200000 / 400000），每线程先做 2000 次预热，
-预热不计入统计。每个组合跑 3 轮；`--run-seq` 全局递增，保证 create 路径
+预热不计入统计。按 bdperf 新版 `00 §0.5` / `01 §9` 口径，ZooKeeper 不设独立 `warmup`
+轮，每个组合跑 **3 个测量轮**并取 3 轮中位数；`--run-seq` 全局递增，保证 create 路径
 `/zkbench/c/r<seq>/t<tid>/...` 互不重叠。单次命令：
 
 ```bash
