@@ -78,7 +78,10 @@ def test_normalizes_official_sonic_scenarios_with_verbatim_names(tmp_path):
     assert result["runtime_context"]["num_cpus"] == 8
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path):
+def test_optimized_build_rejects_non_aarch64_without_building(tmp_path):
+    """调优版只对鲲鹏 950 的 SVE2-256 有效，其他架构必须直接失败且不回退基础版。"""
+    work_dir = tmp_path / "work"
+    results_dir = tmp_path / "results"
     completed = subprocess.run(
         [
             "bash",
@@ -87,14 +90,24 @@ def test_optimized_build_fails_without_running_base_build(tmp_path):
             "bash",
             str(CASE_DIR / "scripts" / "builders" / "dispatch.sh"),
         ],
-        env={**os.environ, "PERF_VARIANT": "optimized", "PERF_WORK_DIR": str(tmp_path)},
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": "x86_64",
+            "PERF_RUN_ID": "test-non-aarch64",
+            "PERF_WORK_DIR": str(work_dir),
+            "RESULTS_DIR": str(results_dir),
+        },
         capture_output=True,
         text=True,
         check=False,
     )
     assert completed.returncode == 30
-    assert "optimized sonic-cpp build is not implemented" in completed.stdout
-    assert not (tmp_path / "sonic-cpp-source").exists()
+    assert "950-sve2-256.patch is a Kunpeng 950 aarch64 patch" in completed.stdout
+    # 失败必须早于克隆与构建：既不产出源码树，也不写“成功”的变体标记。
+    assert not (work_dir / "sonic-cpp-source").exists()
+    assert not (work_dir / "build").exists()
+    assert not (results_dir / "build_variant.json").exists()
 
 
 def test_standalone_variant_option_rejects_unknown_values():
