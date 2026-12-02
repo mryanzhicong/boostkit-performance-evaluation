@@ -21,6 +21,40 @@ copy_bent_module_cache() {
     log_message "copied local Bent module cache from ${source}; missing modules will use GOPROXY"
 }
 
+# Both variants keep the same configuration name, run environment and workload;
+# the optimized variant only adds the Kunpeng compiler switches, so Bent builds
+# the same binaries with the optimized Go toolchain instead of the stock one.
+write_bent_configuration() {
+    local destination="$1" processor_count="$2"
+
+    case "${PERF_VARIANT}" in
+        base)
+            printf '[[Configurations]]\n  Name = "Baseline"\n  RunEnv = ["GOGC=100", "GOMAXPROCS=%s"]\n  Root = "%s"\n' \
+                "${processor_count}" "${GO_INSTALL_DIR}" > "${destination}"
+            ;;
+        optimized)
+            # The build stage probed the toolchain it produced and wrote the
+            # switch block that this toolchain actually implements.
+            local options_file="${GOLANG_OPTIONS_FILE:-${PERF_WORK_DIR}/optimized-bent-options.toml}"
+            if [[ ! -s "${options_file}" ]]; then
+                log_message "ERROR: the optimized build did not produce ${options_file}"
+                return 50
+            fi
+            {
+                printf '[[Configurations]]\n'
+                printf '  Name = "Baseline"\n'
+                printf '  RunEnv = ["GOGC=100", "GOMAXPROCS=%s"]\n' "${processor_count}"
+                cat "${options_file}"
+                printf '  Root = "%s"\n' "${GO_INSTALL_DIR}"
+            } > "${destination}"
+            ;;
+        *)
+            log_message "ERROR: unsupported build variant: ${PERF_VARIANT}"
+            return 10
+            ;;
+    esac
+}
+
 run_official_bent_benchmarks() {
     local bent_dir bent_binary module_cache processor_count
     local -a stdout_files
@@ -66,8 +100,7 @@ run_official_bent_benchmarks() {
         log_message "ERROR: nproc returned an invalid processor count: ${processor_count}"
         return 50
     fi
-    if ! printf '[[Configurations]]\n  Name = "Baseline"\n  RunEnv = ["GOGC=100", "GOMAXPROCS=%s"]\n  Root = "%s"\n' \
-        "${processor_count}" "${GO_INSTALL_DIR}" > "${bent_dir}/configurations.toml"; then
+    if ! write_bent_configuration "${bent_dir}/configurations.toml" "${processor_count}"; then
         log_message "ERROR: cannot write Bent Baseline configuration"
         return 50
     fi
