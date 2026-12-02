@@ -215,11 +215,20 @@ omnistream_deploy_adaptor() {
 omnistream_configure_flink() {
     local conf="${FLINK_HOME}/conf/flink-conf.yaml"
     configure_flink || return $?
-    sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' "${conf}" || return 30
+    sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' \
+        -e 's/^pipeline\.operator-chaining\.enabled:.*/pipeline.operator-chaining.enabled: false/' "${conf}" || return 30
     cat >> "${conf}" <<EOF
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
 EOF
+    # Nexmark 的 datagen source 与 nexmark_qN sink 都是自定义 Java 算子，不在
+    # OmniStream 支持表里；chaining 打开时它们与 Calc/WatermarkAssigner 挤在同一条
+    # task 里，整条 task 回退（实测前 3 条 warmup 全 false）。关掉 chaining 后每个
+    # 算子各自成 task，source/sink 单独回退，中间算子仍可 native。
+    grep -q '^pipeline.operator-chaining.enabled: false$' "${conf}" || {
+        log_message "ERROR: could not disable operator chaining in ${conf}"
+        return 30
+    }
     grep -q "^omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}$" "${conf}" || {
         log_message "ERROR: could not write the OmniStream load configuration into ${conf}"
         return 30
@@ -289,6 +298,7 @@ payload = {
                 "env.java.opts: -Djava.library.path=<private omnistream dir>",
                 "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
                 "table.exec.mini-batch.enabled: false",
+                "pipeline.operator-chaining.enabled: false",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
             "probes": [
