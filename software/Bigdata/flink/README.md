@@ -176,7 +176,7 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 | build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（60 秒内有界等待） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
-| test | 不能整条回退 | 前 3 条 warmup 用例仍无任何 native 证据时立刻失败，不跑 10M 正式负载 |
+| test | 不能整体回退 | warmup 阶段 23 条用例跑完后仍无任何 native 证据时立刻失败，不跑 10M 正式负载 |
 
 集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
 直接打进流水线日志（每行前缀 `[flink-log]`），不需要等 artifact 就能看到
@@ -187,6 +187,13 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 并给出每条查询的 `useOmniFlag` 计数、native/回退 task 名和
 `queries_with_native_tasks`、`queries_without_native_tasks`）。逐查询增量来自
 `${RESULTS_DIR}/native_evidence.json`。基础版不生成这两个文件，也不做这项判定。
+
+warmup 而不是前几条就要判定，是因为 OmniStream 自己的回退策略：开着 checkpoint
+时，补丁版 `StreamingJobGraphGenerator` 会对“没有受支持的状态算子
+（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
+`will roll back to Original` 并整体回退，而 `q0`/`q1`/`q2` 正是无状态投影/过滤
+查询。所以每条查询是否 native 不同，报告要按 `native_status.json` 的 per-query
+证据解读，不能假定 23 条全 native。
 
 `build_variant.json` 的 `provenance` 记录 Release tag、两个包的 SHA-256、实际
 `libtnel.so` 与 adaptor jar 的 SHA-256、依赖库清单、使能配置和探针列表。

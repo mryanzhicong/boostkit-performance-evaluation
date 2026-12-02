@@ -21,9 +21,11 @@ WARMUP_EVENTS = 500_000
 BENCH_TPS = 1_000_000
 WARMUP_TPS = 5_000
 SLOTS = 16
-# 调优版跑完前三个 warmup 用例后仍看不到任何 native 证据时立刻失败：否则要跑完
-# 23 条 10M 事件的正式用例才能发现“整条回退”，那是几小时的无效负载。
-NATIVE_GATE_QUERIES = 3
+# 调优版在 warmup 阶段（23 条 × 500K 事件，约数分钟）跑完后仍然没有任何 native
+# 证据时立刻失败：否则要跑完 23 条 10M 事件的正式用例才能发现“整体回退”。
+# 不能只抽查前几条：开着 checkpoint 时 OmniStream 会对“没有受支持的状态算子”的
+# 作业整体回退（StreamingJobGraphGenerator 的 rollback 日志），而 q0/q1/q2 正是
+# 无状态投影/过滤查询，天然属于这一类。
 DIRECT_OPENER = build_opener(ProxyHandler({}))
 
 
@@ -210,12 +212,12 @@ def execute(args: argparse.Namespace) -> None:
                             json.dumps({"queries": evidence}, indent=2, sort_keys=True) + "\n",
                             encoding="utf-8",
                         )
-                    if phase == "warmup" and index >= NATIVE_GATE_QUERIES and native_signals == 0:
+                    if phase == "warmup" and index == len(QUERIES) and native_signals == 0:
                         raise RuntimeError(
-                            "no TaskManager task ran OmniStream native during the first "
-                            f"{NATIVE_GATE_QUERIES} warmup queries; the optimized cluster is "
-                            "fully falling back, so the 10M benchmark would only measure stock "
-                            f"Flink. Check {args.native_log_dir} and the OmniStream configuration"
+                            "no TaskManager task ran OmniStream native during any of the "
+                            f"{len(QUERIES)} warmup queries; the optimized cluster is fully "
+                            "falling back, so the 10M benchmark would only measure stock Flink. "
+                            f"Check {args.native_log_dir} and the OmniStream configuration"
                         )
                 if phase == "warmup":
                     if not observed_finish and not any(RESULT_RE.match(line) for line in output.splitlines()):

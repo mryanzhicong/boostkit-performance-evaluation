@@ -109,6 +109,14 @@ def test_library_path_finds_the_jvm_libraries(tmp_path: Path) -> None:
     assert len(entries) == len(set(entries))
 
 
+def test_native_gate_runs_after_the_whole_warmup_phase() -> None:
+    """q0/q1/q2 无状态查询在开着 checkpoint 时本就整体回退，不能据此提前失败。"""
+
+    runner = (SCRIPTS / "run_nexmark.py").read_text(encoding="utf-8")
+    assert "index == len(QUERIES) and native_signals == 0" in runner
+    assert "NATIVE_GATE_QUERIES" not in runner
+
+
 def test_count_markers_splits_native_and_fallback_tasks() -> None:
     text = (
         "Loading Task Native Execution Library\n"
