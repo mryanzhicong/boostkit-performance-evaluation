@@ -76,6 +76,7 @@ SQL Client 和 TaskManager 加载 `nexmark` connector。Nexmark 的 `bin/`、`co
 |---|---|---|
 | 运行时包 | `BoostKit-omniruntime-omnistream-1.4.0.zip`，Release `tag_BoostKit_26.2.RC1.B024`（[gitcode releases](https://gitcode.com/openeuler/OmniStream/releases)） | `09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55` |
 | 依赖库 | `Dependency_library_OmniStream.zip`（同 Release） | `960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092` |
+| Flink 运行期 jar | `json-20240303.jar`、`gson-2.11.0.jar`（Maven Central；补丁版 `TaskManagerRunner` 依赖 `org.json`/`gson`，缺了 TM 会在 native 初始化后抛 `NoClassDefFoundError` 退出） | `json` `3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed`、`gson` `57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b`（sha1 与上游发布一致） |
 
 包里取 `openEuler24.03_JDK8/OmniStream_Default`：`libtnel.so`（JNI native 库）、
 `flink-tnel-0.1-SNAPSHOT.jar`（adaptor，内置 `omni-flink-table-planner.jar`）、
@@ -109,6 +110,11 @@ mv "${PERF_WORK_DIR}/omnistream-deps-stage/openEuler24.03_JDK8/Dependency_librar
 # 3) adaptor jar 进 Flink lib（client 与 TM 都可见；flink-dist 在 classpath 末尾，
 #    补丁类因此生效）
 cp -f "${OMNI_DIR}/flink-tnel-0.1-SNAPSHOT.jar" "${FLINK_HOME}/lib/"
+
+# 4) 补丁版 TaskManagerRunner 需要的 json/gson（离线目录优先，其次 Maven Central、
+#    华为镜像；都按 SHA-256 校验）
+cp -f "${PERF_WORK_DIR}/json-20240303.jar" "${FLINK_HOME}/lib/"
+cp -f "${PERF_WORK_DIR}/gson-2.11.0.jar" "${FLINK_HOME}/lib/"
 ```
 
 `${OMNI_DIR}` 默认是 `${PERF_WORK_DIR}/omnistream`，`${OMNI_DEPS_DIR}` 是
@@ -144,6 +150,7 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 |---|---|---|
 | build | 包身份 | `readelf -h libtnel.so` 是 `AArch64`；`version.txt` = 26.2.RC1 / 1.4.0；adaptor jar 含 `TNELLibrary` 与打补丁的 `TaskManagerRunner` |
 | build | 依赖完整性 | 带私有 `LD_LIBRARY_PATH` 的 `ldd libtnel.so` 无 `not found`，输出存 `${RESULTS_DIR}/omnistream-ldd.txt` |
+| build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（60 秒内有界等待） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
 | test | 不能整条回退 | 前 3 条 warmup 用例仍无任何 native 证据时立刻失败，不跑 10M 正式负载 |

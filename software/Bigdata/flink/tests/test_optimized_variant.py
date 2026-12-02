@@ -24,6 +24,12 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     assert 'OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55"' in common
     assert 'OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"' in common
     assert 'OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"' in common
+    # 补丁版 TaskManagerRunner 需要 org.json / gson，否则 TM 会在 native 初始化后退出。
+    assert 'OMNI_JSON_JAR="json-20240303.jar"' in common
+    assert 'OMNI_JSON_SHA256="3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed"' in common
+    assert 'OMNI_GSON_JAR="gson-2.11.0.jar"' in common
+    assert 'OMNI_GSON_SHA256="57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"' in common
+    assert '"https://repo.huaweicloud.com/repository/maven"' in common
     # 调优构建必须自己完成校验、部署和配置，不能借基础版产物，也不能调用基础版构建。
     assert "build_flink_base" not in builder
     for call in (
@@ -32,10 +38,13 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
         "omnistream_verify_archive",
         "omnistream_verify_package",
         "omnistream_verify_shared_libraries",
+        "omnistream_install_runtime_jars || return $?",
         "omnistream_configure_flink",
         "omnistream_write_build_variant",
     ):
         assert call in builder
+    assert '"flink_runtime_jars"' in builder
+    assert 'cp -f "${target}" "${FLINK_HOME}/lib/"' in builder
 
 
 def test_dispatch_keeps_the_optimized_provenance() -> None:
