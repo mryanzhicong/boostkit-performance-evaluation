@@ -256,12 +256,16 @@ omnistream_configure_flink() {
     # 注意键名：Flink 1.16 的 PipelineOptions 是 `pipeline.operator-chaining`，
     # 任何带 `.enabled` 后缀的写法都是未知键，会被静默忽略（实测两次流水线就是
     # 这样仍然按链式部署的）。
-    # checkpoint 也要关：开着 checkpoint 时，补丁版 StreamingJobGraphGenerator 会对
+    # checkpoint 要关：开着 checkpoint 时，补丁版 StreamingJobGraphGenerator 会对
     # “没有受支持状态算子（StreamGroupedReduceOperator / KeyedCoProcessOperator）”
     # 的作业整体回退，q0/q1/q2 这类无状态查询因此永远无法 native。
+    # 注意不能写 interval: 0 —— Flink 的 CheckpointConfig 要求间隔 >= 10ms，
+    # 0 会让 sql-client 启动即抛 IllegalArgumentException。关闭只能删键。
     sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' \
         -e 's/^pipeline\.operator-chaining\.enabled:.*/pipeline.operator-chaining: false/' \
-        -e 's/^execution\.checkpointing\.interval:.*/execution.checkpointing.interval: 0/' "${conf}" || return 30
+        -e '/^execution\.checkpointing\.interval:/d' \
+        -e '/^execution\.checkpointing\.mode:/d' \
+        -e '/^execution\.checkpointing\.checkpoints-after-tasks-finish\.enabled:/d' "${conf}" || return 30
     cat >> "${conf}" <<EOF
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
@@ -274,8 +278,8 @@ EOF
         log_message "ERROR: could not disable operator chaining in ${conf}"
         return 30
     }
-    grep -q '^execution.checkpointing.interval: 0$' "${conf}" || {
-        log_message "ERROR: could not disable checkpointing in ${conf}"
+    grep -q '^execution.checkpointing.interval:' "${conf}" && {
+        log_message "ERROR: checkpointing must be disabled (key removed) in ${conf}"
         return 30
     }
     grep -q "^omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}$" "${conf}" || {
@@ -348,7 +352,7 @@ payload = {
                 "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
                 "table.exec.mini-batch.enabled: false",
                 "pipeline.operator-chaining: false",
-                "execution.checkpointing.interval: 0",
+                "execution.checkpointing.*: removed (checkpointing disabled)",
                 "SET 'pipeline.operator-chaining' = 'false'; prepended to the deployed queries/ddl_gen.sql",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
