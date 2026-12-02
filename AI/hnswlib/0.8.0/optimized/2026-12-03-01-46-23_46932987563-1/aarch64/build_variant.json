@@ -1,0 +1,30 @@
+{
+  "actual_version": "0.8.0",
+  "architecture": "aarch64",
+  "benchmark": {
+    "repository": "https://atomgit.com/liuliuyiyidingding/sra_test.git",
+    "revision": "9a941bc3fb72c1e0d8dc48e6deb7df33e3e23abf",
+    "tool": "sra_test"
+  },
+  "parameters": {
+    "defines": "-DUSE_NEON",
+    "kernel_selection": "aarch64 NEON L2/InnerProduct",
+    "variant": "optimized"
+  },
+  "probes": {
+    "binary_neon_instructions": true,
+    "compile_defines_logged": true,
+    "kernel_selection": "passed",
+    "select_output": "dim=128 l2=neon16 ip=neon16;dim=100 l2=neon4 ip=neon4;dim=96 l2=neon16 ip=neon16;dim=784 l2=neon16 ip=neon16;dim=960 l2=neon16 ip=neon16;"
+  },
+  "run_id": "46932987563-1",
+  "source": {
+    "commit": "3f3429661187e4c24a490a0f148fc6bc89042b3d",
+    "patch": "patches/hnswlib-0.8.0-neon.patch",
+    "patch_sha256": "c72bab4a001db8793b07bd8df9b1190b20480c26002eb29bceb05a2203fefb92",
+    "repository": "https://github.com/nmslib/hnswlib.git",
+    "tag": "v0.8.0",
+    "upstream_has_arm_kernels": false
+  },
+  "variant": "optimized"
+}
