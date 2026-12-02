@@ -212,15 +212,12 @@ omnistream_deploy_adaptor() {
 # 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
 # 配置，并把 mini-batch 关掉（发行包默认值会让计划插入 MiniBatchAssigner，
 # 使 Calc 链必回退，见 OmniStream 部署指南 5.3）。
-# sql-client 的作业图由它自己的会话配置生成：flink-conf.yaml 里的
-# pipeline.operator-chaining.enabled 会被 GlobalConfiguration 读到，但作业仍然
-# 按链式部署（实测 run 46833233274 只部署了一条 5 算子 task）。Nexmark 把 SQL 逐行
-# 喂给 `flink sql-client.sh embedded`，因此把 SET 作为第一条语句写进部署副本的
-# queries/ddl_gen.sql —— 这是 sql-client 官方的会话配置开关，只改部署副本，
-# 上游源码与基础版都不动。
+# 关链要同时在两处生效：flink-conf.yaml（集群侧）与 sql-client 会话。Nexmark 把
+# SQL 逐行喂给 `flink sql-client.sh embedded`，所以除了 conf 之外，再把 SET 写成
+# 部署副本 queries/ddl_gen.sql 的第一条语句。只改部署副本，上游源码与基础版不动。
 omnistream_disable_chaining_in_queries() {
     local ddl="${NEXMARK_HOME}/queries/ddl_gen.sql"
-    local statement="SET 'pipeline.operator-chaining.enabled' = 'false';"
+    local statement="SET 'pipeline.operator-chaining' = 'false';"
     [[ -s "${ddl}" ]] || { log_message "ERROR: ${ddl} is missing"; return 40; }
     if grep -qF "${statement}" "${ddl}"; then
         return 0
@@ -237,8 +234,11 @@ omnistream_disable_chaining_in_queries() {
 omnistream_configure_flink() {
     local conf="${FLINK_HOME}/conf/flink-conf.yaml"
     configure_flink || return $?
+    # 注意键名：Flink 1.16 的 PipelineOptions 是 `pipeline.operator-chaining`，
+    # 任何带 `.enabled` 后缀的写法都是未知键，会被静默忽略（实测两次流水线就是
+    # 这样仍然按链式部署的）。
     sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' \
-        -e 's/^pipeline\.operator-chaining\.enabled:.*/pipeline.operator-chaining.enabled: false/' "${conf}" || return 30
+        -e 's/^pipeline\.operator-chaining\.enabled:.*/pipeline.operator-chaining: false/' "${conf}" || return 30
     cat >> "${conf}" <<EOF
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
@@ -247,7 +247,7 @@ EOF
     # OmniStream 支持表里；chaining 打开时它们与 Calc/WatermarkAssigner 挤在同一条
     # task 里，整条 task 回退（实测前 3 条 warmup 全 false）。关掉 chaining 后每个
     # 算子各自成 task，source/sink 单独回退，中间算子仍可 native。
-    grep -q '^pipeline.operator-chaining.enabled: false$' "${conf}" || {
+    grep -q '^pipeline.operator-chaining: false$' "${conf}" || {
         log_message "ERROR: could not disable operator chaining in ${conf}"
         return 30
     }
@@ -320,8 +320,8 @@ payload = {
                 "env.java.opts: -Djava.library.path=<private omnistream dir>",
                 "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
                 "table.exec.mini-batch.enabled: false",
-                "pipeline.operator-chaining.enabled: false",
-                "SET 'pipeline.operator-chaining.enabled' = 'false'; prepended to the deployed queries/ddl_gen.sql",
+                "pipeline.operator-chaining: false",
+                "SET 'pipeline.operator-chaining' = 'false'; prepended to the deployed queries/ddl_gen.sql",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
             "probes": [
