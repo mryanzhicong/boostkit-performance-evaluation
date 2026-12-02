@@ -64,6 +64,9 @@ def test_start_and_test_activate_native_only_for_optimized() -> None:
     assert '[[ "${PERF_VARIANT}" == optimized ]] || return 0' in common
     assert 'export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH' in common
     assert "omnistream_wait_for_tm_load || return $?" in start
+    # 集群起不来时要把 JM/TM 日志尾部打到流水线日志，便于直接定位。
+    assert "dump_runtime_log_tails" in common
+    assert "dump_runtime_log_tails" in start
     assert "export_omnistream_environment || return $?" in start
     assert "export_omnistream_environment || return $?" in test
     assert "--require-native" in test

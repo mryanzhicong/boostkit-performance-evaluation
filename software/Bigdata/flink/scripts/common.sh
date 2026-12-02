@@ -145,6 +145,17 @@ omnistream_library_path() {
     printf '%s' "${path}"
 }
 
+# 集群/进程起不来时把 JM、TM 日志尾部直接打进流水线日志：否则只能等 artifact
+# 上传后才能看到 NoClassDefFoundError、native 初始化失败这类决定性证据。
+dump_runtime_log_tails() {
+    local log
+    for log in "${FLINK_HOME}"/log/*.log; do
+        [[ -f "${log}" ]] || continue
+        log_message "---- last 30 lines of $(basename "${log}") ----"
+        tail -n 30 "${log}" 2>/dev/null | sed 's/^/[flink-log] /' || true
+    done
+}
+
 omnistream_task_logs() {
     local log
     for log in "${FLINK_HOME}"/log/*taskexecutor*.log "${FLINK_HOME}"/log/*taskmanager*.log; do
