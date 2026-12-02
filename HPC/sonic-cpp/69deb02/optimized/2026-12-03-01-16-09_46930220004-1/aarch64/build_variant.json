@@ -1,0 +1,41 @@
+{
+  "architecture": "aarch64",
+  "base_commit": "69deb02c099361139dd387eb6c7034a4836ce9b3",
+  "base_repository": "https://github.com/bytedance/sonic-cpp.git",
+  "cmake_options": [
+    "-DBUILD_BENCH=ON",
+    "-DENABLE_SVE2_256=ON"
+  ],
+  "compile_flags": "-march=armv8-a+sve+crc+sve2 -msve-vector-bits=256",
+  "compiler": {
+    "path": "/usr/bin/c++",
+    "version": "c++ (GCC) 12.3.1 (openEuler 12.3.1-111.oe2403sp3)"
+  },
+  "parameters": {
+    "base_commit": "69deb02c099361139dd387eb6c7034a4836ce9b3",
+    "patch_sha256": "b02e9eae17410ca41e9b1f936862a075b1ff40dfc8caa6dfb1de32d9921badba",
+    "patched_tree": "473b2e1a25113793873218c41c83f70928ad171f",
+    "variant": "optimized"
+  },
+  "patch": {
+    "branch": "master",
+    "bytes": 46559,
+    "commit": "35fc90beb089f6ce3218ea6bdc5f44a8941d6d91",
+    "name": "950-sve2-256.patch",
+    "repository": "https://gitcode.com/boostkit/sonic-cpp",
+    "sha256": "b02e9eae17410ca41e9b1f936862a075b1ff40dfc8caa6dfb1de32d9921badba",
+    "tree": "ffe62bd7b367b8afd35190fd8e07b1aff04d1103"
+  },
+  "patched_tree": "473b2e1a25113793873218c41c83f70928ad171f",
+  "run_id": "46930220004-1",
+  "software": "sonic-cpp",
+  "variant": "optimized",
+  "verification": {
+    "compile_flags_present": true,
+    "patch_sha256_matches": true,
+    "patched_tree_matches": true,
+    "runtime_probe": "passed",
+    "sve2_match_instructions": 28
+  },
+  "version": "69deb02"
+}
