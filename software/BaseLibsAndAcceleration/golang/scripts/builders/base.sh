@@ -73,6 +73,8 @@ copy_or_download_go_archive() {
         log_message "ERROR: Go archive checksum mismatch: ${filename}"
         return 30
     fi
+    # Exposed so the optimized builder can record the verified bootstrap hash.
+    GO_ARCHIVE_SHA256="${actual}"
 }
 
 build_golang_base() {
