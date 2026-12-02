@@ -46,6 +46,10 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     assert '"flink_runtime_jars"' in builder
     # native 使能需要关掉算子链（否则自定义 source/sink 把整条链拖入回退）。
     assert "pipeline.operator-chaining.enabled: false" in builder
+    # sql-client 用会话配置生成作业图，光写 flink-conf 不生效，还要在部署副本的
+    # DDL 里下发 SET 语句。
+    assert "omnistream_disable_chaining_in_queries || return $?" in builder
+    assert "SET 'pipeline.operator-chaining.enabled' = 'false';" in builder
     assert 'cp -f "${target}" "${FLINK_HOME}/lib/"' in builder
 
 
