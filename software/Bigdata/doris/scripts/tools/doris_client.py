@@ -92,6 +92,8 @@ def query(port: int, sql: str, database: str | None) -> int:
 
 def run_tpch(port: int, database: str, queries: Path, rounds: int, output: Path,
              parallel_tasks: int, exec_mem_limit: int, timeout_seconds: int) -> int:
+    if rounds < 2:
+        raise ValueError("rounds must be >= 2 (1 warmup + measured rounds)")
     rows = []
     connection = connect(port, database)
     with connection.cursor() as cursor:
@@ -99,14 +101,15 @@ def run_tpch(port: int, database: str, queries: Path, rounds: int, output: Path,
         cursor.execute(f"SET exec_mem_limit = {exec_mem_limit}")
         cursor.execute(f"SET query_timeout = {timeout_seconds}")
         for round_number in range(1, rounds + 1):
+            round_tag = "warmup" if round_number == 1 else str(round_number)
             for query_number in range(1, 23):
                 statement = (queries / f"q{query_number}.sql").read_text(encoding="utf-8")
                 started = time.perf_counter()
                 cursor.execute(statement)
                 cursor.fetchall()
                 elapsed_ms = (time.perf_counter() - started) * 1000.0
-                rows.append((round_number, query_number, round(elapsed_ms, 3)))
-                print(f"round={round_number} q={query_number:02d} wall_ms={elapsed_ms:.3f}",
+                rows.append((round_tag, query_number, round(elapsed_ms, 3)))
+                print(f"round={round_tag} q={query_number:02d} wall_ms={elapsed_ms:.3f}",
                       flush=True)
     connection.close()
     output.parent.mkdir(parents=True, exist_ok=True)

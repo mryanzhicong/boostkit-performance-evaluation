@@ -31,7 +31,7 @@ DORIS_PARALLEL_PIPELINE_TASKS="${DORIS_PARALLEL_PIPELINE_TASKS:-32}"
 DORIS_EXEC_MEM_LIMIT="${DORIS_EXEC_MEM_LIMIT:-107374182400}"
 DORIS_QUERY_TIMEOUT="${DORIS_QUERY_TIMEOUT:-7200}"
 DORIS_SF="${DORIS_SF:-1}"
-DORIS_ROUNDS="${DORIS_ROUNDS:-3}"
+DORIS_ROUNDS="${DORIS_ROUNDS:-4}"
 DORIS_DATABASE="tpch_sf${DORIS_SF}"
 
 log_message() { printf '[doris] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
@@ -93,7 +93,9 @@ configure_runtime_paths() {
     DORIS_WEBSERVER_PORT="$((DORIS_QUERY_PORT + 5))"
     DORIS_HEARTBEAT_PORT="$((DORIS_QUERY_PORT + 6))"
     DORIS_BRPC_PORT="$((DORIS_QUERY_PORT + 7))"
-    [[ "${DORIS_ROUNDS}" =~ ^[1-9][0-9]*$ ]] || { log_error "DORIS_ROUNDS must be positive"; return 10; }
+    [[ "${DORIS_ROUNDS}" =~ ^[1-9][0-9]*$ ]] && (( DORIS_ROUNDS >= 2 )) || {
+        log_error "DORIS_ROUNDS must be an integer >= 2 (1 warmup + measured rounds)"; return 10;
+    }
     [[ "${DORIS_SF}" =~ ^[1-9][0-9]*$ ]] || { log_error "DORIS_SF must be positive"; return 10; }
     export PERF_WORK_DIR RESULTS_DIR PERF_ACTUAL_VERSION_FILE
     export DORIS_HOME DORIS_FE DORIS_BE DORIS_JDK_HOME DORIS_DATA DORIS_LOG_DIR DORIS_RESULT_DIR

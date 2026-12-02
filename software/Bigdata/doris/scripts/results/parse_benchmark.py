@@ -13,15 +13,25 @@ from pathlib import Path
 QUERY_COUNT = 22
 
 
-def read_rows(path: Path) -> dict[tuple[int, int], float]:
-    rows: dict[tuple[int, int], float] = {}
+def read_rows(path: Path) -> dict[tuple[str, int], float]:
+    rows: dict[tuple[str, int], float] = {}
     with path.open(newline="", encoding="utf-8", errors="replace") as handle:
         reader = csv.DictReader(handle)
         if tuple(reader.fieldnames or ()) != ("round", "query", "wall_ms"):
             raise ValueError("Doris CSV header must be round,query,wall_ms")
         for raw in reader:
+            round_raw = (raw.get("round") or "").strip().lower()
+            if round_raw == "warmup":
+                round_tag = "warmup"
+            else:
+                try:
+                    round_num = int(round_raw)
+                except ValueError as exc:
+                    raise ValueError(f"Doris CSV has invalid round: {raw.get('round')!r}") from exc
+                if round_num <= 0:
+                    raise ValueError(f"Doris CSV round must be positive: {round_num}")
+                round_tag = str(round_num)
             try:
-                round_number = int(raw["round"])
                 query_number = int(raw["query"])
                 wall_ms = float(raw["wall_ms"])
             except (TypeError, ValueError) as exc:
@@ -29,19 +39,21 @@ def read_rows(path: Path) -> dict[tuple[int, int], float]:
             if not 1 <= query_number <= QUERY_COUNT:
                 raise ValueError(f"query number out of range: {query_number}")
             if not math.isfinite(wall_ms) or wall_ms <= 0:
-                raise ValueError(f"round {round_number} q{query_number} has an invalid wall time")
-            key = (round_number, query_number)
+                raise ValueError(f"round {round_tag} q{query_number} has an invalid wall time")
+            key = (round_tag, query_number)
             if key in rows:
-                raise ValueError(f"duplicate row for round {round_number} q{query_number}")
+                raise ValueError(f"duplicate row for round {round_tag} q{query_number}")
             rows[key] = wall_ms
     return rows
 
 
-def build_result(rows: dict[tuple[int, int], float], rounds: int, sf: int,
+def build_result(rows: dict[tuple[str, int], float], rounds: int, sf: int,
                  parallel_tasks: int, exec_mem_limit: int) -> dict:
-    if rounds <= 0 or sf <= 0:
-        raise ValueError("rounds and sf must be positive")
-    expected = {(round_number, query) for round_number in range(1, rounds + 1)
+    if rounds < 2 or sf <= 0:
+        raise ValueError("rounds must be >= 2 (1 warmup + measured rounds) and sf must be positive")
+    measured_rounds = [str(round_number) for round_number in range(2, rounds + 1)]
+    expected_rounds = ["warmup", *measured_rounds]
+    expected = {(round_tag, query) for round_tag in expected_rounds
                 for query in range(1, QUERY_COUNT + 1)}
     missing = expected - set(rows)
     extra = set(rows) - expected
@@ -50,8 +62,8 @@ def build_result(rows: dict[tuple[int, int], float], rounds: int, sf: int,
     if extra:
         raise ValueError(f"unexpected query results, e.g. {sorted(extra)[:3]}")
 
-    totals = [sum(rows[(round_number, query)] for query in range(1, QUERY_COUNT + 1))
-              for round_number in range(1, rounds + 1)]
+    totals = [sum(rows[(round_tag, query)] for query in range(1, QUERY_COUNT + 1))
+              for round_tag in measured_rounds]
     results = {
         "tpch-22-total/total_time": {
             "value": round(statistics.median(totals) / 1000.0, 3),
@@ -61,8 +73,8 @@ def build_result(rows: dict[tuple[int, int], float], rounds: int, sf: int,
         }
     }
     for query in range(1, QUERY_COUNT + 1):
-        median = statistics.median(rows[(round_number, query)]
-                                   for round_number in range(1, rounds + 1))
+        median = statistics.median(rows[(round_tag, query)]
+                                   for round_tag in measured_rounds)
         group = f"tpch-q{query:02d}"
         results[f"{group}/duration_ms"] = {
             "value": round(median, 3),
@@ -74,6 +86,8 @@ def build_result(rows: dict[tuple[int, int], float], rounds: int, sf: int,
         "parameters": {
             "sf": sf,
             "rounds": rounds,
+            "warmup_rounds": 1,
+            "measured_rounds": len(measured_rounds),
             "queries": QUERY_COUNT,
             "parallel_pipeline_task_num": parallel_tasks,
             "exec_mem_limit_bytes": exec_mem_limit,

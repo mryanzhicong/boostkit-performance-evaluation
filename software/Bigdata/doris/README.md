@@ -202,7 +202,8 @@ openEuler 最小镜像没有 util-linux；`start_be.sh` 还会在 `vm.max_map_co
    `Expect: 100-continue`，缺少时返回
    `{"status":"FAILED","msg":"There is no 100-continue header"}`。
 4. 校验 SF1 行数（同 ClickHouse 用例的 8 个数字），不一致直接失败。
-5. 用 pymysql 串行执行 22 条查询 × 3 轮，每轮开始前设置
+5. 用 pymysql 串行执行 22 条查询 × **4 轮**（第 1 轮在 CSV 的 `round` 列标为 `warmup`
+   预热作废，第 2–4 轮为 3 个测量轮，对齐 bdperf 新版 `00 §0.5` 口径），每轮开始前设置
    `parallel_pipeline_task_num=32`、`exec_mem_limit=107374182400`、
    `query_timeout=7200`；每条查询用 `time.perf_counter()` 包住
    `execute + fetchall()`，得到端到端 wall ms。
@@ -214,12 +215,13 @@ CPU 限额一致；这是本口径与手册“4 容器（1FE+3BE）”的差异�
 
 | 指标 | 原始字段 | 单位 | 方向 |
 |---|---|---|---|
-| `tpch-22-total/total_time` | 22 条每轮 wall 求和后取中位数 ÷ 1000 | s | 越小越好 |
-| `tpch-qNN/duration_ms` | 每条查询 3 轮 wall 的中位数 | ms | 越小越好 |
+| `tpch-22-total/total_time` | 剔除 `warmup` 轮后，3 个测量轮的 22 条 wall 求和取中位数 ÷ 1000 | s | 越小越好 |
+| `tpch-qNN/duration_ms` | 剔除 `warmup` 轮后，每条查询 3 个测量轮 wall 的中位数 | ms | 越小越好 |
 
 共 23 项，分组为 `tpch-22-total` 与 `tpch-qNN`。固定负载参数写入 `parameters`
-（SF、轮次、`parallel_pipeline_task_num`、`exec_mem_limit`、`replication_num`、
-计时口径）。解析器拒绝轮次/查询缺失、重复、非正或非有限耗时、查询编号越界。
+（SF、总轮次、预热轮次、测量轮次、`parallel_pipeline_task_num`、`exec_mem_limit`、
+`replication_num`、计时口径）。解析器拒绝 `warmup` 或测量轮次/查询缺失、重复、非正或
+非有限耗时、查询编号越界。
 
 Doris 用端到端 wall，ClickHouse 用服务端 `query_duration_ms`，**两者绝对值不可
 横向比较**，各自只算本组件的跨架构比值。
@@ -228,7 +230,7 @@ Doris 用端到端 wall，ClickHouse 用服务端 `query_duration_ms`，**两者
 |---|---|
 | `doris-official/tpch_wall.csv` | 每轮每条查询的端到端耗时 |
 | `doris-official/show_{frontends,backends}.tsv` | FE/BE 拓扑与存活状态 |
-| `benchmark_doris_raw.log` | 拓扑、27×22 条耗时数据 |
+| `benchmark_doris_raw.log` | 拓扑与 4×22 条耗时数据（1 预热 + 3 测量） |
 | `benchmark_doris.json` | 23 项指标与固定参数 |
 | `build_variant.json` | 本次选择的构建类型 |
 | `service-logs/`、`fe-logs/`、`be-logs/` | 停止阶段保存的日志 |
