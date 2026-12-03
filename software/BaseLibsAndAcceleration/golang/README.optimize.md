@@ -214,8 +214,8 @@ suite、`Baseline` 配置名、`GOGC=100`、`GOMAXPROCS=<本机 nproc>`、`-N 15
 - 被测工具链是 fork + 上游 1.26.9 补丁，除 prove pass 外与官方 1.26.9 一致；不能把它的结果与 `base` 当作
   同架构前后对照，跨架构只与 `x86_64 optimized` 配对（本变体尚未提供 x86_64）。
 - 构建需要联网：`git clone` fork 与下载上游 diff 都是在线操作；离线目录只覆盖自举包，不覆盖这两步。
-- 独立入口 `golang_test.sh --help` 的说明文字仍是调优版未实现时的旧文案（"the optimized build is reserved
-  and fails"），以本文件与 `scripts/builders/optimized.sh` 的实际行为为准。
+- 独立入口 `golang_test.sh --help` 的说明文字尚未随实现更新（仍按旧行为描述 optimized），以本文件与
+  `scripts/builders/optimized.sh` 的实际行为为准。
 
 ## 参考
 
