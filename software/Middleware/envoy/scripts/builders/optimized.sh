@@ -1,5 +1,8 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
+# base.sh is sourced here on purpose: sourcing it later re-runs common.sh's
+# top-level defaults and would blank the paths configured by initialize_runtime.
+source "$(dirname "${BASH_SOURCE[0]}")/base.sh"
 
 # KAE (Kunpeng Accelerator Engine) probe for the optimized Envoy variant.
 #
@@ -465,7 +468,10 @@ build_envoy_optimized() {
     log_message "KAE verdict: $(kae_probe_verdict)"
     require_kae_ready || return $?
 
-    source "${SCRIPT_DIR}/scripts/builders/base.sh"
+    [[ -n "${K6_BIN}" && -n "${ENVOY_BIN}" ]] || {
+        log_message "ERROR: build paths were not initialised (K6_BIN or ENVOY_BIN is empty)"
+        return 30
+    }
     install_k6_artifact || return $?
     prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
