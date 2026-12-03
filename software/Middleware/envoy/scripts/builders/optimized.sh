@@ -173,17 +173,23 @@ default_algorithms=ALL
 init=1
 KAE_CNF
         {
-            printf '$ OPENSSL_CONF=kae-openssl.cnf openssl engine -t -c kae\n'
-            OPENSSL_CONF="${conf}" openssl engine -t -c kae 2>&1 || \
+            printf '$ OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae\n'
+            OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae 2>&1 || \
                 printf '[probe] engine load failed\n'
-            printf '\n$ openssl speed -seconds 1 -engine kae rsa2048\n'
-            OPENSSL_CONF="${conf}" openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 6 || \
+            printf '\n$ OPENSSL_CONF=kae-openssl.cnf OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae\n'
+            OPENSSL_CONF="${conf}" OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae 2>&1 || \
+                printf '[probe] engine load with the config file failed\n'
+            printf '\n$ OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl speed -seconds 1 -engine kae rsa2048\n'
+            OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 6 || \
                 printf '[probe] speed with the KAE engine failed\n'
             printf '\n$ openssl speed -seconds 1 rsa2048\n'
             openssl speed -seconds 1 rsa2048 2>&1 | tail -n 6 || \
                 printf '[probe] software speed failed\n'
         } >> "${KAE_PROBE_LOG}" 2>&1
-        if OPENSSL_CONF="${conf}" openssl engine -t -c kae >/dev/null 2>&1; then
+        if OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae >/dev/null 2>&1; then
+            state="loaded"
+        elif OPENSSL_CONF="${conf}" OPENSSL_ENGINES=/usr/local/lib/engines-3.0 \
+            openssl engine -t -c kae >/dev/null 2>&1; then
             state="loaded"
         else
             state="failed"
