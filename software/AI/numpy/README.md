@@ -6,6 +6,8 @@ ASV 用例，输出 `results/`（ASV 原始结果）、`html/`（ASV 报告）�
 `results.json`。所有编译与测量都在私有的 openEuler 24.03 LTS SP4 容器里完成，宿主机只负责
 调度 Docker 和运行结果校验器。
 
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
+
 ## 1. 测什么
 
 | 项 | 取值 |
@@ -54,13 +56,13 @@ scripts"` 才加进 main 的（`289c872f` 之后 103 个提交）。也就是说
 
 | stage | 在哪里执行 | 做什么 |
 | --- | --- | --- |
-| build | 容器内（宿主只调度） | `dnf` 装工具链（gcc/gcc-c++/make/git-core/pkgconf/openblas-devel/zlib-devel/libffi-devel/openssl-devel/bzip2-devel/xz-devel/sqlite-devel/ncurses-devel/readline-devel/gdbm-devel/libuuid-devel/ca-certificates）→ 下载并校验 CPython 3.14.10 源码 → `configure --enable-optimizations` + `make -j` + `make install` → 建 venv 装 `requirements.lock` → clone `289c872f` 并校验 commit/tree → 初始化 **6 个** submodule（pythoncapi-compat / highway / pocketfft / vendored-meson / x86-simd-sort / svml；后两个在 aarch64 上不参与编译，但 numpy 的 `license-files` 要求它们的 LICENSE 文件存在，必须先探测 github.com 是否可达（25 s 超时）再按 gh-proxy → ghfast 顺序重写）→ `python -m build --wheel --no-isolation` → 安装 wheel → vendor 套件到 `${PERF_WORK_DIR}/asv_bench` 并校验 manifest → `asv machine --yes` → 写 `build_variant.json` |
-| start | 容器内校验 | 复核 CPython/NumPy 版本、`289c872f` commit+tree、套件 manifest、机器注册；跑一条廉价用例强制 ASV discovery，写出 `benchmarks.json`；把 1256 条 id 解析成 `runs/expected.json`（解析失败在测量前就报错） |
+| build | 容器内（宿主只调度） | `dnf` 装 27 个包（编译工具 gcc/gcc-c++/make/binutils/patch/diffutils/findutils/which/file；CPython 依赖 zlib-devel/libffi-devel/openssl-devel/bzip2-devel/xz-devel/sqlite-devel/ncurses-devel/readline-devel/gdbm-devel/libuuid-devel；NumPy 构建 openblas-devel/pkgconf-pkg-config；下载与归档 git-core/curl/tar/gzip/ca-certificates/coreutils）→ 下载并校验 CPython 3.14.10 源码 → `configure --with-ensurepip=install --enable-optimizations` + `make -j` + `make install` → 建 venv 装 `requirements.lock` → clone `289c872f` 并校验 commit/tree → 初始化 **6 个** submodule（pythoncapi-compat / highway / pocketfft / vendored-meson / x86-simd-sort / svml；后两个在 aarch64 上不参与编译，但 numpy 的 `license-files` 要求它们的 LICENSE 文件存在，必须先探测 github.com 是否可达（25 s 超时）再按 gh-proxy → ghfast 顺序重写）→ `python -m build --wheel --no-isolation` → 安装 wheel → vendor 套件到 `${PERF_WORK_DIR}/asv_bench` 并校验 manifest → `asv machine --yes` → 写 `build_variant.json` |
+| start | 容器内校验 | 复核 CPython/NumPy 版本、`289c872f` commit+tree、套件 manifest、机器注册；跑一条廉价用例（`asv run --python=same --set-commit-hash <289c872f> --no-pull --quick`）强制 ASV discovery，写出 `benchmarks.json`；把 1256 条 id 解析成 `runs/expected.json`（解析失败在测量前就报错） |
 | test | 容器内测量 + 宿主解析 | 容器内 `asv run --python=same --set-commit-hash <289c872f> --no-pull --record-samples -a rounds=1 -a repeat=6 -b <1256 条精确正则>` → `asv publish` 出 `html/` → 原始结果/case 样本/`asv show` 落到 `runs/`；宿主上的 `scripts/results/parse_benchmark.py` 严格复核并写 `results.json` |
 | stop | 宿主 | 按 run-id 标签删除本 run 的容器、清理同前缀的陈旧容器、确认没有残留测量进程（幂等） |
 
-`dnf` 事务带 `--setopt=install_weak_deps=False --setopt=tsflags=noscripts`：容器把
-`/etc/passwd`、`/etc/group` 只读挂载，任何"创建服务用户"的 rpm scriptlet 都会失败
+`dnf` 事务带 `--setopt=install_weak_deps=False --setopt=keepcache=True --setopt=tsflags=noscripts`：
+容器把 `/etc/passwd`、`/etc/group` 只读挂载，任何"创建服务用户"的 rpm scriptlet 都会失败
 （openEuler 的 `git` Requires: systemd，systemd 的 `dbus-daemon` `%prein` 直接返回 6）。
 这些 scriptlet 只管理本用例从不使用的守护进程与用户，所以整笔事务跳过 scriptlet，随后显式
 `ldconfig` 并**编译+链接**一个调用 `openblas` 的小程序，证明工具链真的可用；`git` 也只装
@@ -77,7 +79,8 @@ scripts"` 才加进 main 的（`289c872f` 之后 103 个提交）。也就是说
 * asv 0.6.4 在 `--python=same`（复用已装 NumPy 的 venv）下**不允许**把提交号当位置参数
   （`No range spec may be specified if benchmarking in an existing environment`），
   因此指导里的 `asv run 289c872f ...` 等价改写为
-  `asv run --python=same --set-commit-hash 289c872f ...`，记录进结果文件的 `commit_hash`
+  `asv run --python=same --set-commit-hash 289c872f --no-pull ...`，记录进结果文件的
+  `commit_hash`
   仍是同一个提交，可在 `runs/asv-results.json` 里核对。
 * `-b "$(cat 1200+juhe_benches.txt)"` 会把整个文件当成**一条**正则，asv 会报
   `No benchmarks selected`；本用例把每行归一化（还原缺失的 `\` 转义）后 `re.escape`
@@ -105,7 +108,7 @@ software/AI/numpy/
 │   ├── common.sh                 # 钉版常量 + 容器区块
 │   ├── benchmarks/select_benchmarks.py   # 清单 → 精确正则 / 解析成 expected.json
 │   ├── results/parse_benchmark.py        # ASV 结果 → results.json + runs/samples.json
-│   ├── builders/{dispatch,base,optimized}.sh
+│   ├── builders/*.sh             # 变体分发（dispatch）与各变体构建
 │   └── stages/{start,test,stop}.sh
 └── tests/                        # 容器生命周期 + 解析器单测（pytest）
 ```
@@ -147,17 +150,18 @@ Blue 工作流（`.github/workflows/performance-test-blue.yml`）：`software=nu
    原始文件不改。
 4. 聚合套件取 main（`95422b2`）而不是 `289c872f`：见第 2 节。
 5. Python 3.14 由官方源码在容器内 PGO 构建（openEuler 24.03 仓库只有 3.12），
-   `configure --enable-optimizations --with-ensurepip`，与 python.org 官方二进制同样的优化档。
+   `configure --enable-optimizations --with-ensurepip=install`，与 python.org 官方二进制同样的优化档。
 6. 指标方向统一为 `lower_is_better`（耗时），单位 `s`，`group` 取"模块.类"。
 7. 容器内只装 `git-core` 并让 dnf 事务跳过 rpm scriptlet（只读 `/etc/passwd` 下的必然结果，
    见第 3 节），工具链可用性由 `ldconfig` + 真实编译链接验证兜底。
 
 ## 8. 已知限制
 
-* `variant=optimized` 未实现：本用例只测开箱基线，Kunpeng 优化版 NumPy 属于另一条用例，
-  用同一份源码重复构建并挂 `optimized` 标签会给出误导性的对比，因此显式返回 10。
 * 40 条 `aggregate_950.*` 只在 main 套件里存在；若把套件切回 `289c872f`，解析器会直接失败
   而不是静默少 40 条指标。
 * 1256 条指标会让报告体量明显大于其他用例（这是"1200+ 聚合用例"本身决定的）。
 * 容器内完整构建（CPython PGO + NumPy）约十几分钟，叠加测量时间后单条流水线仍在
   `execution.timeout_minutes: 300` 之内。
+* 本用例**不修改 OS/BIOS 参数**：不写 `sysctl` / `/proc/sys` / `/sys`，不改 CPU governor、
+  THP、hugepage、tuned，也不碰 BIOS/MSR；容器启动参数固定（`--network=host`、
+  `--ulimit nofile=…`），测量环境不受 OS 侧调参影响。
