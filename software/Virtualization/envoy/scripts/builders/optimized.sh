@@ -362,8 +362,19 @@ build_envoy_in_container() {
     log_message "installing the Envoy build toolchain inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
         git python3 python3-devel clang lld llvm-devel gcc gcc-c++ make \
-        patch unzip zip which tar xz curl libtool autoconf automake \
-        cmake ninja-build libstdc++-devel glibc-devel || return 30
+        patch unzip zip which tar xz curl wget perl libtool autoconf automake \
+        cmake ninja-build libstdc++-devel glibc-devel openssl openssl-devel \
+        zlib zlib-devel libcap libcap-devel || return 30
+
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
+        set -e
+        test -f /usr/include/openssl/ssl.h
+        test -f /usr/lib64/libssl.so.3
+        test -f /usr/lib64/libcrypto.so.3
+        openssl version' || {
+        log_message "ERROR: the container OpenSSL development files are missing (openssl-devel)"
+        return 30
+    }
 
     log_message "ensuring bazelisk is available inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
