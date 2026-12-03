@@ -173,7 +173,7 @@ docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
 ```
 
 每次启动后都会查询实际生效值并逐项核对（清单见“容器适配的调优参数”）：
-预处理语句上限必须为 `128000`，实际 `max_connections` 至少 2000，
+预处理语句上限必须为 `1048576`，实际 `max_connections` 至少 2000，
 buffer pool、实例数、redo 容量、`O_DIRECT`、IO 容量、`page_cleaners`、
 `table_open_cache`、`performance_schema`、`have_ssl` 和 `sql_mode` 必须与
 本次启动模式一致，并记录 `open_files_limit`。任一不一致时启动阶段立即失败，
@@ -295,8 +295,13 @@ buffer pool 实例、64G redo、30000 IOPS），本用例按 8 vCPU / 32 GiB 容
 | `innodb_page_cleaners` | `16` | `8` | 文档要求与 `innodb_buffer_pool_instances` 相同 |
 | `innodb_lru_scan_depth` | `9000` | `2000` | 随 buffer pool 与实例数缩放 |
 | `max_connections` | `2000` | `2000` | 保持文档值；Sysbench 最高 256 线程 |
-| `max_prepared_stmt_count` | `128000` | `128000` | 保持文档值（原用例为 1048576） |
+| `max_prepared_stmt_count` | `128000` | `1048576` | 文档值不足：64 表 × 256 线程、每线程按表准备语句，读写场景 256 线程会超过 128000 并报 1461，沿用本用例已验证的余量 |
 | 其余参数 | `ssl=0`、`performance_schema=OFF`、`innodb_flush_method=O_DIRECT`、`sync_binlog=1`、`innodb_flush_neighbors=0`、`innodb_adaptive_hash_index=0`、`innodb_spin_wait_delay=20`、`innodb_sync_spin_loops=25`、`innodb_spin_wait_pause_multiplier=5`、`table_open_cache=30000`、`table_open_cache_instances=16`、`innodb_open_files=10000`、`thread_cache_size=2000`、`back_log=4000`、`default_time_zone=+8:00`、`sql_mode=...`、`innodb_file_per_table=ON` | 同左 | 与容器规格无关，原样采用 |
+
+文档的 `max_prepared_stmt_count=128000` 在 64 表 × 256 线程的读写场景下不够：
+Sysbench 每个线程按表准备语句，256 线程时超过 128000，报
+`MySQL error: 1461 "Can't create more than max_prepared_stmt_count statements"`，
+因此本用例保留 `1048576`。这是与文档唯一一处数值上的偏离。
 
 `ssl=0` 还有一个连带要求：`caching_sha2_password` 在未加密的 TCP 连接上会拒绝
 认证（`Authentication requires secure connection`），而 `--initialize-insecure`
@@ -325,7 +330,7 @@ docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
   --pid-file="${PID_FILE}" --port="${MYSQL_PORT}" \
   --bind-address="${MYSQL_HOST}" --log-error="${ERR_LOG}" \
   --server-id=1 --max-connections=2000 --back-log=4000 \
-  --max-prepared-stmt-count=128000 --performance-schema=OFF --ssl=0 \
+  --max-prepared-stmt-count=1048576 --performance-schema=OFF --ssl=0 \
   --default-authentication-plugin=mysql_native_password \
   --innodb-file-per-table=ON --innodb-buffer-pool-size=20G \
   --innodb-buffer-pool-instances=8 --innodb-redo-log-capacity=4G \

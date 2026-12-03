@@ -32,7 +32,11 @@ MYSQL_DATA_ROOT="${MYSQL_DATA_ROOT:-}"
 # ratios and knobs stay the same.  README.md carries the per-parameter mapping.
 MYSQL_SERVER_PROFILE="kunpeng-container-8u32g"
 MYSQL_MAX_CONNECTIONS=2000
-MYSQL_PREPARED_STMT_LIMIT=128000
+# The Kunpeng reference file uses 128000, but this case prepares 64 tables from
+# 256 threads and each thread prepares its statements per table, so read_write
+# at 256 threads already exceeds 128000 and fails with error 1461.  Keep the
+# case's proven headroom instead; README documents the deviation.
+MYSQL_PREPARED_STMT_LIMIT=1048576
 MYSQL_BUFFER_POOL_SIZE="20G"
 MYSQL_BUFFER_POOL_BYTES=21474836480
 MYSQL_BUFFER_POOL_INSTANCES=8

@@ -309,7 +309,7 @@ def test_mysql_launch_applies_container_tuning_and_verifies_it(
         ("0", "0", "0") if mode == "prepare" else ("1", "1", "1")
     )
     config = "\t".join([
-        "128000", "2000", "65535", "21474836480", "8", "4294967296", "O_DIRECT",
+        "1048576", "2000", "65535", "21474836480", "8", "4294967296", "O_DIRECT",
         "10000", "20000", "8", "30000", "10000", "0", "DISABLED",
         "STRICT_TRANS_TABLES,STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO",
         log_bin, flush_at_commit, native_aio,
@@ -345,7 +345,7 @@ def test_mysql_launch_applies_container_tuning_and_verifies_it(
     for expected in (
         "ARG=--max-connections=2000",
         "ARG=--back-log=4000",
-        "ARG=--max-prepared-stmt-count=128000",
+        "ARG=--max-prepared-stmt-count=1048576",
         "ARG=--performance-schema=OFF",
         "ARG=--ssl=0",
         "ARG=--innodb-buffer-pool-size=20G",
@@ -372,10 +372,10 @@ def test_mysql_launch_applies_container_tuning_and_verifies_it(
     assert "verified MySQL limits: max_connections=2000, open_files_limit=65535" in completed.stdout
     assert "verified tuned MySQL configuration" in completed.stdout
 
-    environment["TEST_CONFIG"] = config.replace("128000", "16382", 1)
+    environment["TEST_CONFIG"] = config.replace("1048576", "16382", 1)
     completed = launch(environment)
     assert completed.returncode != 0
-    assert "max_prepared_stmt_count is 16382, expected 128000" in completed.stdout
+    assert "max_prepared_stmt_count is 16382, expected 1048576" in completed.stdout
 
     environment["TEST_CONFIG"] = config.replace("21474836480", "2147483648", 1)
     completed = launch(environment)
