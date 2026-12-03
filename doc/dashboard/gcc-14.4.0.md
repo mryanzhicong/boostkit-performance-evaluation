@@ -4,8 +4,8 @@
 > - **领域**：`Toolchain` / 编译器工具链
 > - **当前 Base 基线**：🟠&nbsp;**0.9244**（较上次：+2.9%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
+> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-03 15:05:45 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -56,6 +56,7 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| `2026-12-03 11:57` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/gcc/14.4.0/optimized/2026-12-03-11-57-13_47010120262-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47010120262) |
 | `2026-11-13 04:08` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9244** | +2.9% | 1 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/gcc/14.4.0/2026-11-13-04-08-25_43259497056-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43259497056) |
 | `2026-10-12 17:12` | [`10-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8983** | — | 1 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/gcc/14.4.0/2026-10-12-17-12-42_38199750494-3/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38199750494) |
 
