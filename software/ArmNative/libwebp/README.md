@@ -94,7 +94,7 @@ LIBWEBP_SAMPLES=5 ./libwebp_test.sh --keep-workdir
 | `runs/<scenario>/rep<i>.json` | 每次采样一条记录（不覆盖、不丢弃） |
 
 独立入口（`libwebp_test.sh`）默认把同样这组文件写在
-`software/Media/libwebp/results/1.2.1/<run_id>/`。
+`software/ArmNative/libwebp/results/1.2.1/<run_id>/`。
 
 ## 采样契约
 
