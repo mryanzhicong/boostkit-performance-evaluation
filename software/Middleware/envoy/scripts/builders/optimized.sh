@@ -456,7 +456,10 @@ build_envoy_in_container() {
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
         install -m 0755 '${source_dir}/bazel-bin/source/exe/envoy-static' '${ENVOY_BIN}'
-    " || return 30
+    " || {
+        restore_work_dir_ownership
+        return 30
+    }
     docker cp "${ENVOY_CONTAINER_NAME}:${bazel_log}" "${host_log}" >/dev/null 2>&1 || \
         log_message "WARNING: could not copy the bazel log out of the container"
     restore_work_dir_ownership
@@ -509,9 +512,6 @@ build_envoy_optimized() {
     prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
     create_envoy_container || return $?
-    # Any exit after the root container exists must hand the work dir back.
-    trap 'restore_work_dir_ownership' EXIT
     build_envoy_in_container || return $?
     verify_envoy_binary || return $?
-    trap - EXIT
 }
