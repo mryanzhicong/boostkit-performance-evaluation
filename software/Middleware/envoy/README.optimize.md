@@ -28,49 +28,78 @@ KAE 仓库、软件包和内核驱动均不写入仓库，也不改动 Runner �
 
 ## 构建（实际执行命令）
 
-`scripts/builders/optimized.sh` 的 `build_envoy_optimized()` 当前依次执行下面的
-步骤，全部只读，不安装软件、不改内核参数、不创建任务容器（容器探测使用
-`docker run --rm` 的一次性容器）：
+`build_envoy_optimized()` 分四段：探针（判定 KAE 是否可用）→ 门禁 → 容器内
+源码重编 Envoy → 二进制校验。前两段已在上面「调优输入与来源」中说明，这里写
+真正产生 Envoy 二进制的部分。
+
+**权限边界**：KAE 设备节点是 `0600 root:root`，实测只有 root 能打开，因此
+`optimized` 变体的容器以 **root** 运行，并只通过 `--device` 传入
+`/dev/hisi_hpre-*`、`/dev/hisi_sec2-*`、`/dev/hisi_zip-*`。没有
+`--privileged`、没有额外 capability、没有宿主机 PID/IPC 命名空间，也不修改
+宿主机任何配置；`base` 变体仍然以 runner uid 运行。
 
 ```bash
-# 1. 架构闸门：KAE 只适用于 aarch64
-[[ "${EXPECTED_ARCH}" != aarch64 ]] && return 30
+# 门禁：硬件 present、engine loaded、root 下实测 root-accelerated，否则 return 30
+require_kae_ready
 
-# 2. 能力探针，输出写入 ${RESULTS_DIR}/kae_probe.txt
-ls -l /sys/class/uacce/
-ls -l /dev/hisi_* /dev/uacce*
-lsmod | grep -E '^uacce|^hisi_'
-ls -l /usr/local/lib/engines-3.0/
-rpm -qa | grep -iE 'kae|uadk'
-rpm -ql kae-openssl
+# 1. 把 engine 与 UADK 库搬进任务工作目录（容器只见这个目录，不碰宿主）
+mkdir -p "${PERF_WORK_DIR}/kae"/{lib,uadk,engines}
+cp -a /usr/local/lib/libwd*.so*        "${PERF_WORK_DIR}/kae/lib/"
+cp -a /usr/local/lib/uadk/*.so*        "${PERF_WORK_DIR}/kae/uadk/"
+cp -a /usr/local/lib/engines-3.0/kae.so* "${PERF_WORK_DIR}/kae/engines/"
 
-# 3. engine 探针：能否加载，以及软/硬算 RSA 速率
-#    UADK 库装在 /usr/local/lib 与 /usr/local/lib/uadk，但不在 ldconfig 缓存里，
-#    必须显式给 LD_LIBRARY_PATH，否则 kae.so 会报 libwd_crypto.so.2 缺失。
-export OPENSSL_ENGINES=/usr/local/lib/engines-3.0
-export LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib/uadk
-openssl engine -t -c kae
-openssl speed -seconds 1 -engine kae rsa2048      # runner 身份：设备不可读，只有 353 sign/s
-sudo -n env OPENSSL_ENGINES="$OPENSSL_ENGINES" LD_LIBRARY_PATH="$LD_LIBRARY_PATH" \
-  openssl speed -seconds 1 -engine kae rsa2048     # root 身份：7914 sign/s
-openssl speed -seconds 1 rsa2048                   # 软算基线：1120 sign/s
+# 2. 复用基础版的镜像（离线归档 + SHA-256），创建 root + --device 的任务容器
+prepare_envoy_container_image
+create_envoy_container          # docker run ... --user 0:0 --device=/dev/hisi_* ...
 
-# 4. 容器访问探针：仓库预置的 openEuler 24.03 LTS SP4 镜像
-docker run --rm --network=none --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" -c 'ls -l /dev/hisi_*'
-docker run --rm --network=none --device=/dev/hisi_hpre-2 --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" \
-  -c '[ -r /dev/hisi_hpre-2 ] && echo ROOT_READABLE || echo ROOT_NOT_READABLE'
-docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -g)" \
-  --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" \
-  -c '[ -r /dev/hisi_hpre-2 ] && echo USER_READABLE || echo USER_NOT_READABLE'
+# 3. 容器内准备工具链与源码
+docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
+  git python3 python3-devel clang lld llvm-devel gcc gcc-c++ make \
+  patch unzip zip which tar xz curl libtool autoconf automake \
+  cmake ninja-build libstdc++-devel glibc-devel
+curl -fsSL -o /usr/local/bin/bazelisk \
+  https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64
+curl -fsSL -o "${PERF_WORK_DIR}/build/envoy-v1.38.6.tar.gz" \
+  https://github.com/envoyproxy/envoy/archive/refs/tags/v1.38.6.tar.gz
+
+# 4. 用容器自带的 OpenSSL 3.0.x 作为 bazel 的 @openssl，避免 Envoy 自带 3.5.7
+#    （KAE 只支持 ≤3.0.x）；仓库里只有 cc_import + 头文件，不重编 OpenSSL
+cat > "${PERF_WORK_DIR}/build/system-openssl/BUILD" <<'BUILD'
+cc_import(name = "crypto_import", shared_library = "lib/libcrypto.so.3")
+cc_library(name = "crypto", hdrs = glob(["include/openssl/**/*.h"]),
+           includes = ["include"], deps = [":crypto_import"],
+           visibility = ["//visibility:public"])
+cc_import(name = "ssl_import", shared_library = "lib/libssl.so.3")
+cc_library(name = "ssl", hdrs = glob(["include/openssl/**/*.h"]),
+           includes = ["include"], deps = [":ssl_import", ":crypto"],
+           visibility = ["//visibility:public"])
+BUILD
+docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
+  "cp -a /usr/include/openssl '${PERF_WORK_DIR}/build/system-openssl/include/'"
+
+# 5. 编译（失败会依次回退到 -c opt、--config=release）
+docker exec --user 0 -w "${PERF_WORK_DIR}/build/envoy-1.38.6" \
+  --env USE_BAZEL_VERSION="$(cat .bazelversion)" "${ENVOY_CONTAINER_NAME}" bash -c "
+    bazelisk build -c opt --config=clang --jobs=3 --local_ram_resources=6144 \
+      --//bazel:openssl=True --//bazel:ssl=@openssl//:ssl \
+      --override_repository=openssl='${PERF_WORK_DIR}/build/system-openssl' \
+      //source/exe:envoy-static"
+
+# 6. 安装并把工作目录属主交还 runner 用户
+docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
+  install -m 0755 "${PERF_WORK_DIR}/build/envoy-1.38.6/bazel-bin/source/exe/envoy-static" "${ENVOY_BIN}"
+docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}"
 ```
 
 `ENVOY_CONTAINER_IMAGE` 与基础版是同一个镜像引用：构建阶段调用
 `prepare_envoy_container_image()`，优先使用 `/home/runner/software/openEuler-24.03-LTS-SP4/`
 下的离线归档并按同名 `.sha256sum` 校验，缺失时才下载；镜像引用记录在
-`${PERF_WORK_DIR}/envoy-container-image-24.03-LTS-SP4.txt`。
+`${PERF_WORK_DIR}/envoy-container-image-24.03-LTS-SP4.txt`。构建容器在 build
+阶段创建后，`start` 阶段直接复用（`envoy_container_is_running`），不会起第二个
+容器。
 
-失败语义：探针跑完即 `return 30`，因此**不写 `build_variant.json`、不进入
-`start`/`test`、不回退 `base`**；`status.json` 会记录 `failed_stage=build`、
+失败语义：任一环节失败都以 **30** 结束，**不写 `build_variant.json`、不进入
+`start`/`test`、不回退 `base`**；`status.json` 记录 `failed_stage=build` 与
 `exit_code=30`，`stop` 与全局清理照常执行。
 
 ## 生效检查
@@ -83,6 +112,7 @@ docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -
 | `kae_engine` | `loaded` / `failed` / `missing` | 设置 `OPENSSL_ENGINES` 与 `LD_LIBRARY_PATH` 后 `openssl engine -t -c kae` 退出 0 才算 `loaded` |
 | `kae_ops` | `root-accelerated` / `root-denied` / `no-sudo` / `blocked` | root 下 `openssl speed -engine kae` 能跑出结果才算 `root-accelerated` |
 | `container_access` | `user-readable` / `root-only` / `not-readable` | 容器内以 runner uid 可读才算 `user-readable` |
+| Envoy 链接 | `libssl.so.3` / `libcrypto.so.3` | `ldd ${ENVOY_BIN}` 必须出现系统 OpenSSL 3，证明 engine 与 Envoy 共用同一份 libcrypto；结果写入 `${RESULTS_DIR}/optimized-envoy-linkage.txt` |
 
 “engine 文件存在”不等于“生效”：第三轮探针证明 `kae.so` 能被找到但加载失败，
 且 `openssl speed -engine kae rsa2048` 与软算同值，因此判定为 `failed`。
@@ -120,7 +150,9 @@ bash software/Middleware/envoy/envoy_test.sh \
 
 ## 与基础版的差异 / 不变项
 
-- 差异：构建阶段只做探针并返回 30，不部署 Envoy 二进制；不设置任何加速环境变量。
+- 差异：容器以 root 运行并传入 `--device` 的 KAE 节点；Envoy 由源码重编并动态
+  链接系统 OpenSSL 3.0.x；运行期设置 `OPENSSL_CONF`/`OPENSSL_ENGINES`/
+  `LD_LIBRARY_PATH`。
 - 不变：测试工具 k6 2.2.0、两个 HTTPS 场景、VUs/时长/连接复用、TLS 证书
   生成方式、结果解析器、`case.yaml` 的指标定义、容器规格 4U8G。
 
@@ -137,20 +169,24 @@ bash software/Middleware/envoy/envoy_test.sh \
 （约 2.07 GB/s）**不能作为 AES 是否卸载的证据**；AES-GCM/XTS 的实际卸载效果需要
 在 Envoy 重编后按真实 TLS 场景测。
 
-由此得出的阻塞点（按顺序）：
+四个阻塞点的处置：
 
-1. ~~engine 不可用~~（已解决）：缺的是 `LD_LIBRARY_PATH`，不是软件包；
-2. **容器读不到设备**：加速节点 `0600 root:root`，本用例固定以 runner uid 运行
-   容器，加 `--device` 也读不到；`kae_ops=root-accelerated` 说明只有 root 身份
-   才能吃到硬件；
-3. **Envoy 加密栈不匹配**：官方 aarch64 Release 静态链接 BoringSSL（ELF
-   `DT_NEEDED` 只有 `libm/librt/libdl/libpthread/libc/ld-linux`），没有运行时
-   加载 engine 的开关；KAE 对 BoringSSL 只覆盖 RSA 私钥运算且需打源码补丁，
-   对 OpenSSL 只支持 ≤3.0.x，而 Envoy 的 OpenSSL 构建自带 3.5.7。
+1. ~~engine 不可用~~（已解决）：缺的是 `LD_LIBRARY_PATH`，不是软件包；构建时把
+   `/usr/local/lib`、`/usr/local/lib/uadk`、`/usr/local/lib/engines-3.0` 搬进
+   `${PERF_WORK_DIR}/kae/`，运行期用环境变量指过去。
+2. ~~容器读不到设备~~（已解决，代价是权限变更）：`optimized` 容器以 root 运行，
+   只加 `--device` 传 `hisi_hpre/sec2/zip` 节点，不加 `--privileged`、不加
+   capability、不动宿主。
+3. ~~Envoy 加密栈不匹配~~（已解决）：容器内用系统 OpenSSL 3.0.x 重编
+   `envoy-static`，`ldd` 必须出现 `libssl.so.3`，这样 engine 与 Envoy 共用同一份
+   libcrypto，`OPENSSL_CONF` 才能在运行时把算法交给 KAE。
+4. 仍存在的风险：Envoy 的 OpenSSL 后端在其上游是实验特性；bazel 构建在 4U8G
+   容器内需要数小时，且可能因工具链/依赖失败。这些只能在正式 run 里验证，本
+   文件不预判结果。
 
-因此继续推进需要同时改动容器权限契约（容器内以 root 运行 Envoy，或宿主侧放通
-设备属组）与构建拓扑（容器内用系统 OpenSSL 3.0.12 重编 Envoy），这两项都超出
-“只改构建”的范围，尚未实施；本变体**不声明任何 Envoy 侧的加速比**。
+加速是否真的落在 Envoy 的 TLS 上，要看正式 run 的指标与
+`${RESULTS_DIR}/optimized-envoy-linkage.txt`；在拿到正式结果之前，本变体
+**不声明任何加速比**。
 
 ## 参考
 
