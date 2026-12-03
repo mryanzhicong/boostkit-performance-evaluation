@@ -84,6 +84,19 @@ if command -v findmnt >/dev/null 2>&1; then
         umount --lazy --force "${mountpoint}"
     done
 fi
-find "${WORK_ROOT}" -mindepth 1 -delete
+# The runner-owned delete is the normal path.  A task that temporarily ran a
+# root container can leave entries the runner user may not remove; fall back to
+# passwordless sudo only for what is still there, so one dirty task cannot wedge
+# the dedicated runner for every later task.
+find "${WORK_ROOT}" -mindepth 1 -delete 2>/dev/null || true
+if find "${WORK_ROOT}" -mindepth 1 -print -quit 2>/dev/null | grep -q .; then
+    if command -v sudo >/dev/null 2>&1 && sudo -n true >/dev/null 2>&1; then
+        log "work root still has entries the runner user cannot remove; retrying with sudo"
+        sudo -n find "${WORK_ROOT}" -mindepth 1 -delete 2>/dev/null || \
+            fail "cannot remove entries under ${WORK_ROOT}"
+    else
+        fail "cannot remove entries under ${WORK_ROOT} and no passwordless sudo is available"
+    fi
+fi
 
 verify_clean
