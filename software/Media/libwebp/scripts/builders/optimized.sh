@@ -16,7 +16,8 @@
 #   * same cwebp/dwebp measurement driver, scenarios and sampling contract,
 # so a base/optimized comparison differs only by the applied patch.  The patch
 # only compiles into NEON code on aarch64; on any other architecture the variant
-# refuses to run instead of silently measuring stock code.
+# builds the upstream stock source through the base builder and records that the
+# tuned paths did not take effect, instead of reporting stock code as tuned.
 #
 # The builder proves the optimization is actually in the artifact before it
 # reports success:
@@ -30,18 +31,35 @@
 #      the encoded bytes can be compared with the stock run's evidence.json.
 set -euo pipefail
 
-# Refuse to build an aarch64-only optimization on another architecture.  The
-# reference material silently ran stock code on x86_64 with `--arm-opt`; that
-# would publish a "tuned" result that contains no optimization at all.
-libwebp_optimized_require_aarch64() {
+# Architecture values for the gate and the fallback.  Same mapping as
+# normalize_architecture in common.sh, but written without `${1,,}`: the
+# non-aarch64 leg runs on the host, and hosts that still ship bash 3.2 (macOS
+# /bin/bash) abort on that expansion.  The aarch64-only logic downstream of the
+# gate is unchanged and keeps using the shared normalizer.
+libwebp_optimized_arch() {
+    local value
+    value="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "${value}" in
+        x86_64|amd64) printf 'x86_64\n' ;;
+        aarch64|arm64) printf 'aarch64\n' ;;
+        *) printf '%s\n' "${value}" ;;
+    esac
+}
+
+# The tuned leg is aarch64-only: the whole patch sits under
+# `#if defined(__AARCH64EL__) && defined(__ARM_NEON)`, so on any other
+# architecture the bytes it changes would be dead code.  `is_aarch64` selects
+# the tuned leg only when both the requested and the running architecture are
+# aarch64; every other combination takes `libwebp_optimized_stock_fallback`,
+# which builds the upstream source and records that the tuning is not in effect.
+libwebp_optimized_is_aarch64() {
     local host expected
-    host="$(normalize_architecture "$(uname -m)")"
-    expected="$(normalize_architecture "${EXPECTED_ARCH}")"
-    if [[ "${expected}" != "aarch64" || "${host}" != "aarch64" ]]; then
-        log_message "ERROR: the optimized libwebp variant is aarch64-only" \
-            "(EXPECTED_ARCH=${expected}, host=${host}); use the base variant on other architectures"
-        return 30
+    host="$(libwebp_optimized_arch "$(uname -m)")"
+    expected="$(libwebp_optimized_arch "${EXPECTED_ARCH}")"
+    if [[ "${expected}" == "aarch64" && "${host}" == "aarch64" ]]; then
+        return 0
     fi
+    return 1
 }
 
 libwebp_optimized_sha256() {
@@ -364,8 +382,78 @@ libwebp_optimized_write_build_variant() {
     log_message "recorded build variant: ${PERF_VARIANT} (${LIBWEBP_OPT_SOURCE_MODE})"
 }
 
+# Non-aarch64 fallback: build the same pinned upstream 1.2.1 sources with the
+# base builder, then declare the provenance explicitly.  The tuned result and the
+# fallback result must stay distinguishable, because the variant name alone
+# ("optimized") no longer implies that the patch is in the artifact.
+libwebp_optimized_stock_fallback() {
+    local host expected
+    host="$(libwebp_optimized_arch "$(uname -m)")"
+    expected="$(libwebp_optimized_arch "${EXPECTED_ARCH}")"
+    log_message "NOTICE: the libwebp lossless NEON patch is aarch64-only" \
+        "(EXPECTED_ARCH=${expected}, host=${host}); building the upstream stock source for this run"
+
+    # dispatch.sh sources base.sh before optimized.sh, so build_libwebp_base is
+    # already defined here; sourcing it again would only re-run the helpers.
+    if ! command -v python3 >/dev/null 2>&1; then
+        log_message "ERROR: the non-aarch64 fallback records build_variant.json with python3, which is missing on this host"
+        return 30
+    fi
+
+    build_libwebp_base || return $?
+
+    # build_libwebp_base ends with write_build_variant(), which drops a plain
+    # base-shaped document under the "optimized" variant name.  Rewrite it after
+    # the build so a fallback run can never be read as a tuned one.
+    # argv: <target> <architecture> <version> <run_id> <archive> <archive_sha256> <image>
+    python3 - "${RESULTS_DIR}/build_variant.json" \
+        "${expected}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" \
+        "${LIBWEBP_ARCHIVE_NAME}" "${LIBWEBP_ARCHIVE_SHA256}" \
+        "${LIBWEBP_CONTAINER_IMAGE:-unknown}" <<'PY' || return 30
+import json
+import os
+import sys
+
+target, architecture, version, run_id, archive, archive_sha256, image = sys.argv[1:8]
+
+document = {
+    "variant": "optimized",
+    "software": "libwebp",
+    "version": version,
+    "architecture": architecture,
+    "run_id": run_id,
+    "source_archive": archive,
+    "source_sha256": archive_sha256,
+    "container_image": image,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the libwebp lossless NEON patch is guarded by __AARCH64EL__/__ARM_NEON; "
+            "x86_64 builds the upstream stock source"
+        ),
+    },
+    "parameters": {"variant": "optimized", "patched": False},
+}
+
+# Rewrite in place atomically: a reader must never see half a document while the
+# base builder's version is being replaced.
+with open(target + ".tmp", "w", encoding="utf-8") as handle:
+    json.dump(document, handle, ensure_ascii=False, sort_keys=True, indent=2)
+    handle.write("\n")
+os.replace(target + ".tmp", target)
+PY
+
+    log_message "recorded build variant: optimized (upstream stock source, tuned paths not in effect)"
+}
+
 build_libwebp_optimized() {
-    libwebp_optimized_require_aarch64 || return $?
+    if ! libwebp_optimized_is_aarch64; then
+        libwebp_optimized_stock_fallback || return $?
+        return 0
+    fi
     initialize_runtime || return $?
     check_architecture || return $?
     libwebp_require_host_tools || return $?
