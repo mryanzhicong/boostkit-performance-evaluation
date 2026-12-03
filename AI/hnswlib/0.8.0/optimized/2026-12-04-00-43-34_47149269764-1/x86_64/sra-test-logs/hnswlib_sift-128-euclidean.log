@@ -1,0 +1,45 @@
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/sift.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = L2
+  efc = 200
+  save_or_load = save
+  efs = 100
+  k_f = 24
+base vector size: 1000000
+query vector size: 10000
+Index build+prepare time: 24.1414 s
+Loop 1/3:
+  wall_time = 5.89404 s (broadcast->join)
+  thread_time: min=4.8363 s, avg=5.46696 s, max=5.89368 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 54292.1
+  QPS_avg_thread  = 1829.17
+Loop 2/3:
+  wall_time = 6.07475 s (broadcast->join)
+  thread_time: min=4.76371 s, avg=5.63509 s, max=6.07438 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 52677
+  QPS_avg_thread  = 1774.6
+Loop 3/3:
+  wall_time = 6.44945 s (broadcast->join)
+  thread_time: min=4.70332 s, avg=5.83619 s, max=6.44917 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 49616.6
+  QPS_avg_thread  = 1713.45
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 24.1414 s
+  recall = 0.99001
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 6.13942 s
+  avg_thread_time(min/avg/max) = 4.76778 / 5.64608 / 6.13908 s
+  mid50_sorted_wall_mean = 5.9844 s
+  total_queries_per_loop = 320000
+  final_QPS(mid50 wall mean) = 53472.4
+  QPS_from_avg_thread_time * threads = 56676.5

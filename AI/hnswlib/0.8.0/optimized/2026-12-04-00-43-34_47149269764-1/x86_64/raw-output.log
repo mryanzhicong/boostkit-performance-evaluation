@@ -1,0 +1,238 @@
+[hnswlib] [2026-12-04 00:25:25] running original sra_test hnswlib_test on five datasets
+[hnswlib-sra] using local dataset /home/runner/software/hnswlib/data/sift-128-euclidean.hdf5
+[hnswlib-sra] /home/runner/boostkit-perf/hnswlib/0.8.0/x86_64/47149269764-1/sra-test/hnswlib_test hnswlib sift-128-euclidean --no-pin
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/sift.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = L2
+  efc = 200
+  save_or_load = save
+  efs = 100
+  k_f = 24
+base vector size: 1000000
+query vector size: 10000
+Index build+prepare time: 24.1414 s
+Loop 1/3:
+  wall_time = 5.89404 s (broadcast->join)
+  thread_time: min=4.8363 s, avg=5.46696 s, max=5.89368 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 54292.1
+  QPS_avg_thread  = 1829.17
+Loop 2/3:
+  wall_time = 6.07475 s (broadcast->join)
+  thread_time: min=4.76371 s, avg=5.63509 s, max=6.07438 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 52677
+  QPS_avg_thread  = 1774.6
+Loop 3/3:
+  wall_time = 6.44945 s (broadcast->join)
+  thread_time: min=4.70332 s, avg=5.83619 s, max=6.44917 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 49616.6
+  QPS_avg_thread  = 1713.45
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 24.1414 s
+  recall = 0.99001
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 6.13942 s
+  avg_thread_time(min/avg/max) = 4.76778 / 5.64608 / 6.13908 s
+  mid50_sorted_wall_mean = 5.9844 s
+  total_queries_per_loop = 320000
+  final_QPS(mid50 wall mean) = 53472.4
+  QPS_from_avg_thread_time * threads = 56676.5
+[hnswlib-sra] using local dataset /home/runner/software/hnswlib/data/glove-100-angular.hdf5
+[hnswlib-sra] /home/runner/boostkit-perf/hnswlib/0.8.0/x86_64/47149269764-1/sra-test/hnswlib_test hnswlib glove-100-angular --no-pin
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/glove.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = IP
+  efc = 800
+  save_or_load = save
+  efs = 520
+  k_f = 54
+base vector size: 1183514
+query vector size: 10000
+Index build+prepare time: 176.585 s
+Loop 1/3:
+  wall_time = 42.9209 s (broadcast->join)
+  thread_time: min=39.3471 s, avg=41.327 s, max=42.9205 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 7455.58
+  QPS_avg_thread  = 241.972
+Loop 2/3:
+  wall_time = 42.3313 s (broadcast->join)
+  thread_time: min=39.1053 s, avg=40.9092 s, max=42.3311 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 7559.41
+  QPS_avg_thread  = 244.444
+Loop 3/3:
+  wall_time = 43.4347 s (broadcast->join)
+  thread_time: min=39.5088 s, avg=41.1556 s, max=43.4346 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 7367.37
+  QPS_avg_thread  = 242.98
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 176.585 s
+  recall = 0.99011
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 42.8957 s
+  avg_thread_time(min/avg/max) = 39.3204 / 41.1306 / 42.8954 s
+  mid50_sorted_wall_mean = 42.6261 s
+  total_queries_per_loop = 320000
+  final_QPS(mid50 wall mean) = 7507.14
+  QPS_from_avg_thread_time * threads = 7780.09
+[hnswlib-sra] using local dataset /home/runner/software/hnswlib/data/deep-image-96-angular.hdf5
+[hnswlib-sra] /home/runner/boostkit-perf/hnswlib/0.8.0/x86_64/47149269764-1/sra-test/hnswlib_test hnswlib deep-image-96-angular --no-pin
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/deep.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = IP
+  efc = 450
+  save_or_load = save
+  efs = 170
+  k_f = 35
+base vector size: 9990000
+query vector size: 10000
+Index build+prepare time: 329.589 s
+Loop 1/3:
+  wall_time = 11.5513 s (broadcast->join)
+  thread_time: min=8.40408 s, avg=10.2925 s, max=11.5509 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 27702.6
+  QPS_avg_thread  = 971.577
+Loop 2/3:
+  wall_time = 12.0568 s (broadcast->join)
+  thread_time: min=8.56271 s, avg=10.5023 s, max=12.0564 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 26541
+  QPS_avg_thread  = 952.177
+Loop 3/3:
+  wall_time = 11.5897 s (broadcast->join)
+  thread_time: min=8.03679 s, avg=10.2622 s, max=11.5893 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 27610.7
+  QPS_avg_thread  = 974.453
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 329.589 s
+  recall = 0.9918
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 11.7326 s
+  avg_thread_time(min/avg/max) = 8.33453 / 10.3523 / 11.7322 s
+  mid50_sorted_wall_mean = 11.5705 s
+  total_queries_per_loop = 320000
+  final_QPS(mid50 wall mean) = 27656.6
+  QPS_from_avg_thread_time * threads = 30910.9
+[hnswlib-sra] using local dataset /home/runner/software/hnswlib/data/fashion-mnist-784-euclidean.hdf5
+[hnswlib-sra] /home/runner/boostkit-perf/hnswlib/0.8.0/x86_64/47149269764-1/sra-test/hnswlib_test hnswlib fashion-mnist-784-euclidean --no-pin
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/fashion.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = L2
+  efc = 200
+  save_or_load = save
+  efs = 30
+  k_f = 16
+base vector size: 60000
+query vector size: 10000
+Index build+prepare time: 1.38332 s
+Loop 1/3:
+  wall_time = 4.02111 s (broadcast->join)
+  thread_time: min=1.62705 s, avg=3.35289 s, max=4.02088 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 79580
+  QPS_avg_thread  = 2982.5
+Loop 2/3:
+  wall_time = 3.76443 s (broadcast->join)
+  thread_time: min=1.62397 s, avg=3.13907 s, max=3.7642 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 85006.2
+  QPS_avg_thread  = 3185.65
+Loop 3/3:
+  wall_time = 3.78807 s (broadcast->join)
+  thread_time: min=1.64433 s, avg=3.24191 s, max=3.78788 s
+  total_queries = nq(10000) * threads(32) = 320000
+  QPS_total(wall) = 84475.7
+  QPS_avg_thread  = 3084.6
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 1.38332 s
+  recall = 0.99074
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 3.85787 s
+  avg_thread_time(min/avg/max) = 1.63178 / 3.24463 / 3.85766 s
+  mid50_sorted_wall_mean = 3.77625 s
+  total_queries_per_loop = 320000
+  final_QPS(mid50 wall mean) = 84740.2
+  QPS_from_avg_thread_time * threads = 98624.6
+[hnswlib-sra] using local dataset /home/runner/software/hnswlib/data/gist-960-euclidean.hdf5
+[hnswlib-sra] /home/runner/boostkit-perf/hnswlib/0.8.0/x86_64/47149269764-1/sra-test/hnswlib_test hnswlib gist-960-euclidean --no-pin
+Loaded configuration:
+  batch_size = 100
+  batch_mode = false
+  top_k = 10
+  index_path = indexes/hnswlib/gist.hnswlib
+  num_threads = 32
+  nloop = 3
+  metric = L2
+  efc = 500
+  save_or_load = save
+  efs = 300
+  k_f = 65
+base vector size: 1000000
+query vector size: 1000
+Index build+prepare time: 216.268 s
+Loop 1/3:
+  wall_time = 10.0106 s (broadcast->join)
+  thread_time: min=6.97177 s, avg=8.43477 s, max=10.0102 s
+  total_queries = nq(1000) * threads(32) = 32000
+  QPS_total(wall) = 3196.62
+  QPS_avg_thread  = 118.557
+Loop 2/3:
+  wall_time = 12.1931 s (broadcast->join)
+  thread_time: min=6.37549 s, avg=9.66102 s, max=12.1929 s
+  total_queries = nq(1000) * threads(32) = 32000
+  QPS_total(wall) = 2624.44
+  QPS_avg_thread  = 103.509
+Loop 3/3:
+  wall_time = 8.3339 s (broadcast->join)
+  thread_time: min=6.78302 s, avg=7.61808 s, max=8.33368 s
+  total_queries = nq(1000) * threads(32) = 32000
+  QPS_total(wall) = 3839.74
+  QPS_avg_thread  = 131.267
+==================================================
+Final Summary (same nq per thread):
+  build+prepare_time = 216.268 s
+  recall = 0.9901
+  pin_threads = OFF
+  loops = 3
+  avg_loop_wall_time = 10.1792 s
+  avg_thread_time(min/avg/max) = 6.71009 / 8.57129 / 10.1789 s
+  mid50_sorted_wall_mean = 9.17223 s
+  total_queries_per_loop = 32000
+  final_QPS(mid50 wall mean) = 3488.79
+  QPS_from_avg_thread_time * threads = 3733.39
+[hnswlib-sra] normalized 20 official measurements
+[hnswlib] [2026-12-04 00:41:46] hnswlib benchmark results written to benchmark_sra.json
