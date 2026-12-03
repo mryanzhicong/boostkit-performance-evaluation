@@ -1,0 +1,37 @@
+{
+  "variant": "optimized",
+  "parameters": {
+    "variant": "optimized"
+  },
+  "software_version": "14.4.0",
+  "architecture": "aarch64",
+  "run_id": "47010120262-1",
+  "compiler": {
+    "description": "same official GCC release tarball and configure options as the base variant, plus the Kunpeng 920 AArch64 target defaults",
+    "source_base": "https://gcc.gnu.org/pub/gcc/releases",
+    "source_archive": "gcc-14.4.0.tar.xz",
+    "source_sha256": "752b6f567beac83159c77a7680b1316bdd784738bff9a9d070112c09da90f6d9",
+    "version_string": "gcc (GCC) 14.4.0",
+    "install_dir": "/home/runner/boostkit-perf/gcc/14.4.0/aarch64/47010120262-1/gcc-install",
+    "configure_options": [
+      "--enable-languages=c,c++,fortran",
+      "--disable-bootstrap",
+      "--disable-multilib",
+      "--disable-nls"
+    ]
+  },
+  "optimization": {
+    "kind": "aarch64-target-defaults",
+    "target_arch": "armv8.2-a",
+    "target_tune": "tsv110",
+    "configure_flags": [
+      "--with-arch=armv8.2-a",
+      "--with-tune=tsv110"
+    ],
+    "verification": {
+      "probe_file": "optimized-target-probe.txt",
+      "default_march": "armv8.2-a",
+      "default_mtune": "tsv110"
+    }
+  }
+}
