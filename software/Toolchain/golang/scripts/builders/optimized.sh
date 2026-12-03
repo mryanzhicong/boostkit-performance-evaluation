@@ -30,11 +30,18 @@
 # The exact effective environment is exercised here (compile + run + rebuild of
 # the standard library) so a toolchain that cannot honour it fails during
 # `build` instead of an hour later inside the benchmark.
+#
+# The whole tuning path above is aarch64-only.  On every other architecture the
+# builder drops to `golang_optimized_stock_fallback`: the upstream go.dev
+# release is built with the base build path and build_variant.json records that
+# no tuning is in effect, so an x86_64 run of this variant is never mistaken for
+# a tuned one.
 # =============================================================================
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
-# Reuse the verified-release downloader and the dependency installer.  The base
-# build function itself is never called: this variant does not inherit any base
-# artifact, cache or installation.
+# Reuse the verified-release downloader, the dependency installer and -- for the
+# non-aarch64 stock fallback -- the base build function.  The aarch64 path never
+# calls the base build function: that variant does not inherit any base artifact,
+# cache or installation.
 source "${SCRIPT_DIR}/scripts/builders/base.sh"
 
 golang_build_log_dir() {
@@ -522,11 +529,86 @@ with open(sys.argv[1], "w", encoding="utf-8") as handle:
 PY
 }
 
+# ---------------------------------------------------------------------------
+# Non-aarch64 fallback: build the upstream toolchain, claim no tuning
+# ---------------------------------------------------------------------------
+# On a non-aarch64 runner none of the tuning input applies: the Kunpeng fork's
+# compiler optimisations are aarch64 code generation, GOARM64 is ignored and
+# `select_supported_switches` drops every requested switch.  Building the fork
+# there would produce an ordinary toolchain that this case would then label
+# "optimized", which the repository forbids.  So build the upstream go.dev
+# release with the base build path -- no copy of that logic -- and record the
+# absence of tuning in build_variant.json.
+golang_optimized_stock_fallback() {
+    local options_file="${PERF_WORK_DIR}/optimized-bent-options.toml"
+
+    log_message "NOTICE: the Kunpeng Go toolchain and its GOARM64/GOEXPERIMENT switches are aarch64-only; building the upstream Go ${SOFTWARE_VERSION} toolchain for ${EXPECTED_ARCH} instead, no tuning is in effect"
+    # base.sh is sourced at the top of this file; source it only if this file is
+    # ever loaded on its own.
+    if ! declare -F build_golang_base > /dev/null 2>&1; then
+        source "${SCRIPT_DIR}/scripts/builders/base.sh" || return 30
+    fi
+    build_golang_base || return $?
+    # The test stage of this variant refuses to run without a switch block.  A
+    # stock toolchain has no switch to add, so the block carries only a comment:
+    # Bent then builds exactly like the base variant and the configuration copy
+    # in the results says why.
+    if ! printf '  # upstream-stock toolchain: no Kunpeng compiler switch applies to %s\n' \
+        "${EXPECTED_ARCH}" > "${options_file}"; then
+        log_message "ERROR: cannot write ${options_file}"
+        return 30
+    fi
+    log_message "wrote the stock Bent options to ${options_file}"
+    write_optimized_stock_build_variant || return $?
+    log_message "optimized golang ${SOFTWARE_VERSION} for ${EXPECTED_ARCH} is the upstream toolchain, no tuning is in effect: ${GO_BIN}"
+}
+
+write_optimized_stock_build_variant() {
+    local toolchain_version
+    toolchain_version="$("${GO_BIN}" version 2>/dev/null | awk '{print $3}' | sed 's/^go//')" || true
+    python3 - "${RESULTS_DIR}/build_variant.json" <<PY || return 40
+import json
+import sys
+
+payload = {
+    "variant": "optimized",
+    "software": "golang",
+    "version": "${SOFTWARE_VERSION}",
+    "architecture": "${EXPECTED_ARCH}",
+    "run_id": "${PERF_RUN_ID}",
+    "actual_version": "${toolchain_version}",
+    "source": {
+        "mode": "upstream-stock",
+        "distribution": "official go.dev release",
+        "architecture": "${GO_ARCH}",
+        "url": "${GO_RELEASE_URL}/go${SOFTWARE_VERSION}.linux-${GO_ARCH}.tar.gz",
+        "sha256": "${GO_ARCHIVE_SHA256:-}",
+    },
+    "build": {
+        "builder": "scripts/builders/base.sh",
+        "function": "build_golang_base",
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the Kunpeng Go fork and GOARM64 switches are aarch64-only; x86_64 builds the upstream toolchain",
+    },
+    "parameters": {
+        "variant": "optimized",
+        "toolchain": "upstream go.dev release (stock)",
+    },
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+    handle.write("\n")
+PY
+}
+
 build_golang_optimized() {
     initialize_runtime || return $?
     if [[ "${EXPECTED_ARCH}" != "aarch64" ]]; then
-        log_message "ERROR: the optimized golang toolchain is only provided for aarch64"
-        return 30
+        golang_optimized_stock_fallback || return $?
+        return 0
     fi
     install_dependencies || return $?
     : > "$(golang_build_log_dir)/golang-optimized-build.log"
