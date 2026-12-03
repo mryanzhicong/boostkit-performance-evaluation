@@ -60,6 +60,12 @@ def test_optimized_builder_pins_the_kunpeng_aarch64_defaults() -> None:
     assert 'GCC_COMMUNITY_MARKER_TUNE="hip12"' in builder
     assert "-mtune=\"${GCC_COMMUNITY_MARKER_TUNE}\"" in builder
     assert 'case "${SOFTWARE_VERSION}" in' in builder
+    # The community build adapts its target flags to the machine it builds on.
+    assert "gcc_optimized_detect_aarch64_target()" in builder
+    assert "gcc_optimized_detect_x86_target()" in builder
+    assert "'--with-cpu=${core}'" in builder or '\"--with-cpu=${core}\"' in builder
+    assert '"--with-arch=${level}" "--with-tune=${tune}"' in builder
+    assert "x86-64-v4" in builder and "x86-64-v3" in builder
     # The tuned builder records its own provenance and the dispatch layer keeps it.
     dispatch = (CASE_DIR / "scripts" / "builders" / "dispatch.sh").read_text(
         encoding="utf-8"
@@ -67,29 +73,84 @@ def test_optimized_builder_pins_the_kunpeng_aarch64_defaults() -> None:
     assert 'if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then' in dispatch
 
 
-def test_optimized_build_rejects_non_aarch64(tmp_path: Path) -> None:
-    result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; initialize_runtime() { :; }; install_dependencies() { :; }; '
-            'EXPECTED_ARCH=x86_64; build_gcc_optimized',
-            "bash",
-            str(CASE_DIR / "scripts" / "builders" / "optimized.sh"),
-        ],
+def _run_builder_snippet(script: str, tmp_path: Path, **extra_env: str):
+    return subprocess.run(
+        ["bash", "-c", script, "bash", str(CASE_DIR / "scripts" / "builders" / "optimized.sh")],
         env={
             **os.environ,
             "PERF_VARIANT": "optimized",
             "PERF_WORK_DIR": str(tmp_path),
             "RESULTS_DIR": str(tmp_path / "results"),
+            **extra_env,
         },
         capture_output=True,
         text=True,
         check=False,
     )
+
+
+def test_optimized_build_rejects_unsupported_arch(tmp_path: Path) -> None:
+    result = _run_builder_snippet(
+        'source "$1"; initialize_runtime() { :; }; install_dependencies() { :; }; '
+        'EXPECTED_ARCH=riscv64; SOFTWARE_VERSION=12.3.1; build_gcc_optimized',
+        tmp_path,
+    )
     assert result.returncode == 30
-    assert "cannot build on x86_64" in result.stdout
+    assert "unsupported architecture" in result.stdout
     assert not (tmp_path / "gcc-src").exists()
+
+
+def test_aarch64_target_uses_the_matching_kunpeng_core(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo-aarch64"
+    cpuinfo.write_text(
+        "processor\t: 0\n"
+        "CPU implementer\t: 0x48\n"
+        "CPU architecture: 8\n"
+        "CPU part\t: 0xd06\n"
+        "CPU variant\t: 0x0\n",
+        encoding="utf-8",
+    )
+    result = _run_builder_snippet(
+        'source "$1"; EXPECTED_ARCH=aarch64; '
+        'gcc_optimized_detect_target && printf "flags=%s\\nmarker=%s\\n" '
+        '"${GCC_ARCH_TUNE_FLAGS[*]}" "${GCC_TUNED_MARKER}"',
+        tmp_path,
+        GCC_CPUINFO_FILE=str(cpuinfo),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "flags=--with-cpu=hip12" in result.stdout
+    assert "marker=hip12" in result.stdout
+
+
+def test_aarch64_target_rejects_an_unknown_cpu_part(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo-unknown"
+    cpuinfo.write_text("CPU implementer\t: 0x99\nCPU part\t: 0x1234\n", encoding="utf-8")
+    result = _run_builder_snippet(
+        'source "$1"; EXPECTED_ARCH=aarch64; gcc_optimized_detect_target',
+        tmp_path,
+        GCC_CPUINFO_FILE=str(cpuinfo),
+    )
+    assert result.returncode == 30
+    assert "unsupported aarch64 CPU part" in result.stdout
+
+
+def test_x86_target_uses_the_host_baseline(tmp_path: Path) -> None:
+    cpuinfo = tmp_path / "cpuinfo-x86"
+    cpuinfo.write_text(
+        "vendor_id\t: GenuineIntel\n"
+        "model name\t: Intel(R) Xeon(R) Gold 6248 CPU @ 2.50GHz\n"
+        "flags\t\t: fpu vme de sse4_2 avx avx2 avx512f avx512dq\n",
+        encoding="utf-8",
+    )
+    result = _run_builder_snippet(
+        'source "$1"; EXPECTED_ARCH=x86_64; '
+        'gcc_optimized_detect_target && printf "flags=%s\\n" "${GCC_ARCH_TUNE_FLAGS[*]}"',
+        tmp_path,
+        GCC_CPUINFO_FILE=str(cpuinfo),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "--with-arch=x86-64-v4" in result.stdout
+    assert "--with-tune=" in result.stdout
 
 
 def test_standalone_variant_option_rejects_unknown_values() -> None:
