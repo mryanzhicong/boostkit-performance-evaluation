@@ -258,8 +258,8 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_refuses_non_aarch64_targets(tmp_path: Path) -> None:
-    """The aarch64-only optimization must fail instead of measuring stock code."""
+def test_optimized_variant_falls_back_to_stock_outside_aarch64(tmp_path: Path) -> None:
+    """Outside aarch64 the leg must build stock code and say so, not claim a tune."""
     # common.sh sizes the build with nproc; keep the contract test runnable on a
     # host without coreutils (the case itself only ever runs inside the Linux
     # container, where nproc comes from the base image).
@@ -268,6 +268,17 @@ def test_optimized_variant_refuses_non_aarch64_targets(tmp_path: Path) -> None:
     nproc_stub = stub_bin / "nproc"
     nproc_stub.write_text("#!/bin/sh\necho 4\n", encoding="utf-8")
     nproc_stub.chmod(0o755)
+    # The fallback records its provenance with python3; pin the stub to the
+    # interpreter running these tests so the check does not depend on the host
+    # PATH layout.
+    python_stub = stub_bin / "python3"
+    python_stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+    python_stub.chmod(0o755)
+    # The gate compares the requested architecture with `uname -m`; pin it to
+    # aarch64 so the aarch64 leg of the gate can be exercised on any host.
+    uname_stub = stub_bin / "uname"
+    uname_stub.write_text('#!/bin/sh\ncase "$1" in -m) echo aarch64 ;; *) exec /usr/bin/uname "$@" ;; esac\n', encoding="utf-8")
+    uname_stub.chmod(0o755)
     environment = {
         "PATH": f"{stub_bin}:/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
@@ -275,22 +286,58 @@ def test_optimized_variant_refuses_non_aarch64_targets(tmp_path: Path) -> None:
         "PERF_RUN_ID": "test-run",
         "EXPECTED_ARCH": "x86_64",
     }
+    # The real stock leg needs docker and an openEuler container.  Stub it, but
+    # keep its final write_build_variant() side effect: the fallback must rewrite
+    # that base-shaped document instead of leaving it behind.
+    script = f"""source {DISPATCH}
+build_libwebp_base() {{
+    mkdir -p "${{RESULTS_DIR}}"
+    printf '%s\\n' '{{"variant":"optimized","software":"libwebp"}}' > "${{RESULTS_DIR}}/build_variant.json"
+}}
+PERF_VARIANT=optimized
+build_libwebp
+"""
     result = subprocess.run(
-        [
-            "bash",
-            "--noprofile",
-            "--norc",
-            "-c",
-            f"source {DISPATCH}; PERF_VARIANT=optimized; build_libwebp",
-        ],
+        ["bash", "--noprofile", "--norc", "-c", script],
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 30, result.stdout + result.stderr
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NOTICE" in result.stdout
     assert "aarch64-only" in result.stdout
-    assert not (tmp_path / "results" / "build_variant.json").exists()
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "libwebp"
+    assert document["version"] == "1.2.1"
+    assert document["architecture"] == "x86_64"
+    assert document["run_id"] == "test-run"
+    assert document["source"] == {"mode": "upstream-stock"}
+    optimization = document["optimization"]
+    assert optimization["kind"] == "none-on-this-architecture"
+    assert optimization["tuned_paths_effective"] is False
+    assert "__AARCH64EL__" in optimization["reason"]
+    assert document["parameters"]["variant"] == "optimized"
+    assert document["parameters"]["patched"] is False
+
+    # The gate itself: aarch64 keeps the tuned leg, anything else falls back.
+    gate = f"""source {DISPATCH}
+EXPECTED_ARCH=aarch64
+if libwebp_optimized_is_aarch64; then printf 'aarch64=tuned\\n'; else printf 'aarch64=fallback\\n'; fi
+EXPECTED_ARCH=x86_64
+if libwebp_optimized_is_aarch64; then printf 'x86_64=tuned\\n'; else printf 'x86_64=fallback\\n'; fi
+"""
+    gated = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-c", gate],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert gated.returncode == 0, gated.stdout + gated.stderr
+    assert "aarch64=tuned" in gated.stdout
+    assert "x86_64=fallback" in gated.stdout
 
 
 def test_optimized_patch_is_the_pinned_artifact() -> None:
