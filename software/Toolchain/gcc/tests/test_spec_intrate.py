@@ -17,7 +17,7 @@ PARSER = CASE_DIR / "scripts" / "results" / "parse_benchmark.py"
 
 def test_case_yaml_stages_use_split_scripts() -> None:
     case = yaml.safe_load((CASE_DIR / "case.yaml").read_text(encoding="utf-8"))
-    assert case["versions"] == ["14.4.0", "12.5.0"]
+    assert case["versions"] == ["14.4.0", "12.5.0", "12.3.1"]
     stages = case["execution"]["stages"]
     assert stages["build"] == {
         "script": "scripts/builders/dispatch.sh",
@@ -47,10 +47,19 @@ def test_optimized_builder_pins_the_kunpeng_aarch64_defaults() -> None:
     )
     assert 'GCC_TARGET_ARCH="armv8.2-a"' in builder
     assert 'GCC_TARGET_TUNE="tsv110"' in builder
-    assert "--with-arch=\"${GCC_TARGET_ARCH}\"" in builder
-    assert "--with-tune=\"${GCC_TARGET_TUNE}\"" in builder
+    assert '"--with-arch=${GCC_TARGET_ARCH}"' in builder
+    assert '"--with-tune=${GCC_TARGET_TUNE}"' in builder
     assert "-Q --help=target" in builder
     assert "build_gcc_base" not in builder
+    # The openEuler community path is pinned to one commit and probes a
+    # community-only AArch64 core name, so a silently unpatched build fails.
+    assert 'GCC_COMMUNITY_VERSION="12.3.1"' in builder
+    assert (
+        'GCC_COMMUNITY_COMMIT="3092a9751c69a50b092ade25f4ac861f25b01a6b"' in builder
+    )
+    assert 'GCC_COMMUNITY_MARKER_TUNE="hip12"' in builder
+    assert "-mtune=\"${GCC_COMMUNITY_MARKER_TUNE}\"" in builder
+    assert 'case "${SOFTWARE_VERSION}" in' in builder
     # The tuned builder records its own provenance and the dispatch layer keeps it.
     dispatch = (CASE_DIR / "scripts" / "builders" / "dispatch.sh").read_text(
         encoding="utf-8"
