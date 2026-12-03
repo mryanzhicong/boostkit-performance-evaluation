@@ -44,12 +44,17 @@ RUST_LLVM_PATCH="${CASE_DIR}/patches/llvm-aarch64-hip12-23.1.1.patch"
 RUST_LLVM_PATCH_SHA256="12ebfb9e5c887e83d520668d71e73ebcd63c87335d939f2f0a8efa0e1a79eadf"
 RUST_LLVM_BASE_VERSION="23.1.1"
 
-RUST_SRC_DIR="${PERF_WORK_DIR}/rust-src"
-RUST_BUILD_HOME="${PERF_WORK_DIR}/home"
-RUST_BOOTSTRAP_DIR="${PERF_WORK_DIR}/rust-bootstrap"
-RUST_STAGE2_DIR="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2"
-RUST_OPT_CONFIG="${RUST_SRC_DIR}/config.toml"
-RUST_OPT_EVIDENCE="${RESULTS_DIR}/optimized-build-evidence.txt"
+# The task directories only exist after initialize_runtime, so the paths are
+# derived there instead of at source time (a standalone run starts with an
+# empty PERF_WORK_DIR/RESULTS_DIR and gets them from configure_runtime_paths).
+rust_optimized_paths() {
+    RUST_SRC_DIR="${PERF_WORK_DIR}/rust-src"
+    RUST_BUILD_HOME="${PERF_WORK_DIR}/home"
+    RUST_BOOTSTRAP_DIR="${PERF_WORK_DIR}/rust-bootstrap"
+    RUST_STAGE2_DIR="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2"
+    RUST_OPT_CONFIG="${RUST_SRC_DIR}/config.toml"
+    RUST_OPT_EVIDENCE="${RESULTS_DIR}/optimized-build-evidence.txt"
+}
 
 rust_optimized_require_aarch64() {
     if [[ "${EXPECTED_ARCH}" != "aarch64" ]]; then
@@ -116,20 +121,26 @@ rust_optimized_apply_llvm_patches() {
         return 30
     }
     printf '%s  %s\n' "${RUST_LLVM_PATCH_SHA256}" "${RUST_LLVM_PATCH}" | sha256sum -c - || return 30
+    # Only PERF_WORK_DIR/RESULTS_DIR are mounted into the container, so the
+    # repository patch is staged in the work directory before it is applied.
+    local staged_patch="${PERF_WORK_DIR}/$(basename "${RUST_LLVM_PATCH}")"
+    cp "${RUST_LLVM_PATCH}" "${staged_patch}" || return 30
     log_message "applying the AArch64 hip12 LLVM patch to the bundled LLVM ${RUST_LLVM_BASE_VERSION}"
-    container_exec sh -c "cd '${RUST_SRC_DIR}/src/llvm-project' && patch -p1 --forward --batch --silent -i '${RUST_LLVM_PATCH}'" || {
+    container_exec sh -c "cd '${RUST_SRC_DIR}/src/llvm-project' && patch -p1 --forward --batch --silent -i '${staged_patch}'" || {
         log_message 'ERROR: the LLVM hip12 patch did not apply cleanly; refusing to build an unpatched LLVM'
         return 30
     }
-    # 反向 dry-run 成功说明补丁确实落到了源码树上。
-    container_exec sh -c "cd '${RUST_SRC_DIR}/src/llvm-project' && patch -p1 --reverse --dry-run --silent -i '${RUST_LLVM_PATCH}'" || {
-        log_message 'ERROR: the LLVM hip12 patch is not present in the source tree after patching'
-        return 30
-    }
-    container_exec grep -q 'HIP12Model' "${RUST_SRC_DIR}/src/llvm-project/llvm/lib/Target/AArch64/AArch64SchedHIP12.td" || {
-        log_message 'ERROR: the hip12 scheduling model is missing after patching'
-        return 30
-    }
+    # 每个补丁留一个可核对的落点，缺任何一个都说明补丁没有真正生效。
+    local marker
+    for marker in "llvm/lib/Target/AArch64/AArch64SchedHIP12.td:HIP12Model" \
+                  "llvm/lib/Target/AArch64/AArch64MacroFusion.cpp:isOrrEorPair" \
+                  "llvm/lib/Target/AArch64/AArch64ExpandPseudoInsts.cpp:TransformMovToMovprfx" \
+                  "llvm/lib/Target/AArch64/AArch64TargetTransformInfo.cpp:ExpandOrderedFAdd"; do
+        container_exec grep -q "${marker#*:}" "${RUST_SRC_DIR}/src/llvm-project/${marker%%:*}" || {
+            log_message "ERROR: patch marker '${marker#*:}' is missing from ${marker%%:*} after patching"
+            return 30
+        }
+    done
 }
 
 # 引导编译器解包到本任务目录，作为 x.py 的 stage0。
@@ -152,7 +163,9 @@ rust_optimized_install_bootstrap() {
             fi
         fi
         printf '%s  %s\n' "${expected}" "${PERF_WORK_DIR}/${archive}" | sha256sum -c - || return 30
-        container_exec tar -xJf "${PERF_WORK_DIR}/${archive}" -C "${RUST_BOOTSTRAP_DIR}" --strip-components=1 || return 30
+        # The component tarballs keep one <package>/ level below the top
+        # directory, so strip two components to get bin/ and lib/ at the root.
+        container_exec tar -xJf "${PERF_WORK_DIR}/${archive}" -C "${RUST_BOOTSTRAP_DIR}" --strip-components=2 || return 30
         rm -f "${PERF_WORK_DIR}/${archive}"
     done
     container_exec test -x "${RUST_BOOTSTRAP_DIR}/bin/rustc" || {
@@ -210,23 +223,25 @@ EOF
 
 rust_optimized_build() {
     log_message 'building LLVM and rustc stage2 from the patched source (this takes hours)'
-    container_exec sh -c \
-        "export HOME='${RUST_BUILD_HOME}' PATH='${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
-         cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 -j \$(nproc) 2>&1 | tee '${RESULTS_DIR}/optimized-rustc-build.log'" || {
+    # pipefail keeps x.py's exit status visible through the tee that writes the
+    # full build log into the result directory.
+    if ! container_exec bash -c \
+        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH='${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
+         cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 -j \$(nproc) 2>&1 | tee '${RESULTS_DIR}/optimized-rustc-build.log'"; then
         log_message 'ERROR: rustc stage2 build failed; see optimized-rustc-build.log'
         return 30
-    }
+    fi
     container_exec test -x "${RUST_STAGE2_DIR}/bin/rustc" || {
         log_message 'ERROR: stage2 rustc is missing after the build'
         return 30
     }
     log_message 'building the cargo tool with the freshly built stage2 rustc'
-    container_exec sh -c \
-        "export HOME='${RUST_BUILD_HOME}' PATH='${RUST_STAGE2_DIR}/bin:${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
-         cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 src/tools/cargo -j \$(nproc) 2>&1 | tee -a '${RESULTS_DIR}/optimized-rustc-build.log'" || {
+    if ! container_exec bash -c \
+        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH='${RUST_STAGE2_DIR}/bin:${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
+         cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 src/tools/cargo -j \$(nproc) 2>&1 | tee -a '${RESULTS_DIR}/optimized-rustc-build.log'"; then
         log_message 'ERROR: the stage2 cargo build failed; see optimized-rustc-build.log'
         return 30
-    }
+    fi
     container_exec test -x "${RUST_STAGE2_DIR}/bin/cargo" || {
         log_message 'ERROR: stage2 cargo is missing after the build'
         return 30
@@ -295,6 +310,7 @@ rust_optimized_verify() {
 
 build_rust_optimized() {
     initialize_runtime || return $?
+    rust_optimized_paths
     rust_optimized_require_aarch64 || return $?
     configure_cargo_mirror || return $?
     require_rust_container || return $?
