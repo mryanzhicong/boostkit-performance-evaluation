@@ -1,7 +1,9 @@
 #!/usr/bin/env bash
 # =============================================================================
-# hnswlib 0.8.0 optimized (Kunpeng / aarch64) builder -- runs on the aarch64
-# runner, in the same task-private work directory as the base build.
+# hnswlib 0.8.0 optimized (Kunpeng / aarch64) builder -- on the aarch64 runner it
+# applies the NEON patch; on any other architecture it builds the upstream stock
+# source through the base build path and marks the tuning as not in effect.
+# Either way it works in the same task-private work directory as the base build.
 # =============================================================================
 # Measured software: nmslib/hnswlib v0.8.0 -- the *same* upstream tag the base
 # variant measures -- with the in-repo aarch64 NEON distance-kernel patch
@@ -31,8 +33,9 @@
 # wide, 100 -> 4 wide).  Provenance is written to build_variant.json.
 # =============================================================================
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
-# Only the tool check is reused; build_hnswlib_base() is never called and no
-# base artifact, cache or installed file is inherited.
+# The base builder is reused on architectures where the NEON tuning cannot take
+# effect (see hnswlib_opt_stock_fallback).  It is never combined with the NEON
+# build: either the patched aarch64 path runs, or the stock base build runs.
 source "${SCRIPT_DIR}/scripts/builders/base.sh"
 
 HNSWLIB_OPT_PATCH="${SCRIPT_DIR}/patches/hnswlib-0.8.0-neon.patch"
@@ -44,11 +47,58 @@ hnswlib_opt_log_dir() {
     printf '%s\n' "${RESULTS_DIR}/build"
 }
 
-hnswlib_opt_require_aarch64() {
-    if [[ "${EXPECTED_ARCH}" != "aarch64" ]]; then
-        log "ERROR: the hnswlib NEON variant is aarch64-only (expected ${EXPECTED_ARCH})"
-        return 30
+hnswlib_opt_is_aarch64() {
+    local arch
+    arch="$(printf '%s' "${EXPECTED_ARCH}" | tr '[:upper:]' '[:lower:]')"
+    [[ "${arch}" == "aarch64" || "${arch}" == "arm64" ]]
+}
+
+# Non-aarch64 runs cannot apply the tuning: the NEON distance kernels are
+# aarch64-only and -DUSE_NEON does not compile elsewhere.  Rather than failing
+# the build with status 30, build the *upstream stock* source through the base
+# build path and record in build_variant.json that the tuning did not take
+# effect.  Measurements from such a run must never be read as tuning gains.
+hnswlib_opt_stock_fallback() {
+    log "NOTICE: the hnswlib NEON distance-kernel patch is aarch64-only; building the upstream stock hnswlib source for ${EXPECTED_ARCH}"
+    if ! declare -F build_hnswlib_base >/dev/null 2>&1; then
+        source "${SCRIPT_DIR}/scripts/builders/base.sh"
     fi
+    build_hnswlib_base || return $?
+    export SOFTWARE_VERSION EXPECTED_ARCH PERF_RUN_ID HNSWLIB_SOURCE_URL
+    python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 40
+import json
+import os
+import sys
+
+version = os.environ["SOFTWARE_VERSION"]
+tag = version if version.startswith("v") else "v" + version
+payload = {
+    "variant": "optimized",
+    "software": "hnswlib",
+    "version": version,
+    "architecture": os.environ["EXPECTED_ARCH"],
+    "run_id": os.environ["PERF_RUN_ID"],
+    "source": {
+        "mode": "upstream-stock",
+        "repository": os.environ["HNSWLIB_SOURCE_URL"],
+        "tag": tag,
+        "patch_applied": False,
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the hnswlib NEON kernel patch is aarch64-only; x86_64 builds the upstream stock source",
+    },
+    "parameters": {"variant": "optimized"},
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log "hnswlib ${SOFTWARE_VERSION} upstream stock benchmark is ready (tuning not in effect on ${EXPECTED_ARCH})"
 }
 
 hnswlib_opt_require_patch() {
@@ -321,8 +371,11 @@ PY
 }
 
 build_hnswlib_optimized() {
+    if ! hnswlib_opt_is_aarch64; then
+        hnswlib_opt_stock_fallback || return $?
+        return 0
+    fi
     initialize_runtime || return $?
-    hnswlib_opt_require_aarch64 || return $?
     require_hnswlib_tools || return $?
     hnswlib_opt_require_objdump || return $?
     hnswlib_opt_require_patch || return $?
