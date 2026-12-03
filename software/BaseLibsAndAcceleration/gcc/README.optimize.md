@@ -9,12 +9,12 @@ ASLR/`drop_caches` 准备、结果解析器和 `SPECrate2017_int_base` 指标定
 |---|---|---|
 | `14.4.0` | 上游官方源码包 | 上游同一源码包 + Kunpeng 920 目标默认值（仅 aarch64） |
 | `12.5.0` | 上游官方源码包 | 上游同一源码包 + Kunpeng 920 目标默认值（仅 aarch64） |
-| `12.3.1` | 不支持（上游没有 12.3.1 发布包，返回 30） | openEuler 社区 GCC 12.3.1 + **按机器自适配的目标参数**（aarch64、x86_64 都支持） |
+| `12.3.1` | 不支持（上游没有 12.3.1 发布包，`base` 在取源码阶段以 20 失败） | openEuler 社区 GCC 12.3.1 + **按机器自适配的目标参数**（aarch64、x86_64 都支持） |
 
 `12.3.1` 的语义是 openEuler 社区的版本号：社区 `openeuler/gcc` 的 `master` 分支
 `gcc/BASE-VER` 为 `12.3.1`，其 `src-openeuler/gcc` 的 rpm spec 也是
 `%global gcc_version 12.3.1`、`Source0: gcc-12.3.0.tar.xz`。上游 GNU 没有 12.3.1 发布包，
-所以这个版本只有调优版（社区源码），基础版对它明确返回 30。
+所以这个版本只有调优版（社区源码）：基础版只认上游发布包，对 12.3.1 会在 `prepare_gcc_source` 里以 20（unsupported GCC version）失败。
 
 ## 路径 A：openEuler 社区 GCC 12.3.1 + 机器自适配参数
 
@@ -287,7 +287,7 @@ ASLR/`drop_caches` 准备、结果解析器与指标定义。GCC 自身的构建
 - **参数自适配依赖“构建机 = 测试机”**：SPEC 与编译器在同一次 run 的同一台 Runner 上构建并
   运行，所以按本机 CPU 决定的 `--with-cpu`/`--with-arch` 不会跨机错配；不要把这套参数搬到
   另一台机器复用。
-- `12.3.1` 只有 `optimized`，`base` 对该版本返回 30；需要基础版对照请用 `14.4.0` 或 `12.5.0`。
+- `12.3.1` 只有 `optimized`，`base` 对该版本以 20 失败（base 不参与任何 12.3.1 的调优逻辑）；需要基础版对照请用 `14.4.0` 或 `12.5.0`。
 - aarch64 的 part 号必须能映射到社区源码认识的核心（`0xd01/0xd02/0xd03/0xd06/0xd22/0xd45`），
   否则构建直接失败；这样能保证不会出现“名字对了、ISA 不匹配”的假调优。
 - x86_64 的 `--with-arch` 由 flags 推导（v4/v3/v2/base），`--with-tune` 依赖宿主 gcc 的

@@ -65,11 +65,6 @@ prepare_gcc_source() {
         12.5.0)
             GCC_SOURCE_SHA256="71cd373d0f04615e66c5b5b14d49c1a4c1a08efa7b30625cd240b11bab4062b3"
             ;;
-        12.3.1)
-            log_message "ERROR: GCC 12.3.1 only has the openEuler community optimized build"
-            log_message "ERROR: base supports the upstream releases 14.4.0 and 12.5.0"
-            return 30
-            ;;
         *)
             log_message "ERROR: unsupported GCC version: ${SOFTWARE_VERSION}"
             return 20
