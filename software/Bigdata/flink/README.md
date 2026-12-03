@@ -33,11 +33,9 @@ Flink 二进制包同样可离线提供：优先读取
 ## 构建与部署
 
 Framework 的 `build` 阶段只调用 `scripts/builders/dispatch.sh` 中的
-`build_flink`。当 `PERF_VARIANT=base` 时，分发到 `scripts/builders/base.sh` 的
-`build_flink_base`；选择 `optimized` 时调用 `scripts/builders/optimized.sh` 的
-`build_flink_optimized`，在同一个 Flink/Nexmark 基础上使能鲲鹏 OmniStream
-（见[调优版](#调优版optimized使能-omnistream-140)），调优构建失败不会退回基础版。
-构建成功后写入 `build_variant.json`，供报告核对。基础版执行：
+`build_flink`，由它按 `PERF_VARIANT` 分流。当 `PERF_VARIANT=base` 时，分发到
+`scripts/builders/base.sh` 的 `build_flink_base`。构建成功后写入
+`build_variant.json`，供报告核对。基础版执行：
 
 ```bash
 sha512sum flink-1.16.3-bin-scala_2.12.tgz
@@ -61,150 +59,7 @@ SQL Client 和 TaskManager 加载 `nexmark` connector。Nexmark 的 `bin/`、`co
 脚本通过安装目录的 `bin/flink --version` 读取并核对实际版本，写入
 `PERF_ACTUAL_VERSION_FILE`，不以请求版本代替产物版本。
 
-## 调优版（optimized）：使能 OmniStream 1.4.0
-
-调优版只改**构建与使能**，测试命令、数据、预热/正式轮次、场景集合、指标定义
-和解析规则与基础版完全相同：同一个 Apache Flink 1.16.3、同一个 Nexmark 固定
-提交、同样的 500K warmup + 10M × 23 条 OA 查询。差别只有执行引擎——optimized
-把 OmniStream 的 native 执行库装进本次任务的私有 Flink，让 SQL 算子由 C++ 侧
-执行。**只支持 aarch64**：OmniStream 1.4.0 只发布 aarch64 产物，其他架构返回
-非零，不退化成基础版。
-
-### 调优来源与校验
-
-| 项目 | 来源 | SHA-256 |
-|---|---|---|
-| 运行时包 | `BoostKit-omniruntime-omnistream-1.4.0.zip`，Release `tag_BoostKit_26.2.RC1.B024`（[gitcode releases](https://gitcode.com/openeuler/OmniStream/releases)） | `09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55` |
-| 依赖库 | `Dependency_library_OmniStream.zip`（同 Release） | `960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092` |
-| Flink 运行期 jar | `json-20240303.jar`、`gson-2.11.0.jar`（Maven Central；补丁版 `TaskManagerRunner` 依赖 `org.json`/`gson`，缺了 TM 会在 native 初始化后抛 `NoClassDefFoundError` 退出） | `json` `3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed`、`gson` `57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b`（sha1 与上游发布一致） |
-
-包里取 `openEuler24.03_JDK8/OmniStream_Default`：`libtnel.so`（JNI native 库）、
-`flink-tnel-0.1-SNAPSHOT.jar`（adaptor，内置 `omni-flink-table-planner.jar`）、
-`libboostkit-omniop-{codegen,operator,vector}-2.2.0-aarch64.so`、`libboundscheck.so`。
-依赖库取 `openEuler24.03_JDK8/Dependency_library_Default`：`libLLVM-15.so`、
-`libjemalloc.so.2`、`librocksdb.so.8`、`libsnappy.so.1`、`libxxhash.so.0`、
-`libre2.so.11`、`librdkafka{++,}.so.1`。`version.txt` 必须同时是
-`Product Version: 26.2.RC1` 和 `Component Version: 1.4.0`。
-
-取包顺序是 `/home/runner/software/flink/`（`OMNI_OFFLINE_DIR`）→ 本次任务目录 →
-上面的 Release 地址；前两条路径与下载结果都按同一个 SHA-256 校验，校验失败直接
-返回 30。需要在 Runner 上离线预置时，把两个 zip 原名放进 `/home/runner/software/flink/`。
-
-### 容器/宿主内的构建命令
-
-调优构建在本次私有工作目录内完成，与基础版共用 JDK 和 Flink 解压步骤，然后：
-
-```bash
-# 1) 取包并校验（离线优先，缺失才下载）
-sha256sum -c - <<<"09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55  ${PERF_WORK_DIR}/BoostKit-omniruntime-omnistream-1.4.0.zip"
-sha256sum -c - <<<"960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092  ${PERF_WORK_DIR}/Dependency_library_OmniStream.zip"
-
-# 2) 只解压 24.03/JDK8 变体到任务私有目录
-unzip -q -o "${PERF_WORK_DIR}/BoostKit-omniruntime-omnistream-1.4.0.zip" \
-  'openEuler24.03_JDK8/OmniStream_Default/*' -d "${PERF_WORK_DIR}/omnistream-stage"
-mv "${PERF_WORK_DIR}/omnistream-stage/openEuler24.03_JDK8/OmniStream_Default" "${OMNI_DIR}"
-unzip -q -o "${PERF_WORK_DIR}/Dependency_library_OmniStream.zip" \
-  'openEuler24.03_JDK8/Dependency_library_Default/*' -d "${PERF_WORK_DIR}/omnistream-deps-stage"
-mv "${PERF_WORK_DIR}/omnistream-deps-stage/openEuler24.03_JDK8/Dependency_library_Default" "${OMNI_DEPS_DIR}"
-
-# 3) adaptor jar 进 Flink lib（client 与 TM 都可见；flink-dist 在 classpath 末尾，
-#    补丁类因此生效）
-cp -f "${OMNI_DIR}/flink-tnel-0.1-SNAPSHOT.jar" "${FLINK_HOME}/lib/"
-
-# 4) 补丁版 TaskManagerRunner 需要的 json/gson（离线目录优先，其次 Maven Central、
-#    华为镜像；都按 SHA-256 校验）
-cp -f "${PERF_WORK_DIR}/json-20240303.jar" "${FLINK_HOME}/lib/"
-cp -f "${PERF_WORK_DIR}/gson-2.11.0.jar" "${FLINK_HOME}/lib/"
-```
-
-`${OMNI_DIR}` 默认是 `${PERF_WORK_DIR}/omnistream`，`${OMNI_DEPS_DIR}` 是
-`${PERF_WORK_DIR}/omnistream-deps`。
-
-### 使能配置
-
-`flink-conf.yaml` 在基础版配置之上追加两行，并把 mini-batch 与算子链都关掉：
-
-```yaml
-env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
-omni.taskmanager.binaryfiles: ${OMNI_DIR}/libtnel.so
-table.exec.mini-batch.enabled: false
-pipeline.operator-chaining: false
-```
-
-注意键名是 `pipeline.operator-chaining`（Flink 1.16 `PipelineOptions`）；写成
-`pipeline.operator-chaining.enabled` 是未知键，会被静默忽略。
-
-optimized 侧还把 checkpoint 关掉：直接删除 `execution.checkpointing.*` 三行
-（**不能**写 `interval: 0`，Flink 的 `CheckpointConfig` 要求间隔 ≥ 10 ms，0 会让
-sql-client 启动即抛 `IllegalArgumentException`）。基础版保留
-附件实测的 180 秒间隔，但开着 checkpoint 时 OmniStream 会对“没有受支持的状态算子
-（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
-`will roll back to Original` 并整体回退，`q0`/`q1`/`q2` 这类无状态查询因此永远无法
-native。调优版要求 **23 条 Nexmark 全部 native**：`test` 阶段若某条查询没有 native
-证据就失败（`native_status.json` 的 `queries_without_native_tasks` 会列出它）。
-
-调优版保持 Nexmark 的标准运行形态：启动 Flink standalone 集群后，用
-`bin/run_query.sh <query>` 逐条提交，数据由 Nexmark 的 datagen 源在内存里生成，
-算子链保持 Flink 默认（开启）。没有 CSV 源/结果表，也不改任何查询 SQL 或结果表
-定义；与基础版的差别只有"执行引擎换成 OmniStream native"这一项（外加关闭
-checkpoint，见上）。
-
-`start`、`test` 两个阶段在启动进程前导出同一份环境变量（TM 由 C++ 侧 `getenv`
-读取，客户端由 `OmniGraphOverride` 读取，两者必须一致）：
-
-```bash
-export OMNI_HOME="${OMNI_DEPS_DIR}"
-export FLINK_PERFORMANCE=false
-export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch64:${LD_LIBRARY_PATH}"
-```
-
-`FLINK_PERFORMANCE=false` 是关键：未设置时走官方精简白名单（默认只有 `Calc`、
-`LookupJoin` 等少数算子参与判定），大量算子会“假回退”。本用例**不设置**
-`WRITE_TO_FILE`：native 文件 sink 会把结果写到 `/tmp/flink_output.txt`，而 Nexmark
-的结果由它自己的 metric sink 上报，设置该变量只会改变结果落点、不影响判定。
-
-### 生效检查（失败即非零，不产出 optimized 结果）
-
-| 阶段 | 检查 | 判据 |
-|---|---|---|
-| build | 包身份 | `readelf -h libtnel.so` 是 `AArch64`；`version.txt` = 26.2.RC1 / 1.4.0；adaptor jar 含 `TNELLibrary` 与打补丁的 `TaskManagerRunner` |
-| build | 依赖完整性 | 带私有 `LD_LIBRARY_PATH` 的 `ldd libtnel.so` 无 `not found`，输出存 `${RESULTS_DIR}/omnistream-ldd.txt` |
-| build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
-| start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（60 秒内有界等待） |
-| test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
-| test | 23 条全部 native | warmup 阶段逐条判定，任一查询没有 native 证据即失败，不跑 10M 正式负载 |
-| test | 客户端不挂死 | warmup 180 秒 / bench 600 秒内既看不到作业也没有结果时，先杀客户端再按规则判失败 |
-
-集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
-直接打进流水线日志（每行前缀 `[flink-log]`），不需要等 artifact 就能看到
-`UnsatisfiedLinkError`、`NoClassDefFoundError` 这类决定性证据。
-
-最后两条由 `scripts/results/verify_native.py` 汇总成
-`${RESULTS_DIR}/native_status.json`（`status` 为 `native` / `partial` / `fallback`，
-并给出每条查询的 `useOmniFlag` 计数、native/回退 task 名和
-`queries_with_native_tasks`、`queries_without_native_tasks`）。逐查询增量来自
-`${RESULTS_DIR}/native_evidence.json`。基础版不生成这两个文件，也不做这项判定。
-
-warmup 而不是前几条就要判定，是因为 OmniStream 自己的回退策略：开着 checkpoint
-时，补丁版 `StreamingJobGraphGenerator` 会对“没有受支持的状态算子
-（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
-`will roll back to Original` 并整体回退，而 `q0`/`q1`/`q2` 正是无状态投影/过滤
-查询。所以每条查询是否 native 不同，报告要按 `native_status.json` 的 per-query
-证据解读，不能假定 23 条全 native。
-
-`build_variant.json` 的 `provenance` 记录 Release tag、两个包的 SHA-256、实际
-`libtnel.so` 与 adaptor jar 的 SHA-256、依赖库清单、使能配置和探针列表。
-
-### 已知限制
-
-- 只有 aarch64：x86_64 上没有 OmniStream 产物，非 aarch64 直接返回 30，因此
-  不会产生“x86_64 optimized”结果，也没有同架构 base→optimized 前后对照。
-- native 覆盖以 task 为单位：一条 task 里只要有一个算子 NOT SUITABLE，整条回退。
-  Nexmark 的 source/sink 是 Java connector，可能整条 task 回退，所以报告要结合
-  `native_status.json` 的 per-query 证据解读，不能假定 23 条全部 native。
-- OmniStream 的运行期判定只发生在 TaskManager 侧；用 `--mode original` 之类的
-  客户端参数不能把已使能的集群退回 stock。
-- UDF 翻译链路（UNT / AI4C / KSL）本用例不安装：只跑 Nexmark 内置 SQL 算子。
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 
 ## 集群与测试
 
@@ -213,9 +68,7 @@ JobManager + 2 个 TaskManager**，每个 TaskManager 8 槽，默认并行度 8�
 端口由运行 ID 派生，不占用固定的 8081/9098。RocksDB、checkpoint 和 Flink
 临时数据均放在 `${PERF_WORK_DIR}/data/`，不写 `/tmp`。配置保留附件实测的
 RocksDB 后端、mini-batch `2s/50000`、checkpoint 间隔 **180 秒**，与附件的
-10M 历史测试配置一致；不加载 native/Omni 插件。调优版只用 `optimized.sh`
-追加使能目录与 native 加载配置、把 mini-batch 置为 `false`，其余集群参数与
-基础版相同。
+10M 历史测试配置一致；不加载 native/Omni 插件。
 
 脚本启动 Nexmark 自带的 `CpuMetricSender`，并调用其原始
 `SideInputGenerator --num 10000` 生成 q13 的输入。`CpuMetricSender` 原本用
@@ -291,16 +144,7 @@ bash software/Bigdata/flink/flink_test.sh \
 
 独立入口还接受 `--keep-workdir`，用于保留本次私有构建目录排查问题。
 不指定结果目录时，基础版结果放在
-`software/Bigdata/flink/results/1.16.3/<run-id>/`，调优版放在
-`software/Bigdata/flink/results/1.16.3/optimized/<run-id>/`。入口在成功或失败时
-都执行 `stop`，生成 `results.json`、`status.json` 和 `report.md`，并只清理
-由本次入口创建的工作目录。调优版用同一入口加 `--variant optimized` 运行：
-
-```bash
-bash software/Bigdata/flink/flink_test.sh \
-  --version 1.16.3 --variant optimized \
-  --results-dir /home/runner/flink-results/1.16.3/optimized
-```
-
-需要 `--variant optimized` 的 Runner 是 aarch64；其他架构返回 20/30 且不产生
-`build_variant.json`。
+`software/Bigdata/flink/results/1.16.3/<run-id>/`；同一入口用 `--variant optimized`
+运行时，结果落在 `software/Bigdata/flink/results/1.16.3/optimized/<run-id>/`。
+入口在成功或失败时都执行 `stop`，生成 `results.json`、`status.json` 和
+`report.md`，并只清理由本次入口创建的工作目录。
