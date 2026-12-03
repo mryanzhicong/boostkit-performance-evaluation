@@ -15,8 +15,17 @@ aarch64 上为 4、5、6、7），避免系统负载落在 0-3 上影响测量�
 入口脚本是 `envoy_test.sh`；Framework 通过 `case.yaml` 调用 build、start、
 test、stop 四个阶段，独立入口和 Framework 使用同一批阶段函数。变体可选择
 `base`、`optimized`，默认 `base`。基础版部署官方 Release 二进制；
-`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
-选择后会在构建阶段明确失败，不会退回基础版。
+`optimized` 入口位于 `scripts/builders/optimized.sh`，目前只执行 **KAE
+（Kunpeng Accelerator Engine）能力探针**、把运行器实际暴露的 UACCE 设备、
+内核模块和用户态 engine 包写入 `${RESULTS_DIR}/kae_probe.txt`，随后返回 30
+明确失败，不会退回基础版。
+
+探针之所以还不是可直接运行的加速版：Envoy 1.38.6 官方 aarch64 Release 是
+静态链接 BoringSSL 的二进制，没有任何运行时加载加速 engine 的开关，因此
+“宿主机装好 KAE 再启动 Envoy”不会改变被测路径。KAE 目前只有两条编译期路径：
+BoringSSL 需要打源码补丁、把 RSA 私钥运算转到 `kae_bssl`（Envoy 必须从源码
+重编），OpenSSL 只支持 1.1.1x/3.0.x 而 Envoy 的 OpenSSL 构建自带 3.5.7。
+探针通过后再决定采用哪条路径，在此之前不把 `optimized` 描述成可用流程。
 
 本次正式证据分别派发 **aarch64 Blue** 和 **x86_64 Blue**；两个架构使用相同
 的容器规格、负载矩阵和指标定义。
@@ -272,7 +281,7 @@ bash software/Middleware/envoy/envoy_test.sh \
 
 工作目录默认位于 `/home/runner/boostkit-perf/envoy/local-<运行 ID>`，正常
 结束后清理，结果目录保留；加 `--keep-workdir` 可保留工作目录排查问题。
-`optimized` 未实现，选择后构建阶段返回 30，不会退回 `base`。
+`optimized` 只跑 KAE 能力探针，构建阶段随后返回 30，不会退回 `base`。
 
 入口内部实际展开的关键命令如下（与 Framework 阶段相同）：
 
@@ -302,6 +311,51 @@ test -s "${RESULTS_DIR}/benchmark_envoy_raw.log"
 docker rm --force "${ENVOY_CONTAINER_NAME}"
 ```
 
+## 调优版（optimized）：KAE 能力探针
+
+`optimized` 目前不产出加速后的性能数据，只回答一个前置问题：aarch64 运行器
+是否真的具备 KAE 加速能力。构建阶段按下面的顺序执行，全部命令在宿主机上以
+普通用户只读运行，不安装软件、不改内核参数、不创建容器：
+
+```bash
+# 1. 架构闸门：KAE 只适用于 aarch64
+[[ "${EXPECTED_ARCH}" == aarch64 ]] || return 30
+
+# 2. 采集 KAE/UACCE 能力（完整输出写入 ${RESULTS_DIR}/kae_probe.txt）
+ls -l /sys/class/uacce/                     # hisi_hpre-*/hisi_sec2-*/hisi_zip-*
+cat /sys/class/uacce/hisi_*/attrs/available_instances
+ls -l /dev/hisi_* /dev/uacce*
+lsmod | grep -E '^(uacce|hisi_)'
+grep -iE 'hisilicon|hisi_' /proc/crypto
+rpm -qa | grep -iE 'kae|uadk'
+ldconfig -p | grep -iE 'kae|uadk'
+docker info --format 'server={{.ServerVersion}} runtimes={{range $k, $v := .Runtimes}}{{$k}} {{end}}'
+```
+
+探针在 `${RESULTS_DIR}/kae_probe.txt` 先写 `key=value` 事实（`kernel`、
+`cpu_model`、`uacce_devices`、`device_nodes`、`kae_rpms`、`kae_libraries`、
+`openssl`、`kae_hardware=present|uacce-only|absent`），再写各条命令的原始输出
+和 `dmesg` 线索。判定规则：`/sys/class/uacce/hisi_*` 与 `/dev/hisi_*`（或
+`/dev/uacce*`）同时存在才算 `present`；只有 sysfs 条目算 `uacce-only`，说明
+设备节点没有暴露给容器，仍需宿主侧放通；都没有则 `absent`。
+
+无论探针结果如何，构建阶段都以 **30** 结束并记录原因，因此：
+
+- 不会写 `build_variant.json`，不会进入 `start`/`test`，也不会退回 `base`；
+- 探针记录随本次 run 的结果目录归档，可用于判断下一步是补宿主设备还是放弃
+  该优化方向；
+- 仓库当前没有 Envoy 可用的 KAE 编译期实现，`test`/`stop` 仍只服务 `base`。
+
+触发方式（只跑 aarch64 optimized，不跑 base）：
+
+```bash
+gh workflow run performance-test-blue.yml \
+  --ref adapt-envoy-1.38.6-optimized \
+  -f software=envoy -f version=1.38.6 \
+  -f architecture=aarch64 -f variant=optimized \
+  -f update_baseline=false
+```
+
 ## 已知限制
 
 - 需要 Docker daemon；无 daemon 时构建/启动阶段直接失败，不会回退到宿主机
@@ -309,7 +363,11 @@ docker rm --force "${ENVOY_CONTAINER_NAME}"
 - 当前每个场景只有一次 20 秒 k6 测量，没有 1 次预热 + 至少 5 次有效采样，
   因此不能给出 benchstat 置信区间；容器规格对比使用同一 runner 的成对数据，
   不把单次结果解释为统计显著差异。
-- `optimized` 尚未实现，选择后构建阶段明确失败，不会退回基础版。
+- `optimized` 目前只跑 KAE 能力探针，随后以 30 结束，不产出加速性能数据，也
+  不会退回基础版；能否推进取决于探针结果与后续源码重编方案。
+- KAE 与 Envoy 的加密栈不直接对齐：Envoy 静态链接 BoringSSL，KAE 对 BoringSSL
+  只覆盖 RSA 私钥运算且需打源码补丁；KAE 支持的 OpenSSL 上限是 3.0.x，而
+  Envoy 的 OpenSSL 构建自带 3.5.7。
 - 本次正式证据覆盖 aarch64 和 x86_64 两个 Blue；两个架构的绝对数值不能直接
   混用，报告按架构分别归档。
 - k6 在宿主机运行且未绑定 CPU，p95 可能比容器内客户端更高；这是
