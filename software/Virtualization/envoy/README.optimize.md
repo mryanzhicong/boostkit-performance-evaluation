@@ -56,15 +56,23 @@ create_envoy_container          # docker run ... --user 0:0 --device=/dev/hisi_*
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
   git python3 python3-devel clang lld llvm-devel gcc gcc-c++ make \
   patch unzip zip which tar xz curl libtool autoconf automake \
-  cmake ninja-build libstdc++-devel glibc-devel
+  cmake ninja-build libstdc++-devel glibc-devel openssl openssl-devel \
+  zlib zlib-devel libcap libcap-devel
 curl -fsSL -o /usr/local/bin/bazelisk \
   https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64
-curl -fsSL -o "${PERF_WORK_DIR}/build/envoy-v1.38.6.tar.gz" \
-  https://github.com/envoyproxy/envoy/archive/refs/tags/v1.38.6.tar.gz
+
+# 源码与 bazel 输出全部留在容器内（/opt/envoy-build），共享工作目录不接收
+# root 属主的大目录，避免下一轮 runner 身份清理失败
+docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+  mkdir -p /opt/envoy-build
+  curl -fsSL -o /opt/envoy-build/envoy.tar.gz \
+    https://github.com/envoyproxy/envoy/archive/refs/tags/v1.38.6.tar.gz
+  tar -xzf /opt/envoy-build/envoy.tar.gz -C /opt/envoy-build"
 
 # 4. 用容器自带的 OpenSSL 3.0.x 作为 bazel 的 @openssl，避免 Envoy 自带 3.5.7
 #    （KAE 只支持 ≤3.0.x）；仓库里只有 cc_import + 头文件，不重编 OpenSSL
-cat > "${PERF_WORK_DIR}/build/system-openssl/BUILD" <<'BUILD'
+# BUILD 文件先由 runner 写到工作目录，再 docker cp 进容器，工作目录不留 root 文件
+cat > "${PERF_WORK_DIR}/build/system-openssl.BUILD" <<'BUILD'
 cc_import(name = "crypto_import", shared_library = "lib/libcrypto.so.3")
 cc_library(name = "crypto", hdrs = glob(["include/openssl/**/*.h"]),
            includes = ["include"], deps = [":crypto_import"],
@@ -75,19 +83,19 @@ cc_library(name = "ssl", hdrs = glob(["include/openssl/**/*.h"]),
            visibility = ["//visibility:public"])
 BUILD
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
-  "cp -a /usr/include/openssl '${PERF_WORK_DIR}/build/system-openssl/include/'"
+  "cp -a /usr/include/openssl /opt/envoy-build/system-openssl/include/"
 
 # 5. 编译（失败会依次回退到 -c opt、--config=release）
-docker exec --user 0 -w "${PERF_WORK_DIR}/build/envoy-1.38.6" \
+docker exec --user 0 -w /opt/envoy-build/envoy-1.38.6 \
   --env USE_BAZEL_VERSION="$(cat .bazelversion)" "${ENVOY_CONTAINER_NAME}" bash -c "
     bazelisk build -c opt --config=clang --jobs=3 --local_ram_resources=6144 \
       --//bazel:openssl=True --//bazel:ssl=@openssl//:ssl \
-      --override_repository=openssl='${PERF_WORK_DIR}/build/system-openssl' \
+      --override_repository=openssl=/opt/envoy-build/system-openssl \
       //source/exe:envoy-static"
 
 # 6. 安装并把工作目录属主交还 runner 用户
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
-  install -m 0755 "${PERF_WORK_DIR}/build/envoy-1.38.6/bazel-bin/source/exe/envoy-static" "${ENVOY_BIN}"
+  install -m 0755 /opt/envoy-build/envoy-1.38.6/bazel-bin/source/exe/envoy-static "${ENVOY_BIN}"
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}"
 ```
 

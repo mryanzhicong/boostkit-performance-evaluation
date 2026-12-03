@@ -321,43 +321,38 @@ prepare_kae_runtime_bundle() {
 
 write_system_openssl_repository() {
     local repo="$1" container_libssl="$2" container_libcrypto="$3"
+    local host_build_file="${PERF_WORK_DIR}/build/system-openssl.BUILD"
 
-    mkdir -p "${repo}/include" "${repo}/lib" || return 30
+    mkdir -p "${PERF_WORK_DIR}/build" || return 30
     {
         printf 'cc_import(\n    name = "crypto_import",\n    shared_library = "lib/libcrypto.so.3",\n)\n\n'
         printf 'cc_library(\n    name = "crypto",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":crypto_import"],\n    visibility = ["//visibility:public"],\n)\n\n'
         printf 'cc_import(\n    name = "ssl_import",\n    shared_library = "lib/libssl.so.3",\n)\n\n'
         printf 'cc_library(\n    name = "ssl",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":ssl_import", ":crypto"],\n    visibility = ["//visibility:public"],\n)\n'
-    } > "${repo}/BUILD" || return 30
+    } > "${host_build_file}" || return 30
 
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
+        mkdir -p '${repo}/include' '${repo}/lib'
         rm -rf '${repo}/include/openssl'
         cp -a /usr/include/openssl '${repo}/include/openssl'
         cp -L '${container_libssl}' '${repo}/lib/libssl.so.3'
         cp -L '${container_libcrypto}' '${repo}/lib/libcrypto.so.3'
-        openssl version
     " || return 30
-    log_message "prepared the system OpenSSL repository for bazel at ${repo}"
-}
-
-# A root container writes into the bind-mounted work dir, so hand every task
-# artefact back to the runner user before the stage returns (success or not).
-restore_work_dir_ownership() {
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
-        chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}" >/dev/null 2>&1 || \
-        log_message "WARNING: failed to hand ${PERF_WORK_DIR} back to the runner user"
+    docker cp "${host_build_file}" "${ENVOY_CONTAINER_NAME}:${repo}/BUILD" || return 30
+    rm -f "${host_build_file}"
+    log_message "prepared the system OpenSSL repository inside the container at ${repo}"
 }
 
 build_envoy_in_container() {
-    local build_root="${PERF_WORK_DIR}/build"
+    local build_root="/opt/envoy-build"
     local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
     local openssl_repo="${build_root}/system-openssl"
-    local tarball="${build_root}/envoy-v${SOFTWARE_VERSION}.tar.gz"
+    local bazel_log="${build_root}/envoy-bazel-build.log"
+    local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
     local jobs="${ENVOY_BUILD_JOBS:-3}"
-    local bazel_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
 
-    mkdir -p "${build_root}" || return 30
+    mkdir -p "${PERF_WORK_DIR}/build" || return 30
 
     log_message "installing the Envoy build toolchain inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
@@ -385,21 +380,23 @@ build_envoy_in_container() {
         bazelisk version 2>&1 | head -n 2
         clang --version | head -n 1' || return 30
 
-    if [[ ! -s "${tarball}" ]]; then
-        log_message "downloading the Envoy ${SOFTWARE_VERSION} source archive"
-        curl -fsSL --retry 3 -o "${tarball}" \
-            "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" || return 30
-    fi
+    # Everything below stays inside the container filesystem so the shared work
+    # dir never receives root-owned trees; only the final binary and the build
+    # log are copied out and handed back to the runner user.
+    log_message "fetching and extracting the Envoy ${SOFTWARE_VERSION} source inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
+        mkdir -p '${build_root}'
         rm -rf '${source_dir}'
-        tar -xzf '${tarball}' -C '${build_root}'
+        curl -fsSL --retry 3 -o '${build_root}/envoy.tar.gz' \
+            'https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz'
+        tar -xzf '${build_root}/envoy.tar.gz' -C '${build_root}'
         test -f '${source_dir}/.bazelversion'
     " || return 30
 
     write_system_openssl_repository "${openssl_repo}" /usr/lib64/libssl.so.3 /usr/lib64/libcrypto.so.3 || return $?
 
-    log_message "building envoy-static with the container OpenSSL and ${jobs} bazel jobs (log: ${bazel_log})"
+    log_message "building envoy-static with the container OpenSSL and ${jobs} bazel jobs"
     local -a flag_sets=(
         "-c opt --config=clang"
         "-c opt"
@@ -407,7 +404,7 @@ build_envoy_in_container() {
     )
     local flags build_ok=false bazel_version
     local -a version_env=()
-    bazel_version="$(sed -n 1p "${source_dir}/.bazelversion" 2>/dev/null || true)"
+    bazel_version="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" cat "${source_dir}/.bazelversion" 2>/dev/null | tr -d '\r')"
     [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
     for flags in "${flag_sets[@]}"; do
         log_message "bazel attempt: ${flags}"
@@ -427,20 +424,18 @@ build_envoy_in_container() {
         log_message "bazel attempt failed: ${flags}"
     done
     if [[ "${build_ok}" != true ]]; then
-        log_message "ERROR: the Envoy source build failed with every flag set; the bazel log is ${bazel_log}"
-        restore_work_dir_ownership
+        log_message "ERROR: the Envoy source build failed with every flag set"
         return 30
     fi
 
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
         install -m 0755 '${source_dir}/bazel-bin/source/exe/envoy-static' '${ENVOY_BIN}'
-    " || {
-        restore_work_dir_ownership
-        return 30
-    }
+    " || return 30
+    docker cp "${ENVOY_CONTAINER_NAME}:${bazel_log}" "${host_log}" >/dev/null 2>&1 || \
+        log_message "WARNING: could not copy the bazel log out of the container"
     restore_work_dir_ownership
-    log_message "installed the locally built Envoy into ${ENVOY_BIN}"
+    log_message "installed the locally built Envoy into ${ENVOY_BIN} (bazel log: ${host_log})"
 }
 
 verify_envoy_binary() {
@@ -489,6 +484,9 @@ build_envoy_optimized() {
     prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
     create_envoy_container || return $?
+    # Any exit after the root container exists must hand the work dir back.
+    trap 'restore_work_dir_ownership' EXIT
     build_envoy_in_container || return $?
     verify_envoy_binary || return $?
+    trap - EXIT
 }
