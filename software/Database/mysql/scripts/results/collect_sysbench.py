@@ -86,6 +86,15 @@ def main() -> int:
             "scenarios": ["read_only", "read_write", "write_only"],
             "threads": [256, 128, 32, 1],
             "measurement_seconds": 120,
+            # Container-adapted Kunpeng "数据库参数调优" profile.  Only values
+            # fixed by the case scripts belong here so both architectures
+            # resolve identical workloads; machine-specific CPU numbers are
+            # recorded in cpu-binding.json instead.
+            "server_profile": "kunpeng-container-8u32g",
+            "innodb_buffer_pool_size": "20G",
+            "innodb_redo_log_capacity": "4G",
+            "mysqld_cpus": 8,
+            "sysbench_binding": "taskset",
         },
         "results": results,
     }, indent=2) + "\n", encoding="utf-8")

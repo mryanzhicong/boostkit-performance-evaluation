@@ -1,6 +1,7 @@
 """Keep the private Sysbench binary paired with its own Lua workloads."""
 
 import hashlib
+import json
 import os
 import subprocess
 from pathlib import Path
@@ -14,6 +15,16 @@ START_SH = CASE_DIR / "scripts" / "stages" / "start.sh"
 STOP_SH = CASE_DIR / "scripts" / "stages" / "stop.sh"
 
 
+def _write_fake_taskset(directory: Path, calls: Path) -> None:
+    fake_taskset = directory / "taskset"
+    fake_taskset.write_text(
+        '#!/bin/sh\nprintf "%s\\n" "$*" >> "$TASKSET_CALLS"\nshift 2\nexec "$@"\n',
+        encoding="utf-8",
+    )
+    fake_taskset.chmod(0o755)
+    assert calls
+
+
 def test_run_sysbench_uses_private_lua_workload(tmp_path: Path) -> None:
     fake_sysbench = tmp_path / "sysbench"
     fake_sysbench.write_text(
@@ -22,19 +33,25 @@ def test_run_sysbench_uses_private_lua_workload(tmp_path: Path) -> None:
         encoding="utf-8",
     )
     fake_sysbench.chmod(0o755)
+    taskset_calls = tmp_path / "taskset-calls.log"
+    _write_fake_taskset(tmp_path, taskset_calls)
     lua_directory = tmp_path / "src" / "lua"
     results = tmp_path / "results"
     environment = os.environ | {
+        "PATH": f"{tmp_path}:{os.environ['PATH']}",
+        "TASKSET_CALLS": str(taskset_calls),
         "TEST_SCRIPT": str(COMMON),
         "TEST_BIN": str(fake_sysbench),
         "TEST_LUA_DIR": str(lua_directory),
         "TEST_RESULTS_DIR": str(results),
+        "TEST_SYSBENCH_CPUSET": "296-303",
     }
     completed = subprocess.run(
         [
             "bash", "-c",
             'source "$TEST_SCRIPT"; SYSBENCH_BIN="$TEST_BIN"; '
             'SYSBENCH_LUA_DIR="$TEST_LUA_DIR"; RESULTS_DIR="$TEST_RESULTS_DIR"; '
+            'SYSBENCH_CPUSET="$TEST_SYSBENCH_CPUSET"; '
             'mkdir -p "$RESULTS_DIR/sysbench-runs"; '
             'run_sysbench read_write 2 0 prepare',
         ],
@@ -43,21 +60,26 @@ def test_run_sysbench_uses_private_lua_workload(tmp_path: Path) -> None:
         text=True,
         check=True,
     )
+    assert taskset_calls.read_text(encoding="utf-8").startswith("-c 296-303 ")
     assert f"LUA_PATH={lua_directory}/?.lua;;" in completed.stdout
     assert f"ARG={lua_directory}/oltp_read_write.lua" in completed.stdout
     assert "ARG=prepare" in completed.stdout
     assert "ARG=--table_size=10000000" in completed.stdout
     assert "ARG=--tables=64" in completed.stdout
+    assert "cpus=296-303" in completed.stdout
 
 
 def test_run_sysbench_rejects_fatal_worker_error_even_when_exit_is_zero(tmp_path: Path) -> None:
     fake_sysbench = tmp_path / "sysbench"
     fake_sysbench.write_text('#!/bin/sh\nprintf "FATAL: error 1040: Too many connections\\n"\n', encoding="utf-8")
     fake_sysbench.chmod(0o755)
+    _write_fake_taskset(tmp_path, tmp_path / "taskset-calls.log")
     completed = subprocess.run(
         ["bash", "-c", f'source "{COMMON}"; SYSBENCH_BIN="{fake_sysbench}"; '
          f'SYSBENCH_LUA_DIR="{tmp_path}"; RESULTS_DIR="{tmp_path}"; '
+         'SYSBENCH_CPUSET=296-303; '
          'mkdir -p "$RESULTS_DIR/sysbench-runs"; run_sysbench read_write 256 0 prepare'],
+        env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"},
         capture_output=True, text=True, check=False,
     )
     assert completed.returncode == 50
@@ -216,7 +238,7 @@ def test_single_container_is_limited_and_keeps_sysbench_on_host(
         "DOCKER_TEST_ARCH": "amd64" if os.uname().machine == "x86_64" else "arm64",
     }
     completed = subprocess.run(
-        ["bash", "-c", f'source "{COMMON}"; select_container_cpu_set() {{ printf "288-383 3\\n"; }}; initialize_runtime; require_mysql_container'],
+        ["bash", "-c", f'source "{COMMON}"; select_mysql_cpu_plan() {{ printf "288-295 296-303 3 0 0\\n"; }}; initialize_runtime; require_mysql_container'],
         env=environment, capture_output=True, text=True, check=False,
     )
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -224,7 +246,7 @@ def test_single_container_is_limited_and_keeps_sysbench_on_host(
     assert "--cpus=8" in calls
     assert "--memory=32g" in calls
     assert "--ulimit nofile=65535:65535" in calls
-    assert "--cpuset-cpus=288-383" in calls
+    assert "--cpuset-cpus=288-295" in calls
     assert "--cpuset-mems=3" in calls
     assert "--network=host" in calls
     assert f"source={tmp_path},target={tmp_path}" in calls
@@ -262,7 +284,9 @@ def test_rejects_wrong_openeuler_image_release(tmp_path: Path) -> None:
 
 
 @pytest.mark.parametrize("mode", ["prepare", "benchmark"])
-def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, mode: str) -> None:
+def test_mysql_launch_applies_container_tuning_and_verifies_it(
+    tmp_path: Path, mode: str,
+) -> None:
     fake_docker = tmp_path / "docker"
     fake_docker.write_text(
         '#!/bin/sh\n'
@@ -275,15 +299,21 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
     fake_mysqld.write_text('#!/bin/sh\nprintf "ARG=%s\\n" "$@"\n', encoding="utf-8")
     fake_mysqld.chmod(0o755)
     fake_mysql = tmp_path / "mysql"
-    fake_mysql.write_text(
-        '#!/bin/sh\nprintf "%s %s %s\\n" "$TEST_EFFECTIVE_LIMIT" '
-        '"$TEST_EFFECTIVE_CONNECTIONS" "$TEST_EFFECTIVE_OPEN_FILES"\n',
-        encoding="utf-8",
-    )
+    fake_mysql.write_text('#!/bin/sh\nprintf "%b\\n" "$TEST_CONFIG"\n', encoding="utf-8")
     fake_mysql.chmod(0o755)
     fake_mysqladmin = tmp_path / "mysqladmin"
     fake_mysqladmin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
     fake_mysqladmin.chmod(0o755)
+
+    log_bin, flush_at_commit, native_aio = (
+        ("0", "0", "0") if mode == "prepare" else ("1", "1", "1")
+    )
+    config = "\t".join([
+        "128000", "2000", "65535", "21474836480", "8", "4294967296", "O_DIRECT",
+        "10000", "20000", "8", "30000", "10000", "0", "DISABLED",
+        "STRICT_TRANS_TABLES,STRICT_ALL_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO",
+        log_bin, flush_at_commit, native_aio,
+    ])
     environment = os.environ | {
         "PATH": f"{tmp_path}:{os.environ['PATH']}",
         "TEST_SCRIPT": str(COMMON),
@@ -291,9 +321,7 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
         "TEST_MYSQL": str(fake_mysql),
         "TEST_MYSQLADMIN": str(fake_mysqladmin),
         "TEST_MODE": mode,
-        "TEST_EFFECTIVE_LIMIT": "1048576",
-        "TEST_EFFECTIVE_CONNECTIONS": "2048",
-        "TEST_EFFECTIVE_OPEN_FILES": "65535",
+        "TEST_CONFIG": config,
         "TEST_ROOT": str(tmp_path),
     }
     command = (
@@ -306,26 +334,126 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
         'MYSQL_CONTAINER_NAME=test-mysql; '
         'launch_mysql_server "$TEST_MODE"'
     )
-    completed = subprocess.run(
-        ["bash", "-c", command], env=environment, capture_output=True, text=True
-    )
-    assert completed.returncode == 0, completed.stderr
-    assert "ARG=--max-prepared-stmt-count=1048576" in completed.stdout
+
+    def launch(env: dict[str, str]) -> subprocess.CompletedProcess[str]:
+        return subprocess.run(
+            ["bash", "-c", command], env=env, capture_output=True, text=True
+        )
+
+    completed = launch(environment)
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    for expected in (
+        "ARG=--max-connections=2000",
+        "ARG=--back-log=4000",
+        "ARG=--max-prepared-stmt-count=128000",
+        "ARG=--performance-schema=OFF",
+        "ARG=--ssl=0",
+        "ARG=--innodb-buffer-pool-size=20G",
+        "ARG=--innodb-buffer-pool-instances=8",
+        "ARG=--innodb-redo-log-capacity=4G",
+        "ARG=--innodb-log-buffer-size=256M",
+        "ARG=--innodb-flush-method=O_DIRECT",
+        "ARG=--innodb-io-capacity=10000",
+        "ARG=--innodb-io-capacity-max=20000",
+        "ARG=--innodb-page-cleaners=8",
+        "ARG=--table-open-cache=30000",
+        "ARG=--table-open-cache-instances=16",
+        "ARG=--sql-mode=STRICT_TRANS_TABLES,NO_ENGINE_SUBSTITUTION,NO_AUTO_VALUE_ON_ZERO,STRICT_ALL_TABLES",
+    ):
+        assert expected in completed.stdout
+    if mode == "prepare":
+        assert "ARG=--skip-log-bin" in completed.stdout
+        assert "ARG=--innodb-flush-log-at-trx-commit=0" in completed.stdout
+        assert "ARG=--innodb-use-native-aio=OFF" in completed.stdout
+    else:
+        assert "ARG=--innodb-flush-log-at-trx-commit=1" in completed.stdout
+        assert "ARG=--innodb-use-native-aio=ON" in completed.stdout
     assert "mysqld is ready" in completed.stdout
-    assert "verified MySQL limits: max_connections=2048, open_files_limit=65535" in completed.stdout
+    assert "verified MySQL limits: max_connections=2000, open_files_limit=65535" in completed.stdout
+    assert "verified tuned MySQL configuration" in completed.stdout
 
-    environment["TEST_EFFECTIVE_LIMIT"] = "16382"
-    completed = subprocess.run(
-        ["bash", "-c", command], env=environment, capture_output=True, text=True
-    )
+    environment["TEST_CONFIG"] = config.replace("128000", "16382", 1)
+    completed = launch(environment)
     assert completed.returncode != 0
-    assert "max_prepared_stmt_count is 16382, expected 1048576" in completed.stdout
+    assert "max_prepared_stmt_count is 16382, expected 128000" in completed.stdout
 
-    environment["TEST_EFFECTIVE_LIMIT"] = "1048576"
-    environment["TEST_EFFECTIVE_CONNECTIONS"] = "214"
-    environment["TEST_EFFECTIVE_OPEN_FILES"] = "1024"
-    completed = subprocess.run(
-        ["bash", "-c", command], env=environment, capture_output=True, text=True,
-    )
+    environment["TEST_CONFIG"] = config.replace("21474836480", "2147483648", 1)
+    completed = launch(environment)
     assert completed.returncode != 0
-    assert "max_connections is 214, expected at least 2048" in completed.stdout
+    assert "innodb_buffer_pool_size is 2147483648, expected 21474836480" in completed.stdout
+
+    environment["TEST_CONFIG"] = config.replace("\t2000\t", "\t214\t", 1)
+    completed = launch(environment)
+    assert completed.returncode != 0
+    assert "max_connections is 214, expected at least 2000" in completed.stdout
+
+
+def test_cpu_plan_is_shared_between_start_and_test_stages(tmp_path: Path) -> None:
+    plan_file = tmp_path / "cpu-plan.json"
+    plan_file.write_text(
+        json.dumps({
+            "mysqld_cpus": "288-295",
+            "sysbench_cpus": "296-303",
+            "numa_node": 3,
+            "sysbench_shares_mysqld": False,
+            "sysbench_shortfall": False,
+        }),
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        ["bash", "-c",
+         f'source "{COMMON}"; MYSQL_CPUSET_FILE="{plan_file}"; '
+         'resolve_cpu_plan; printf "%s|%s|%s|%s|%s\n" "$MYSQL_CPUSET" '
+         '"$SYSBENCH_CPUSET" "$MYSQL_NUMA_NODE" "$MYSQL_SYSBENCH_SHARES_MYSQL" '
+         '"$MYSQL_SYSBENCH_SHORTFALL"'],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert completed.stdout.splitlines()[-1] == "288-295|296-303|3|0|0"
+    assert "CPU plan: mysqld=288-295, sysbench=296-303, NUMA node 3" in completed.stdout
+
+
+def test_container_cpuset_must_match_the_task_plan(tmp_path: Path) -> None:
+    fake_docker = tmp_path / "docker"
+    fake_docker.write_text(
+        '#!/bin/sh\nprintf "288-383\\n"\n', encoding="utf-8"
+    )
+    fake_docker.chmod(0o755)
+    completed = subprocess.run(
+        ["bash", "-c",
+         f'source "{COMMON}"; MYSQL_CONTAINER_NAME=test-mysql; '
+         'MYSQL_CPUSET=288-295; verify_mysql_container_cpuset'],
+        env=os.environ | {"PATH": f"{tmp_path}:{os.environ['PATH']}"},
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 40
+    assert "container CPUs 288-383 differ from the task CPU plan 288-295" in completed.stdout
+
+
+def test_cpu_sets_match_accepts_ranges_and_comma_lists(tmp_path: Path) -> None:
+    script = f'source "{COMMON}"; cpu_sets_match "$1" "$2"'
+    assert subprocess.run(["bash", "-c", script, "bash", "288,289,290", "288-290"],
+                          capture_output=True).returncode == 0
+    assert subprocess.run(["bash", "-c", script, "bash", "288-290", "288-291"],
+                          capture_output=True).returncode == 1
+
+
+def test_benchmark_accounts_use_native_password_for_unencrypted_tcp(tmp_path: Path) -> None:
+    """ssl=0 forbids caching_sha2_password, so the accounts must be native."""
+    captured = tmp_path / "account.sql"
+    fake_mysql = tmp_path / "mysql"
+    fake_mysql.write_text(
+        f'#!/bin/sh\ncat > "{captured}"\n', encoding="utf-8"
+    )
+    fake_mysql.chmod(0o755)
+    completed = subprocess.run(
+        ["bash", "-c",
+         f'source "{COMMON}"; MYSQL_BIN="{fake_mysql}"; SOCKET_PATH=/tmp/x.sock; '
+         'MYSQL_PASSWORD=test-password; MYSQL_DB_USER=root; '
+         'configure_benchmark_account'],
+        capture_output=True, text=True, check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    sql = captured.read_text(encoding="utf-8")
+    assert sql.count("IDENTIFIED WITH mysql_native_password") == 3
+    assert "IDENTIFIED BY" not in sql

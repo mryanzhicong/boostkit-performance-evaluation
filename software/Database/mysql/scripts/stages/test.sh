@@ -29,6 +29,10 @@ run_mysql_benchmarks() {
     fi
     check_mysql_container || return 50
     require_mysql_tools || return $?
+    resolve_cpu_plan || return 50
+    verify_mysql_container_cpuset || return 50
+    verify_sysbench_cpu_binding || return 50
+    write_cpu_plan_record || return 50
     if ! MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
         "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N -e 'SELECT 1' \
         >/dev/null 2>&1; then
@@ -64,10 +68,7 @@ run_mysql_benchmarks() {
     log_message "copying prepared data to ${MYSQL_SNAPSHOT_DIR}"
     cp -a --reflink=never "${DATADIR}" "${MYSQL_SNAPSHOT_DIR}" || return 50
     launch_mysql_server benchmark || return 50
-    MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
-        "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N \
-        -e 'SELECT @@innodb_flush_log_at_trx_commit, @@innodb_use_native_aio, @@log_bin, @@max_connections, @@max_prepared_stmt_count' \
-        | { printf '# benchmark configuration: flush_at_commit native_aio log_bin max_connections max_prepared_stmt_count\n'; cat; } \
+    render_mysql_config_snapshot \
         | tee -a "${raw_output}" "${RESULTS_DIR}/mysql-benchmark-config.log" || return 50
 
     for scenario in read_only read_write write_only; do
