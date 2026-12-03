@@ -19,22 +19,130 @@
 #                              large zeroed buffers come from calloc/mmap and the
 #                              redundant mode-info clear is skipped.
 #
-# Both patches are guarded by __aarch64__ / __ARM_NEON.  The reference material
-# only warns and measures the stock build on x86_64; an "optimized" label on
-# unpatched binaries is worse than no measurement, so this case fails instead and
-# the README records the difference.
+# Both patches are guarded by __aarch64__ / __ARM_NEON, so on every other
+# architecture their hunks compile to nothing and the tuned code paths do not
+# exist.  That case does not fail: it builds the upstream stock source through
+# the base builder and records the stock provenance in build_variant.json.  An
+# "optimized" label on untuned binaries would be a lie, and so would silently
+# publishing a base result under the optimized name; the NOTICE plus the
+# provenance fields are what keeps the two apart.  See the
+# "x86_64（及其他非 aarch64）上的行为" section of README.optimize.md.
 source "$(dirname "${BASH_SOURCE[0]}")/base.sh"
 
-libavif_optimized_require_aarch64() {
+libavif_optimized_is_aarch64() {
+    # 0 when the tuned path applies, 1 when only the stock source can be built.
     local arch
     arch="$(printf '%s' "${EXPECTED_ARCH}" | tr '[:upper:]' '[:lower:]')"
     case "${arch}" in
         aarch64|arm64) return 0 ;;
     esac
-    log_message "ERROR: the libavif optimized build is aarch64-only; this target is ${arch}"
-    log_message "       both reference patches are guarded by __aarch64__/__ARM_NEON"
-    log_message "       run with --variant base to measure the stock open-box build"
-    return 30
+    return 1
+}
+
+libavif_optimized_stock_fallback() {
+    log_message "NOTICE: both reference patches are aarch64-only (__aarch64__/__ARM_NEON guarded); this ${EXPECTED_ARCH} target builds the upstream stock libavif ${SOFTWARE_VERSION} + AOM ${AOM_VERSION} source, so the arm-opt tuning does not take effect"
+    # dispatch.sh sources base.sh as well, so build_libavif_base is defined
+    # either way; the source above keeps this file usable on its own.
+    build_libavif_base || return $?
+    mkdir -p "${RESULTS_DIR}" || return 30
+    # build_libavif_base already wrote a base-shaped build_variant.json that
+    # reports PERF_VARIANT ("optimized"); replace it with explicit stock
+    # provenance so no reader can mistake these binaries for the tuned ones.
+    python3 - "${RESULTS_DIR}/build_variant.json" \
+        "software=${SOFTWARE_NAME}" \
+        "version=${SOFTWARE_VERSION}" \
+        "aom_version=${AOM_VERSION}" \
+        "architecture=${EXPECTED_ARCH}" \
+        "run_id=${PERF_RUN_ID}" \
+        "container_image=${LIBAVIF_CONTAINER_IMAGE:-unknown}" \
+        "actual_version=$(cat "${PERF_ACTUAL_VERSION_FILE}" 2>/dev/null || true)" \
+        "libavif_archive_sha256=${LIBAVIF_ARCHIVE_SHA256}" \
+        "aom_archive_sha256=${AOM_ARCHIVE_SHA256}" \
+        "libavif_patch_file=${LIBAVIF_OPT_LIBAVIF_PATCH_FILE}" \
+        "aom_patch_file=${LIBAVIF_OPT_AOM_PATCH_FILE}" \
+        "warmups=${LIBAVIF_WARMUPS}" \
+        "samples=${LIBAVIF_SAMPLES}" \
+        "statistic=${LIBAVIF_STATISTIC}" <<'PY' || return 30
+import json
+import sys
+
+path = sys.argv[1]
+values = dict(argument.split("=", 1) for argument in sys.argv[2:])
+
+
+def text(name: str, default: str = "") -> str:
+    return values.get(name, default) or default
+
+
+def number(name: str) -> int:
+    try:
+        return int(text(name, "0"))
+    except ValueError:
+        return 0
+
+
+version = text("version")
+aom_version = text("aom_version")
+architecture = text("architecture")
+
+document = {
+    "variant": "optimized",
+    "software": text("software", "libavif"),
+    "version": version,
+    "codec": "aom",
+    "codec_version": aom_version,
+    "architecture": architecture,
+    "run_id": text("run_id"),
+    "container_image": text("container_image", "unknown"),
+    "actual_version": text("actual_version"),
+    "source": {
+        "mode": "upstream-stock",
+        "builder": "scripts/builders/base.sh::build_libavif_base",
+        "upstream": "libavif-" + version,
+        "aom": "aom-" + aom_version,
+        "libavif_archive_sha256": text("libavif_archive_sha256"),
+        "aom_archive_sha256": text("aom_archive_sha256"),
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "both libavif/aom patches are aarch64-only; x86_64 builds the upstream stock source",
+        "patches": [
+            {
+                "file": text("libavif_patch_file"),
+                "applies_to": "libavif-" + version,
+                "architecture_guard": "__aarch64__ && __ARM_NEON",
+                "applied": False,
+            },
+            {
+                "file": text("aom_patch_file"),
+                "applies_to": "aom-" + aom_version,
+                "architecture_guard": "__aarch64__ && __ARM_NEON",
+                "applied": False,
+            },
+        ],
+    },
+    "toolchain": {
+        "aom_c_flags": "-Ofast -ffp-contract=off -fPIC",
+        "libavif_c_flags": "-O3 -ffp-contract=off",
+        "build_type": "Release",
+    },
+    "parameters": {
+        "variant": "optimized",
+        "patched": False,
+        "source_mode": "upstream-stock",
+        "warmups": number("warmups"),
+        "samples": number("samples"),
+        "statistic": text("statistic", "mean"),
+    },
+}
+
+with open(path, "w", encoding="utf-8") as stream:
+    json.dump(document, stream, ensure_ascii=False, indent=2, sort_keys=True)
+    stream.write("\n")
+print(f"recorded build variant: optimized (upstream stock on {architecture})")
+PY
+    log_message "recorded build variant: optimized (upstream stock sources; arm-opt tuning not applied on ${EXPECTED_ARCH})"
 }
 
 libavif_optimized_verify_patch() {
@@ -400,8 +508,11 @@ PY
 }
 
 build_libavif_optimized() {
+    if ! libavif_optimized_is_aarch64; then
+        libavif_optimized_stock_fallback || return $?
+        return 0
+    fi
     log_message "optimized build: libavif ${SOFTWARE_VERSION} + AOM ${AOM_VERSION} + arm-opt patches"
-    libavif_optimized_require_aarch64 || return $?
     initialize_runtime || return $?
     check_architecture || return $?
     libavif_resolve_media || return $?
