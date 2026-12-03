@@ -6,8 +6,9 @@
 #
 # The patch is AArch64-only: its two assembly kernels are guarded by
 # __aarch64__ && __ELF__ and the C fast paths by __aarch64__.  On any other
-# architecture this builder fails instead of publishing a build that would be
-# the unmodified base tree behind an "optimized" label.
+# architecture the tuning cannot take effect, so this builder builds the
+# upstream stock source through the base builder and records in
+# build_variant.json that the tuned paths were not effective.
 source "$(dirname "${BASH_SOURCE[0]}")/base.sh"
 
 # lzbench lists its Zstd translation units explicitly instead of using
@@ -304,6 +305,57 @@ PY
     log "wrote ${output}"
 }
 
+# The tuned variant only exists on aarch64.  Everywhere else the BoostKit
+# Kunpeng patch would compile no tuned code at all, so build the same upstream
+# stock source as the base variant and publish provenance that says so.  The
+# base builder is reused verbatim so the build stays byte-for-byte the base
+# path; only the label and the reason are different.
+zstd_optimized_stock_fallback() {
+    local arch output="${RESULTS_DIR}/build_variant.json"
+    arch="$(normalize_arch "${EXPECTED_ARCH}")"
+    log "NOTICE: the BoostKit Kunpeng patch ships AArch64 assembly only; building the upstream ${SOFTWARE_VERSION} stock source for ${arch}"
+    source "${SCRIPT_DIR}/scripts/builders/base.sh"
+    build_zstd_base || return $?
+    mkdir -p "${RESULTS_DIR}" || return 40
+    python3 - "${output}" "${PERF_VARIANT}" "${SOFTWARE_VERSION}" "${arch}" \
+        "${PERF_RUN_ID}" <<'PY'
+import json
+import sys
+
+output, variant, version, arch, run_id = sys.argv[1:6]
+payload = {
+    "variant": variant,
+    "software": "zstd",
+    "version": version,
+    "architecture": arch,
+    "run_id": run_id,
+    "source": {
+        "mode": "upstream-stock",
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the BoostKit Kunpeng patch ships AArch64 assembly only; "
+            f"{arch} builds the upstream stock source"
+        ),
+    },
+    "parameters": {
+        "variant": variant,
+        "patched_zstd_library": False,
+    },
+}
+with open(output, "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=False, indent=2, sort_keys=True)
+    handle.write("\n")
+PY
+    [[ -s "${output}" ]] || {
+        log "ERROR: failed to write ${output}"
+        return 40
+    }
+    log "wrote ${output} (upstream stock source, tuned paths not effective on ${arch})"
+}
+
 build_zstd_optimized() {
     local arch tag actual_version commit lzbench_commit cc_version
     initialize_runtime || return $?
@@ -314,9 +366,8 @@ build_zstd_optimized() {
     check_architecture || return $?
     arch="$(normalize_arch "${EXPECTED_ARCH}")"
     if [[ "${arch}" != aarch64 ]]; then
-        log "ERROR: the BoostKit Kunpeng patch ships AArch64 assembly only; optimized is aarch64-only"
-        log "ERROR: refusing to label an unpatched ${arch} build as optimized"
-        return 30
+        zstd_optimized_stock_fallback || return $?
+        return 0
     fi
     require_commands || return $?
     zstd_require_kunpeng_tools || return $?
