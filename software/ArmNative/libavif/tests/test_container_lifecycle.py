@@ -154,8 +154,27 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_refuses_a_non_aarch64_target(tmp_path: Path) -> None:
-    """The arm-opt patches are aarch64-only: fail, never fall back to base."""
+def test_optimized_variant_builds_the_upstream_stock_source_off_aarch64(tmp_path: Path) -> None:
+    """A non-aarch64 target builds stock and marks the tuning as not effective."""
+    # arm64 spellings stay on the tuned route; everything else takes the stock leg.
+    mapping = subprocess.run(
+        [
+            "bash", "--noprofile", "--norc", "-c",
+            'source "$1"; source "$2"; for arch in aarch64 arm64 x86_64 amd64; do '
+            'EXPECTED_ARCH="${arch}" libavif_optimized_is_aarch64 && echo "${arch}=tuned" '
+            '|| echo "${arch}=stock"; done',
+            "bash", str(COMMON), str(OPTIMIZED),
+        ],
+        env={**os.environ, "LIBAVIF_BUILD_JOBS": "8"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert mapping.returncode == 0, mapping.stdout + mapping.stderr
+    assert mapping.stdout.strip().splitlines() == [
+        "aarch64=tuned", "arm64=tuned", "x86_64=stock", "amd64=stock",
+    ]
+
     environment = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
@@ -165,16 +184,37 @@ def test_optimized_variant_refuses_a_non_aarch64_target(tmp_path: Path) -> None:
         # nproc is Linux-only; pin the job count so the test does not depend on it.
         "LIBAVIF_BUILD_JOBS": "8",
     }
+    # The stock leg reuses the base builder, so stubbing it keeps this test
+    # offline while still exercising the notice and the provenance document.
+    script = (
+        f"source {DISPATCH}; "
+        "build_libavif_base() { log_message 'stub: upstream stock build'; return 0; }; "
+        "PERF_VARIANT=optimized; build_libavif"
+    )
     result = subprocess.run(
-        ["bash", "--noprofile", "--norc", "-c", f"source {DISPATCH}; PERF_VARIANT=optimized; build_libavif"],
+        ["bash", "--noprofile", "--norc", "-c", script],
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 30
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NOTICE:" in result.stdout
     assert "aarch64-only" in result.stdout
-    assert not (tmp_path / "results" / "build_variant.json").exists()
+    assert "stub: upstream stock build" in result.stdout
+
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "libavif"
+    assert document["version"] == "0.9.3"
+    assert document["architecture"] == "x86_64"
+    assert document["run_id"] == "test-run"
+    assert document["source"]["mode"] == "upstream-stock"
+    assert document["optimization"]["kind"] == "none-on-this-architecture"
+    assert document["optimization"]["tuned_paths_effective"] is False
+    assert "aarch64-only" in document["optimization"]["reason"]
+    assert [patch["applied"] for patch in document["optimization"]["patches"]] == [False, False]
+    assert document["parameters"]["variant"] == "optimized"
 
 
 def test_optimized_patches_are_vendored_with_pinned_provenance() -> None:
