@@ -11,8 +11,9 @@ mount 保存在宿主机本次任务目录。
 软件入口为 `rust_test.sh`。Framework 通过 `case.yaml` 分别调用构建、启动、测试和
 停止阶段；直接执行入口脚本也使用这些阶段函数。基础版构建位于
 `scripts/builders/base.sh`，公共路径在 `scripts/common.sh`，结果解析位于
-`scripts/results/`。工作流可选择 `base` 或 `optimized`，默认 `base`；
-`optimized` 构建尚未实现，选择后会在构建阶段明确失败，不会退回基础版。
+`scripts/results/`。工作流可选择 `base` 或 `optimized`，默认 `base`。
+
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 
 ## 软件与测试工具
 
