@@ -157,7 +157,7 @@ gcc_optimized_fetch_community_source() {
 gcc_optimized_verify_community_build() {
     local probe_file="$1" probe_source="${PERF_WORK_DIR}/community-probe.c"
     local probe_object="${PERF_WORK_DIR}/community-probe.o"
-    local target_help
+    local march_value mtune_value
 
     printf 'int main(void) { return 0; }\n' > "${probe_source}"
     if ! "${GCC_BIN}" -O2 -mtune="${GCC_COMMUNITY_MARKER_TUNE}" -c \
@@ -170,8 +170,13 @@ gcc_optimized_verify_community_build() {
         log_message "ERROR: the built compiler cannot report its target defaults"
         return 40
     fi
-    target_help="$(awk '$1 == "-march=" || $1 == "-mtune=" {print $1, $NF}' "${probe_file}")"
-    GCC_COMMUNITY_TARGET_DEFAULTS="${target_help//$'\n'/; }"
+    # GCC 12.3 prints an empty value for -march/-mtune when the default comes
+    # from the generic target, so an empty field means "unset", not "unparsed".
+    march_value="$(awk '$1 == "-march=" {print $NF}' "${probe_file}")"
+    mtune_value="$(awk '$1 == "-mtune=" {print $NF}' "${probe_file}")"
+    [[ "${march_value}" == "-march=" ]] && march_value=""
+    [[ "${mtune_value}" == "-mtune=" ]] && mtune_value=""
+    GCC_COMMUNITY_TARGET_DEFAULTS="-march=${march_value:-unset}; -mtune=${mtune_value:-unset}"
     rm -f "${probe_source}" "${probe_object}"
     log_message "verified the community compiler accepts -mtune=${GCC_COMMUNITY_MARKER_TUNE}"
 }
