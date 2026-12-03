@@ -359,7 +359,7 @@ docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -
 - `container_access`：容器内 `--user <runner uid>` 可读为 `user-readable`，只有
   root 可读为 `root-only`，设备节点不可读为 `not-readable`。
 
-### 本轮实测（Blue aarch64，run `47076525885`，2026-12-03）
+### 本轮实测（Blue aarch64，run `47076525885` / `47095671179` / `47096297678`，2026-12-03）
 
 | 项 | 实测值 |
 |---|---|
@@ -370,12 +370,29 @@ docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -
 | 内核 crypto | `/proc/crypto` 已注册 `hisi_sec_gcm(aes)`、`hisi_sec_authenc(...)` 等驱动 |
 | KAE 软件包 | `kae-openssl-2.2.0`、`kae-driver-2.2.0`、`kae-zip-2.2.0` |
 | 系统 OpenSSL | 3.0.12（KAE 3.0.x engine 路径 `/usr/local/lib/engines-3.0/`） |
-| 判定 | `kae_hardware=present` |
+| KAE engine | `/usr/local/lib/engines-3.0/kae.so -> kae.so.2.2.0`（600 KB）存在、可被找到，但加载失败：依赖的 `libwd_crypto.so.2`（UADK）不在动态库搜索路径里，`ldconfig -p` 也没有 kae/uadk 条目 |
+| 硬件卸载 | `openssl speed -engine kae rsa2048` 与软算同值（约 1120 sign/s、43.8k verify/s），说明 engine 未接管，RSA 仍走软件 |
+| 容器设备访问 | 加 `--device=/dev/hisi_hpre-2` 后容器内 root 可读（`ROOT_READABLE`），`--user <runner uid>` 不可读（`USER_NOT_READABLE`） |
+| 判定 | `kae_hardware=present`、`kae_engine=failed`、`container_access=root-only` |
 
 这一轮只跑到能力采集；engine 加载、软/硬算对比和容器设备访问由第二轮探针
 补齐。注意设备节点是 `0600 root:root`，当前用例以 `--user $(id -u):$(id -g)`
 启动容器，**即使加上 `--device` 也读不到节点**，这是后续实现必须先解决的
 契约问题（要么容器内以 root 运行 Envoy，要么宿主侧调整节点属组）。
+
+三轮探针合起来说明：**这台 Runner 的 KAE 硬件、内核驱动和 KAE 软件包都在，
+但当前 Envoy 用例吃不到**。阻塞点按顺序是：
+
+1. **engine 不可用**：`kae.so` 依赖的 UADK `libwd_crypto.so.2` 不在动态库路径，
+   `openssl engine -t -c kae` 直接失败，RSA 速率与软算一致；
+2. **容器读不到设备**：加速节点 `0600 root:root`，用例固定以 runner uid 运行；
+3. **Envoy 加密栈不匹配**：官方 Release 静态链接 BoringSSL，无运行时 engine
+   开关；KAE 支持的是 OpenSSL ≤3.0.x，而 Envoy 的 OpenSSL 构建自带 3.5.7，
+   要吃 KAE 必须用系统 OpenSSL 3.0.12 从源码重编 Envoy。
+
+因此本用例不把 `optimized` 描述成可用流程：继续推进需要同时改容器权限契约
+（root 运行或宿主侧放通设备）和构建拓扑（容器内 bazel 重编 Envoy），并补齐
+UADK 依赖或安装方式。
 
 无论探针结果如何，构建阶段都以 **30** 结束并记录原因，因此：
 
