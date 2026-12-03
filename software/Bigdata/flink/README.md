@@ -143,24 +143,11 @@ sql-client 启动即抛 `IllegalArgumentException`）。基础版保留
 native。调优版要求 **23 条 Nexmark 全部 native**：`test` 阶段若某条查询没有 native
 证据就失败（`native_status.json` 的 `queries_without_native_tasks` 会列出它）。
 
-关 chaining 是使能 native 的前提，不是性能开关：Nexmark 的 `datagen` source 与
-`nexmark_qN` sink 都是自定义 Java 算子，不在 OmniStream 支持表里；chaining 打开时
-它们与 `Calc`、`WatermarkAssigner` 被串成同一条 task（实测
-`Source: datagen[1] -> Calc[2] -> WatermarkAssigner[3] -> Calc[4] -> Sink: nexmark_q1[5]`
-8/8 子任务 `useOmniFlag is false`），整条 task 回退。
-
-只写 `flink-conf.yaml` 不够：sql-client 会把该键读进 `GlobalConfiguration`，但作业
-仍按链式部署（run `46833233274` 实测只部署了一条 5 算子 task）。因此调优构建还把
-下面这条 SET 作为第一条语句写入**部署副本**的 `queries/ddl_gen.sql`（Nexmark 把 SQL
-逐行喂给 `flink sql-client.sh embedded`，这是 sql-client 官方的会话配置开关）：
-
-```sql
-SET 'pipeline.operator-chaining' = 'false';
-```
-
-上游源码与基础版的 SQL 不改。关掉之后每个算子独立成 task，source/sink 各自回退，
-中间的 `Calc`/`WatermarkAssigner`/聚合类算子仍可 native。代价是 task 数与网络交互
-比基础版多，因此 optimized 结果不与 base 做同架构对照。
+调优版保持 Nexmark 的标准运行形态：启动 Flink standalone 集群后，用
+`bin/run_query.sh <query>` 逐条提交，数据由 Nexmark 的 datagen 源在内存里生成，
+算子链保持 Flink 默认（开启）。没有 CSV 源/结果表，也不改任何查询 SQL 或结果表
+定义；与基础版的差别只有"执行引擎换成 OmniStream native"这一项（外加关闭
+checkpoint，见上）。
 
 `start`、`test` 两个阶段在启动进程前导出同一份环境变量（TM 由 C++ 侧 `getenv`
 读取，客户端由 `OmniGraphOverride` 读取，两者必须一致）：
