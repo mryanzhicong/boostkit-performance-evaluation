@@ -397,13 +397,24 @@ build_envoy_in_container() {
     write_system_openssl_repository "${openssl_repo}" /usr/lib64/libssl.so.3 /usr/lib64/libcrypto.so.3 || return $?
 
     log_message "building envoy-static with the container OpenSSL and ${jobs} bazel jobs"
+    # Envoy has no --config=release; only these two are real.  Each retry
+    # resumes from the repository cache, so a slow GitHub fetch only has to
+    # finish once.
     local -a flag_sets=(
         "-c opt --config=clang"
         "-c opt"
-        "--config=release"
+        "-c opt --config=clang"
+        "-c opt"
     )
     local flags build_ok=false bazel_version
-    local -a version_env=()
+    local -a version_env=() bazel_extra=("--repository_cache=${build_root}/repo-cache")
+    if docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
+        'bazelisk help build 2>/dev/null | grep -q experimental_repository_downloader_retries'; then
+        bazel_extra+=("--experimental_repository_downloader_retries=6")
+        log_message "bazel supports the repository download retry flag"
+    else
+        log_message "WARNING: this bazel does not expose the repository download retry flag"
+    fi
     bazel_version="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" cat "${source_dir}/.bazelversion" 2>/dev/null | tr -d '\r')"
     [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
     for flags in "${flag_sets[@]}"; do
@@ -413,6 +424,7 @@ build_envoy_in_container() {
                 set -o pipefail
                 bazelisk build ${flags} \
                     --jobs=${jobs} --local_ram_resources=6144 \
+                    "${bazel_extra[@]}" \
                     --//bazel:openssl=True \
                     --//bazel:ssl=@openssl//:ssl \
                     --override_repository=openssl='${openssl_repo}' \
