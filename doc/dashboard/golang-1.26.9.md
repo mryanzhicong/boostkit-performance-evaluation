@@ -4,8 +4,8 @@
 > - **领域**：`Toolchain` / 编译器工具链
 > - **当前 Base 基线**：🟠&nbsp;**0.9454**（较上次：+1.2%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
+> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-03 15:05:45 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -482,6 +482,7 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| `2026-12-02 17:45` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/golang/1.26.9/optimized/2026-12-02-17-45-58_46847759629-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46847759629) |
 | `2026-11-13 12:15` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9454** | +1.2% | 20 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/golang/1.26.9/2026-11-13-12-15-38_43360793600-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43360793600) |
 | `2026-10-14 12:53` | [`10-14`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9339** | — | 20 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Toolchain/golang/1.26.9/2026-10-14-12-53-28_38513263271-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38513263271) |
 

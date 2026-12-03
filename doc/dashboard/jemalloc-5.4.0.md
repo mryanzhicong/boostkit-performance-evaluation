@@ -4,8 +4,8 @@
 > - **领域**：`HPC` / HPC / 基础库
 > - **当前 Base 基线**：🔴&nbsp;**0.6916**（较上次：-1.0%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
+> - **历史记录数**：共 4 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-03 15:05:45 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -402,6 +402,7 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| `2026-12-01 14:55` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/jemalloc/5.4.0/optimized/2026-12-01-14-55-43_46593106293-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46593106293) |
 | `2026-11-12 11:34` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/jemalloc/5.4.0/2026-11-12-11-34-25_43144329881-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43144329881) |
 | `2026-11-08 15:13` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.6916** | -1.0% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/jemalloc/5.4.0/2026-11-08-15-13-29_42454821345-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42454821345) |
 | `2026-11-06 17:38` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.6988** | — | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/jemalloc/5.4.0/2026-11-06-17-38-19_42190505781-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42190505781) |

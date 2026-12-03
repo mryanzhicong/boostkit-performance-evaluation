@@ -4,8 +4,8 @@
 > - **领域**：`HPC` / HPC / 基础库
 > - **当前 Base 基线**：🔴&nbsp;**0.7794**（较上次：-13.2%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-01 09:12:51 UTC+8`
+> - **历史记录数**：共 4 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-03 15:05:45 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -1191,6 +1191,7 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| `2026-12-03 01:16` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-cpp/69deb02/optimized/2026-12-03-01-16-09_46930220004-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46930220004) |
 | `2026-11-13 09:26` | [`11-13`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7794** | -13.2% | 47 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-cpp/69deb02/2026-11-13-09-26-09_43343305031-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43343305031) |
 | `2026-11-12 17:57` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-cpp/69deb02/2026-11-12-17-57-34_43194743533-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43194743533) |
 | `2026-10-12 09:49` | [`10-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8977** | — | 47 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/HPC/sonic-cpp/69deb02/2026-10-12-09-49-27_38109793446-2/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38109793446) |
