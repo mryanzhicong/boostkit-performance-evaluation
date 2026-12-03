@@ -33,6 +33,7 @@ START = CASE_DIR / "scripts" / "stages" / "start.sh"
 TEST = CASE_DIR / "scripts" / "stages" / "test.sh"
 PARSER = CASE_DIR / "scripts" / "results" / "parse_benchmark.py"
 README = CASE_DIR / "README.md"
+OPTIMIZE_README = CASE_DIR / "README.optimize.md"
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 RESULTS_FIXTURE = FIXTURES / "synthetic_asv_results.json"
 IDS_FIXTURE = FIXTURES / "synthetic_ids.txt"
@@ -343,8 +344,16 @@ def test_parser_keeps_the_base_document_unchanged(tmp_path: Path) -> None:
 # ---------------------------------------------------------------------------
 
 
-def test_readme_documents_both_variants() -> None:
+def test_base_readme_links_the_optimized_doc() -> None:
     text = README.read_text(encoding="utf-8")
+    assert "[README.optimize.md](README.optimize.md)" in text
+    assert "variant=optimized" not in text
+    assert "HEAD~1..HEAD" not in text
+    assert "未实现" not in text
+
+
+def test_optimized_readme_documents_the_variant() -> None:
+    text = OPTIMIZE_README.read_text(encoding="utf-8")
     assert "variant=optimized" in text
     assert "HEAD~1..HEAD" in text
     assert "未实现" not in text
