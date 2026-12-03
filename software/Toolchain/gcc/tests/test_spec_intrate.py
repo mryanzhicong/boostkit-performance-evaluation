@@ -41,26 +41,45 @@ def test_case_yaml_stages_use_split_scripts() -> None:
     assert build_variant["required"] is True
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path: Path) -> None:
+def test_optimized_builder_pins_the_kunpeng_aarch64_defaults() -> None:
+    builder = (CASE_DIR / "scripts" / "builders" / "optimized.sh").read_text(
+        encoding="utf-8"
+    )
+    assert 'GCC_TARGET_ARCH="armv8.2-a"' in builder
+    assert 'GCC_TARGET_TUNE="tsv110"' in builder
+    assert "--with-arch=\"${GCC_TARGET_ARCH}\"" in builder
+    assert "--with-tune=\"${GCC_TARGET_TUNE}\"" in builder
+    assert "-Q --help=target" in builder
+    assert "build_gcc_base" not in builder
+    # The tuned builder records its own provenance and the dispatch layer keeps it.
+    dispatch = (CASE_DIR / "scripts" / "builders" / "dispatch.sh").read_text(
+        encoding="utf-8"
+    )
+    assert 'if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then' in dispatch
+
+
+def test_optimized_build_rejects_non_aarch64(tmp_path: Path) -> None:
     result = subprocess.run(
         [
             "bash",
             "-c",
-            'source "$1"; build_gcc',
+            'source "$1"; initialize_runtime() { :; }; install_dependencies() { :; }; '
+            'EXPECTED_ARCH=x86_64; build_gcc_optimized',
             "bash",
-            str(CASE_DIR / "scripts/builders/dispatch.sh"),
+            str(CASE_DIR / "scripts" / "builders" / "optimized.sh"),
         ],
         env={
             **os.environ,
             "PERF_VARIANT": "optimized",
             "PERF_WORK_DIR": str(tmp_path),
+            "RESULTS_DIR": str(tmp_path / "results"),
         },
         capture_output=True,
         text=True,
         check=False,
     )
     assert result.returncode == 30
-    assert "optimized gcc build is not implemented" in result.stdout
+    assert "cannot build on x86_64" in result.stdout
     assert not (tmp_path / "gcc-src").exists()
 
 
