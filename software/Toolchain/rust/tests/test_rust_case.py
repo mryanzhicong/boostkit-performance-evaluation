@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -306,10 +307,42 @@ def test_case_yaml_wiring_matches_scripts() -> None:
     assert collection["group_path"] == "group"
 
 
-def test_optimized_builder_fails_explicitly() -> None:
+def test_optimized_builder_targets_aarch64_only(tmp_path: Path) -> None:
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert "not implemented" in content
-    assert "return 30" in content
+    assert "build_rust_optimized()" in content
+    assert "not implemented" not in content
+    # A non-AArch64 request must fail explicitly instead of inheriting the base
+    # build; the builder must never fall back to build_rust_base.
+    script = f'''
+source "{SCRIPT_DIR}/builders/optimized.sh"
+rust_optimized_require_aarch64
+'''
+    environment = {
+        **os.environ,
+        "EXPECTED_ARCH": "x86_64",
+        "PERF_WORK_DIR": str(tmp_path / "work"),
+        "RESULTS_DIR": str(tmp_path / "results"),
+    }
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env=environment,
+    )
+    assert result.returncode == 30
+    assert "cannot build on x86_64" in result.stdout
+    assert "build_rust_base" not in content.split("source \"${SCRIPT_DIR}/scripts/builders/base.sh\"")[1].split("rust_optimized_require_aarch64")[0]
+
+
+def test_optimized_llvm_patch_is_pinned() -> None:
+    patch = SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch"
+    assert patch.is_file()
+    digest = hashlib.sha256(patch.read_bytes()).hexdigest()
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert f'RUST_LLVM_PATCH_SHA256="{digest}"' in content
+    patch_text = patch.read_text(encoding="utf-8")
+    assert "AArch64SchedHIP12.td" in patch_text
+    assert "isOrrEorPair" in patch_text
+    assert "TransformMovToMovprfx" in patch_text
+    assert "ExpandOrderedFAdd" in patch_text
 
 
 def test_release_base_uses_domestic_mirror_without_proxy(tmp_path: Path) -> None:
