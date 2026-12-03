@@ -90,7 +90,11 @@ make install
 ```
 
 第一条必须成功，否则返回 **40**；两条的输出写入
-`${RESULTS_DIR}/optimized-community-probe.txt`。`build_variant.json` 记录社区来源：
+`${RESULTS_DIR}/optimized-community-probe.txt`。GCC 12.3 的 `-Q --help=target` 在未显式
+指定 `-march`/`-mtune` 时这两行是空的（默认走通用目标），脚本把空值记成 `unset`，不要把它
+当成“没取到值”；真正的生效证据是上面的 `-mtune=hip12` 编译。
+
+`build_variant.json` 记录社区来源：
 
 ```json
 {
@@ -118,11 +122,26 @@ make install
     "configure_flags": [],
     "verification": {
       "probe_file": "optimized-community-probe.txt",
-      "result": "-mtune=hip12 accepted; -march= armv8-a; -mtune= generic"
+      "result": "-mtune=hip12 accepted; -march=unset; -mtune=unset"
     }
   }
 }
 ```
+
+### 实测结果（2026-12-03，Blue run `47069699395`）
+
+构建与来源核对全部通过：`community source ready: commit 3092a975…, tree bc3fd107…,
+BASE-VER 12.3.1`；`--version` 为 `gcc (GCC) 12.3.1`；`-mtune=hip12` 探针编译成功。
+
+| 项目 | 值 |
+|---|---|
+| `SPECrate2017_int_base`（aarch64, optimized, 12.3.1） | **1100** |
+| 同机 `base` 12.5.0（2026-11-13） | 1090 |
+| 同机 `base` 14.4.0（2026-11-13 / 2026-10-12） | 1100 / 1060 |
+
+结论是**没有可测收益**：1100 与同机 base 的最好值相同，而 base 自身跨次波动约 ±4%
+（1060–1100）。社区 12.3.1 的代码基线（上游 12.3.0）比 14.4.0 老，本次又刻意不加目标调优
+参数，所以“换社区源码”本身并不足以在这个负载上拉开差距。
 
 ### 结果口径
 
