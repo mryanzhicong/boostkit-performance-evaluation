@@ -313,9 +313,10 @@ docker rm --force "${ENVOY_CONTAINER_NAME}"
 
 ## 调优版（optimized）：KAE 能力探针
 
-`optimized` 目前不产出加速后的性能数据，只回答一个前置问题：aarch64 运行器
-是否真的具备 KAE 加速能力。构建阶段按下面的顺序执行，全部命令在宿主机上以
-普通用户只读运行，不安装软件、不改内核参数、不创建容器：
+`optimized` 目前不产出加速后的性能数据，只回答两个前置问题：aarch64 运行器
+是否真的具备 KAE 加速能力，以及现有 KAE engine 与容器设备访问是否可用。构建
+阶段按下面的顺序执行，宿主侧命令以普通用户只读运行，不安装软件、不改内核
+参数；容器侧只用 `docker run --rm` 做一次性的访问探测，不创建任务容器：
 
 ```bash
 # 1. 架构闸门：KAE 只适用于 aarch64
@@ -330,14 +331,51 @@ grep -iE 'hisilicon|hisi_' /proc/crypto
 rpm -qa | grep -iE 'kae|uadk'
 ldconfig -p | grep -iE 'kae|uadk'
 docker info --format 'server={{.ServerVersion}} runtimes={{range $k, $v := .Runtimes}}{{$k}} {{end}}'
+
+# 3. 验证 KAE engine 能否真加载，并对比软/硬算 RSA 速率
+ls -l /usr/local/lib/engines-3.0/
+OPENSSL_CONF=<{engine_id=kae; dynamic_path=/usr/local/lib/engines-3.0/kae.so}> openssl engine -t -c kae
+OPENSSL_CONF=... openssl speed -seconds 1 -engine kae rsa2048
+openssl speed -seconds 1 rsa2048
+
+# 4. 验证任务容器能否访问加速设备（节点默认 0600 root:root）
+docker run --rm --network=none --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" -c 'ls -l /dev/hisi_*'
+docker run --rm --network=none --device=/dev/hisi_hpre-2 --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" \
+  -c '[ -r /dev/hisi_hpre-2 ] && echo ROOT_READABLE || echo ROOT_NOT_READABLE'
+docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -g)" \
+  --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" \
+  -c '[ -r /dev/hisi_hpre-2 ] && echo USER_READABLE || echo USER_NOT_READABLE'
 ```
 
 探针在 `${RESULTS_DIR}/kae_probe.txt` 先写 `key=value` 事实（`kernel`、
 `cpu_model`、`uacce_devices`、`device_nodes`、`kae_rpms`、`kae_libraries`、
-`openssl`、`kae_hardware=present|uacce-only|absent`），再写各条命令的原始输出
-和 `dmesg` 线索。判定规则：`/sys/class/uacce/hisi_*` 与 `/dev/hisi_*`（或
-`/dev/uacce*`）同时存在才算 `present`；只有 sysfs 条目算 `uacce-only`，说明
-设备节点没有暴露给容器，仍需宿主侧放通；都没有则 `absent`。
+`openssl`、`kae_engine`、`container_access`、`kae_hardware`），再写各条命令的
+原始输出和 `dmesg` 线索。判定规则：
+
+- `kae_hardware`：`/sys/class/uacce/hisi_*` 与 `/dev/hisi_*`（或 `/dev/uacce*`）
+  同时存在才算 `present`；只有 sysfs 条目算 `uacce-only`；都没有则 `absent`。
+- `kae_engine`：`/usr/local/lib/engines-3.0/kae.so` 存在且 `openssl engine -t -c
+  kae` 退出 0 才算 `loaded`，否则 `failed`/`missing`。
+- `container_access`：容器内 `--user <runner uid>` 可读为 `user-readable`，只有
+  root 可读为 `root-only`，设备节点不可读为 `not-readable`。
+
+### 本轮实测（Blue aarch64，run `47076525885`，2026-12-03）
+
+| 项 | 实测值 |
+|---|---|
+| 主机 | Kunpeng 950、openEuler 24.03 LTS-SP3、kernel 6.6.0-132 |
+| UACCE 设备 | 6 个：`hisi_hpre-2/3`、`hisi_sec2-0/1`、`hisi_zip-4/5` |
+| 设备节点 | 7 个，均为 `crw------- root root`（`/dev/hisi_hpre-*`、`hisi_sec2-*`、`hisi_zip-*`、`hisi_soc_cache_mgmt`） |
+| 内核模块 | `uacce`、`hisi_qm`、`hisi_hpre`、`hisi_sec2`、`hisi_zip` 均已加载；`hisi_trng` 未加载 |
+| 内核 crypto | `/proc/crypto` 已注册 `hisi_sec_gcm(aes)`、`hisi_sec_authenc(...)` 等驱动 |
+| KAE 软件包 | `kae-openssl-2.2.0`、`kae-driver-2.2.0`、`kae-zip-2.2.0` |
+| 系统 OpenSSL | 3.0.12（KAE 3.0.x engine 路径 `/usr/local/lib/engines-3.0/`） |
+| 判定 | `kae_hardware=present` |
+
+这一轮只跑到能力采集；engine 加载、软/硬算对比和容器设备访问由第二轮探针
+补齐。注意设备节点是 `0600 root:root`，当前用例以 `--user $(id -u):$(id -g)`
+启动容器，**即使加上 `--device` 也读不到节点**，这是后续实现必须先解决的
+契约问题（要么容器内以 root 运行 Envoy，要么宿主侧调整节点属组）。
 
 无论探针结果如何，构建阶段都以 **30** 结束并记录原因，因此：
 

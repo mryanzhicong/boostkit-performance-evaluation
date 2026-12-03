@@ -144,6 +144,105 @@ probe_kae_capability() {
     return 0
 }
 
+# Second probe round: can the installed KAE engine actually load, and can a
+# task container reach the accelerator device nodes at all?  Both answers gate
+# the source rebuild, so they are measured before any build work is written.
+probe_kae_engine() {
+    local conf="${PERF_WORK_DIR}/kae-openssl.cnf"
+    local engine_lib="/usr/local/lib/engines-3.0/kae.so"
+    local state="missing"
+
+    {
+        printf '\n===== KAE openssl engine =====\n'
+        ls -l /usr/local/lib/engines-3.0/ 2>&1 || true
+        rpm -ql kae-openssl 2>&1 | head -n 20 || true
+    } >> "${KAE_PROBE_LOG}"
+
+    if [[ -f "${engine_lib}" ]] && command -v openssl >/dev/null 2>&1; then
+        cat > "${conf}" <<'KAE_CNF'
+openssl_conf=openssl_def
+[openssl_def]
+engines=engine_section
+[engine_section]
+kae=kae_section
+[kae_section]
+engine_id=kae
+dynamic_path=/usr/local/lib/engines-3.0/kae.so
+KAE_CMD_ENABLE_ASYNC=1
+default_algorithms=ALL
+init=1
+KAE_CNF
+        {
+            printf '$ OPENSSL_CONF=kae-openssl.cnf openssl engine -t -c kae\n'
+            OPENSSL_CONF="${conf}" openssl engine -t -c kae 2>&1 || \
+                printf '[probe] engine load failed\n'
+            printf '\n$ openssl speed -seconds 1 -engine kae rsa2048\n'
+            OPENSSL_CONF="${conf}" openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 6 || \
+                printf '[probe] speed with the KAE engine failed\n'
+            printf '\n$ openssl speed -seconds 1 rsa2048\n'
+            openssl speed -seconds 1 rsa2048 2>&1 | tail -n 6 || \
+                printf '[probe] software speed failed\n'
+        } >> "${KAE_PROBE_LOG}" 2>&1
+        if OPENSSL_CONF="${conf}" openssl engine -t -c kae >/dev/null 2>&1; then
+            state="loaded"
+        else
+            state="failed"
+        fi
+    fi
+    printf 'kae_engine=%s\n' "${state}" >> "${KAE_PROBE_LOG}"
+    log_message "KAE engine: ${state}"
+    return 0
+}
+
+# The accelerator nodes are created 0600 root:root, so a container started with
+# --user <runner uid> can neither see nor open them.  Measure that instead of
+# assuming it, then let the reason land in the record.
+probe_kae_container_access() {
+    local state="unavailable"
+
+    printf '\n===== container device access =====\n' >> "${KAE_PROBE_LOG}"
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        printf 'container_access=docker-unavailable\n' >> "${KAE_PROBE_LOG}"
+        log_message "KAE container access: docker-unavailable"
+        return 0
+    fi
+    if ! prepare_envoy_container_image >/dev/null 2>&1; then
+        printf 'container_access=image-unavailable\n' >> "${KAE_PROBE_LOG}"
+        log_message "KAE container access: image-unavailable"
+        return 0
+    fi
+
+    docker run --rm --network=none --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" -c \
+        'ls -l /dev/hisi_* 2>&1 || echo "(no /dev/hisi_* without --device)"; ls /sys/class/uacce 2>&1 | head -n 3' \
+        >> "${KAE_PROBE_LOG}" 2>&1 || true
+    docker run --rm --network=none --device=/dev/hisi_hpre-2 --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" -c \
+        'ls -l /dev/hisi_hpre-2; if [ -r /dev/hisi_hpre-2 ]; then echo ROOT_READABLE; else echo ROOT_NOT_READABLE; fi' \
+        >> "${KAE_PROBE_LOG}" 2>&1 || true
+    docker run --rm --network=none --device=/dev/hisi_hpre-2 --user "$(id -u):$(id -g)" --entrypoint bash "${ENVOY_CONTAINER_IMAGE}" -c \
+        'if [ -r /dev/hisi_hpre-2 ]; then echo USER_READABLE; else echo USER_NOT_READABLE; fi' \
+        >> "${KAE_PROBE_LOG}" 2>&1 || true
+
+    if grep -q '^USER_READABLE$' "${KAE_PROBE_LOG}"; then
+        state="user-readable"
+    elif grep -q '^ROOT_READABLE$' "${KAE_PROBE_LOG}"; then
+        state="root-only"
+    elif grep -q '^ROOT_NOT_READABLE$' "${KAE_PROBE_LOG}"; then
+        state="not-readable"
+    fi
+    printf 'container_access=%s\n' "${state}" >> "${KAE_PROBE_LOG}"
+    log_message "KAE container access: ${state}"
+    return 0
+}
+
+kae_probe_verdict() {
+    local key value out=""
+    for key in uacce_devices device_nodes kae_engine container_access kae_hardware; do
+        value="$(sed -nE "s/^${key}=//p" "${KAE_PROBE_LOG}" | head -n 1)"
+        out="${out}${key}=${value:-unknown} "
+    done
+    printf '%s\n' "${out% }"
+}
+
 build_envoy_optimized() {
     initialize_runtime || return $?
     if [[ "${EXPECTED_ARCH}" != aarch64 ]]; then
@@ -152,6 +251,9 @@ build_envoy_optimized() {
     fi
     KAE_PROBE_LOG="${RESULTS_DIR}/kae_probe.txt"
     probe_kae_capability || return $?
+    probe_kae_engine || return $?
+    probe_kae_container_access || return $?
+    log_message "KAE verdict: $(kae_probe_verdict)"
     log_message "ERROR: optimized Envoy KAE build is not implemented yet; only the KAE capability probe ran (record: ${KAE_PROBE_LOG})"
     return 30
 }
