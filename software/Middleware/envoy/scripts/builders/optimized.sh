@@ -151,11 +151,19 @@ probe_kae_engine() {
     local conf="${PERF_WORK_DIR}/kae-openssl.cnf"
     local engine_lib="/usr/local/lib/engines-3.0/kae.so"
     local state="missing"
+    local ops="blocked"
+    local -a kae_env=(
+        "OPENSSL_ENGINES=/usr/local/lib/engines-3.0"
+        "LD_LIBRARY_PATH=/usr/local/lib:/usr/local/lib/uadk"
+    )
 
     {
         printf '\n===== KAE openssl engine =====\n'
         ls -l /usr/local/lib/engines-3.0/ 2>&1 || true
-        rpm -ql kae-openssl 2>&1 | head -n 20 || true
+        printf '\n-- UADK libraries --\n'
+        ls -l /usr/local/lib/libwd* /usr/local/lib/uadk/ 2>&1 | head -n 24 || true
+        ldconfig -p 2>/dev/null | grep -iE 'libwd|hisi_hpre|hisi_sec|hisi_zip' || \
+            printf '(no libwd/hisi entry in ldconfig -p)\n'
     } >> "${KAE_PROBE_LOG}"
 
     if [[ -f "${engine_lib}" ]] && command -v openssl >/dev/null 2>&1; then
@@ -173,30 +181,48 @@ default_algorithms=ALL
 init=1
 KAE_CNF
         {
-            printf '$ OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae\n'
-            OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae 2>&1 || \
-                printf '[probe] engine load failed\n'
-            printf '\n$ OPENSSL_CONF=kae-openssl.cnf OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae\n'
-            OPENSSL_CONF="${conf}" OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae 2>&1 || \
-                printf '[probe] engine load with the config file failed\n'
-            printf '\n$ OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl speed -seconds 1 -engine kae rsa2048\n'
-            OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 6 || \
-                printf '[probe] speed with the KAE engine failed\n'
-            printf '\n$ openssl speed -seconds 1 rsa2048\n'
-            openssl speed -seconds 1 rsa2048 2>&1 | tail -n 6 || \
-                printf '[probe] software speed failed\n'
+            printf '\n$ env %s openssl engine -t -c kae\n' "${kae_env[*]}"
+            env "${kae_env[@]}" openssl engine -t -c kae 2>&1 || \
+                printf '[probe] engine load failed as the runner user\n'
+            printf '\n$ env %s openssl speed -seconds 1 -engine kae rsa2048\n' "${kae_env[*]}"
+            env "${kae_env[@]}" openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 4 || \
+                printf '[probe] KAE rsa2048 speed failed as the runner user\n'
+            printf '\n$ openssl speed -seconds 1 rsa2048   # software baseline\n'
+            openssl speed -seconds 1 rsa2048 2>&1 | tail -n 4 || \
+                printf '[probe] software rsa2048 speed failed\n'
         } >> "${KAE_PROBE_LOG}" 2>&1
-        if OPENSSL_ENGINES=/usr/local/lib/engines-3.0 openssl engine -t -c kae >/dev/null 2>&1; then
+
+        if env "${kae_env[@]}" openssl engine -t -c kae >/dev/null 2>&1; then
             state="loaded"
-        elif OPENSSL_CONF="${conf}" OPENSSL_ENGINES=/usr/local/lib/engines-3.0 \
-            openssl engine -t -c kae >/dev/null 2>&1; then
-            state="loaded"
-        else
-            state="failed"
+        fi
+
+        # The accelerator nodes are 0600 root:root, so the crypto operations
+        # themselves need root.  Use passwordless sudo only when it exists and
+        # keep the run bounded to two one-second measurements.
+        if [[ "${state}" == "loaded" ]] && sudo -n true >/dev/null 2>&1; then
+            {
+                printf '\n$ sudo -n env %s openssl speed -seconds 1 -engine kae rsa2048\n' "${kae_env[*]}"
+                sudo -n env "${kae_env[@]}" openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 4 || \
+                    printf '[probe] KAE rsa2048 speed failed as root\n'
+                printf '\n$ sudo -n env %s openssl speed -seconds 1 -evp aes-128-cbc\n' "${kae_env[*]}"
+                sudo -n env "${kae_env[@]}" openssl speed -seconds 1 -evp aes-128-cbc 2>&1 | tail -n 3 || \
+                    printf '[probe] KAE aes-128-cbc speed failed as root\n'
+                printf '\n$ openssl speed -seconds 1 -evp aes-128-cbc   # software baseline\n'
+                openssl speed -seconds 1 -evp aes-128-cbc 2>&1 | tail -n 3 || \
+                    printf '[probe] software aes-128-cbc speed failed\n'
+            } >> "${KAE_PROBE_LOG}" 2>&1
+            if sudo -n env "${kae_env[@]}" openssl speed -seconds 1 -engine kae rsa2048 >/dev/null 2>&1; then
+                ops="root-accelerated"
+            else
+                ops="root-denied"
+            fi
+        elif [[ "${state}" == "loaded" ]]; then
+            ops="no-sudo"
         fi
     fi
     printf 'kae_engine=%s\n' "${state}" >> "${KAE_PROBE_LOG}"
-    log_message "KAE engine: ${state}"
+    printf 'kae_ops=%s\n' "${ops}" >> "${KAE_PROBE_LOG}"
+    log_message "KAE engine: ${state} (ops: ${ops})"
     return 0
 }
 
@@ -242,7 +268,7 @@ probe_kae_container_access() {
 
 kae_probe_verdict() {
     local key value out=""
-    for key in uacce_devices device_nodes kae_engine container_access kae_hardware; do
+    for key in uacce_devices device_nodes kae_engine kae_ops container_access kae_hardware; do
         value="$(sed -nE "s/^${key}=//p" "${KAE_PROBE_LOG}" | head -n 1)"
         out="${out}${key}=${value:-unknown} "
     done
