@@ -381,7 +381,9 @@ build_envoy_in_container() {
         command -v bazelisk >/dev/null 2>&1 && exit 0
         curl -fsSL --retry 3 -o /usr/local/bin/bazelisk \
             https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64 &&
-        chmod 0755 /usr/local/bin/bazelisk' || return 30
+        chmod 0755 /usr/local/bin/bazelisk
+        bazelisk version 2>&1 | head -n 2
+        clang --version | head -n 1' || return 30
 
     if [[ ! -s "${tarball}" ]]; then
         log_message "downloading the Envoy ${SOFTWARE_VERSION} source archive"
