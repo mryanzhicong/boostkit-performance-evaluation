@@ -45,7 +45,17 @@ RUST_COMPILE_SCENARIOS="${RUST_COMPILE_SCENARIOS:-Full}"
 RUST_COMPILE_CATEGORY="${RUST_COMPILE_CATEGORY:-Primary}"
 RUST_COMPILE_ITERATIONS="${RUST_COMPILE_ITERATIONS:-1}"
 RUST_RUNTIME_ITERATIONS="${RUST_RUNTIME_ITERATIONS:-5}"
-RUST_BENCH_ID="${RUST_BENCH_ID:-boostkit-${SOFTWARE_VERSION}-base}"
+# The optimized variant compiles the benchmark crates for the Kunpeng hip12
+# core; the flag is injected by the test stage only and recorded in
+# build_variant.json. The base variant keeps the toolchain defaults.
+RUST_OPT_RUSTFLAGS="${RUST_OPT_RUSTFLAGS:--Ctarget-cpu=hip12}"
+if [[ "${RUST_BENCH_ID:-}" == "" ]]; then
+    if [[ "${PERF_VARIANT}" == "optimized" ]]; then
+        RUST_BENCH_ID="boostkit-${SOFTWARE_VERSION}-optimized"
+    else
+        RUST_BENCH_ID="boostkit-${SOFTWARE_VERSION}-base"
+    fi
+fi
 
 # Per-architecture official tarballs with SHA-256 values taken from the
 # official channel manifest (channel-rust-stable.toml, xz_hash).
@@ -114,7 +124,7 @@ configure_runtime_paths() {
     export CARGO_HOME="${CARGO_HOME:-${PERF_WORK_DIR}/cargo}"
     export SOFTWARE_VERSION PERF_VARIANT EXPECTED_ARCH PERF_RUN_ID PERF_WORK_DIR RESULTS_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR RUST_HOME RUSTC_PERF_DIR CARGO_HOME
-    export RUST_CONTAINER_NAME
+    export RUST_CONTAINER_NAME RUST_BENCH_ID RUST_OPT_RUSTFLAGS
 }
 
 initialize_runtime() {
