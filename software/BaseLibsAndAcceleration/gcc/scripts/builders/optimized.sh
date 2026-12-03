@@ -317,7 +317,13 @@ gcc_optimized_verify_target_flags() {
         log_message "ERROR: the built compiler cannot report its target defaults"
         return 40
     fi
-    configure_line="$("${GCC_BIN}" -v 2>&1 | tail -n 1)"
+    # `gcc -v` prints the flags on its "Configured with:" line; the last line is
+    # the version banner, so match the configure line explicitly.
+    configure_line="$("${GCC_BIN}" -v 2>&1 | grep -F 'Configured with:' | head -n 1)"
+    if [[ -z "${configure_line}" ]]; then
+        log_message "ERROR: the built compiler does not report a Configured-with line"
+        return 40
+    fi
     for flag in "${GCC_ARCH_TUNE_FLAGS[@]}"; do
         if [[ "${configure_line}" != *"${flag}"* ]]; then
             log_message "ERROR: the built compiler was not configured with ${flag}"
