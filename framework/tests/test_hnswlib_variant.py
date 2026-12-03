@@ -33,8 +33,13 @@ def _bash_handles_lowercase_expansion():
     return completed.returncode == 0 and completed.stdout == "ab"
 
 
-def test_optimized_build_never_falls_back(tmp_path):
-    """An unsupported target fails before building, and never runs the base build."""
+def test_optimized_build_rejects_a_target_that_mismatches_the_runner(tmp_path):
+    """A cross-architecture request stops in the stock fallback's runner check.
+
+    The NEON tuning is aarch64-only, so a non-aarch64 request falls back to the
+    upstream stock build; that base build then refuses to run because the
+    requested architecture is not the runner's.  Nothing gets built or recorded.
+    """
     if not _bash_handles_lowercase_expansion():
         pytest.skip("host bash does not support ${VAR,,} (needs bash >= 4)")
     work_dir = tmp_path / "work"
@@ -62,12 +67,22 @@ def test_optimized_build_never_falls_back(tmp_path):
     assert not (result_dir / "build_variant.json").exists()
 
 
-def test_optimized_builder_never_calls_the_base_build():
-    """The optimized variant owns its whole build; it may not reuse base output."""
+def test_optimized_builder_reuses_the_base_build_only_for_the_stock_fallback():
+    """The tuned aarch64 build owns its whole build.
+
+    The base builder may only be reached from the stock fallback that non-aarch64
+    targets take; the aarch64 path must never inherit base output.
+    """
     text = (CASE_DIR / "scripts" / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert not re.search(r"^\s*build_hnswlib_base\b", text, re.MULTILINE)
+    fallback_start = text.index("hnswlib_opt_stock_fallback() {")
+    fallback_end = text.index("\n}\n", fallback_start)
+    calls = [match.start() for match in re.finditer(r"(?m)^\s*build_hnswlib_base \|\|", text)]
+    assert len(calls) == 1, "the base build must be called exactly once"
+    assert fallback_start < calls[0] < fallback_end, "the base build must only run in the stock fallback"
     assert "aarch64-only" in text
-    assert 'EXTRA_DEFINES' in text
+    assert "upstream-stock" in text
+    assert "tuned_paths_effective" in text
+    assert "EXTRA_DEFINES" in text
 
 
 def test_neon_patch_matches_declared_checksum():

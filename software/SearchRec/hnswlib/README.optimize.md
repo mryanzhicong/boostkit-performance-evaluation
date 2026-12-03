@@ -74,7 +74,7 @@ make hnswlib_test
 ## 运行
 
 ```bash
-bash software/AI/hnswlib/hnswlib_test.sh --version 0.8.0 --variant optimized \
+bash software/SearchRec/hnswlib/hnswlib_test.sh --version 0.8.0 --variant optimized \
   --results-dir /home/runner/hnswlib-results-optimized
 ```
 
