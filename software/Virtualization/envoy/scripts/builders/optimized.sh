@@ -350,6 +350,8 @@ build_envoy_in_container() {
     local openssl_repo="${build_root}/system-openssl"
     local bazel_log="${build_root}/envoy-bazel-build.log"
     local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
+    local host_tarball="${PERF_WORK_DIR}/build/envoy-v${SOFTWARE_VERSION}.tar.gz"
+    local host_bazelisk="${PERF_WORK_DIR}/build/bazelisk-linux-arm64"
     local jobs="${ENVOY_BUILD_JOBS:-3}"
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
@@ -371,11 +373,17 @@ build_envoy_in_container() {
         return 30
     }
 
+    # GitHub is slow and flaky from this runner: download on the host with
+    # retries, then copy into the container instead of downloading twice.
+    if [[ ! -s "${host_bazelisk}" ]]; then
+        log_message "downloading bazelisk on the host"
+        fetch_with_retries \
+            "https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64" \
+            "${host_bazelisk}" || return 30
+    fi
+    docker cp "${host_bazelisk}" "${ENVOY_CONTAINER_NAME}:/usr/local/bin/bazelisk" || return 30
     log_message "ensuring bazelisk is available inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
-        command -v bazelisk >/dev/null 2>&1 && exit 0
-        curl -fsSL --retry 3 -o /usr/local/bin/bazelisk \
-            https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64 &&
         chmod 0755 /usr/local/bin/bazelisk
         bazelisk version 2>&1 | head -n 2
         clang --version | head -n 1' || return 30
@@ -383,13 +391,18 @@ build_envoy_in_container() {
     # Everything below stays inside the container filesystem so the shared work
     # dir never receives root-owned trees; only the final binary and the build
     # log are copied out and handed back to the runner user.
-    log_message "fetching and extracting the Envoy ${SOFTWARE_VERSION} source inside the container"
+    if [[ ! -s "${host_tarball}" ]]; then
+        log_message "downloading the Envoy ${SOFTWARE_VERSION} source archive on the host"
+        fetch_with_retries \
+            "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" \
+            "${host_tarball}" || return 30
+    fi
+    log_message "extracting the Envoy ${SOFTWARE_VERSION} source inside the container"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p "${build_root}" || return 30
+    docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:${build_root}/envoy.tar.gz" || return 30
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
-        mkdir -p '${build_root}'
         rm -rf '${source_dir}'
-        curl -fsSL --retry 3 -o '${build_root}/envoy.tar.gz' \
-            'https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz'
         tar -xzf '${build_root}/envoy.tar.gz' -C '${build_root}'
         test -f '${source_dir}/.bazelversion'
     " || return 30
