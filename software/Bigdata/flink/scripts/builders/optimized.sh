@@ -212,27 +212,6 @@ omnistream_deploy_adaptor() {
 # 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
 # 配置，并把 mini-batch 关掉（发行包默认值会让计划插入 MiniBatchAssigner，
 # 使 Calc 链必回退，见 OmniStream 部署指南 5.3）。
-# 关链要同时在两处生效：flink-conf.yaml（集群侧）与 sql-client 会话。Nexmark 把
-# SQL 逐行喂给 `flink sql-client.sh embedded`，所以除了 conf 之外，再把 SET 写成
-# 部署副本 queries/ddl_gen.sql 的第一条语句。只改部署副本，上游源码与基础版不动。
-omnistream_disable_chaining_in_queries() {
-    local ddl="${NEXMARK_HOME}/queries/ddl_gen.sql"
-    local statement="SET 'pipeline.operator-chaining' = 'false';"
-    [[ -s "${ddl}" ]] || { log_message "ERROR: ${ddl} is missing"; return 40; }
-    if grep -qF "${statement}" "${ddl}"; then
-        return 0
-    fi
-    { printf '%s\n' "${statement}"; cat "${ddl}"; } > "${ddl}.tmp" || return 40
-    mv -f "${ddl}.tmp" "${ddl}" || return 40
-    grep -qF "${statement}" "${ddl}" || {
-        log_message "ERROR: could not prepend the chaining opt-out to ${ddl}"
-        return 40
-    }
-    log_message "prepended the chaining opt-out to the deployed ${ddl}"
-}
-
-# 规划器的 SUITABLE 判定只在 DEBUG 级别输出；TM 侧只有 useOmniFlag，不够定位。
-# 三个 log4j 配置都补一条，覆盖 client（sql-client）、TM/JM 与 session。
 omnistream_enable_planner_evidence_logging() {
     local conf
     for conf in "${FLINK_HOME}/conf/log4j.properties" \
@@ -253,16 +232,12 @@ EOF
 omnistream_configure_flink() {
     local conf="${FLINK_HOME}/conf/flink-conf.yaml"
     configure_flink || return $?
-    # 注意键名：Flink 1.16 的 PipelineOptions 是 `pipeline.operator-chaining`，
-    # 任何带 `.enabled` 后缀的写法都是未知键，会被静默忽略（实测两次流水线就是
-    # 这样仍然按链式部署的）。
     # checkpoint 要关：开着 checkpoint 时，补丁版 StreamingJobGraphGenerator 会对
     # “没有受支持状态算子（StreamGroupedReduceOperator / KeyedCoProcessOperator）”
     # 的作业整体回退，q0/q1/q2 这类无状态查询因此永远无法 native。
     # 注意不能写 interval: 0 —— Flink 的 CheckpointConfig 要求间隔 >= 10ms，
     # 0 会让 sql-client 启动即抛 IllegalArgumentException。关闭只能删键。
     sed -i -e 's/^table\.exec\.mini-batch\.enabled:.*/table.exec.mini-batch.enabled: false/' \
-        -e 's/^pipeline\.operator-chaining\.enabled:.*/pipeline.operator-chaining: false/' \
         -e '/^execution\.checkpointing\.interval:/d' \
         -e '/^execution\.checkpointing\.mode:/d' \
         -e '/^execution\.checkpointing\.checkpoints-after-tasks-finish\.enabled:/d' "${conf}" || return 30
@@ -270,14 +245,6 @@ omnistream_configure_flink() {
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
 omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
 EOF
-    # Nexmark 的 datagen source 与 nexmark_qN sink 都是自定义 Java 算子，不在
-    # OmniStream 支持表里；chaining 打开时它们与 Calc/WatermarkAssigner 挤在同一条
-    # task 里，整条 task 回退（实测前 3 条 warmup 全 false）。关掉 chaining 后每个
-    # 算子各自成 task，source/sink 单独回退，中间算子仍可 native。
-    grep -q '^pipeline.operator-chaining: false$' "${conf}" || {
-        log_message "ERROR: could not disable operator chaining in ${conf}"
-        return 30
-    }
     grep -q '^execution.checkpointing.interval:' "${conf}" && {
         log_message "ERROR: checkpointing must be disabled (key removed) in ${conf}"
         return 30
@@ -351,9 +318,7 @@ payload = {
                 "env.java.opts: -Djava.library.path=<private omnistream dir>",
                 "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
                 "table.exec.mini-batch.enabled: false",
-                "pipeline.operator-chaining: false",
                 "execution.checkpointing.*: removed (checkpointing disabled)",
-                "SET 'pipeline.operator-chaining' = 'false'; prepended to the deployed queries/ddl_gen.sql",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
             "probes": [
@@ -393,7 +358,6 @@ build_flink_optimized() {
     omnistream_install_runtime_jars || return $?
     omnistream_verify_package "${package}" || return $?
     omnistream_verify_shared_libraries || return $?
-    omnistream_disable_chaining_in_queries || return $?
     omnistream_enable_planner_evidence_logging || return $?
     omnistream_configure_flink || return $?
     omnistream_write_build_variant || return $?
