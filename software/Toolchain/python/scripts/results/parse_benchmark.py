@@ -180,8 +180,21 @@ def main() -> int:
         "PIP_INDEX_URL,PIP_TRUSTED_HOST,http_proxy,https_proxy,no_proxy,"
         "all_proxy,HTTP_PROXY,HTTPS_PROXY,NO_PROXY,ALL_PROXY"
     )
+    # A non-aarch64 run builds the upstream stock CPython (the CinderX JIT is
+    # aarch64-only); build_variant.json records that so the parser does not
+    # demand a CinderX revision that was never built.
+    tuned_paths_effective = True
+    variant_record = official_path.parent / "build_variant.json"
+    if variant == "optimized" and variant_record.is_file():
+        try:
+            payload = json.loads(variant_record.read_text(encoding="utf-8"))
+        except Exception:
+            payload = {}
+        optimization = payload.get("optimization") or {}
+        tuned_paths_effective = optimization.get("tuned_paths_effective") is not False
+
     cinderx_source: dict[str, str] = {}
-    if variant == "optimized":
+    if variant == "optimized" and tuned_paths_effective:
         if not expected_commit:
             print(
                 "[python-parse] ERROR: optimized variant requires PYTHON_EXPECTED_COMMIT",
@@ -239,7 +252,7 @@ def main() -> int:
         "runtime_context": runtime_context,
         "results": results,
     }
-    if variant == "optimized":
+    if variant == "optimized" and tuned_paths_effective:
         normalized["parameters"]["cinderx"] = cinderx_source
         normalized["parameters"]["cinderx_build"] = {
             "build_type": os.environ.get("CINDERX_BUILD_TYPE", ""),

@@ -472,9 +472,59 @@ with open(path, "w", encoding="utf-8") as handle:
 PY
 }
 
+# ---------------------------------------------------------------------------
+# Non-aarch64 fallback
+# ---------------------------------------------------------------------------
+# CinderX emits AArch64 instructions through asmjit::a64; that namespace only
+# exists when asmjit is built for the aarch64 target, so the JIT extension cannot
+# be compiled for x86_64.  Rather than failing the build, non-aarch64 runs build
+# the upstream stock CPython through the base build path and record in
+# build_variant.json that the tuning is not in effect.
+python_optimized_stock_fallback() {
+    log_message "NOTICE: the CinderX JIT emits AArch64 code through asmjit::a64 and cannot be built for ${EXPECTED_ARCH}; building the upstream stock CPython for this run"
+    if ! declare -F build_python_base >/dev/null 2>&1; then
+        source "${SCRIPT_DIR}/scripts/builders/base.sh"
+    fi
+    build_python_base || return $?
+    python3 - "${RESULTS_DIR}/build_variant.json" "${SOFTWARE_VERSION}" "${EXPECTED_ARCH}" "${PERF_RUN_ID}" <<'PYREC'
+import json
+import sys
+
+path, version, arch, run_id = sys.argv[1:5]
+payload = {
+    "variant": "optimized",
+    "software": "python",
+    "version": version,
+    "architecture": arch,
+    "run_id": run_id,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the CinderX JIT emits AArch64 code through asmjit::a64; x86_64 builds the upstream stock CPython",
+    },
+    "parameters": {"variant": "optimized", "cinderx": False},
+}
+with open(path, "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+    handle.write("\n")
+PYREC
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log_message "python ${SOFTWARE_VERSION} upstream stock build is ready (CinderX tuning not in effect on ${EXPECTED_ARCH})"
+}
+
 build_python_optimized() {
     initialize_runtime || return $?
     check_architecture || return $?
+    local arch_norm
+    arch_norm="$(printf '%s' "${EXPECTED_ARCH}" | tr '[:upper:]' '[:lower:]')"
+    if [[ "${arch_norm}" != "aarch64" && "${arch_norm}" != "arm64" ]]; then
+        python_optimized_stock_fallback || return $?
+        return 0
+    fi
     require_python_tools || return $?
     require_cinderx_tools || return $?
     [[ ! -e "${SOURCE_DIR}" && ! -e "${INSTALL_DIR}" && ! -e "${BENCH_WORK_DIR}" ]] || {

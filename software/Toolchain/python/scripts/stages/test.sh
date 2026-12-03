@@ -98,6 +98,7 @@ run_python_benchmarks_optimized() {
             log_message "ERROR: pyperformance venv interpreter is missing: ${venv_python}"
             exit 50
         fi
+        if python_tuned_paths_effective; then
         CINDERX_PLUGIN_ENABLE="${CINDERX_PLUGIN_ENV}" \
         PYTHONJITAUTO="${CINDERX_PYTHONJITAUTO}" \
             "${venv_python}" -c '
@@ -131,6 +132,9 @@ if not jit.is_jit_compiled(_cinderx_probe):
     raise SystemExit("CinderX JIT did not publish the trivial probe function in the benchmark venv")
 print(f"CinderX JIT enabled in the benchmark venv: {jit.is_enabled()}, probe compiled: {jit.is_jit_compiled(_cinderx_probe)}")
 ' || exit 50
+        else
+            log_message "NOTICE: this run built the upstream stock CPython; skipping the CinderX activation probe"
+        fi
 
         CINDERX_PLUGIN_ENABLE="${CINDERX_PLUGIN_ENV}" \
         PYTHONJITAUTO="${CINDERX_PYTHONJITAUTO}" \

@@ -245,10 +245,19 @@ def test_optimized_parser_requires_pinned_commit(tmp_path):
 
 
 def test_optimized_scripts_avoid_base_build_and_os_tuning():
+    """The tuned build owns its work; only the stock fallback may reuse base."""
     optimized = (CASE_DIR / "scripts/builders/optimized.sh").read_text(encoding="utf-8")
-    assert "build_python_base" not in optimized
+    fallback_start = optimized.index("python_optimized_stock_fallback() {")
+    fallback_end = optimized.index("\n}\n", fallback_start)
+    calls = [
+        match.start()
+        for match in __import__("re").finditer(r"(?m)^\s*build_python_base \|\|", optimized)
+    ]
+    assert len(calls) == 1, "the base build must be called exactly once"
+    assert fallback_start < calls[0] < fallback_end, "the base build must only run in the stock fallback"
     assert "not implemented" not in optimized.lower()
     assert "build_variant.json" in optimized
+    assert "tuned_paths_effective" in optimized
 
     sources = (
         CASE_DIR / "scripts/builders/optimized.sh",

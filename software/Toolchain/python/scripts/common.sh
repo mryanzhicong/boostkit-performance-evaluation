@@ -128,12 +128,38 @@ python_source_record_value() {
     sed -n "s/^${key}=//p" "${record}" | head -n 1
 }
 
+# The tuned CinderX JIT emits AArch64 code through asmjit::a64, so it cannot be
+# built for x86_64.  On other architectures the optimized variant builds the
+# upstream stock CPython instead and records tuned_paths_effective=false; the
+# later stages read that record and skip the CinderX activation probes.
+# Returns 0 when the tuning is in effect (the default, including aarch64), 1
+# when this run built the stock interpreter.
+python_tuned_paths_effective() {
+    local record="${RESULTS_DIR}/build_variant.json"
+    [[ -f "${record}" ]] || return 0
+    python3 - "${record}" <<'PYREC'
+import json
+import sys
+
+try:
+    with open(sys.argv[1], encoding="utf-8") as handle:
+        payload = json.load(handle)
+except Exception:
+    raise SystemExit(0)
+
+optimization = payload.get("optimization") or {}
+raise SystemExit(1 if optimization.get("tuned_paths_effective") is False else 0)
+PYREC
+}
+
 # Load the pinned optimized source point for start/test/parse. This is
 # idempotent: every call re-reads the same record and re-exports the same
 # EXPECTED_* values. A missing record or a ref/branch mismatch is fatal so a
 # run can never silently fall back to the native interpreter.
 python_load_expected_source() {
     [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    # A stock fallback has no CinderX revision to pin.
+    python_tuned_paths_effective || return 0
 
     [[ -f "${CINDERX_SOURCE_RECORD}" ]] || {
         log_message "ERROR: optimized source record is missing: ${CINDERX_SOURCE_RECORD}"

@@ -19,7 +19,7 @@ configure 选项（`--enable-optimizations --with-lto`）上，从源码构建�
 | 被测运行时 | CPython `v3.14.3`，configure 选项 `--enable-optimizations --with-lto` | `actual-version.txt`、`build_variant.json` |
 | 调优组件 | `https://gitcode.com/openeuler/cinderx.git`，`master` 分支尖端 | `cinderx-source.txt`、`build_variant.json` |
 | 取点形态 | 分支尖端，构建时解析为显式 commit | `build_variant.json` |
-| 适用架构 | `x86_64`、`aarch64` | `build_variant.json`、结果中的 `architecture` |
+| 适用架构 | `aarch64` 构建 CinderX；`x86_64` 构建上游原版 CPython（见下节） | `build_variant.json` 的 `source.mode` / `optimization.tuned_paths_effective`、结果中的 `architecture` |
 
 本用例不应用任何补丁，也没有补丁文件名或 SHA-256：调优内容来自独立仓库 CinderX，
 构建期只把它安装进本次任务的私有解释器，不修改 CPython 源码树，也不替换 CPython
@@ -284,6 +284,40 @@ bash software/Toolchain/python/python_test.sh \
 - 不固定 CPU 编号，由测试工具选择可用 CPU；
 - 逐 benchmark median 指标、单位 s、越小越好，以及同一个解析器；
 - 任务超时 360 分钟；`stop` 阶段没有待停止的进程。
+
+## x86_64（及其他非 aarch64）上的行为
+
+CinderX 的 JIT 通过 `asmjit::a64` 生成 AArch64 指令，`asmjit::a64` 命名空间只在
+aarch64 target 上存在，因此这个扩展**无法在 x86_64 上编译**（构建日志表现为
+`FAILED: CMakeFiles/jit.dir/cinderx/Jit/codegen/autogen.cpp.o`）。
+
+因此 `optimized` 变体在非 aarch64 上不再直接失败，而是：
+
+1. 打一条 `NOTICE`，说明调优只适用于 aarch64；
+2. 复用基础版构建路径（`build_python_base`）构建**上游原版 CPython 3.14.3**，
+   配置选项、PGO+LTO 与基础版完全相同；
+3. 在 `build_variant.json` 里记录：
+
+```json
+{
+  "variant": "optimized",
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "the CinderX JIT emits AArch64 code through asmjit::a64; x86_64 builds the upstream stock CPython"
+  },
+  "parameters": {"variant": "optimized", "cinderx": false}
+}
+```
+
+后续阶段据此跳过 CinderX 相关检查：`start`/`test` 不再要求 `import cinderx`、不再做
+JIT 编译探针，`parse_benchmark.py` 不再要求 `PYTHON_EXPECTED_COMMIT`，也不会写出
+`parameters.cinderx` 块。
+
+**读数据时注意**：非 aarch64 的 `optimized` 结果等价于基础版（原生 CPython），
+与 aarch64 的 `optimized`（原生 CPython + CinderX）不是同一个运行时。跨架构对比的
+比值里同时包含"架构差异"和"调优差异"，不能单独解读成调优收益。
 
 ## 已知限制
 

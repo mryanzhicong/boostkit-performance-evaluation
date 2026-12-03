@@ -17,7 +17,7 @@ start_python_runtime() {
         log_message "ERROR: CPython interpreter has no usable pip"
         return 40
     }
-    if [[ "${PERF_VARIANT}" == optimized ]]; then
+    if [[ "${PERF_VARIANT}" == optimized ]] && python_tuned_paths_effective; then
         log_message "pinned CinderX source: ${PYTHON_EXPECTED_COMMIT} (${PYTHON_EXPECTED_BRANCH})"
         log_message "checking CinderX activation in the private CPython"
         CINDERX_PLUGIN_ENABLE="${CINDERX_PLUGIN_ENV}" \
