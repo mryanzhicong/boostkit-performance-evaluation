@@ -344,6 +344,22 @@ write_system_openssl_repository() {
     log_message "prepared the system OpenSSL repository inside the container at ${repo}"
 }
 
+# GitHub is the only external dependency here and it is slow from this runner,
+# so every download is retried as a whole, not just per TCP connect.
+fetch_with_retries() {
+    local url="$1" output="$2"
+    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
+        --connect-timeout 30 --max-time 1800 -o "${output}" "${url}"
+}
+
+# A root container writes into the bind-mounted work dir, so hand every task
+# artefact back to the runner user before the stage returns.
+restore_work_dir_ownership() {
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
+        chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}" >/dev/null 2>&1 || \
+        log_message "WARNING: failed to hand ${PERF_WORK_DIR} back to the runner user"
+}
+
 build_envoy_in_container() {
     local build_root="/opt/envoy-build"
     local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
