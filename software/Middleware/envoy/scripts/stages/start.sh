@@ -127,76 +127,33 @@ admin:
   address:
     socket_address: { address: 127.0.0.1, port_value: ${ENVOY_PROXY_ADMIN_PORT} }
 EOF
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        cat > "${RUNTIME_DIR}/kae-openssl.cnf" <<EOF
+openssl_conf=openssl_def
+[openssl_def]
+engines=engine_section
+[engine_section]
+kae=kae_section
+[kae_section]
+engine_id=kae
+dynamic_path=${PERF_WORK_DIR}/kae/engines/kae.so
+KAE_CMD_ENABLE_ASYNC=1
+default_algorithms=ALL
+init=1
+EOF
+    fi
 }
 
 start_envoy_container() {
-    local dnf_options=() cpu_set numa_node swap_limit expect_swap=false
-    local -a resource_args=()
-    local -a mounts=(--mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}")
-    if [[ "${RESULTS_DIR}" != "${PERF_WORK_DIR}" && "${RESULTS_DIR}" != "${PERF_WORK_DIR}/"* ]]; then
-        mounts+=(--mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}")
+    local dnf_options=()
+    if envoy_container_is_running; then
+        log_message "reusing the Envoy container created by the build stage: ${ENVOY_CONTAINER_NAME}"
+    else
+        create_envoy_container || return $?
     fi
-    mounts+=(--mount "type=bind,source=/etc/passwd,target=/etc/passwd,readonly")
-    mounts+=(--mount "type=bind,source=/etc/group,target=/etc/group,readonly")
     if [[ -n "${PERF_PROXY:-}" ]]; then
-        if [[ ! -d "${ENVOY_CA_ANCHORS_DIR}" ]]; then
-            log_message "ERROR: proxy CA certificate directory is missing: ${ENVOY_CA_ANCHORS_DIR}"
-            return 30
-        fi
-        mounts+=(--mount "type=bind,source=${ENVOY_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly")
+        dnf_options+=("--setopt=proxy=${PERF_PROXY}")
     fi
-    if docker container inspect "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1; then
-        log_message "ERROR: refusing to reuse an existing Envoy container: ${ENVOY_CONTAINER_NAME}"
-        return 40
-    fi
-    validate_envoy_container_resources || return $?
-    read -r cpu_set numa_node <<< "$(select_envoy_cpu_set)" || {
-        log_message "ERROR: failed to select a 4-CPU set from the allowed topology"
-        return 40
-    }
-    if [[ -z "${cpu_set}" ]]; then
-        log_message "ERROR: no usable CPU set for the ${ENVOY_CONTAINER_CPUS}-CPU Envoy container"
-        return 40
-    fi
-    resource_args+=(
-        "--cpus=${ENVOY_CONTAINER_CPUS}"
-        "--cpuset-cpus=${cpu_set}"
-        "--memory=${ENVOY_CONTAINER_MEMORY}"
-    )
-    swap_limit="$(docker info --format '{{.SwapLimit}}' 2>/dev/null || true)"
-    if [[ "${swap_limit}" == true ]]; then
-        resource_args+=("--memory-swap=${ENVOY_CONTAINER_MEMORY}")
-        expect_swap=true
-    fi
-    [[ -z "${numa_node}" ]] || resource_args+=("--cpuset-mems=${numa_node}")
-    log_message "starting ${ENVOY_CONTAINER_CPUS}U${ENVOY_CONTAINER_MEMORY%[gG]}G Envoy container ${ENVOY_CONTAINER_NAME} from ${ENVOY_CONTAINER_IMAGE}: CPUs ${cpu_set}, NUMA ${numa_node:-unbound}"
-    docker run --detach --name "${ENVOY_CONTAINER_NAME}" \
-        --label "boostkit.envoy.run-id=${PERF_RUN_ID}" \
-        "${resource_args[@]}" \
-        --network=host --user "$(id -u):$(id -g)" \
-        --ulimit "nofile=1048576:1048576" \
-        "${mounts[@]}" "${ENVOY_CONTAINER_IMAGE}" sleep infinity >/dev/null || return 40
-    if ! verify_envoy_container_resources "${cpu_set}" "${numa_node}" "${expect_swap}"; then
-        docker rm --force "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1 || true
-        return 40
-    fi
-
-    if [[ -n "${PERF_PROXY:-}" ]]; then
-        log_message "updating CA trust in the private Envoy container"
-        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" update-ca-trust extract || {
-            log_message "ERROR: failed to update CA trust in the Envoy container"
-            return 30
-        }
-    fi
-    log_message "switching private Envoy container repositories to the Huawei openEuler mirror"
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" sed -i \
-        -e '/^meta/ s/^\(.*\)$/#\1/g' \
-        -e 's/repo.openeuler.org/repo.huaweicloud.com\/openeuler/g' \
-        /etc/yum.repos.d/openEuler.repo || {
-        log_message "ERROR: failed to update openEuler repositories in the Envoy container"
-        return 30
-    }
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
     log_message "installing Envoy/k6 runtime dependencies inside the private container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
         dnf "${dnf_options[@]}" install -y python3 bash libstdc++ || return 30
@@ -204,8 +161,21 @@ start_envoy_container() {
 
 start_envoy_process() {
     local name="$1" configuration="$2"
-    docker exec -d --user "$(id -u):$(id -g)" \
-        --env "TMPDIR=${TMPDIR}" "${ENVOY_CONTAINER_NAME}" \
+    local container_user
+    local -a env_args=(--env "TMPDIR=${TMPDIR}")
+    container_user="$(envoy_container_user)" || return $?
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        # The KAE engine and its UADK dependencies live in the task work dir so
+        # the container needs no host libraries; OPENSSL_CONF makes OpenSSL load
+        # the engine as the default implementation for the algorithms it
+        # supports.
+        env_args+=(
+            --env "OPENSSL_CONF=${RUNTIME_DIR}/kae-openssl.cnf"
+            --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines"
+            --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk:/usr/lib64"
+        )
+    fi
+    docker exec -d --user "${container_user}" "${env_args[@]}" "${ENVOY_CONTAINER_NAME}" \
         bash -c "exec '${ENVOY_BIN}' --config-path '${configuration}' --disable-hot-restart > '${RUNTIME_DIR}/${name}.log' 2>&1" || {
         log_message "ERROR: failed to start the ${name} Envoy process inside the container"
         return 40

@@ -80,28 +80,15 @@ copy_or_download_verified_file() {
     }
 }
 
-install_release_artifacts() {
-    local envoy_asset envoy_sha256 envoy_url k6_archive k6_dir k6_sha256 k6_url
+install_k6_artifact() {
+    local k6_archive k6_dir k6_sha256 k6_url
 
     case "${EXPECTED_ARCH}" in
-        x86_64)
-            envoy_asset="envoy-${SOFTWARE_VERSION}-linux-x86_64"
-            envoy_sha256="9b68557ccb2ef587c0374bfca75b01966ca3c6b59d96663fd7557b496e0c7ad1"
-            k6_sha256="b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d"
-            ;;
-        aarch64)
-            envoy_asset="envoy-${SOFTWARE_VERSION}-linux-aarch_64"
-            envoy_sha256="e90eff416e94eaa8b5812196d17918635e8dc0b0e12d11ef7e0fee2c0a6bdca7"
-            k6_sha256="4ecd64cadcc792402d16293836115480419c4447c032858f564852d98f1bf54c"
-            ;;
+        x86_64) k6_sha256="b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d" ;;
+        aarch64) k6_sha256="4ecd64cadcc792402d16293836115480419c4447c032858f564852d98f1bf54c" ;;
     esac
 
-    mkdir -p "${INSTALL_DIR}" "${PERF_WORK_DIR}/tools" || return 30
-    envoy_url="https://github.com/envoyproxy/envoy/releases/download/v${SOFTWARE_VERSION}/${envoy_asset}"
-    copy_or_download_verified_file \
-        "${envoy_url}" "${envoy_asset}" "${ENVOY_BIN}" "${envoy_sha256}" || return $?
-    chmod 0755 "${ENVOY_BIN}" || return 30
-
+    mkdir -p "${PERF_WORK_DIR}/tools" || return 30
     k6_archive="${PERF_WORK_DIR}/tools/k6-v${K6_VERSION}-linux-${K6_ARCH}.tar.gz"
     k6_url="https://github.com/grafana/k6/releases/download/v${K6_VERSION}/k6-v${K6_VERSION}-linux-${K6_ARCH}.tar.gz"
     copy_or_download_verified_file \
@@ -110,6 +97,28 @@ install_release_artifacts() {
     tar -xzf "${k6_archive}" -C "${PERF_WORK_DIR}/tools" || return 30
     install -m 0755 "${k6_dir}/k6" "${K6_BIN}" || return 30
     "${K6_BIN}" version >/dev/null || return 30
+}
+
+install_release_artifacts() {
+    local envoy_asset envoy_sha256 envoy_url
+
+    case "${EXPECTED_ARCH}" in
+        x86_64)
+            envoy_asset="envoy-${SOFTWARE_VERSION}-linux-x86_64"
+            envoy_sha256="9b68557ccb2ef587c0374bfca75b01966ca3c6b59d96663fd7557b496e0c7ad1"
+            ;;
+        aarch64)
+            envoy_asset="envoy-${SOFTWARE_VERSION}-linux-aarch_64"
+            envoy_sha256="e90eff416e94eaa8b5812196d17918635e8dc0b0e12d11ef7e0fee2c0a6bdca7"
+            ;;
+    esac
+
+    mkdir -p "${INSTALL_DIR}" "${PERF_WORK_DIR}/tools" || return 30
+    envoy_url="https://github.com/envoyproxy/envoy/releases/download/v${SOFTWARE_VERSION}/${envoy_asset}"
+    copy_or_download_verified_file \
+        "${envoy_url}" "${envoy_asset}" "${ENVOY_BIN}" "${envoy_sha256}" || return $?
+    chmod 0755 "${ENVOY_BIN}" || return 30
+    install_k6_artifact || return $?
 }
 
 build_envoy_base() {

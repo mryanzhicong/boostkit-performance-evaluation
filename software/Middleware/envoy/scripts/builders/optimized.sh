@@ -275,6 +275,183 @@ kae_probe_verdict() {
     printf '%s\n' "${out% }"
 }
 
+# ---------------------------------------------------------------------------
+# Real optimized build: compile Envoy inside the task container against the
+# container's system OpenSSL 3.0.x so the KAE engine can be loaded at runtime.
+#
+# Why the container has to run as root: the KAE driver creates /dev/hisi_* as
+# 0600 root:root, and only root can open them (measured, see
+# container_access=root-only).  The container gets exactly those device nodes
+# via --device; there is no --privileged, no added capability, no host
+# namespace and no change to the host itself.
+# ---------------------------------------------------------------------------
+require_kae_ready() {
+    local key value
+    for key in kae_hardware kae_engine kae_ops; do
+        value="$(sed -nE "s/^${key}=//p" "${KAE_PROBE_LOG}" | head -n 1)"
+        case "${key}:${value}" in
+            kae_hardware:present|kae_engine:loaded|kae_ops:root-accelerated) ;;
+            *)
+                log_message "ERROR: KAE is not usable for the optimized build (${key}=${value:-unknown})"
+                return 30
+                ;;
+        esac
+    done
+    log_message "KAE is ready: hardware present, engine loaded, hardware offload measured as root"
+}
+
+# The container only sees the task work dir, so stage the engine and its UADK
+# dependencies there instead of touching the host or installing packages.
+prepare_kae_runtime_bundle() {
+    local target="${PERF_WORK_DIR}/kae"
+
+    mkdir -p "${target}/lib" "${target}/uadk" "${target}/engines" || return 30
+    cp -a /usr/local/lib/libwd*.so* "${target}/lib/" || return 30
+    cp -a /usr/local/lib/uadk/*.so* "${target}/uadk/" || return 30
+    cp -a /usr/local/lib/engines-3.0/kae.so* "${target}/engines/" || return 30
+    [[ -f "${target}/engines/kae.so" ]] || {
+        log_message "ERROR: the KAE engine was not staged into ${target}/engines"
+        return 30
+    }
+    log_message "staged KAE engine and UADK libraries under ${target}"
+}
+
+write_system_openssl_repository() {
+    local repo="$1" container_libssl="$2" container_libcrypto="$3"
+
+    mkdir -p "${repo}/include" "${repo}/lib" || return 30
+    {
+        printf 'cc_import(\n    name = "crypto_import",\n    shared_library = "lib/libcrypto.so.3",\n)\n\n'
+        printf 'cc_library(\n    name = "crypto",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":crypto_import"],\n    visibility = ["//visibility:public"],\n)\n\n'
+        printf 'cc_import(\n    name = "ssl_import",\n    shared_library = "lib/libssl.so.3",\n)\n\n'
+        printf 'cc_library(\n    name = "ssl",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":ssl_import", ":crypto"],\n    visibility = ["//visibility:public"],\n)\n'
+    } > "${repo}/BUILD" || return 30
+
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+        set -e
+        rm -rf '${repo}/include/openssl'
+        cp -a /usr/include/openssl '${repo}/include/openssl'
+        cp -L '${container_libssl}' '${repo}/lib/libssl.so.3'
+        cp -L '${container_libcrypto}' '${repo}/lib/libcrypto.so.3'
+        openssl version
+    " || return 30
+    log_message "prepared the system OpenSSL repository for bazel at ${repo}"
+}
+
+# A root container writes into the bind-mounted work dir, so hand every task
+# artefact back to the runner user before the stage returns (success or not).
+restore_work_dir_ownership() {
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
+        chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}" >/dev/null 2>&1 || \
+        log_message "WARNING: failed to hand ${PERF_WORK_DIR} back to the runner user"
+}
+
+build_envoy_in_container() {
+    local build_root="${PERF_WORK_DIR}/build"
+    local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
+    local openssl_repo="${build_root}/system-openssl"
+    local tarball="${build_root}/envoy-v${SOFTWARE_VERSION}.tar.gz"
+    local jobs="${ENVOY_BUILD_JOBS:-3}"
+    local bazel_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
+
+    mkdir -p "${build_root}" || return 30
+
+    log_message "installing the Envoy build toolchain inside the container"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
+        git python3 python3-devel clang lld llvm-devel gcc gcc-c++ make \
+        patch unzip zip which tar xz curl libtool autoconf automake \
+        cmake ninja-build libstdc++-devel glibc-devel || return 30
+
+    log_message "ensuring bazelisk is available inside the container"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
+        command -v bazelisk >/dev/null 2>&1 && exit 0
+        curl -fsSL --retry 3 -o /usr/local/bin/bazelisk \
+            https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64 &&
+        chmod 0755 /usr/local/bin/bazelisk' || return 30
+
+    if [[ ! -s "${tarball}" ]]; then
+        log_message "downloading the Envoy ${SOFTWARE_VERSION} source archive"
+        curl -fsSL --retry 3 -o "${tarball}" \
+            "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" || return 30
+    fi
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+        set -e
+        rm -rf '${source_dir}'
+        tar -xzf '${tarball}' -C '${build_root}'
+        test -f '${source_dir}/.bazelversion'
+    " || return 30
+
+    write_system_openssl_repository "${openssl_repo}" /usr/lib64/libssl.so.3 /usr/lib64/libcrypto.so.3 || return $?
+
+    log_message "building envoy-static with the container OpenSSL and ${jobs} bazel jobs (log: ${bazel_log})"
+    local -a flag_sets=(
+        "-c opt --config=clang"
+        "-c opt"
+        "--config=release"
+    )
+    local flags build_ok=false bazel_version
+    local -a version_env=()
+    bazel_version="$(sed -n 1p "${source_dir}/.bazelversion" 2>/dev/null || true)"
+    [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
+    for flags in "${flag_sets[@]}"; do
+        log_message "bazel attempt: ${flags}"
+        if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
+            "${ENVOY_CONTAINER_NAME}" bash -c "
+                set -o pipefail
+                bazelisk build ${flags} \
+                    --jobs=${jobs} --local_ram_resources=6144 \
+                    --//bazel:openssl=True \
+                    --//bazel:ssl=@openssl//:ssl \
+                    --override_repository=openssl='${openssl_repo}' \
+                    //source/exe:envoy-static 2>&1 | tee '${bazel_log}'
+            "; then
+            build_ok=true
+            break
+        fi
+        log_message "bazel attempt failed: ${flags}"
+    done
+    if [[ "${build_ok}" != true ]]; then
+        log_message "ERROR: the Envoy source build failed with every flag set; the bazel log is ${bazel_log}"
+        restore_work_dir_ownership
+        return 30
+    fi
+
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+        set -e
+        install -m 0755 '${source_dir}/bazel-bin/source/exe/envoy-static' '${ENVOY_BIN}'
+    " || {
+        restore_work_dir_ownership
+        return 30
+    }
+    restore_work_dir_ownership
+    log_message "installed the locally built Envoy into ${ENVOY_BIN}"
+}
+
+verify_envoy_binary() {
+    local version_output linkage
+
+    [[ -x "${ENVOY_BIN}" ]] || {
+        log_message "ERROR: the optimized Envoy binary is missing"
+        return 40
+    }
+    version_output="$("${ENVOY_BIN}" --version 2>&1)" || {
+        log_message "ERROR: the optimized Envoy binary does not run"
+        return 40
+    }
+    [[ "${version_output}" == *"${SOFTWARE_VERSION}"* ]] || {
+        log_message "ERROR: the optimized Envoy version does not contain ${SOFTWARE_VERSION}: ${version_output}"
+        return 40
+    }
+    linkage="$(ldd "${ENVOY_BIN}" 2>&1)"
+    printf '%s\n' "${linkage}" > "${RESULTS_DIR}/optimized-envoy-linkage.txt"
+    if ! grep -q 'libssl\.so\.3' <<< "${linkage}"; then
+        log_message "ERROR: the optimized Envoy is not linked against the system OpenSSL 3; KAE cannot load"
+        return 30
+    fi
+    printf '%s\n' "${SOFTWARE_VERSION}" > "${PERF_ACTUAL_VERSION_FILE}" || return 40
+    log_message "optimized Envoy ${SOFTWARE_VERSION} is linked against the system OpenSSL and passes --version"
+}
+
 build_envoy_optimized() {
     initialize_runtime || return $?
     if [[ "${EXPECTED_ARCH}" != aarch64 ]]; then
@@ -286,6 +463,13 @@ build_envoy_optimized() {
     probe_kae_engine || return $?
     probe_kae_container_access || return $?
     log_message "KAE verdict: $(kae_probe_verdict)"
-    log_message "ERROR: optimized Envoy KAE build is not implemented yet; only the KAE capability probe ran (record: ${KAE_PROBE_LOG})"
-    return 30
+    require_kae_ready || return $?
+
+    source "${SCRIPT_DIR}/scripts/builders/base.sh"
+    install_k6_artifact || return $?
+    prepare_kae_runtime_bundle || return $?
+    prepare_envoy_container_image || return $?
+    create_envoy_container || return $?
+    build_envoy_in_container || return $?
+    verify_envoy_binary || return $?
 }
