@@ -345,3 +345,117 @@ remove_envoy_container() {
     log_message "removed task-private Envoy container: ${ENVOY_CONTAINER_NAME}"
 }
 # >>> container-runtime:end
+
+# ---------------------------------------------------------------------------
+# Variant-aware container setup.
+#
+# `base` keeps the original boundaries: the container runs as the runner user
+# and the start stage creates it.  `optimized` needs the KAE accelerator nodes,
+# which the driver creates as 0600 root:root, so its container runs as root and
+# receives exactly the three hisi device families (no --privileged, no extra
+# capabilities, no host namespace, no changes to the host).  The optimized
+# container is created during build so Envoy can be compiled inside it, and the
+# start stage reuses it instead of running a second container.
+# ---------------------------------------------------------------------------
+ENVOY_DEVICE_ARGS=()
+
+envoy_container_user() {
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        printf '0:0\n'
+    else
+        printf '%s:%s\n' "$(id -u)" "$(id -g)"
+    fi
+}
+
+collect_envoy_kae_devices() {
+    local node
+    ENVOY_DEVICE_ARGS=()
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    for node in /dev/hisi_hpre-* /dev/hisi_sec2-* /dev/hisi_zip-*; do
+        [[ -c "${node}" ]] || continue
+        ENVOY_DEVICE_ARGS+=("--device=${node}")
+    done
+    if [[ "${#ENVOY_DEVICE_ARGS[@]}" -eq 0 ]]; then
+        log_message "ERROR: the optimized variant needs KAE device nodes but none are present"
+        return 30
+    fi
+    log_message "passing ${#ENVOY_DEVICE_ARGS[@]} KAE device node(s) to the container: ${ENVOY_DEVICE_ARGS[*]}"
+}
+
+envoy_container_is_running() {
+    [[ "$(docker inspect --format '{{.State.Running}}' "${ENVOY_CONTAINER_NAME}" 2>/dev/null)" == true ]] && \
+    [[ "$(docker inspect --format '{{index .Config.Labels "boostkit.envoy.run-id"}}' "${ENVOY_CONTAINER_NAME}" 2>/dev/null)" == "${PERF_RUN_ID}" ]]
+}
+
+create_envoy_container() {
+    local cpu_set numa_node swap_limit expect_swap=false container_user
+    local -a resource_args=() mounts=()
+
+    container_user="$(envoy_container_user)" || return $?
+    collect_envoy_kae_devices || return $?
+    mounts=(
+        --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}"
+    )
+    if [[ "${RESULTS_DIR}" != "${PERF_WORK_DIR}" && "${RESULTS_DIR}" != "${PERF_WORK_DIR}/"* ]]; then
+        mounts+=(--mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}")
+    fi
+    mounts+=(--mount "type=bind,source=/etc/passwd,target=/etc/passwd,readonly")
+    mounts+=(--mount "type=bind,source=/etc/group,target=/etc/group,readonly")
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        [[ -d "${ENVOY_CA_ANCHORS_DIR}" ]] || {
+            log_message "ERROR: proxy CA certificate directory is missing: ${ENVOY_CA_ANCHORS_DIR}"
+            return 30
+        }
+        mounts+=(--mount "type=bind,source=${ENVOY_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly")
+    fi
+    if docker container inspect "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1; then
+        log_message "ERROR: refusing to reuse an existing Envoy container: ${ENVOY_CONTAINER_NAME}"
+        return 40
+    fi
+    validate_envoy_container_resources || return $?
+    read -r cpu_set numa_node <<< "$(select_envoy_cpu_set)" || {
+        log_message "ERROR: failed to select a 4-CPU set from the allowed topology"
+        return 40
+    }
+    [[ -n "${cpu_set}" ]] || {
+        log_message "ERROR: no usable CPU set for the ${ENVOY_CONTAINER_CPUS}-CPU Envoy container"
+        return 40
+    }
+    resource_args+=(
+        "--cpus=${ENVOY_CONTAINER_CPUS}"
+        "--cpuset-cpus=${cpu_set}"
+        "--memory=${ENVOY_CONTAINER_MEMORY}"
+    )
+    swap_limit="$(docker info --format '{{.SwapLimit}}' 2>/dev/null || true)"
+    if [[ "${swap_limit}" == true ]]; then
+        resource_args+=("--memory-swap=${ENVOY_CONTAINER_MEMORY}")
+        expect_swap=true
+    fi
+    [[ -z "${numa_node}" ]] || resource_args+=("--cpuset-mems=${numa_node}")
+    log_message "creating ${ENVOY_CONTAINER_CPUS}U${ENVOY_CONTAINER_MEMORY%[gG]}G Envoy container ${ENVOY_CONTAINER_NAME} from ${ENVOY_CONTAINER_IMAGE}: CPUs ${cpu_set}, NUMA ${numa_node:-unbound}, user ${container_user}"
+    docker run --detach --name "${ENVOY_CONTAINER_NAME}" \
+        --label "boostkit.envoy.run-id=${PERF_RUN_ID}" \
+        "${resource_args[@]}" "${ENVOY_DEVICE_ARGS[@]}" \
+        --network=host --user "${container_user}" \
+        --ulimit "nofile=1048576:1048576" \
+        "${mounts[@]}" "${ENVOY_CONTAINER_IMAGE}" sleep infinity >/dev/null || return 40
+    if ! verify_envoy_container_resources "${cpu_set}" "${numa_node}" "${expect_swap}"; then
+        docker rm --force "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1 || true
+        return 40
+    fi
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        log_message "updating CA trust in the private Envoy container"
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" update-ca-trust extract || {
+            log_message "ERROR: failed to update CA trust in the Envoy container"
+            return 30
+        }
+    fi
+    log_message "switching private Envoy container repositories to the Huawei openEuler mirror"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" sed -i \
+        -e '/^meta/ s/^\(.*\)$/#\1/g' \
+        -e 's/repo.openeuler.org/repo.huaweicloud.com\/openeuler/g' \
+        /etc/yum.repos.d/openEuler.repo || {
+        log_message "ERROR: failed to update openEuler repositories in the Envoy container"
+        return 30
+    }
+}
