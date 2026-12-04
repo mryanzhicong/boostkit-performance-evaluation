@@ -15,8 +15,7 @@ aarch64 上为 4、5、6、7），避免系统负载落在 0-3 上影响测量�
 入口脚本是 `envoy_test.sh`；Framework 通过 `case.yaml` 调用 build、start、
 test、stop 四个阶段，独立入口和 Framework 使用同一批阶段函数。变体可选择
 `base`、`optimized`，默认 `base`。基础版部署官方 Release 二进制；
-`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
-选择后会在构建阶段明确失败，不会退回基础版。
+`optimized` 变体的构建、来源与生效检查见 [README.optimize.md](README.optimize.md)。
 
 本次正式证据分别派发 **aarch64 Blue** 和 **x86_64 Blue**；两个架构使用相同
 的容器规格、负载矩阵和指标定义。
@@ -272,7 +271,7 @@ bash software/Middleware/envoy/envoy_test.sh \
 
 工作目录默认位于 `/home/runner/boostkit-perf/envoy/local-<运行 ID>`，正常
 结束后清理，结果目录保留；加 `--keep-workdir` 可保留工作目录排查问题。
-`optimized` 未实现，选择后构建阶段返回 30，不会退回 `base`。
+`--variant optimized` 的构建来源与生效检查见 [README.optimize.md](README.optimize.md)。
 
 入口内部实际展开的关键命令如下（与 Framework 阶段相同）：
 
@@ -309,7 +308,7 @@ docker rm --force "${ENVOY_CONTAINER_NAME}"
 - 当前每个场景只有一次 20 秒 k6 测量，没有 1 次预热 + 至少 5 次有效采样，
   因此不能给出 benchstat 置信区间；容器规格对比使用同一 runner 的成对数据，
   不把单次结果解释为统计显著差异。
-- `optimized` 尚未实现，选择后构建阶段明确失败，不会退回基础版。
+- `optimized` 仅支持 aarch64 且需要 KAE 设备；说明见 [README.optimize.md](README.optimize.md)。
 - 本次正式证据覆盖 aarch64 和 x86_64 两个 Blue；两个架构的绝对数值不能直接
   混用，报告按架构分别归档。
 - k6 在宿主机运行且未绑定 CPU，p95 可能比容器内客户端更高；这是
