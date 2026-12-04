@@ -19,22 +19,42 @@ preserve_spec_build_logs() {
 }
 
 prepare_spec_configuration() {
-    local config_source spec_label spec_group
+    local config_source spec_label spec_group spec_cfg_flags
+    local expected_optimize_pattern optimize_matches
+    local -a render_expressions=()
 
     config_source="${SCRIPT_DIR}/scripts/${SPEC_CONFIG_NAME}"
     if [[ ! -f "${config_source}" ]]; then
         log_message "ERROR: SPEC CPU2017 GCC configuration is missing: ${config_source}"
         return 50
     fi
-    if ! sed \
-        -e "s|^%   define  gcc_dir[[:space:]].*$|%   define  gcc_dir        ${INSTALL_DIR}|" \
-        -e "s|^%   define label 14[.]4[.]0-base$|%   define label ${SOFTWARE_VERSION}-base|" \
-        "${config_source}" > "${SPEC_CONFIG_PATH}"; then
+    spec_cfg_flags="$(gcc_optimized_spec_cfg_flags)"
+    render_expressions=(
+        -e "s|^%   define  gcc_dir[[:space:]].*$|%   define  gcc_dir        ${INSTALL_DIR}|"
+        -e "s|^%   define label 14[.]4[.]0-base$|%   define label ${SOFTWARE_VERSION}-base|"
+    )
+    if [[ -n "${spec_cfg_flags}" ]]; then
+        # The tuned aarch64 leg compiles the benchmarks with the community-only
+        # Kunpeng 950 core; the compiler itself is built without --with-cpu.
+        render_expressions+=(-e "s|^\(   OPTIMIZE[[:space:]]*= -O3\)$|\1 ${spec_cfg_flags}|")
+        log_message "compiling SPEC CPU2017 with the optimized variant flag ${spec_cfg_flags}"
+    fi
+    if ! sed "${render_expressions[@]}" "${config_source}" > "${SPEC_CONFIG_PATH}"; then
         log_message "ERROR: failed to place the SPEC CPU2017 GCC configuration"
         return 50
     fi
     if ! grep -Fxq "%   define  gcc_dir        ${INSTALL_DIR}" "${SPEC_CONFIG_PATH}"; then
         log_message "ERROR: SPEC CPU2017 GCC compiler path was not updated"
+        return 50
+    fi
+    expected_optimize_pattern="^   OPTIMIZE[[:space:]]+= -O3"
+    if [[ -n "${spec_cfg_flags}" ]]; then
+        expected_optimize_pattern+=" ${spec_cfg_flags}"
+    fi
+    expected_optimize_pattern+="$"
+    optimize_matches="$(grep -cE "${expected_optimize_pattern}" "${SPEC_CONFIG_PATH}" || true)"
+    if [[ "${optimize_matches}" != "1" ]]; then
+        log_message "ERROR: SPEC CPU2017 OPTIMIZE line does not carry the expected flags (${spec_cfg_flags:-none})"
         return 50
     fi
     spec_label="$(awk '$1 == "%" && $2 == "define" && $3 == "label" {print $4; exit}' "${SPEC_CONFIG_PATH}")"
