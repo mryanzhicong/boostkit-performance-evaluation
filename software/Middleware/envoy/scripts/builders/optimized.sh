@@ -508,12 +508,12 @@ build_envoy_in_container() {
     # //bazel:ssl and //bazel:crypto at the compat layer, defines
     # ENVOY_SSL_OPENSSL and disables http3.  Setting those flags directly (or
     # linking libssl/libcrypto with cc_import) is rejected by the compat layer.
-    local -a flag_sets=(
-        "--config=openssl"
-        "--config=openssl"
+    local attempts="${ENVOY_BUILD_ATTEMPTS:-8}"
+    local attempt build_ok=false bazel_version
+    local -a version_env=() bazel_extra=(
+        "--repository_cache=${build_root}/repo-cache"
+        "--http_timeout_scaling=5"
     )
-    local flags build_ok=false bazel_version
-    local -a version_env=() bazel_extra=("--repository_cache=${build_root}/repo-cache")
     if docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
         'bazelisk help build 2>/dev/null | grep -q experimental_repository_downloader_retries'; then
         bazel_extra+=("--experimental_repository_downloader_retries=6")
@@ -523,12 +523,14 @@ build_envoy_in_container() {
     fi
     bazel_version="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" cat "${source_dir}/.bazelversion" 2>/dev/null | tr -d '\r')"
     [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
-    for flags in "${flag_sets[@]}"; do
-        log_message "bazel attempt: ${flags}"
+    # Every attempt resumes from the repository cache and the container's bazel
+    # output base, so a random GitHub timeout only costs the missing archives.
+    for ((attempt = 1; attempt <= attempts; attempt++)); do
+        log_message "bazel attempt ${attempt}/${attempts}"
         if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
             "${ENVOY_CONTAINER_NAME}" bash -c "
                 set -o pipefail
-                bazelisk build ${flags} \
+                bazelisk build --config=openssl \
                     --jobs=${jobs} --local_ram_resources=6144 \
                     "${bazel_extra[@]}" \
                     //source/exe:envoy-static 2>&1 | tee '${bazel_log}'
@@ -536,7 +538,14 @@ build_envoy_in_container() {
             build_ok=true
             break
         fi
-        log_message "bazel attempt failed: ${flags}"
+        log_message "bazel attempt ${attempt} failed"
+        # Only a network failure is worth retrying; a deterministic compile or
+        # configuration error would just burn another 15 minutes per attempt.
+        if ! docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
+            "grep -qE 'java.io.IOException|Connect timed out|Error downloading|Could not resolve' '${bazel_log}'"; then
+            log_message "ERROR: the bazel attempt failed for a non-network reason; not retrying"
+            break
+        fi
     done
     if [[ "${build_ok}" != true ]]; then
         log_message "ERROR: the Envoy source build failed with every flag set"
