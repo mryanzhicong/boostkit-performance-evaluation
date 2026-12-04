@@ -31,6 +31,65 @@ KAE_PROBE_TIMEOUT="${KAE_PROBE_TIMEOUT:-30}"
 KAE_VENDOR_DIR="${KAE_VENDOR_DIR:-${SCRIPT_DIR}/third_party/KAE-kae2}"
 KAE_VENDOR_REF="${KAE_VENDOR_REF:-gitcode.com/boostkit/KAE kae2 084d718c2d951837bc43568038cf3a79c0cb15b7}"
 
+# Time budgets for the optimized build.  The stage must never sit silently on
+# one step: every phase logs its start/end with the elapsed time, and a bazel
+# attempt that stops writing output (network stall) or exceeds its cap is
+# killed so the stage fails fast and releases the runner.
+ENVOY_BUILD_BUDGET_SECONDS="${ENVOY_BUILD_BUDGET_SECONDS:-12600}"
+ENVOY_BAZEL_ATTEMPT_SECONDS="${ENVOY_BAZEL_ATTEMPT_SECONDS:-5400}"
+ENVOY_BAZEL_STALL_SECONDS="${ENVOY_BAZEL_STALL_SECONDS:-900}"
+ENVOY_BUILD_STARTED_AT=0
+ENVOY_PHASE_NAME=""
+ENVOY_PHASE_STARTED_AT=0
+
+envoy_format_duration() {
+    local seconds="${1:-0}"
+    printf '%dh%02dm%02ds' $((seconds / 3600)) $(((seconds % 3600) / 60)) $((seconds % 60))
+}
+
+envoy_phase_begin() {
+    ENVOY_PHASE_NAME="$1"
+    ENVOY_PHASE_STARTED_AT="$(date +%s)"
+    log_message ">>> phase ${ENVOY_PHASE_NAME} started (build elapsed $(envoy_format_duration $(( ENVOY_PHASE_STARTED_AT - ENVOY_BUILD_STARTED_AT ))))"
+}
+
+envoy_phase_end() {
+    local rc="${1:-0}"
+    log_message "<<< phase ${ENVOY_PHASE_NAME} finished rc=${rc} after $(envoy_format_duration $(( $(date +%s) - ENVOY_PHASE_STARTED_AT )))"
+}
+
+envoy_check_build_budget() {
+    local elapsed=$(( $(date +%s) - ENVOY_BUILD_STARTED_AT ))
+    if (( elapsed > ENVOY_BUILD_BUDGET_SECONDS )); then
+        log_message "::error::envoy build exceeded the ${ENVOY_BUILD_BUDGET_SECONDS}s budget after $(envoy_format_duration "${elapsed}"); aborting to release the runner"
+        return 30
+    fi
+}
+
+# Run one named build phase: log its start, execute the function, always log
+# its end with the elapsed time, and keep the overall build inside its budget.
+# The outer phase name is restored so nested phase markers stay readable.
+envoy_run_phase() {
+    local name="$1"
+    shift
+    local started rc=0
+    local outer_name="${ENVOY_PHASE_NAME}"
+    local outer_started="${ENVOY_PHASE_STARTED_AT}"
+    envoy_check_build_budget || return $?
+    started="$(date +%s)"
+    ENVOY_PHASE_NAME="${name}"
+    ENVOY_PHASE_STARTED_AT="${started}"
+    log_message ">>> phase ${name} started (build elapsed $(envoy_format_duration $(( started - ENVOY_BUILD_STARTED_AT ))))"
+    "$@" || rc=$?
+    log_message "<<< phase ${name} finished rc=${rc} after $(envoy_format_duration $(( $(date +%s) - started )))"
+    if (( rc != 0 )); then
+        log_message "::error::phase ${name} failed"
+    fi
+    ENVOY_PHASE_NAME="${outer_name}"
+    ENVOY_PHASE_STARTED_AT="${outer_started}"
+    return "${rc}"
+}
+
 kae_probe_script() {
     cat <<'KAE_PROBE_BODY'
 #!/usr/bin/env bash
@@ -338,6 +397,81 @@ fetch_with_retries() {
     return 1
 }
 
+# A timed-out `docker exec` client does not kill its container-side child, so
+# the build has to be stopped from the inside before the stage returns.
+kill_bazel_in_container() {
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
+        'pkill -9 -f bazelisk >/dev/null 2>&1; pkill -9 -f bazel >/dev/null 2>&1; true' \
+        >/dev/null 2>&1 || true
+}
+
+# Run one bazel attempt with a watchdog.  The log stays on the host (the
+# network classifier reads it) and is streamed to the CI log with tail -F.
+# The attempt is killed when it writes nothing for `stall` seconds or runs
+# longer than `cap` seconds; both leave an explicit ::error:: annotation.
+run_bazel_attempt() {
+    local attempt="$1" log="$2" stall="$3" cap="$4"
+    local started now size last_size=0 last_change next_heartbeat pid tailer rc=0 killed=0 waited
+
+    : > "${log}"
+    started="$(date +%s)"
+    last_change="${started}"
+    next_heartbeat=$((started + 120))
+    docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
+        "${ENVOY_CONTAINER_NAME}" bash -c "
+            bazelisk build --config=openssl \
+                --jobs=${jobs} --local_ram_resources=6144 \
+                "${bazel_extra[@]}" \
+                //source/exe:envoy-static 2>&1
+        " >> "${log}" 2>&1 &
+    pid=$!
+    tail -n +1 -F "${log}" 2>/dev/null &
+    tailer=$!
+
+    while kill -0 "${pid}" 2>/dev/null; do
+        sleep 20
+        now="$(date +%s)"
+        size="$(wc -c < "${log}" 2>/dev/null | tr -d ' ')"
+        [[ -n "${size}" ]] || size=0
+        if (( size != last_size )); then
+            last_size="${size}"
+            last_change="${now}"
+        fi
+        if (( now - last_change >= stall )); then
+            log_message "::error::bazel attempt ${attempt} wrote no output for $((now - last_change))s (stall limit ${stall}s); killing it"
+            kill_bazel_in_container
+            killed=1
+            break
+        fi
+        if (( now - started >= cap )); then
+            log_message "::error::bazel attempt ${attempt} exceeded the ${cap}s attempt budget; killing it"
+            kill_bazel_in_container
+            killed=1
+            break
+        fi
+        if (( now >= next_heartbeat )); then
+            log_message "bazel attempt ${attempt} still running: elapsed=$(envoy_format_duration $((now - started))) quiet=$((now - last_change))s log=$((size / 1048576))MiB"
+            next_heartbeat=$((now + 120))
+        fi
+    done
+
+    waited=0
+    while kill -0 "${pid}" 2>/dev/null && (( waited < 60 )); do
+        sleep 2
+        waited=$((waited + 2))
+    done
+    if kill -0 "${pid}" 2>/dev/null; then
+        kill -9 "${pid}" 2>/dev/null || true
+    fi
+    wait "${pid}" 2>/dev/null || rc=$?
+    kill "${tailer}" 2>/dev/null || true
+    wait "${tailer}" 2>/dev/null || true
+    if (( killed )); then
+        return 124
+    fi
+    return "${rc}"
+}
+
 # Plan D: the packaged KAE engine is an OpenSSL 3.0 build, but KAE's own build
 # script accepts any OpenSSL 3.x install path (configure only distinguishes
 # 1.1.1 from 3.x).  Rebuild UADK and the engine inside the container against the
@@ -502,6 +636,7 @@ build_envoy_in_container() {
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
 
+    envoy_phase_begin "envoy-toolchain"
     log_message "installing the Envoy build toolchain inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
         git python3 python3-devel clang lld llvm-devel gcc gcc-c++ make \
@@ -518,6 +653,7 @@ build_envoy_in_container() {
         log_message "ERROR: the container OpenSSL development files are missing (openssl-devel)"
         return 30
     }
+    envoy_phase_end 0
 
     # GitHub is slow and flaky from this runner: download on the host with
     # retries, then copy into the container instead of downloading twice.
@@ -543,6 +679,7 @@ build_envoy_in_container() {
             "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" \
             "${host_tarball}" || return 30
     fi
+    envoy_phase_begin "envoy-source"
     log_message "extracting the Envoy ${SOFTWARE_VERSION} source inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p "${build_root}" || return 30
     docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:${build_root}/envoy.tar.gz" || return 30
@@ -552,6 +689,7 @@ build_envoy_in_container() {
         tar -xzf '${build_root}/envoy.tar.gz' -C '${build_root}'
         test -f '${source_dir}/.bazelversion'
     " || return 30
+    envoy_phase_end 0
 
     # Bazel fetches ~114 external archives while it computes the repository
     # mapping, and the Blue runner's github.com access drops at random, so a
@@ -622,25 +760,29 @@ build_envoy_in_container() {
     [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
     # Every attempt resumes from the repository cache and the container's bazel
     # output base, so a random GitHub timeout only costs the missing archives.
+    # The watchdog logs progress every two minutes and kills an attempt that
+    # stops writing output or exceeds its budget.
+    local stall="${ENVOY_BAZEL_STALL_SECONDS:-900}"
+    local cap="${ENVOY_BAZEL_ATTEMPT_SECONDS:-5400}"
     for ((attempt = 1; attempt <= attempts; attempt++)); do
-        log_message "bazel attempt ${attempt}/${attempts}"
-        # Keep the log on the host (bind-mounted work dir) so the network
-        # classifier below reads exactly what bazel printed, and tee it through
-        # so the CI log still shows progress during the multi-hour build.
-        if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
-            "${ENVOY_CONTAINER_NAME}" bash -c "
-                bazelisk build --config=openssl \
-                    --jobs=${jobs} --local_ram_resources=6144 \
-                    "${bazel_extra[@]}" \
-                    //source/exe:envoy-static
-            " 2>&1 | tee "${host_log}"; then
+        envoy_check_build_budget || return $?
+        local attempt_rc=0
+        envoy_phase_begin "bazel-attempt-${attempt}/${attempts}"
+        run_bazel_attempt "${attempt}" "${host_log}" "${stall}" "${cap}" || attempt_rc=$?
+        envoy_phase_end "${attempt_rc}"
+        if (( attempt_rc == 0 )); then
             build_ok=true
             break
         fi
-        log_message "bazel attempt ${attempt} failed"
+        log_message "bazel attempt ${attempt} failed (rc=${attempt_rc})"
+        if (( attempt_rc == 124 )); then
+            log_message "::error::bazel attempt ${attempt} was stopped by the stall/attempt watchdog; not retrying"
+            tail -n 40 "${host_log}" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
+            break
+        fi
         # Only a network failure is worth retrying; a deterministic compile or
-        # configuration error would just burn another 15 minutes per attempt.
-        if ! grep -qE 'java\.io\.IOException|Connect timed out|Error downloading|Could not resolve|timed out' \
+        # configuration error would just burn another attempt.
+        if ! grep -qE 'java\.io\.IOException|Connect timed out|Error downloading|Could not resolve|timed out|could not download Bazel' \
             "${host_log}" 2>/dev/null; then
             log_message "ERROR: the bazel attempt failed for a non-network reason; not retrying"
             tail -n 40 "${host_log}" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
@@ -696,6 +838,8 @@ verify_envoy_binary() {
 }
 
 build_envoy_optimized() {
+    ENVOY_BUILD_STARTED_AT="$(date +%s)"
+    log_message "optimized build budget: ${ENVOY_BUILD_BUDGET_SECONDS}s total, ${ENVOY_BAZEL_ATTEMPT_SECONDS}s per bazel attempt, ${ENVOY_BAZEL_STALL_SECONDS}s without bazel output = stalled"
     initialize_runtime || return $?
     if [[ "${EXPECTED_ARCH}" != aarch64 ]]; then
         log_message "ERROR: KAE acceleration is aarch64-only, this runner is ${EXPECTED_ARCH}"
@@ -714,8 +858,9 @@ build_envoy_optimized() {
     }
     install_k6_artifact || return $?
     prepare_envoy_container_image || return $?
-    create_envoy_container || return $?
-    build_kae_engine_in_container || return $?
-    build_envoy_in_container || return $?
-    verify_envoy_binary || return $?
+    envoy_run_phase "container" create_envoy_container || return $?
+    envoy_run_phase "kae-engine" build_kae_engine_in_container || return $?
+    envoy_run_phase "envoy-build" build_envoy_in_container || return $?
+    envoy_run_phase "envoy-verify" verify_envoy_binary || return $?
+    log_message "optimized build finished in $(envoy_format_duration $(( $(date +%s) - ENVOY_BUILD_STARTED_AT )))"
 }

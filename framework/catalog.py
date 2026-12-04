@@ -191,8 +191,8 @@ def validate_case(path: Path, root: Path = ROOT) -> tuple[dict[str, Any] | None,
         errors.append("execution must be a mapping")
     else:
         unknown_fields = set(execution) - {
-            "type", "stages", "timeout_minutes", "interface", "entrypoint",
-            "expected_outputs", "environment",
+            "type", "stages", "timeout_minutes", "stage_timeouts", "interface",
+            "entrypoint", "expected_outputs", "environment",
         }
         if unknown_fields:
             errors.append(
@@ -269,6 +269,26 @@ def validate_case(path: Path, root: Path = ROOT) -> tuple[dict[str, Any] | None,
         timeout = execution.get("timeout_minutes")
         if not isinstance(timeout, int) or isinstance(timeout, bool) or timeout <= 0:
             errors.append("execution.timeout_minutes must be a positive integer")
+        stage_timeouts = execution.get("stage_timeouts")
+        if stage_timeouts is not None:
+            if not isinstance(stage_timeouts, dict):
+                errors.append("execution.stage_timeouts must be a mapping")
+            else:
+                unknown_timeout_stages = set(stage_timeouts) - set(SOFTWARE_STAGES)
+                if unknown_timeout_stages:
+                    errors.append(
+                        "execution.stage_timeouts contains unsupported stages: "
+                        + ", ".join(sorted(str(stage) for stage in unknown_timeout_stages))
+                    )
+                for stage_name, stage_timeout in stage_timeouts.items():
+                    if (
+                        not isinstance(stage_timeout, int)
+                        or isinstance(stage_timeout, bool)
+                        or stage_timeout <= 0
+                    ):
+                        errors.append(
+                            f"execution.stage_timeouts.{stage_name} must be a positive integer"
+                        )
         if "environment" in execution:
             errors.append("execution.environment is not supported; configure software defaults in its script")
 
