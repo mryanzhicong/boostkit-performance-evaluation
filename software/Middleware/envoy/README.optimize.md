@@ -72,6 +72,15 @@ docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}"
 ```
 
+另外两项只影响**取依赖**、不改变编译产物的处理：
+
+- `third_party/bazel-distdir/` 非空时 `docker cp` 进容器并加 `--distdir`，已入库的归档不再联网；
+- Envoy 会声明约 1 GB 的 FIPS 工具链（`fips_clang_ppc64le` 586 MB、`fips_go_*`、
+  `fips_cmake_*`），OpenSSL 构建完全用不到，但 bazel 计算 repository mapping 时会拉取。
+  构建用空的本地目录 `--override_repository` 顶掉这 8 个仓库，避免在 Runner 上白等；
+  `boringssl`、`boringssl_fips`、`aws_lc` 被 `//bazel:BUILD` 的 config_setting 引用，
+  保持原样不动。
+
 关键点：**必须用 `--config=openssl`**。它会同时把 `//bazel:ssl` 和
 `//bazel:crypto` 指向 `compat/openssl` 兼容层、定义 `ENVOY_SSL_OPENSSL` 并关闭
 http3；直接设这两个 flag 或用 `cc_import` 链接 `libssl`/`libcrypto` 会被兼容层
