@@ -558,8 +558,9 @@ build_envoy_in_container() {
     # mapping, and the Blue runner's github.com access drops at random, so a
     # handful of them time out on almost every run.  Any archive that cannot be
     # downloaded on the runner can be fetched on a host that reaches GitHub and
-    # committed here under its sha256 (which is the name bazel looks up in
-    # --distdir).  The directory is optional: without it bazel downloads.
+    # committed here under its URL basename, which is how bazel matches files in
+    # --distdir (it then verifies the sha256 and downloads on a mismatch).  The
+    # directory is optional: without it bazel downloads.
     local distdir="${SCRIPT_DIR}/third_party/bazel-distdir"
     local distdir_ready=0
     if [[ -d "${distdir}" ]] && [[ -n "$(ls -A "${distdir}" 2>/dev/null)" ]]; then
