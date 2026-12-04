@@ -1,0 +1,112 @@
+{
+  "parameters": {
+    "connections": 100,
+    "duration_seconds": 30,
+    "file_sizes_bytes": {
+      "bench_1k": 1024,
+      "bench_64k": 65536
+    },
+    "http_version": "1.1",
+    "threads": 4
+  },
+  "results": {
+    "bench_1k/latency_avg_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_1k",
+      "unit": "ms",
+      "value": 0.193
+    },
+    "bench_1k/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_1k",
+      "unit": "ms",
+      "value": 0.188
+    },
+    "bench_1k/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_1k",
+      "unit": "ms",
+      "value": 0.453
+    },
+    "bench_1k/requests_per_sec": {
+      "direction": "higher_is_better",
+      "group": "bench_1k",
+      "unit": "requests/s",
+      "value": 378256.17
+    },
+    "bench_1k/transfer_bytes_per_sec": {
+      "direction": "higher_is_better",
+      "group": "bench_1k",
+      "unit": "bytes/s",
+      "value": 477731225.6
+    },
+    "bench_64k/latency_avg_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_64k",
+      "unit": "ms",
+      "value": 6.69
+    },
+    "bench_64k/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_64k",
+      "unit": "ms",
+      "value": 0.347
+    },
+    "bench_64k/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "bench_64k",
+      "unit": "ms",
+      "value": 44.26
+    },
+    "bench_64k/requests_per_sec": {
+      "direction": "higher_is_better",
+      "group": "bench_64k",
+      "unit": "requests/s",
+      "value": 153243.1
+    },
+    "bench_64k/transfer_bytes_per_sec": {
+      "direction": "higher_is_better",
+      "group": "bench_64k",
+      "unit": "bytes/s",
+      "value": 10082435727.36
+    }
+  },
+  "scenarios": {
+    "bench_1k": {
+      "connections": 100,
+      "duration": "30s",
+      "file": "bench_1k.html",
+      "file_bytes": 1024,
+      "latency_max_ms": 7.21,
+      "read_bytes": 14345190768.64,
+      "read_bytes_per_sec": 477695330.29,
+      "requests": 11358655,
+      "requests_seconds": 30.03,
+      "socket_errors": {
+        "connect": 0,
+        "read": 0,
+        "timeout": 0,
+        "write": 0
+      },
+      "threads": 4
+    },
+    "bench_64k": {
+      "connections": 100,
+      "duration": "30s",
+      "file": "bench_64k.html",
+      "file_bytes": 65536,
+      "latency_max_ms": 49.15,
+      "read_bytes": 302698557603.84,
+      "read_bytes_per_sec": 10079872048.08,
+      "requests": 4601759,
+      "requests_seconds": 30.03,
+      "socket_errors": {
+        "connect": 0,
+        "read": 0,
+        "timeout": 0,
+        "write": 0
+      },
+      "threads": 4
+    }
+  }
+}
