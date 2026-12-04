@@ -600,14 +600,15 @@ build_envoy_in_container() {
     for ((attempt = 1; attempt <= attempts; attempt++)); do
         log_message "bazel attempt ${attempt}/${attempts}"
         # Keep the log on the host (bind-mounted work dir) so the network
-        # classifier below reads exactly what bazel printed.
+        # classifier below reads exactly what bazel printed, and tee it through
+        # so the CI log still shows progress during the multi-hour build.
         if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
             "${ENVOY_CONTAINER_NAME}" bash -c "
                 bazelisk build --config=openssl \
                     --jobs=${jobs} --local_ram_resources=6144 \
                     "${bazel_extra[@]}" \
                     //source/exe:envoy-static
-            " > "${host_log}" 2>&1; then
+            " 2>&1 | tee "${host_log}"; then
             build_ok=true
             break
         fi
