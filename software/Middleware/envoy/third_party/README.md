@@ -43,7 +43,7 @@ KAE-kae2/
 ├── KAEOpensslEngine/          # OpenSSL engine 源码，build_engine.sh engine3 编译
 └── scripts/
     ├── buildScript/           # build_uadk.sh / build_engine.sh / common.sh
-    ├── patches/               # build_uadk.sh 应用的 7 个 uadk 补丁
+    ├── patches/               # 10 个 uadk 补丁，build_uadk.sh 应用其中 7 个
     └── kae-version.sh         # KAEOpensslEngine/configure.ac 调用
 ```
 
