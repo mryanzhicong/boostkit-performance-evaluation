@@ -139,9 +139,9 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Build GCC from the official GNU release tarball and run the SPEC CPU2017
-intrate workload with the private GCC installation. The optimized build is
-reserved and fails until its implementation is supplied.
+Build GCC from the official GNU release tarball (the optimized variant uses the
+tuned source) and run the SPEC CPU2017 intrate workload with the private GCC
+installation.
 
 Options:
   --version VERSION       gcc version (default: ${SOFTWARE_VERSION})
