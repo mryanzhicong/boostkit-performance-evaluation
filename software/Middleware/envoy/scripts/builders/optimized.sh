@@ -271,7 +271,7 @@ probe_kae_container_access() {
 
 kae_probe_verdict() {
     local key value out=""
-    for key in uacce_devices device_nodes kae_engine kae_ops container_access kae_hardware container_openssl container_kae_engine container_kae_rsa engine_openssl container35_kae_engine container35_kae_rsa; do
+    for key in uacce_devices device_nodes kae_engine kae_ops container_access kae_hardware engine_openssl container35_kae_engine container35_kae_rsa; do
         value="$(sed -nE "s/^${key}=//p" "${KAE_PROBE_LOG}" | head -n 1)"
         out="${out}${key}=${value:-unknown} "
     done
@@ -305,47 +305,6 @@ require_kae_ready() {
 
 # The container only sees the task work dir, so stage the engine and its UADK
 # dependencies there instead of touching the host or installing packages.
-prepare_kae_runtime_bundle() {
-    local target="${PERF_WORK_DIR}/kae"
-
-    mkdir -p "${target}/lib" "${target}/uadk" "${target}/engines" || return 30
-    cp -a /usr/local/lib/libwd*.so* "${target}/lib/" || return 30
-    cp -a /usr/local/lib/uadk/*.so* "${target}/uadk/" || return 30
-    cp -a /usr/local/lib/engines-3.0/kae.so* "${target}/engines/" || return 30
-    [[ -f "${target}/engines/kae.so" ]] || {
-        log_message "ERROR: the KAE engine was not staged into ${target}/engines"
-        return 30
-    }
-    log_message "staged KAE engine and UADK libraries under ${target}"
-}
-
-write_system_openssl_repository() {
-    local repo="$1" container_libssl="$2" container_libcrypto="$3"
-    local host_build_file="${PERF_WORK_DIR}/build/system-openssl.BUILD"
-
-    mkdir -p "${PERF_WORK_DIR}/build" || return 30
-    {
-        printf 'cc_import(\n    name = "crypto_import",\n    shared_library = "lib/libcrypto.so.3",\n)\n\n'
-        printf 'cc_library(\n    name = "crypto",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":crypto_import"],\n    visibility = ["//visibility:public"],\n)\n\n'
-        printf 'cc_import(\n    name = "ssl_import",\n    shared_library = "lib/libssl.so.3",\n)\n\n'
-        printf 'cc_library(\n    name = "ssl",\n    hdrs = glob(["include/openssl/**/*.h"]),\n    includes = ["include"],\n    deps = [":ssl_import", ":crypto"],\n    visibility = ["//visibility:public"],\n)\n'
-    } > "${host_build_file}" || return 30
-
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
-        set -e
-        mkdir -p '${repo}/include' '${repo}/lib'
-        rm -rf '${repo}/include/openssl'
-        cp -a /usr/include/openssl '${repo}/include/openssl'
-        cp -L '${container_libssl}' '${repo}/lib/libssl.so.3'
-        cp -L '${container_libcrypto}' '${repo}/lib/libcrypto.so.3'
-    " || return 30
-    docker cp "${host_build_file}" "${ENVOY_CONTAINER_NAME}:${repo}/BUILD" || return 30
-    rm -f "${host_build_file}"
-    log_message "prepared the system OpenSSL repository inside the container at ${repo}"
-}
-
-# GitHub is the only external dependency here and it is slow from this runner,
-# so every download is retried as a whole, not just per TCP connect.
 fetch_with_retries() {
     local url="$1" output="$2"
     curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
@@ -476,44 +435,6 @@ build_kae_engine_in_container() {
 # Envoy's OpenSSL support needs >=3.5 at runtime.  OpenSSL does not guarantee
 # ABI compatibility across minor releases, so whether the staged engine loads
 # into the container's libcrypto has to be measured, not assumed.
-probe_kae_in_container() {
-    local engine_state="missing" rsa_state="failed" container_openssl="unknown"
-    local kae_env="OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk"
-
-    {
-        printf '\n===== KAE engine inside the task container =====\n'
-        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
-            openssl version
-            echo '--- engine ---'
-            env ${kae_env} openssl engine -t -c kae 2>&1 || echo '[probe] engine load failed'
-            echo '--- speed with engine ---'
-            env ${kae_env} openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 4 || echo '[probe] engine speed failed'
-            echo '--- software baseline ---'
-            openssl speed -seconds 1 rsa2048 2>&1 | tail -n 4 || echo '[probe] software speed failed'
-        " >> "${KAE_PROBE_LOG}" 2>&1
-    }
-
-    container_openssl="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" openssl version 2>/dev/null | awk '{print $2}')"
-    if docker exec --user 0 --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines" \
-        --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk" \
-        "${ENVOY_CONTAINER_NAME}" openssl engine -t -c kae >/dev/null 2>&1; then
-        engine_state="loaded"
-    fi
-    if [[ "${engine_state}" == loaded ]] && \
-       docker exec --user 0 --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines" \
-        --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk" \
-        "${ENVOY_CONTAINER_NAME}" openssl speed -seconds 1 -engine kae rsa2048 >/dev/null 2>&1; then
-        rsa_state="offloaded"
-    fi
-    printf 'container_openssl=%s\n' "${container_openssl:-unknown}" >> "${KAE_PROBE_LOG}"
-    printf 'container_kae_engine=%s\n' "${engine_state}" >> "${KAE_PROBE_LOG}"
-    printf 'container_kae_rsa=%s\n' "${rsa_state}" >> "${KAE_PROBE_LOG}"
-    log_message "container KAE: openssl=${container_openssl:-unknown} engine=${engine_state} rsa=${rsa_state}"
-    return 0
-}
-
-# A root container writes into the bind-mounted work dir, so hand every task
-# artefact back to the runner user before the stage returns.
 restore_work_dir_ownership() {
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
         chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}" >/dev/null 2>&1 || \
@@ -523,7 +444,6 @@ restore_work_dir_ownership() {
 build_envoy_in_container() {
     local build_root="/opt/envoy-build"
     local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
-    local openssl_repo="${build_root}/system-openssl"
     local bazel_log="${build_root}/envoy-bazel-build.log"
     local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
     local host_tarball="${PERF_WORK_DIR}/build/envoy-v${SOFTWARE_VERSION}.tar.gz"
@@ -583,17 +503,14 @@ build_envoy_in_container() {
         test -f '${source_dir}/.bazelversion'
     " || return 30
 
-    write_system_openssl_repository "${openssl_repo}" /usr/lib64/libssl.so.3 /usr/lib64/libcrypto.so.3 || return $?
-
-    log_message "building envoy-static with the container OpenSSL and ${jobs} bazel jobs"
-    # Envoy has no --config=release; only these two are real.  Each retry
-    # resumes from the repository cache, so a slow GitHub fetch only has to
-    # finish once.
+    log_message "building envoy-static with --config=openssl and ${jobs} bazel jobs"
+    # --config=openssl is Envoy's only supported OpenSSL entry point: it points
+    # //bazel:ssl and //bazel:crypto at the compat layer, defines
+    # ENVOY_SSL_OPENSSL and disables http3.  Setting those flags directly (or
+    # linking libssl/libcrypto with cc_import) is rejected by the compat layer.
     local -a flag_sets=(
-        "-c opt --config=clang"
-        "-c opt"
-        "-c opt --config=clang"
-        "-c opt"
+        "--config=openssl"
+        "--config=openssl"
     )
     local flags build_ok=false bazel_version
     local -a version_env=() bazel_extra=("--repository_cache=${build_root}/repo-cache")
@@ -614,9 +531,6 @@ build_envoy_in_container() {
                 bazelisk build ${flags} \
                     --jobs=${jobs} --local_ram_resources=6144 \
                     "${bazel_extra[@]}" \
-                    --//bazel:openssl=True \
-                    --//bazel:ssl=@openssl//:ssl \
-                    --override_repository=openssl='${openssl_repo}' \
                     //source/exe:envoy-static 2>&1 | tee '${bazel_log}'
             "; then
             build_ok=true
@@ -629,6 +543,7 @@ build_envoy_in_container() {
         return 30
     fi
 
+    mkdir -p "${INSTALL_DIR}" || return 30
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
         install -m 0755 '${source_dir}/bazel-bin/source/exe/envoy-static' '${ENVOY_BIN}'
@@ -649,22 +564,28 @@ verify_envoy_binary() {
         log_message "ERROR: the optimized Envoy binary is missing"
         return 40
     }
-    version_output="$("${ENVOY_BIN}" --version 2>&1)" || {
-        log_message "ERROR: the optimized Envoy binary does not run"
+    # The binary runs inside the task container; its compat layer dlopen()s the
+    # container's libssl.so.3, so the version string is the reliable proof that
+    # this is the OpenSSL flavour (ldd shows no libssl for dlopen builds).
+    version_output="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" "${ENVOY_BIN}" --version 2>&1)" || {
+        log_message "ERROR: the optimized Envoy binary does not run inside the container: ${version_output}"
         return 40
     }
+    linkage="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "env LD_LIBRARY_PATH=/usr/lib64 ldd ${ENVOY_BIN}" 2>&1 || true)"
+    {
+        printf '%s\n' "${version_output}"
+        printf '%s\n' "${linkage}"
+    } > "${RESULTS_DIR}/optimized-envoy-linkage.txt"
+    if [[ "${version_output}" != *"OpenSSL"* ]]; then
+        log_message "ERROR: the optimized Envoy was not built with OpenSSL: ${version_output}"
+        return 30
+    fi
     [[ "${version_output}" == *"${SOFTWARE_VERSION}"* ]] || {
         log_message "ERROR: the optimized Envoy version does not contain ${SOFTWARE_VERSION}: ${version_output}"
         return 40
     }
-    linkage="$(ldd "${ENVOY_BIN}" 2>&1)"
-    printf '%s\n' "${linkage}" > "${RESULTS_DIR}/optimized-envoy-linkage.txt"
-    if ! grep -q 'libssl\.so\.3' <<< "${linkage}"; then
-        log_message "ERROR: the optimized Envoy is not linked against the system OpenSSL 3; KAE cannot load"
-        return 30
-    fi
     printf '%s\n' "${SOFTWARE_VERSION}" > "${PERF_ACTUAL_VERSION_FILE}" || return 40
-    log_message "optimized Envoy ${SOFTWARE_VERSION} is linked against the system OpenSSL and passes --version"
+    log_message "optimized Envoy ${SOFTWARE_VERSION} reports the OpenSSL flavour and runs in the container"
 }
 
 build_envoy_optimized() {
@@ -685,14 +606,9 @@ build_envoy_optimized() {
         return 30
     }
     install_k6_artifact || return $?
-    prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
     create_envoy_container || return $?
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y openssl >/dev/null 2>&1 || \
-        log_message "WARNING: could not install the openssl CLI in the container"
-    probe_kae_in_container || return $?
     build_kae_engine_in_container || return $?
-    log_message "probe-only run: stopping before the source build so the container KAE result can be reviewed"
-    return 30
+    build_envoy_in_container || return $?
     verify_envoy_binary || return $?
 }
