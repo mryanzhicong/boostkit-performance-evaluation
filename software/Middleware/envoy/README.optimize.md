@@ -62,7 +62,7 @@ openssl engine -t -c kae          # 期望 (kae) uadk hardware engine support [ 
 # /opt/envoy-build/distdir；下面的 --distdir 让已入库的归档不再联网。
 docker exec --user 0 -w /opt/envoy-build/envoy-1.38.6 "${ENVOY_CONTAINER_NAME}" \
   bazelisk build --config=openssl --jobs=3 --local_ram_resources=6144 \
-    --repository_cache=/opt/envoy-build/repo-cache \
+    --repository_cache=/opt/envoy-bazel-cache \
     --distdir=/opt/envoy-build/distdir //source/exe:envoy-static
 
 # 5. 安装产物并把工作目录属主交还 runner 用户
@@ -75,6 +75,12 @@ docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${P
 另外两项只影响**取依赖**、不改变编译产物的处理：
 
 - `third_party/bazel-distdir/` 非空时 `docker cp` 进容器并加 `--distdir`，已入库的归档不再联网；
+- bazel 的 **repository cache 挂载到容器外**：宿主机
+  `/home/runner/boostkit-perf-cache/envoy-bazel` → 容器 `/opt/envoy-bazel-cache`。
+  Runner 到 GitHub 的吞吐不稳定（实测 46 MB 的 Envoy 归档花了 20 分钟），
+  一次 run 拉不完约 1.5 GB 的依赖；内容寻址缓存跨 run 累积，后续 run 从已有
+  归档继续，不会每次从零开始。该目录不属于 `PERF_WORK_ROOT`，不参与
+  `cleanup_environment.sh` 的清理校验；目前只有 `optimized` 容器会挂载它。
 - Envoy 会声明约 1 GB 的 FIPS 工具链（`fips_clang_ppc64le` 586 MB、`fips_go_*`、
   `fips_cmake_*`），OpenSSL 构建完全用不到，但 bazel 计算 repository mapping 时会拉取。
   构建用空的本地目录 `--override_repository` 顶掉这 8 个仓库，避免在 Runner 上白等；
@@ -117,11 +123,12 @@ stage_timeouts:
 
 - 每个分段打印 `>>> phase <name> started (build elapsed ...)` /
   `<<< phase <name> finished rc=... after ...`，失败时追加 `::error::phase ... failed`；
-- bazel attempt 超过 **90 分钟**（`ENVOY_BAZEL_ATTEMPT_SECONDS`）、或
+- bazel attempt 超过 **120 分钟**（`ENVOY_BAZEL_ATTEMPT_SECONDS`）、或
   **15 分钟没有任何新输出**（`ENVOY_BAZEL_STALL_SECONDS`）时，在容器内
-  `pkill -9 bazel` 并 `::error::` 标注后结束该 attempt，不再盲目等待；
-- 整个 optimized 构建超过 **3.5 小时**（`ENVOY_BUILD_BUDGET_SECONDS`）直接以 30
-  结束；
+  `pkill -9 bazel` 并 `::error::` 标注后结束这次 attempt；
+- stall 视为真卡死，不再重试；attempt 预算用完不算致命，持久化 repository
+  cache 保留已下载内容，下一次 attempt 直接续跑；整个 optimized 构建超过
+  **3 小时 50 分**（`ENVOY_BUILD_BUDGET_SECONDS`）直接以 30 结束；
 - 每 2 分钟一行进度：`bazel attempt 1 still running: elapsed=... quiet=...s log=...MiB`。
 
 三个 `ENVOY_*` 变量都可以在运行时用环境变量覆盖。
