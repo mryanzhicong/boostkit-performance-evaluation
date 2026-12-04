@@ -572,6 +572,28 @@ build_envoy_in_container() {
         distdir_ready=1
     fi
 
+    # Envoy declares ~1 GB of FIPS toolchains (fips_clang_ppc64le 586 MB,
+    # fips_go_* and fips_cmake_*) that an OpenSSL build never uses, but bazel
+    # fetches every declared repository while computing the repository mapping.
+    # On this runner those downloads alone can take over an hour.  Point the
+    # unused FIPS repositories at empty local stubs so bazel skips them; the
+    # repositories that the OpenSSL selects do reference (boringssl,
+    # boringssl_fips, aws_lc) are deliberately left alone.
+    local stub_root="${build_root}/stubs"
+    local -a stub_flags=()
+    local stub
+    for stub in fips_ninja fips_cmake_linux_x86_64 fips_cmake_linux_aarch64 \
+                fips_go_linux_amd64 fips_go_linux_arm64 fips_go_ppc64le \
+                fips_clang_ppc64le fips_cmake_src; do
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+            mkdir -p '${stub_root}/${stub}'
+            : > '${stub_root}/${stub}/WORKSPACE'
+            : > '${stub_root}/${stub}/BUILD.bazel'
+        " || return 30
+        stub_flags+=("--override_repository=${stub}=${stub_root}/${stub}")
+    done
+    log_message "stubbed ${#stub_flags[@]} unused FIPS toolchain repositories"
+
     log_message "building envoy-static with --config=openssl and ${jobs} bazel jobs"
     # --config=openssl is Envoy's only supported OpenSSL entry point: it points
     # //bazel:ssl and //bazel:crypto at the compat layer, defines
@@ -585,6 +607,9 @@ build_envoy_in_container() {
     )
     if (( distdir_ready )); then
         bazel_extra+=("--distdir=${build_root}/distdir")
+    fi
+    if (( ${#stub_flags[@]} )); then
+        bazel_extra+=("${stub_flags[@]}")
     fi
     if docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
         'bazelisk help build 2>/dev/null | grep -q experimental_repository_downloader_retries'; then
