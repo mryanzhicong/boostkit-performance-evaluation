@@ -22,6 +22,14 @@ execution:
       script: scripts/stages/stop.sh
       function: stop_envoy_runtime
   timeout_minutes: 720
+  # Per-stage budgets so a stuck stage fails (and releases the runner) instead
+  # of hanging until the global timeout.  The optimized build also enforces
+  # its own budget/watchdog inside the build script.
+  stage_timeouts:
+    build: 240
+    start: 15
+    test: 45
+    stop: 20
 outputs:
   build_variant:
     path: build_variant.json

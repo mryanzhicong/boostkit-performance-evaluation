@@ -91,6 +91,41 @@ http3；直接设这两个 flag 或用 `cc_import` 链接 `libssl`/`libcrypto` �
 失败语义：任一环节失败都以 **30** 结束，**不写 `build_variant.json`、不进入
 `start`/`test`、不回退 `base`**；`stop` 与全局清理照常执行。
 
+## 日志标注与超时（不会静默卡住）
+
+两层超时，任何一层触发都会让阶段失败并由 `stop` 回收容器、释放 Runner：
+
+**阶段级**（`case.yaml` 的 `execution.stage_timeouts`，框架执行）：
+
+```yaml
+stage_timeouts:
+  build: 240    # 分钟；与下面的构建总预算配合，脚本预算先到
+  start: 15
+  test: 45
+  stop: 20
+```
+
+框架在 `command-<stage>.log` 里写入：
+
+- `[stage] build started; budget 240 minutes`
+- 每 `PERF_STAGE_HEARTBEAT_SECONDS`（默认 60 秒）一行
+  `[stage] build still running: elapsed=1h02m03s remaining=2h57m57s`
+- 结束：`[stage] build finished: rc=0 elapsed=...`
+- 超时：`::error::[TIMEOUT] stage build exceeded 240 minutes after ...`
+
+**构建内部分段级**（`scripts/builders/optimized.sh`）：
+
+- 每个分段打印 `>>> phase <name> started (build elapsed ...)` /
+  `<<< phase <name> finished rc=... after ...`，失败时追加 `::error::phase ... failed`；
+- bazel attempt 超过 **90 分钟**（`ENVOY_BAZEL_ATTEMPT_SECONDS`）、或
+  **15 分钟没有任何新输出**（`ENVOY_BAZEL_STALL_SECONDS`）时，在容器内
+  `pkill -9 bazel` 并 `::error::` 标注后结束该 attempt，不再盲目等待；
+- 整个 optimized 构建超过 **3.5 小时**（`ENVOY_BUILD_BUDGET_SECONDS`）直接以 30
+  结束；
+- 每 2 分钟一行进度：`bazel attempt 1 still running: elapsed=... quiet=...s log=...MiB`。
+
+三个 `ENVOY_*` 变量都可以在运行时用环境变量覆盖。
+
 ## 生效检查
 
 判定键写在 `${RESULTS_DIR}/kae_probe.txt`，每项都有明确的通过条件：
