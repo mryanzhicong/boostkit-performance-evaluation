@@ -136,7 +136,7 @@ engines=engine_section
 kae=kae_section
 [kae_section]
 engine_id=kae
-dynamic_path=${PERF_WORK_DIR}/kae/engines/kae.so
+dynamic_path=/usr/local/lib/engines-3.0/kae.so
 KAE_CMD_ENABLE_ASYNC=1
 default_algorithms=ALL
 init=1
@@ -156,7 +156,7 @@ start_envoy_container() {
     fi
     log_message "installing Envoy/k6 runtime dependencies inside the private container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" \
-        dnf "${dnf_options[@]}" install -y python3 bash libstdc++ || return 30
+        dnf "${dnf_options[@]}" install -y python3 bash libstdc++ procps-ng || return 30
 }
 
 start_envoy_process() {
@@ -171,8 +171,8 @@ start_envoy_process() {
         # supports.
         env_args+=(
             --env "OPENSSL_CONF=${RUNTIME_DIR}/kae-openssl.cnf"
-            --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines"
-            --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk:/usr/lib64"
+            --env "OPENSSL_ENGINES=/usr/local/lib/engines-3.0"
+            --env "LD_LIBRARY_PATH=/usr/local/lib:/usr/lib64"
         )
     fi
     docker exec -d --user "${container_user}" "${env_args[@]}" "${ENVOY_CONTAINER_NAME}" \
@@ -180,6 +180,42 @@ start_envoy_process() {
         log_message "ERROR: failed to start the ${name} Envoy process inside the container"
         return 40
     }
+}
+
+# A failed engine load silently falls back to software crypto, which would
+# publish software numbers as "optimized".  Assert that every Envoy process
+# actually mapped kae.so before the benchmark is allowed to start.
+verify_kae_loaded_in_envoy() {
+    local report
+
+    report="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
+        pids=$(ps -eo pid,args | awk "/envoy --config-path/ && !/awk/ {print $1}")
+        if [ -z "$pids" ]; then
+            echo NO_ENVOY_PROCESS
+            exit 0
+        fi
+        for pid in $pids; do
+            if grep -q "kae\.so" "/proc/$pid/maps" 2>/dev/null; then
+                echo "loaded:$pid"
+            else
+                echo "missing:$pid"
+            fi
+        done
+    ' 2>&1)" || {
+        log_message "ERROR: could not inspect the Envoy processes for the KAE engine"
+        return 40
+    }
+
+    printf '%s\n' "${report}" >> "${RESULTS_DIR}/envoy-kae-runtime-check.txt"
+    if [[ "${report}" == *NO_ENVOY_PROCESS* ]] || [[ "${report}" != *loaded:* ]]; then
+        log_message "ERROR: no Envoy process has the KAE engine loaded: ${report//$'\n'/ }"
+        return 40
+    fi
+    if [[ "${report}" == *missing:* ]]; then
+        log_message "ERROR: some Envoy processes did not load the KAE engine: ${report//$'\n'/ }"
+        return 40
+    fi
+    log_message "verified the KAE engine is mapped in every Envoy process: ${report//$'\n'/ }"
 }
 
 wait_for_https_service() {
@@ -216,5 +252,8 @@ start_envoy_runtime() {
     start_envoy_process proxy "${RUNTIME_DIR}/proxy.yaml" || return $?
     wait_for_https_service "https://127.0.0.1:${ENVOY_DIRECT_PORT}/" || return $?
     wait_for_https_service "https://127.0.0.1:${ENVOY_PROXY_PORT}/" || return $?
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        verify_kae_loaded_in_envoy || return $?
+    fi
     log_message "Envoy direct-response and reverse-proxy scenarios are ready inside ${ENVOY_CONTAINER_NAME}: backend ${ENVOY_BACKEND_PORT}, direct ${ENVOY_DIRECT_PORT}, proxy ${ENVOY_PROXY_PORT}"
 }
