@@ -35,15 +35,19 @@ netty_load_image() {
 }
 
 netty_prepare_jars() {
-    local checksum jar module url
+    local checksum jar module url preset
     local lib="${PERF_WORK_DIR}/lib" checksums="${NETTY_CASE_DIR}/scripts/netty-jars.sha256"
     mkdir -- "${lib}" || return 30
     while read -r checksum jar; do
         [[ "${checksum}" =~ ^[[:xdigit:]]{64}$ ]] || return 30
         module="${jar%-${SOFTWARE_VERSION}.jar}"
         url="https://repo.maven.apache.org/maven2/io/netty/${module}/${SOFTWARE_VERSION}/${jar}"
-        if [[ -e "${NETTY_PACKAGE_DIR}/${jar}" ]]; then
-            cp -- "${NETTY_PACKAGE_DIR}/${jar}" "${lib}/${jar}" || return 30
+        preset="${NETTY_PACKAGE_DIR}/jars/${jar}"
+        if [[ ! -e "${preset}" ]]; then
+            preset="${NETTY_PACKAGE_DIR}/${jar}"
+        fi
+        if [[ -e "${preset}" ]]; then
+            cp -- "${preset}" "${lib}/${jar}" || return 30
         else
             netty_download "${url}" "${lib}/${jar}" || return 30
         fi
@@ -52,16 +56,19 @@ netty_prepare_jars() {
 }
 
 netty_prepare_bombardier() {
-    local arch checksum preset binary="${PERF_WORK_DIR}/bombardier"
+    local arch checksum filename preset binary="${PERF_WORK_DIR}/bombardier"
     case "${EXPECTED_ARCH}" in
         x86_64) arch=amd64; checksum=d3dc4a9ecec3f8bd43f8c196ad533cb4b79ca55b11fc74c3184231e00a95bc0b ;;
         aarch64) arch=arm64; checksum=258025ea4dc183bbe3f4ccc7772de1faf2c73700e9f81aa5b84e0c1799d7323c ;;
     esac
-    preset="${NETTY_PACKAGE_DIR}/bombardier-2.0.2-linux-${arch}"
+    filename="bombardier-linux-${arch}"
+    preset="${NETTY_PACKAGE_DIR}/${filename}"
     if [[ -e "${preset}" ]]; then
         cp -- "${preset}" "${binary}" || return 30
+    elif [[ -e "${NETTY_PACKAGE_DIR}/bombardier-2.0.2-linux-${arch}" ]]; then
+        cp -- "${NETTY_PACKAGE_DIR}/bombardier-2.0.2-linux-${arch}" "${binary}" || return 30
     else
-        netty_download "https://github.com/codesenberg/bombardier/releases/download/v2.0.2/bombardier-linux-${arch}" \
+        netty_download "https://github.com/codesenberg/bombardier/releases/download/v2.0.2/${filename}" \
             "${binary}" || return 30
     fi
     printf '%s  %s\n' "${checksum}" "${binary}" | sha256sum -c --status || {
