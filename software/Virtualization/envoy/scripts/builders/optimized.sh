@@ -357,62 +357,79 @@ fetch_with_retries() {
 # 1.1.1 from 3.x).  Rebuild UADK and the engine inside the container against the
 # container's OpenSSL 3.5.6 so engine and runtime share one version.
 build_kae_engine_in_container() {
-    local kae_src="/opt/kae-src/KAE-master"
-    local host_tarball="${PERF_WORK_DIR}/build/KAE-master.tar.gz"
+    local host_tarball="${PERF_WORK_DIR}/build/KAE-kae2.tar.gz"
     local host_log="${PERF_WORK_DIR}/build/kae-engine-build.log"
     local engine_dir="${PERF_WORK_DIR}/kae/engines35"
-    local engine_state="missing" rsa_state="failed" engine_openssl="unknown"
-    local container_openssl
+    local kae_src="" engine_state="missing" rsa_state="failed"
+    local container_openssl="unknown" size
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
-    container_openssl="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" openssl version 2>/dev/null | awk '{print $2}')"
 
     log_message "installing the KAE engine build toolchain inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
         gcc gcc-c++ make autoconf automake libtool pkgconf-pkg-config \
         numactl-devel libcap-devel openssl openssl-devel patch tar xz curl \
         which file || return 30
+    container_openssl="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" openssl version 2>/dev/null | awk '{print $2}')"
+    container_openssl="${container_openssl:-unknown}"
 
+    # The repository default branch is "kae2" and the archive expands to
+    # KAE-kae2/, so the source directory is resolved instead of assumed.
     if [[ ! -s "${host_tarball}" ]]; then
         log_message "downloading the KAE source archive on the host"
         fetch_with_retries \
-            "https://github.com/kunpengcompute/KAE/archive/refs/heads/master.tar.gz" \
-            "${host_tarball}" || return 30
+            "https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz" \
+            "${host_tarball}" || {
+            log_message "ERROR: could not download the KAE source archive"
+            return 30
+        }
     fi
+    size="$(wc -c < "${host_tarball}" 2>/dev/null || echo 0)"
+    log_message "KAE source archive: ${host_tarball} (${size} bytes)"
+    [[ "${size}" -gt 1000000 ]] || {
+        log_message "ERROR: the KAE source archive is too small (${size} bytes)"
+        return 30
+    }
+
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p /opt/kae-src || return 30
-    docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE.tar.gz" || return 30
+    docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE.tar.gz" || {
+        log_message "ERROR: could not copy the KAE source archive into the container"
+        return 30
+    }
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
         set -e
         cd /opt/kae-src
-        rm -rf KAE-master
+        rm -rf KAE-*
         tar -xzf KAE.tar.gz
-        test -d KAE-master/KAEOpensslEngine
-    " || return 30
-
-    log_message "building UADK against the container OpenSSL ${container_openssl:-unknown}"
-    if ! docker exec --user 0 -w "${kae_src}" "${ENVOY_CONTAINER_NAME}" bash -c \
-        "bash scripts/buildScript/build_uadk.sh uadk" > /dev/null 2>&1; then
-        docker cp "${ENVOY_CONTAINER_NAME}:${kae_src}/uadk/build.log" "${host_log}" >/dev/null 2>&1 || true
-        log_message "ERROR: the UADK build failed inside the container"
-        return 30
-    fi
-
-    log_message "building the KAE engine against /usr (OpenSSL ${container_openssl:-unknown})"
-    if ! docker exec --user 0 -w "${kae_src}" "${ENVOY_CONTAINER_NAME}" bash -c \
-        "bash scripts/buildScript/build_engine.sh engine3 /usr" > /dev/null 2>&1; then
-        log_message "ERROR: the KAE engine build failed inside the container"
-        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
-            ls -l /usr/local/lib/engines-3.0 2>&1
-            tail -n 40 /opt/kae-src/KAE-master/KAEOpensslEngine/config.log 2>/dev/null' \
-            >> "${KAE_PROBE_LOG}" 2>&1 || true
-        return 30
-    fi
-
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
-        set -e
-        test -f /usr/local/lib/engines-3.0/kae.so
-        openssl version
+        ls -d /opt/kae-src/KAE-*
     " >> "${KAE_PROBE_LOG}" 2>&1 || {
+        log_message "ERROR: could not extract the KAE source archive"
+        return 30
+    }
+    kae_src="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c 'ls -d /opt/kae-src/KAE-* 2>/dev/null | head -n 1')"
+    [[ -n "${kae_src}" ]] && docker exec --user 0 "${ENVOY_CONTAINER_NAME}" test -d "${kae_src}/KAEOpensslEngine" || {
+        log_message "ERROR: the extracted KAE source has no KAEOpensslEngine directory"
+        return 30
+    }
+    log_message "KAE source tree: ${kae_src}"
+
+    log_message "building UADK inside the container against OpenSSL ${container_openssl}"
+    if ! docker exec --user 0 -w "${kae_src}" "${ENVOY_CONTAINER_NAME}" bash -c \
+        "bash scripts/buildScript/build_uadk.sh uadk" > "${PERF_WORK_DIR}/build/uadk-build.log" 2>&1; then
+        log_message "ERROR: the UADK build failed inside the container"
+        tail -n 20 "${PERF_WORK_DIR}/build/uadk-build.log" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
+        return 30
+    fi
+
+    log_message "building the KAE engine against /usr (OpenSSL ${container_openssl})"
+    if ! docker exec --user 0 -w "${kae_src}" "${ENVOY_CONTAINER_NAME}" bash -c \
+        "bash scripts/buildScript/build_engine.sh engine3 /usr" > "${PERF_WORK_DIR}/build/kae-engine.log" 2>&1; then
+        log_message "ERROR: the KAE engine build failed inside the container"
+        tail -n 20 "${PERF_WORK_DIR}/build/kae-engine.log" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
+        return 30
+    fi
+
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" test -f /usr/local/lib/engines-3.0/kae.so || {
         log_message "ERROR: the rebuilt KAE engine is missing from /usr/local/lib/engines-3.0"
         return 30
     }
@@ -447,10 +464,10 @@ build_kae_engine_in_container() {
     docker cp "${ENVOY_CONTAINER_NAME}:/usr/local/lib/engines-3.0" "${engine_dir}" >/dev/null 2>&1 || true
     restore_work_dir_ownership
 
-    printf 'engine_openssl=%s\n' "${container_openssl:-unknown}" >> "${KAE_PROBE_LOG}"
+    printf 'engine_openssl=%s\n' "${container_openssl}" >> "${KAE_PROBE_LOG}"
     printf 'container35_kae_engine=%s\n' "${engine_state}" >> "${KAE_PROBE_LOG}"
     printf 'container35_kae_rsa=%s\n' "${rsa_state}" >> "${KAE_PROBE_LOG}"
-    log_message "KAE rebuilt engine: openssl=${container_openssl:-unknown} engine=${engine_state} rsa=${rsa_state}"
+    log_message "KAE rebuilt engine: openssl=${container_openssl} engine=${engine_state} rsa=${rsa_state}"
     return 0
 }
 
@@ -671,6 +688,8 @@ build_envoy_optimized() {
     prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
     create_envoy_container || return $?
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y openssl >/dev/null 2>&1 || \
+        log_message "WARNING: could not install the openssl CLI in the container"
     probe_kae_in_container || return $?
     build_kae_engine_in_container || return $?
     log_message "probe-only run: stopping before the source build so the container KAE result can be reviewed"
