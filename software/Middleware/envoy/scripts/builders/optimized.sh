@@ -554,6 +554,24 @@ build_envoy_in_container() {
         test -f '${source_dir}/.bazelversion'
     " || return 30
 
+    # Bazel fetches ~114 external archives while it computes the repository
+    # mapping, and the Blue runner's github.com access drops at random, so a
+    # handful of them time out on almost every run.  Any archive that cannot be
+    # downloaded on the runner can be fetched on a host that reaches GitHub and
+    # committed here under its sha256 (which is the name bazel looks up in
+    # --distdir).  The directory is optional: without it bazel downloads.
+    local distdir="${SCRIPT_DIR}/third_party/bazel-distdir"
+    local distdir_ready=0
+    if [[ -d "${distdir}" ]] && [[ -n "$(ls -A "${distdir}" 2>/dev/null)" ]]; then
+        log_message "staging $(find "${distdir}" -type f | wc -l | tr -d ' ') pre-downloaded bazel archives"
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" rm -rf "${build_root}/distdir" || return 30
+        docker cp "${distdir}" "${ENVOY_CONTAINER_NAME}:${build_root}/distdir" || {
+            log_message "ERROR: could not copy the bazel distdir into the container"
+            return 30
+        }
+        distdir_ready=1
+    fi
+
     log_message "building envoy-static with --config=openssl and ${jobs} bazel jobs"
     # --config=openssl is Envoy's only supported OpenSSL entry point: it points
     # //bazel:ssl and //bazel:crypto at the compat layer, defines
@@ -565,6 +583,9 @@ build_envoy_in_container() {
         "--repository_cache=${build_root}/repo-cache"
         "--http_timeout_scaling=5"
     )
+    if (( distdir_ready )); then
+        bazel_extra+=("--distdir=${build_root}/distdir")
+    fi
     if docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
         'bazelisk help build 2>/dev/null | grep -q experimental_repository_downloader_retries'; then
         bazel_extra+=("--experimental_repository_downloader_retries=6")
