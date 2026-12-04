@@ -1,0 +1,67 @@
+{
+  "parameters": {
+    "profile": "formal",
+    "path": "/benchmark/payload",
+    "payload_bytes": 1024,
+    "payload_sha256": "4613a38a7f79ada3fc343ea4de1488f8828f0fe602d8cb7bdce958040b204b8b",
+    "concurrency": [
+      1,
+      32
+    ],
+    "keep_alive": true,
+    "warmup_requests": 2000,
+    "requests": 20000,
+    "httpd_tools": "2.4.58-25.oe2403sp4",
+    "jdk": "17.0.21.9-7.oe2403sp4"
+  },
+  "results": {
+    "c1/throughput": {
+      "value": 23143.81,
+      "unit": "req/s",
+      "direction": "higher_is_better",
+      "group": "HTTP GET c=1"
+    },
+    "c1/p50": {
+      "value": 0.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=1"
+    },
+    "c1/p95": {
+      "value": 0.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=1"
+    },
+    "c1/p99": {
+      "value": 0.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=1"
+    },
+    "c32/throughput": {
+      "value": 72343.2,
+      "unit": "req/s",
+      "direction": "higher_is_better",
+      "group": "HTTP GET c=32"
+    },
+    "c32/p50": {
+      "value": 0.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=32"
+    },
+    "c32/p95": {
+      "value": 1.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=32"
+    },
+    "c32/p99": {
+      "value": 1.0,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "HTTP GET c=32"
+    }
+  }
+}
