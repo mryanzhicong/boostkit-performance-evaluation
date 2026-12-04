@@ -19,12 +19,14 @@ aarch64**（KAE 是鲲鹏处理器内置加速单元）。与基础版唯一的�
 | 内核驱动 | `uacce`、`hisi_qm`、`hisi_hpre`、`hisi_sec2`、`hisi_zip`（实测已加载） |
 | engine 路径 | `/usr/local/lib/engines-3.0/kae.so -> kae.so.2.2.0`（KAE 3.0.x engine） |
 | 系统 OpenSSL | 3.0.12 |
-| 本次使用的补丁 | 无。当前未应用 KAE 源码补丁，也未重编 Envoy |
+| 构建用 KAE 源码 | 随用例入库：[`third_party/KAE-kae2/`](third_party/README.md)，来源 `gitcode.com/boostkit/KAE` 分支 `kae2`、提交 `084d718c2d951837bc43568038cf3a79c0cb15b7`（v2.2.0，Apache-2.0） |
+| 本次使用的补丁 | 无。当前未应用 KAE 源码补丁；uadk 构建脚本自带 7 个 uadk 补丁，由 `build_uadk.sh` 在容器内应用 |
 
 来源核实方式：探针在 Runner 上执行 `rpm -qa | grep -iE 'kae|uadk'`、
 `ls -l /sys/class/uacce/`、`lsmod`、`ls -l /usr/local/lib/engines-3.0/`
 得到上述事实，原始输出记录在每次 run 的 `${RESULTS_DIR}/kae_probe.txt`。
-KAE 仓库、软件包和内核驱动均不写入仓库，也不改动 Runner 系统配置。
+KAE 软件包与内核驱动不写入仓库，也不改动 Runner 系统配置；只有 engine 构建所需的
+源码子集随用例入库（原因与清单见 [`third_party/README.md`](third_party/README.md)）。
 
 ## 构建（实际执行命令）
 
@@ -48,13 +50,10 @@ create_envoy_container
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" dnf install -y \
   gcc gcc-c++ make autoconf automake libtool pkgconf-pkg-config \
   numactl-devel libcap-devel openssl openssl-devel patch tar xz curl which file
-curl -fsSL --retry 5 -o "${PERF_WORK_DIR}/build/KAE-kae2.tar.gz" \
-  https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz
-docker cp "${PERF_WORK_DIR}/build/KAE-kae2.tar.gz" \
-  "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE.tar.gz"
-docker exec --user 0 -w /opt/kae-src/KAE-kae2 "${ENVOY_CONTAINER_NAME}" \
+docker cp "${SCRIPT_DIR}/third_party/KAE-kae2" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE"
+docker exec --user 0 -w /opt/kae-src/KAE "${ENVOY_CONTAINER_NAME}" \
   bash scripts/buildScript/build_uadk.sh uadk
-docker exec --user 0 -w /opt/kae-src/KAE-kae2 "${ENVOY_CONTAINER_NAME}" \
+docker exec --user 0 -w /opt/kae-src/KAE "${ENVOY_CONTAINER_NAME}" \
   bash scripts/buildScript/build_engine.sh engine3 /usr
 openssl engine -t -c kae          # 期望 (kae) uadk hardware engine support [ available ]
 
@@ -185,9 +184,28 @@ OpenSSL 3.x 安装路径（`configure` 只区分 1.1.1 与 3.x，`PKG_CHECK_MODU
 对照实验：把宿主预装的 3.0 engine 直接搬进容器会因 `libnuma.so.1` 缺失而加载
 失败，说明“搬宿主预编译库”不可行，必须在容器内重编。
 
+### KAE 源码随用例入库（run `47268042176`，2026-12-04）
+
+run `47268042176` 的 build 阶段在下载 KAE 归档时失败：第一次传输收到部分数据
+（`curl: (56)`），之后连续 5 次 30 秒连接超时（`curl: (28)`），
+`build_kae_engine_in_container` 以 30 结束，`finalize` 因缺 `build_variant.json`
+再以 60 失败。原因是 Blue aarch64 Runner 直连网络，`github.com` 时通时断。
+
+现在 engine 构建所需的源码子集已随用例入库（`third_party/KAE-kae2/`，
+`kae2` @ `084d718c`），构建直接 `docker cp` 检出目录里的源码，不再依赖外网；
+GitHub 归档仅作为目录缺失时的兜底。判定键新增：
+
+```text
+kae_source=vendored
+kae_source_ref=gitcode.com/boostkit/KAE kae2 084d718c2d951837bc43568038cf3a79c0cb15b7
+```
+
+出现的 `kae_source=github-archive` 说明走了兜底路径，需要在结果里记录并复核。
+
 ## 参考
 
 - 基础版说明与共用测试口径：[README.md](README.md)
+- KAE 构建源码子集与复核方法：[third_party/README.md](third_party/README.md)
 - KAE 仓库与使用指导：[boostkit/KAE](https://gitcode.com/boostkit/KAE)
 - 实测记录：run `47076525885`（能力）、`47095671179`（容器访问与首次 engine
   探测）、`47096297678`（engine 依赖定位）、`47101142149`（UADK 路径与软硬算对比），产物
