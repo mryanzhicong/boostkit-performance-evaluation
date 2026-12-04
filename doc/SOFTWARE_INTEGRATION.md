@@ -105,7 +105,12 @@ execution:
     stop:
       script: scripts/stages/stop.sh
       function: stop_example
-  timeout_minutes: 180
+  timeout_minutes: 180          # 兜底：没有单独配置的阶段共用这个值
+  stage_timeouts:               # 可选：按阶段设置预算，超时由 Framework 取消该阶段
+    build: 240
+    start: 15
+    test: 45
+    stop: 20
 outputs:
   build_variant:
     path: build_variant.json
@@ -130,6 +135,13 @@ metrics:
       unit: ops/s
       direction: higher_is_better
 ```
+
+`execution.timeout_minutes` 是没被 `stage_timeouts` 覆盖的阶段的兜底预算。
+阶段运行期间 Framework 每 `PERF_STAGE_HEARTBEAT_SECONDS`（默认 60 秒）在
+`command-<stage>.log` 写一行 `elapsed=.../remaining=...` 心跳；超过预算时
+杀掉整个阶段进程组（含子进程），以 124 结束并写
+`::error::[TIMEOUT] stage <name> exceeded ...`。`test` 阶段的日志是
+`raw-output.log`，可能同时作为用例输出，因此心跳只出现在控制台，不写进该文件。
 
 上例要求 `benchmark.json` 至少包含 `{"results":{"throughput":123.4}}`，且数值来自正式测试输出。填写清单时逐项核对：
 

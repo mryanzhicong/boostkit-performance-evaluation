@@ -486,3 +486,70 @@ def test_framework_uses_consolidated_catalog_results_and_report_modules() -> Non
         "framework/schemas",
     ):
         assert not (ROOT / removed_path).exists()
+
+
+def test_case_validates_execution_stage_timeouts(tmp_path) -> None:
+    config = tmp_path / "config"
+    config.mkdir()
+    (config / "categories.yaml").write_text(
+        "categories:\n  AI:\n    - sample\n", encoding="utf-8"
+    )
+    case_dir = tmp_path / "software" / "AI" / "sample"
+    case_dir.mkdir(parents=True)
+    (case_dir / "sample_test.sh").write_text(
+        "build() { :; }\nstart() { :; }\ntest() { :; }\nstop() { :; }\n",
+        encoding="utf-8",
+    )
+    payload = {
+        "name": "sample",
+        "category": "AI",
+        "enabled": True,
+        "versions": ["1.0"],
+        "execution": {
+            "type": "shell-functions",
+            "stages": {
+                stage: {"script": "sample_test.sh", "function": stage}
+                for stage in ("build", "start", "test", "stop")
+            },
+            "timeout_minutes": 10,
+            "stage_timeouts": {"build": 120, "start": 10, "test": 30, "stop": 10},
+        },
+        "outputs": {
+            "result": {
+                "path": "results.json",
+                "stage": "test",
+                "format": "json",
+                "required": True,
+            }
+        },
+        "metrics": {
+            "source": "result",
+            "definitions": {
+                "throughput": {
+                    "path": "summary.throughput",
+                    "unit": "ops/s",
+                    "direction": "higher_is_better",
+                }
+            }
+        },
+    }
+    case_path = case_dir / "case.yaml"
+    case_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    _case, errors = validate_case(case_path, tmp_path)
+    assert errors == []
+
+    payload["execution"]["stage_timeouts"]["finalize"] = 5
+    case_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    _case, errors = validate_case(case_path, tmp_path)
+    assert any("stage_timeouts contains unsupported stages: finalize" in error for error in errors)
+
+    del payload["execution"]["stage_timeouts"]["finalize"]
+    payload["execution"]["stage_timeouts"]["build"] = 0
+    case_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    _case, errors = validate_case(case_path, tmp_path)
+    assert any("stage_timeouts.build must be a positive integer" in error for error in errors)
+
+    payload["execution"]["stage_timeouts"] = ["build"]
+    case_path.write_text(yaml.safe_dump(payload, sort_keys=False), encoding="utf-8")
+    _case, errors = validate_case(case_path, tmp_path)
+    assert any("stage_timeouts must be a mapping" in error for error in errors)

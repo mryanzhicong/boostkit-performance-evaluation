@@ -110,7 +110,11 @@ def test_test_stage_uses_raw_output_log_name(tmp_path: Path) -> None:
     result = run_command(context, "test")
     assert result.returncode == 0
     assert result.log_path == context.output_dir / "raw-output.log"
-    assert result.log_path.read_text(encoding="utf-8") == "function=test\n"
+    log = result.log_path.read_text(encoding="utf-8")
+    assert "function=test" in log
+    # raw-output.log is a case output for many cases: no framework annotations.
+    assert "[stage] test started" not in log
+    assert "[stage] test finished" not in log
 
 
 def test_each_stage_calls_only_its_declared_function(tmp_path: Path, capsys) -> None:
@@ -187,3 +191,48 @@ def test_timeout_terminates_the_entire_stage_process_group(tmp_path: Path) -> No
         time.sleep(0.05)
     else:
         raise AssertionError(f"stage child process {child_pid} survived timeout")
+
+
+def test_stage_timeouts_override_the_case_wide_budget(tmp_path: Path) -> None:
+    context = context_for(tmp_path)
+    context.case["execution"]["stage_timeouts"] = {"test": 0.02}
+    script = context.case_dir / "sample_test.sh"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -euo pipefail\n"
+        "test() { sleep 30; }\n",
+        encoding="utf-8",
+    )
+    started = time.monotonic()
+    result = run_command(context, "test")
+    elapsed = time.monotonic() - started
+    assert result.returncode == 124
+    assert elapsed < 10
+    log = result.log_path.read_text(encoding="utf-8")
+    assert "0.02 minutes" in log
+    assert "::error::[TIMEOUT]" in log
+
+
+def test_long_stage_logs_heartbeats_and_the_finish_line(
+    tmp_path: Path, monkeypatch
+) -> None:
+    context = context_for(tmp_path)
+    monkeypatch.setenv("PERF_STAGE_HEARTBEAT_SECONDS", "0.05")
+    script = context.case_dir / "sample_test.sh"
+    script.write_text(
+        "#!/usr/bin/env bash\n"
+        "set -euo pipefail\n"
+        "build() {\n"
+        "  sleep 0.3\n"
+        "  printf '{\"summary\":{\"qps\":42}}\\n' > \"${RESULTS_DIR}/results.json\"\n"
+        "  printf '1.0\\n' > \"${PERF_ACTUAL_VERSION_FILE}\"\n"
+        "  command -v pip3 > \"${RESULTS_DIR}/pip_path.txt\"\n"
+        "}\n",
+        encoding="utf-8",
+    )
+    result = run_command(context, "build")
+    assert result.returncode == 0
+    log = result.log_path.read_text(encoding="utf-8")
+    assert "still running: elapsed=" in log
+    assert "finished: rc=0" in log
+    assert "started; budget 1 minutes" in log
