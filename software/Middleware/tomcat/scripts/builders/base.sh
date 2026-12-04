@@ -5,6 +5,7 @@ tomcat_download() {
     local url="$1" destination="$2"
     local -a proxy=()
     [[ -z "${PERF_PROXY:-}" ]] || proxy=(--proxy "${PERF_PROXY}")
+    log_message "downloading ${url}" || return $?
     curl -fsSL --retry 2 --retry-max-time 120 --connect-timeout 15 --max-time 300 \
         "${proxy[@]}" --output "${destination}.part" "${url}" &&
         mv -- "${destination}.part" "${destination}"
@@ -52,11 +53,13 @@ build_tomcat_base() {
     local -a mounts=() dnf_options=(-y)
     local release version archive="apache-tomcat-${SOFTWARE_VERSION}.tar.gz"
     [[ "${EXPECTED_ARCH}" == "$(uname -m)" ]] || { tomcat_error 'runner architecture mismatch'; return 30; }
-    docker info >/dev/null || { tomcat_error 'accessible Docker daemon required'; return 30; }
     mkdir -p -- "${PERF_WORK_DIR}/home" "${PERF_WORK_DIR}/tmp" "${RESULTS_DIR}" || return 30
+    log_message "build Tomcat ${SOFTWARE_VERSION} for ${EXPECTED_ARCH} (run ${PERF_RUN_ID})" || return 30
+    docker info >/dev/null || { tomcat_error 'accessible Docker daemon required'; return 30; }
     if [[ -e "${TOMCAT_CIDFILE}" ]] || docker container inspect "${TOMCAT_CONTAINER}" >/dev/null 2>&1; then
         tomcat_error 'refusing to reuse task container or container ID file'; return 40
     fi
+    log_message 'prepare and verify Tomcat Core and openEuler image' || return 30
     tomcat_prepare_package || return $?
     tomcat_load_image || return $?
     if [[ -n "${PERF_PROXY:-}" ]]; then
@@ -73,19 +76,22 @@ build_tomcat_base() {
         "${mounts[@]}" "${TOMCAT_IMAGE}" sleep infinity >/dev/null || return 40
     tomcat_check_owner || return $?
     docker start "${TOMCAT_CID}" >/dev/null || return 40
+    log_message "build container ${TOMCAT_CONTAINER} (${TOMCAT_CID})" || return 30
     release="$(tomcat_exec cat /etc/os-release)" || return 30
     grep -Eq '^ID="?openEuler"?$' <<< "${release}" &&
         grep -Eq '^VERSION=.*24\.03.*LTS-SP4' <<< "${release}" || { tomcat_error 'unexpected container distribution'; return 30; }
     if (("${#mounts[@]}")); then
         docker exec --user 0 "${TOMCAT_CID}" update-ca-trust extract || return 30
     fi
+    log_message 'install OpenJDK 17 and ApacheBench in the container' || return 30
     docker exec --user 0 -e HOME=/root -e TMPDIR=/tmp "${TOMCAT_CID}" \
-        dnf "${dnf_options[@]}" install java-17-openjdk-devel httpd-tools curl tar gzip || return 30
+        dnf "${dnf_options[@]}" install java-17-openjdk-devel httpd-tools curl tar gzip 2>&1 | tee "${RESULTS_DIR}/build.log" || return 30
     tomcat_exec tar --no-same-owner -xzf "${PERF_WORK_DIR}/${archive}" -C "${PERF_WORK_DIR}" || return 30
     cp -- "${TOMCAT_CASE_DIR}/scripts/PayloadServlet.java" "${PERF_WORK_DIR}/PayloadServlet.java" || return 30
     tomcat_exec mkdir -p "${TOMCAT_HOME}/webapps/benchmark/WEB-INF/classes" || return 30
+    log_message 'compile the benchmark servlet in the container' || return 30
     tomcat_exec javac --release 17 -cp "${TOMCAT_HOME}/lib/servlet-api.jar" \
-        -d "${TOMCAT_HOME}/webapps/benchmark/WEB-INF/classes" "${PERF_WORK_DIR}/PayloadServlet.java" || return 30
+        -d "${TOMCAT_HOME}/webapps/benchmark/WEB-INF/classes" "${PERF_WORK_DIR}/PayloadServlet.java" 2>&1 | tee -a "${RESULTS_DIR}/build.log" || return 30
     printf '0123456789abcdef%.0s' {1..64} > "${PERF_WORK_DIR}/payload.bin" || return 30
     tomcat_exec sed -i 's/<Connector port="8080" protocol="HTTP\/1.1"/<Connector address="127.0.0.1" port="8080" protocol="HTTP\/1.1"/' \
         "${TOMCAT_HOME}/conf/server.xml" || return 30
@@ -97,5 +103,6 @@ build_tomcat_base() {
     tomcat_exec "${TOMCAT_HOME}/bin/version.sh" > "${RESULTS_DIR}/tomcat-version.txt" 2>&1 || return 30
     version="$(sed -nE 's/^Server version: Apache Tomcat\/(.*)$/\1/p' "${RESULTS_DIR}/tomcat-version.txt")"
     [[ "${version}" == "${SOFTWARE_VERSION}" ]] || { tomcat_error "unexpected Tomcat version: ${version}"; return 30; }
-    printf '%s\n' "${version}" > "${PERF_ACTUAL_VERSION_FILE}"
+    printf '%s\n' "${version}" > "${PERF_ACTUAL_VERSION_FILE}" || return 30
+    log_message "verified Tomcat version ${version}"
 }

@@ -12,20 +12,25 @@ usage() {
 }
 
 finish_tomcat() {
-    local status="$1" cleanup_status=0
+    local status="$1" cleanup_status=0 report_status=0 actual_version=""
     trap - EXIT
     stop_tomcat_runtime || cleanup_status=$?
+    if [[ -f "${PERF_ACTUAL_VERSION_FILE}" ]]; then
+        actual_version="$(cat -- "${PERF_ACTUAL_VERSION_FILE}")" || report_status=$?
+    fi
     if [[ "${cleanup_status}" == 0 && "${OWNS_WORK_DIR}" == 1 && "${KEEP_WORK_DIR}" == 0 ]]; then
         rm -rf -- "${PERF_WORK_DIR}" || cleanup_status=70
     fi
-    if [[ "${status}" == 0 && "${cleanup_status}" == 0 ]]; then
-        python3 "${CASE_DIR}/scripts/results/parse_benchmark.py" "${RESULTS_DIR}" --report \
-            "${PERF_ACTUAL_VERSION_FILE}" "${PERF_RUN_ID}" || status=$?
-    fi
+    python3 "${CASE_DIR}/scripts/results/standalone_runtime.py" "${RESULTS_DIR}" \
+        "${SOFTWARE_VERSION}" "${actual_version}" "${EXPECTED_ARCH}" "${PERF_RUN_ID}" \
+        "${status}" "${cleanup_status}" "${FAILED_STAGE}" || report_status=$?
     if [[ "${status}" != 0 ]]; then
         exit "${status}"
     fi
-    exit "${cleanup_status}"
+    if [[ "${cleanup_status}" != 0 ]]; then
+        exit "${cleanup_status}"
+    fi
+    exit "${report_status}"
 }
 
 main() {
@@ -64,10 +69,17 @@ main() {
         if [[ "${OWNS_WORK_DIR}" == 1 ]]; then rmdir -- "${PERF_WORK_DIR}"; fi
         return 10
     fi
+    mkdir -p -- "${RESULTS_DIR}" || return 20
     trap 'finish_tomcat "$?"' EXIT
     trap 'exit 130' INT
     trap 'exit 143' TERM
-    build_tomcat && start_tomcat_runtime && run_tomcat_benchmarks "${profile}"
+    FAILED_STAGE=build
+    build_tomcat || return $?
+    FAILED_STAGE=start
+    start_tomcat_runtime || return $?
+    FAILED_STAGE=test
+    run_tomcat_benchmarks "${profile}" || return $?
+    FAILED_STAGE=""
 }
 
 if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then

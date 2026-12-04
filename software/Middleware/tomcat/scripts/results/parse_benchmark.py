@@ -3,7 +3,6 @@
 
 import json
 import math
-import platform
 import re
 import sys
 from pathlib import Path
@@ -77,38 +76,15 @@ def parse(root, profile, warmup, requests):
     return {"parameters": parameters, "results": metrics}
 
 
-def write_report(root, actual_version_file, run_id):
-    benchmark = json.loads((root / "benchmark.json").read_text(encoding="utf-8"))
-    version = actual_version_file.read_text(encoding="utf-8").strip()
-    result = {
-        "software": "tomcat", "category": "Middleware", "version": version,
-        "architecture": platform.machine(), "run_id": run_id,
-        "status": "passed", "cleanup_status": "passed",
-        "parameters": benchmark["parameters"], "metrics": benchmark["results"],
-    }
-    (root / "results.json").write_text(json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8")
-    lines = [f"# Tomcat {version}",
-             "", f"Profile: {benchmark['parameters']['profile']}", "",
-             "| Metric | Value | Unit |", "| --- | ---: | --- |"]
-    for name, metric in benchmark["results"].items():
-        lines.append(f"| {name} | {metric['value']} | {metric['unit']} |")
-    (root / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
-
-
 def main():
     root = Path(sys.argv[1])
     try:
-        if sys.argv[2] == "--report":
-            actual_version_file = Path(sys.argv[3]) if len(sys.argv) > 3 else root / "actual-version.txt"
-            run_id = sys.argv[4] if len(sys.argv) > 4 else None
-            write_report(root, actual_version_file, run_id)
-        else:
-            result = parse(root, sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
-            (root / "benchmark.json").write_text(
-                json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
-            )
+        result = parse(root, sys.argv[2], int(sys.argv[3]), int(sys.argv[4]))
+        (root / "benchmark.json").write_text(
+            json.dumps(result, indent=2, allow_nan=False) + "\n", encoding="utf-8"
+        )
     except (OSError, KeyError, ValueError) as exc:
-        print(f"[tomcat] results: {exc}", file=sys.stderr)
+        print(f"ApacheBench results: {exc}", file=sys.stderr)
         return 50
     return 0
 

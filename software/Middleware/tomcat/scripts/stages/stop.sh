@@ -12,6 +12,7 @@ stop_tomcat_runtime() {
     fi
     tomcat_check_owner || return 70
     mkdir -p -- "${RESULTS_DIR}/tomcat-logs" || return 70
+    log_message "stop Tomcat container ${TOMCAT_CID}" || status=70
     docker logs "${TOMCAT_CID}" > "${RESULTS_DIR}/tomcat-logs/container.log" 2>&1 || status=70
     if [[ -d "${TOMCAT_HOME}/logs" ]]; then
         cp -a -- "${TOMCAT_HOME}/logs/." "${RESULTS_DIR}/tomcat-logs/" || status=70
@@ -33,5 +34,6 @@ stop_tomcat_runtime() {
     fi
     docker rm "${TOMCAT_CID}" >/dev/null || return 70
     rm -- "${TOMCAT_CIDFILE}" || return 70
+    log_message "removed Tomcat container ${TOMCAT_CID}" || status=70
     return "${status}"
 }

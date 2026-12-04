@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 build_tomcat_optimized() {
-    printf 'optimized Tomcat build is not implemented\n' >&2
+    tomcat_error 'optimized Tomcat build is not implemented'
     return 30
 }
