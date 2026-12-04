@@ -15,6 +15,17 @@ start_netty_runtime() {
             log_message "Netty is ready at ${NETTY_URL}"
             return $?
         fi
+        if [[ -s "${PERF_WORK_DIR}/netty.pid" ]] && ! netty_exec sh -c '
+            read -r pid < "$1" || exit 1
+            case "$pid" in ""|*[!0-9]*) exit 1 ;; esac
+            [ "$pid" -gt 1 ] && kill -0 "$pid"
+        ' netty "${PERF_WORK_DIR}/netty.pid" 2>/dev/null; then
+            netty_error 'Netty JVM exited before the HTTP endpoint was ready'
+            if [[ -f "${PERF_WORK_DIR}/server.log" ]]; then
+                tail -n 40 -- "${PERF_WORK_DIR}/server.log" >&2
+            fi
+            return 40
+        fi
         sleep 1
     done
     netty_error "Netty did not return the expected HTTP 200 response and payload; see ${PERF_WORK_DIR}/server.log"

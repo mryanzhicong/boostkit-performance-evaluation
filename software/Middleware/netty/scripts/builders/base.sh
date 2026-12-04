@@ -79,7 +79,7 @@ netty_prepare_bombardier() {
 
 build_netty_base() {
     local -a mounts=() dnf_options=(-y)
-    local release version
+    local release version nofile
     [[ "${EXPECTED_ARCH}" == "$(uname -m)" ]] || { netty_error 'runner architecture mismatch'; return 30; }
     mkdir -p -- "${PERF_WORK_DIR}/home" "${PERF_WORK_DIR}/tmp" "${RESULTS_DIR}" || return 30
     log_message "build Netty ${SOFTWARE_VERSION} for ${EXPECTED_ARCH} (run ${PERF_RUN_ID})" || return 30
@@ -99,6 +99,7 @@ build_netty_base() {
     fi
     docker create --name "${NETTY_CONTAINER}" --cidfile "${NETTY_CIDFILE}" \
         --label "boostkit.netty.run-id=${PERF_RUN_ID}" --network bridge --init \
+        --ulimit nofile=65535:65535 \
         --user "$(id -u):$(id -g)" --env "HOME=${PERF_WORK_DIR}/home" --env "TMPDIR=${PERF_WORK_DIR}/tmp" \
         --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
         --mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}" \
@@ -106,6 +107,8 @@ build_netty_base() {
     netty_check_owner || return $?
     docker start "${NETTY_CID}" >/dev/null || return 40
     log_message "build container ${NETTY_CONTAINER} (${NETTY_CID})" || return 30
+    nofile="$(netty_exec sh -c 'printf "soft=%s hard=%s" "$(ulimit -Sn)" "$(ulimit -Hn)"')" || return 30
+    log_message "container nofile limits: ${nofile}" || return 30
     release="$(netty_exec cat /etc/os-release)" || return 30
     grep -Eq '^ID="?openEuler"?$' <<< "${release}" &&
         grep -Eq '^VERSION=.*24\.03.*LTS-SP4' <<< "${release}" || { netty_error 'unexpected container distribution'; return 30; }

@@ -36,7 +36,7 @@
 | x86_64 / amd64 | `4ef566402b9da32bf156b18bfc95f8ac14eb956bc940237fcc9d46aaf4955c34` | `d3dc4a9ecec3f8bd43f8c196ad533cb4b79ca55b11fc74c3184231e00a95bc0b` |
 | aarch64 / arm64 | `d503890430ad45e5c1b405e0ae988b5650dd717d5916c40e79d83de5e7478da0` | `258025ea4dc183bbe3f4ccc7772de1faf2c73700e9f81aa5b84e0c1799d7323c` |
 
-`build` 创建容器，后续阶段从 `${PERF_WORK_DIR}/netty.cid` 读取同一个容器 ID。容器使用 bridge 网络和 Docker 默认资源设置，任务目录和结果目录按原路径挂载，普通命令使用 Runner UID/GID。下面是直连环境的容器命令，`IMAGE_ARCHIVE` 为校验后的镜像文件。Framework 提供任务目录、架构和运行 ID。
+`build` 创建容器，后续阶段从 `${PERF_WORK_DIR}/netty.cid` 读取同一个容器 ID。容器使用 bridge 网络，任务目录和结果目录按原路径挂载，普通命令使用 Runner UID/GID。两架构的容器均将 `nofile` 软硬上限设为 65,535，供 Netty 的 NIO selector 和 HTTP 连接使用。下面是直连环境的容器命令，`IMAGE_ARCHIVE` 为校验后的镜像文件。Framework 提供任务目录、架构和运行 ID。
 
 ```bash
 mkdir -p "${PERF_WORK_DIR}/home" "${PERF_WORK_DIR}/tmp" "${RESULTS_DIR}"
@@ -48,12 +48,14 @@ docker image inspect --format '{{.Architecture}}' "${image}"
 docker create --name "boostkit-netty-${EXPECTED_ARCH}-${PERF_RUN_ID}" \
   --cidfile "${PERF_WORK_DIR}/netty.cid" --label "boostkit.netty.run-id=${PERF_RUN_ID}" \
   --network bridge --init --user "$(id -u):$(id -g)" \
+  --ulimit nofile=65535:65535 \
   --env "HOME=${PERF_WORK_DIR}/home" --env "TMPDIR=${PERF_WORK_DIR}/tmp" \
   --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
   --mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}" \
   "${image}" sleep infinity
 cid=$(cat "${PERF_WORK_DIR}/netty.cid")
 docker start "${cid}"
+docker exec "${cid}" sh -c 'printf "soft=%s hard=%s\n" "$(ulimit -Sn)" "$(ulimit -Hn)"'
 docker exec "${cid}" cat /etc/os-release
 ```
 
@@ -76,7 +78,7 @@ docker exec "${cid}" java -cp "${PERF_WORK_DIR}/classes:${PERF_WORK_DIR}/lib/*" 
 
 服务监听容器内的 `127.0.0.1:8080`。`GET /benchmark/payload` 返回字符串 `0123456789abcdef` 重复 64 次，共 1024 字节。服务使用 1 个接受连接的事件循环和 Netty 默认数量的工作事件循环，实际 JVM 可用处理器数及 NIO 工作线程数写入服务日志。
 
-`start` 和 `test` 核对原容器的名称、任务标签及运行状态。启动最多探测 60 次，间隔 1 秒，每次超时 2 秒。收到 HTTP/1.1 200 且响应体与探测文件相同时继续，执行压测前再探测一次。
+`start` 和 `test` 核对原容器的名称、任务标签及运行状态。启动最多探测 60 次，间隔 1 秒，每次超时 2 秒。收到 HTTP/1.1 200 且响应体与探测文件相同时继续，执行压测前再探测一次。若 JVM 提前退出，启动阶段立即失败，并将服务日志尾部输出到工作流。
 
 ```bash
 url=http://127.0.0.1:8080/benchmark/payload
