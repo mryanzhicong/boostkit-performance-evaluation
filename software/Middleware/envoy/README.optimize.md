@@ -58,9 +58,12 @@ docker exec --user 0 -w /opt/kae-src/KAE "${ENVOY_CONTAINER_NAME}" \
 openssl engine -t -c kae          # 期望 (kae) uadk hardware engine support [ available ]
 
 # 4. 容器内用官方入口重编 Envoy（compat 层 dlopen 系统 OpenSSL）
+# third_party/bazel-distdir 非空时，构建会先把它 docker cp 到
+# /opt/envoy-build/distdir；下面的 --distdir 让已入库的归档不再联网。
 docker exec --user 0 -w /opt/envoy-build/envoy-1.38.6 "${ENVOY_CONTAINER_NAME}" \
   bazelisk build --config=openssl --jobs=3 --local_ram_resources=6144 \
-    --repository_cache=/opt/envoy-build/repo-cache //source/exe:envoy-static
+    --repository_cache=/opt/envoy-build/repo-cache \
+    --distdir=/opt/envoy-build/distdir //source/exe:envoy-static
 
 # 5. 安装产物并把工作目录属主交还 runner 用户
 mkdir -p "${INSTALL_DIR}"
