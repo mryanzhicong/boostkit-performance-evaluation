@@ -305,10 +305,29 @@ require_kae_ready() {
 
 # The container only sees the task work dir, so stage the engine and its UADK
 # dependencies there instead of touching the host or installing packages.
+# GitHub is the only external dependency here and its throughput swings from
+# 6 MB/s to "connect timed out" within minutes.  Retry the whole transfer and
+# resume from the partial file (`-C -`) so a dropped connection does not throw
+# away the bytes already received.  Restart from scratch only when the server
+# refuses range requests.
 fetch_with_retries() {
     local url="$1" output="$2"
-    curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
-        --connect-timeout 30 --max-time 1800 -o "${output}" "${url}"
+    local attempt max="${FETCH_ATTEMPTS:-8}" rc
+
+    for ((attempt = 1; attempt <= max; attempt++)); do
+        rc=0
+        curl -fsSL -C - --retry 2 --retry-delay 3 --retry-all-errors \
+            --connect-timeout 30 --max-time 900 -o "${output}" "${url}" || rc=$?
+        if (( rc == 0 )); then
+            return 0
+        fi
+        if (( rc == 33 || rc == 36 )); then
+            rm -f "${output}"
+        fi
+        log_message "download attempt ${attempt}/${max} failed (curl ${rc}) for ${url}"
+        sleep 5
+    done
+    return 1
 }
 
 # Plan D: the packaged KAE engine is an OpenSSL 3.0 build, but KAE's own build
