@@ -132,6 +132,15 @@ echo "${sha}  /tmp/${name}" | sha256sum -c -
 install -m 0644 "/tmp/${name}" "third_party/bazel-distdir/${name}"
 ```
 
-当前已入库 **48 个小于 500 KB 的归档**（约 8.2 MB），覆盖小仓库的随机超时；
-大归档（完整依赖集合约 1.5 GB）仍联网下载，若某个大归档在 Runner 上反复失败，
-再用上面的方法补进来。放进去的每个文件都必须先用 `sha256sum -c` 校验再提交。
+当前已入库 **50 个归档**（约 33 MB）：
+
+- 48 个小于 500 KB 的小归档（8.2 MB），覆盖小仓库的随机超时；
+- 2 个实测反复超时的大文件：
+  - `fd52b5754b2b268bc3a22a10f29844f206abb327.tar.gz`：`com_google_googleapis`
+    （envoy_api 的 `api_repositories.bzl` 声明，8.4 MB），
+  - `cargo-bazel-aarch64-unknown-linux-gnu`：rules_rust 0.69.0 的 release 资产
+    （17 MB），由 rules_rust 在构建期自行下载，不在 Envoy 的
+    `repository_locations.bzl` 列表里。
+
+完整依赖集合约 1.5 GB，其余大归档仍联网下载；若再出现反复失败的归档，按上面的
+方法补进来。放进去的每个文件都必须先按文件名校验 SHA-256 再提交。
