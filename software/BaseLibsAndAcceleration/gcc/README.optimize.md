@@ -52,8 +52,9 @@ default=base:         # 渲染后的 ${SPEC_DIR}/config/spec-gcc-aarch64.cfg
 
 原因与边界：
 
-- `--with-cpu` 只改“编译器自己默认用什么目标”，measurable 的是被编译出来的 benchmark；
-  把 `-mcpu=hip12` 放在 `OPTIMIZE` 里，调优直接作用在每个被测二进制上，来源可见、可核对。
+- `--with-cpu` 同时改“编译器自己的目标默认值”和“用它编译 benchmark 时的默认目标”，调优
+  藏在编译器构建里；把 `-mcpu=hip12` 放在 `OPTIMIZE` 里，被测程序的编译参数直接可见、
+  可核对，编译器本身保持通用目标，调优变量只剩一个。
 - 仓库里的 `scripts/spec-gcc-aarch64.cfg` 保持上游原样（`OPTIMIZE = -O3`）。渲染时
   `scripts/stages/test.sh` 只在**同时满足** `variant=optimized`、`version=12.3.1`、
   `architecture=aarch64` 时，把该行替换成 `OPTIMIZE = -O3 -mcpu=hip12`，并校验替换结果
@@ -174,15 +175,17 @@ x86_64 上 `cpu` 形如 `model=Intel(R) Xeon(R) ... baseline=x86-64-v3 host_gcc=
 | 运行 | 参数 | `SPECrate2017_int_base`（aarch64） |
 |---|---|---|
 | `47069699395`（2026-12-03） | 社区 12.3.1，**未加目标参数** | 1100 |
-| 本次（2026-12-04） | 社区 12.3.1，configure 不加目标默认值，SPEC `OPTIMIZE = -O3 -mcpu=hip12` | 见下文运行记录 |
+| `47204952950`（2026-12-04） | 社区 12.3.1，`--with-cpu=hip12` 进 configure（探针显示编译器默认 `-mcpu=hip12`，benchmark 也因此按 hip12 编译） | 1090 |
+| 本次（2026-12-04） | 社区 12.3.1，configure 不加目标默认值，SPEC `OPTIMIZE = -O3 -mcpu=hip12` | 待回填 |
 | 同机 `base` 12.5.0（2026-11-13） | 上游 12.5.0 | 1090 |
 | 同机 `base` 14.4.0（2026-11-13 / 10-12） | 上游 14.4.0 | 1100 / 1060 |
 
-不加目标参数时 1100 落在 base 自身的 ±4% 波动带内，没有可测收益。前一轮尝试把
-`--with-cpu=hip12` 放进 configure 只改编译器默认目标，与被测程序的实际编译选项脱节，且
-`gcc -v` 的 Configured-with 行长期未被正确读取；这一轮改成 SPEC 编译选项，收益看的就是
-benchmark 二进制本身。结果核对 `build_variant.json` 的 `optimization.spec_cfg_flags` 与
-`${RESULTS_DIR}/spec-gcc-aarch64.cfg` 的 `OPTIMIZE` 行即可复现口径。
+`47204952950` 的 `build_variant.json` 记录 `cpu = implementer=0x48 part=0xd06 core=hip12`、
+`configure_flags = ["--with-cpu=hip12"]`，探针里 `-mcpu= hip12`；也就是说这一轮 benchmark
+**已经**按 hip12 编译，1090 与无参数 1100 仍同处 base 的 ±4% 波动带内。把参数改到 SPEC 配置
+不改变“被测代码是 hip12”这一点，但让编译参数直接出现在
+`${RESULTS_DIR}/spec-gcc-aarch64.cfg` 的 `OPTIMIZE` 行，并且编译器自身回到通用目标，调优
+变量只剩一个；本轮的分数就是这套口径的结果。
 
 ## 路径 B：上游源码 + Kunpeng 920 目标默认值（14.4.0 / 12.5.0，仅 aarch64）
 
