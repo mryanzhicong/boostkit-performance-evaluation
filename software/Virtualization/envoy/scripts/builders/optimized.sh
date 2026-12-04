@@ -35,8 +35,8 @@ KAE_VENDOR_REF="${KAE_VENDOR_REF:-gitcode.com/boostkit/KAE kae2 084d718c2d951837
 # one step: every phase logs its start/end with the elapsed time, and a bazel
 # attempt that stops writing output (network stall) or exceeds its cap is
 # killed so the stage fails fast and releases the runner.
-ENVOY_BUILD_BUDGET_SECONDS="${ENVOY_BUILD_BUDGET_SECONDS:-12600}"
-ENVOY_BAZEL_ATTEMPT_SECONDS="${ENVOY_BAZEL_ATTEMPT_SECONDS:-5400}"
+ENVOY_BUILD_BUDGET_SECONDS="${ENVOY_BUILD_BUDGET_SECONDS:-13800}"
+ENVOY_BAZEL_ATTEMPT_SECONDS="${ENVOY_BAZEL_ATTEMPT_SECONDS:-7200}"
 ENVOY_BAZEL_STALL_SECONDS="${ENVOY_BAZEL_STALL_SECONDS:-900}"
 ENVOY_BUILD_STARTED_AT=0
 ENVOY_PHASE_NAME=""
@@ -440,13 +440,13 @@ run_bazel_attempt() {
         if (( now - last_change >= stall )); then
             log_message "::error::bazel attempt ${attempt} wrote no output for $((now - last_change))s (stall limit ${stall}s); killing it"
             kill_bazel_in_container
-            killed=1
+            killed=124
             break
         fi
         if (( now - started >= cap )); then
-            log_message "::error::bazel attempt ${attempt} exceeded the ${cap}s attempt budget; killing it"
+            log_message "::error::bazel attempt ${attempt} exceeded the ${cap}s attempt budget; killing it (the persistent cache keeps the progress)"
             kill_bazel_in_container
-            killed=1
+            killed=125
             break
         fi
         if (( now >= next_heartbeat )); then
@@ -466,6 +466,9 @@ run_bazel_attempt() {
     wait "${pid}" 2>/dev/null || rc=$?
     kill "${tailer}" 2>/dev/null || true
     wait "${tailer}" 2>/dev/null || true
+    if (( killed == 125 )); then
+        return 125
+    fi
     if (( killed )); then
         return 124
     fi
@@ -740,7 +743,7 @@ build_envoy_in_container() {
     local attempts="${ENVOY_BUILD_ATTEMPTS:-8}"
     local attempt build_ok=false bazel_version
     local -a version_env=() bazel_extra=(
-        "--repository_cache=${build_root}/repo-cache"
+        "--repository_cache=${ENVOY_BAZEL_CACHE_MOUNT}"
         "--http_timeout_scaling=5"
     )
     if (( distdir_ready )); then
@@ -763,22 +766,33 @@ build_envoy_in_container() {
     # The watchdog logs progress every two minutes and kills an attempt that
     # stops writing output or exceeds its budget.
     local stall="${ENVOY_BAZEL_STALL_SECONDS:-900}"
-    local cap="${ENVOY_BAZEL_ATTEMPT_SECONDS:-5400}"
+    local cap="${ENVOY_BAZEL_ATTEMPT_SECONDS:-7200}"
+    local cached after_size
+    cached="$(du -sh "${ENVOY_BAZEL_CACHE_DIR}" 2>/dev/null | awk '{print $1}')"
+    log_message "bazel repository cache (persistent): ${ENVOY_BAZEL_CACHE_DIR} (${cached:-unknown})"
     for ((attempt = 1; attempt <= attempts; attempt++)); do
         envoy_check_build_budget || return $?
         local attempt_rc=0
         envoy_phase_begin "bazel-attempt-${attempt}/${attempts}"
         run_bazel_attempt "${attempt}" "${host_log}" "${stall}" "${cap}" || attempt_rc=$?
         envoy_phase_end "${attempt_rc}"
+        after_size="$(du -sh "${ENVOY_BAZEL_CACHE_DIR}" 2>/dev/null | awk '{print $1}')"
+        log_message "bazel repository cache after attempt ${attempt}: ${after_size:-unknown}"
         if (( attempt_rc == 0 )); then
             build_ok=true
             break
         fi
         log_message "bazel attempt ${attempt} failed (rc=${attempt_rc})"
         if (( attempt_rc == 124 )); then
-            log_message "::error::bazel attempt ${attempt} was stopped by the stall/attempt watchdog; not retrying"
+            log_message "::error::bazel attempt ${attempt} was stopped by the stall watchdog (no output for ${stall}s); not retrying"
             tail -n 40 "${host_log}" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
             break
+        fi
+        if (( attempt_rc == 125 )); then
+            # The attempt budget is not fatal: the persistent repository cache
+            # keeps every archive fetched so far, so the next attempt resumes.
+            log_message "bazel attempt ${attempt} hit the ${cap}s attempt budget; the persistent repository cache keeps the progress, retrying"
+            continue
         fi
         # Only a network failure is worth retrying; a deterministic compile or
         # configuration error would just burn another attempt.

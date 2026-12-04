@@ -22,6 +22,12 @@ ENVOY_CONTAINER_NUMA_NODE="${ENVOY_CONTAINER_NUMA_NODE:-}"
 # aarch64 runner this moves the 4U8G container from 0-3 to 4-7 without
 # hard-coding an absolute CPU range.
 ENVOY_CONTAINER_CPU_RESERVED="${ENVOY_CONTAINER_CPU_RESERVED:-4}"
+# The Blue runner's github.com throughput is far below what Envoy's ~1.5 GB
+# dependency set needs in one stage.  The bazel repository cache is
+# content-addressed and safe to share, so the optimized variant keeps it
+# outside the per-run work dir and accumulates it across runs.
+ENVOY_BAZEL_CACHE_DIR="${ENVOY_BAZEL_CACHE_DIR:-/home/runner/boostkit-perf-cache/envoy-bazel}"
+ENVOY_BAZEL_CACHE_MOUNT="${ENVOY_BAZEL_CACHE_MOUNT:-/opt/envoy-bazel-cache}"
 
 INSTALL_DIR=""
 ENVOY_BIN=""
@@ -401,6 +407,13 @@ create_envoy_container() {
     fi
     mounts+=(--mount "type=bind,source=/etc/passwd,target=/etc/passwd,readonly")
     mounts+=(--mount "type=bind,source=/etc/group,target=/etc/group,readonly")
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        mkdir -p "${ENVOY_BAZEL_CACHE_DIR}" || {
+            log_message "ERROR: could not create the persistent bazel cache dir: ${ENVOY_BAZEL_CACHE_DIR}"
+            return 30
+        }
+        mounts+=(--mount "type=bind,source=${ENVOY_BAZEL_CACHE_DIR},target=${ENVOY_BAZEL_CACHE_MOUNT}")
+    fi
     if [[ -n "${PERF_PROXY:-}" ]]; then
         [[ -d "${ENVOY_CA_ANCHORS_DIR}" ]] || {
             log_message "ERROR: proxy CA certificate directory is missing: ${ENVOY_CA_ANCHORS_DIR}"
