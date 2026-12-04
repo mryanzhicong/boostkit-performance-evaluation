@@ -495,7 +495,6 @@ restore_work_dir_ownership() {
 build_envoy_in_container() {
     local build_root="/opt/envoy-build"
     local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
-    local bazel_log="${build_root}/envoy-bazel-build.log"
     local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
     local host_tarball="${PERF_WORK_DIR}/build/envoy-v${SOFTWARE_VERSION}.tar.gz"
     local host_bazelisk="${PERF_WORK_DIR}/build/bazelisk-linux-arm64"
@@ -600,23 +599,25 @@ build_envoy_in_container() {
     # output base, so a random GitHub timeout only costs the missing archives.
     for ((attempt = 1; attempt <= attempts; attempt++)); do
         log_message "bazel attempt ${attempt}/${attempts}"
+        # Keep the log on the host (bind-mounted work dir) so the network
+        # classifier below reads exactly what bazel printed.
         if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
             "${ENVOY_CONTAINER_NAME}" bash -c "
-                set -o pipefail
                 bazelisk build --config=openssl \
                     --jobs=${jobs} --local_ram_resources=6144 \
                     "${bazel_extra[@]}" \
-                    //source/exe:envoy-static 2>&1 | tee '${bazel_log}'
-            "; then
+                    //source/exe:envoy-static
+            " > "${host_log}" 2>&1; then
             build_ok=true
             break
         fi
         log_message "bazel attempt ${attempt} failed"
         # Only a network failure is worth retrying; a deterministic compile or
         # configuration error would just burn another 15 minutes per attempt.
-        if ! docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
-            "grep -qE 'java.io.IOException|Connect timed out|Error downloading|Could not resolve' '${bazel_log}'"; then
+        if ! grep -qE 'java\.io\.IOException|Connect timed out|Error downloading|Could not resolve|timed out' \
+            "${host_log}" 2>/dev/null; then
             log_message "ERROR: the bazel attempt failed for a non-network reason; not retrying"
+            tail -n 40 "${host_log}" >> "${KAE_PROBE_LOG}" 2>/dev/null || true
             break
         fi
     done
@@ -633,8 +634,6 @@ build_envoy_in_container() {
         restore_work_dir_ownership
         return 30
     }
-    docker cp "${ENVOY_CONTAINER_NAME}:${bazel_log}" "${host_log}" >/dev/null 2>&1 || \
-        log_message "WARNING: could not copy the bazel log out of the container"
     restore_work_dir_ownership
     log_message "installed the locally built Envoy into ${ENVOY_BIN} (bazel log: ${host_log})"
 }
