@@ -6,11 +6,13 @@
 #   * 12.3.1 — the openEuler community compiler (https://gitcode.com/openeuler/gcc,
 #     branch master, BASE-VER 12.3.1, i.e. upstream 12.3.0 plus openEuler
 #     patches).  The source tree is fetched at a pinned commit so the build can be
-#     reproduced.  This path adapts the compiler defaults to the machine it is
-#     built on: on aarch64 the CPU part (from /proc/cpuinfo) selects the matching
-#     Kunpeng core (`--with-cpu=hip12` and friends) that only the community tree
-#     knows, and on x86_64 the host flag set selects the `x86-64-vN` baseline plus
-#     the host-resolved `-mtune`.
+#     reproduced.  On aarch64 the compiler is built with no target default at
+#     all: the tuned leg is produced by the SPEC config, which compiles every
+#     benchmark with `-mcpu=hip12` (a core name only the community tree knows).
+#     The runner must therefore be that core, part 0xd06, and a different part
+#     fails the build instead of emitting instructions it cannot run.  On x86_64
+#     the host flag set selects the `x86-64-vN` baseline plus the host-resolved
+#     `-mtune` through configure.
 #   * 14.4.0 / 12.5.0 — the official upstream release tarball that `base` uses,
 #     configured with the same options plus the Kunpeng 920 target defaults
 #     `--with-arch=armv8.2-a --with-tune=tsv110` (aarch64 only).
@@ -37,7 +39,6 @@ GCC_COMMUNITY_REQUIRED_COMMANDS=(git flex bison gperf makeinfo)
 GCC_COMMUNITY_DEPENDENCY_PACKAGES=(
     git flex bison gperf texinfo gettext autoconf automake libtool m4
 )
-GCC_COMMUNITY_MARKER_TUNE="hip12"
 GCC_COMMUNITY_PROBE_NAME="optimized-community-probe.txt"
 GCC_CPUINFO_FILE="${GCC_CPUINFO_FILE:-/proc/cpuinfo}"
 
@@ -45,6 +46,13 @@ GCC_CPUINFO_FILE="${GCC_CPUINFO_FILE:-/proc/cpuinfo}"
 GCC_TARGET_ARCH="armv8.2-a"
 GCC_TARGET_TUNE="tsv110"
 GCC_TARGET_PROBE_NAME="optimized-target-probe.txt"
+
+# Target flags chosen by gcc_optimized_detect_target: configure flags for the
+# x86_64/upstream legs and SPEC config flags for the community aarch64 leg.
+GCC_ARCH_TUNE_FLAGS=()
+GCC_SPEC_CFG_FLAGS=()
+GCC_TUNED_MARKER=""
+GCC_CPU_IDENTITY="unknown"
 
 gcc_optimized_cpu_field() {
     local wanted="$1"
@@ -59,24 +67,12 @@ gcc_optimized_cpu_model_name() {
         "${GCC_CPUINFO_FILE}" 2>/dev/null
 }
 
-# Maps the aarch64 CPU part to the core name that the community tree supports.
-# The mapping is exactly the HiSilicon set in gcc/config/aarch64/aarch64-cores.def.
-gcc_optimized_aarch64_core() {
-    case "$1" in
-        0xd01) printf 'tsv110\n' ;;
-        0xd02) printf 'hip09\n' ;;
-        0xd03) printf 'hip10a\n' ;;
-        0xd06) printf 'hip12\n' ;;
-        0xd22) printf 'hip11\n' ;;
-        0xd45) printf 'hip10c\n' ;;
-        *) return 1 ;;
-    esac
-}
-
-# Derives --with-cpu for aarch64 from the CPU part.  A part that the community
-# tree does not know fails the build instead of silently falling back.
+# Requires the aarch64 runner to be the Kunpeng 950 core.  The community tree
+# knows its name but nothing here builds the compiler with it: the tuned SPEC
+# config compiles every benchmark with -mcpu=hip12, so a different part would get
+# instructions it cannot run.
 gcc_optimized_detect_aarch64_target() {
-    local implementer part core
+    local implementer part
 
     if [[ ! -r "${GCC_CPUINFO_FILE}" ]]; then
         log_message "ERROR: cannot read ${GCC_CPUINFO_FILE} to identify the CPU"
@@ -84,15 +80,16 @@ gcc_optimized_detect_aarch64_target() {
     fi
     implementer="$(gcc_optimized_cpu_field 'CPU implementer')"
     part="$(gcc_optimized_cpu_field 'CPU part')"
-    if ! core="$(gcc_optimized_aarch64_core "${part}")"; then
-        log_message "ERROR: unsupported aarch64 CPU part '${part:-unknown}' (implementer '${implementer:-unknown}')"
-        log_message "ERROR: expected one of 0xd01 tsv110, 0xd02 hip09, 0xd03 hip10a, 0xd06 hip12, 0xd22 hip11, 0xd45 hip10c"
+    if [[ "${part}" != "${GCC_AARCH64_TUNED_PART}" ]]; then
+        log_message "ERROR: the optimized 12.3.1 leg compiles SPEC CPU2017 with -mcpu=${GCC_AARCH64_TUNED_CORE}"
+        log_message "ERROR: that core requires CPU part ${GCC_AARCH64_TUNED_PART} (Kunpeng 950); this machine reports implementer '${implementer:-unknown}' part '${part:-unknown}'"
         return 30
     fi
-    GCC_CPU_IDENTITY="implementer=${implementer:-unknown} part=${part} core=${core}"
-    GCC_ARCH_TUNE_FLAGS=("--with-cpu=${core}")
-    GCC_TUNED_MARKER="${core}"
-    log_message "detected aarch64 CPU ${GCC_CPU_IDENTITY}"
+    GCC_CPU_IDENTITY="implementer=${implementer:-unknown} part=${part} core=${GCC_AARCH64_TUNED_CORE}"
+    GCC_ARCH_TUNE_FLAGS=()
+    GCC_SPEC_CFG_FLAGS=("-mcpu=${GCC_AARCH64_TUNED_CORE}")
+    GCC_TUNED_MARKER="${GCC_AARCH64_TUNED_CORE}"
+    log_message "detected aarch64 CPU ${GCC_CPU_IDENTITY}; SPEC CPU2017 will be compiled with ${GCC_SPEC_CFG_FLAGS[0]}"
 }
 
 # Derives the x86_64 baseline from the host flag set and the tuning from the
@@ -125,6 +122,7 @@ gcc_optimized_detect_x86_target() {
     fi
     GCC_CPU_IDENTITY="model=$(gcc_optimized_cpu_model_name | tr -d '\n') baseline=${level} host_gcc=${host_gcc_version}"
     GCC_ARCH_TUNE_FLAGS=("--with-arch=${level}" "--with-tune=${tune}")
+    GCC_SPEC_CFG_FLAGS=()
     GCC_TUNED_MARKER="${level}/${tune}"
     log_message "detected x86_64 target ${GCC_CPU_IDENTITY} tune=${tune}"
 }
@@ -132,6 +130,7 @@ gcc_optimized_detect_x86_target() {
 gcc_optimized_detect_target() {
     GCC_CPU_IDENTITY="unknown"
     GCC_ARCH_TUNE_FLAGS=()
+    GCC_SPEC_CFG_FLAGS=()
     GCC_TUNED_MARKER=""
     case "${EXPECTED_ARCH}" in
         aarch64) gcc_optimized_detect_aarch64_target ;;
@@ -248,20 +247,25 @@ gcc_optimized_fetch_community_source() {
 gcc_optimized_configure_and_build() {
     local configure_flags=("$@")
     local configure_options_text
+    local -a configure_command=(
+        "${SRC_DIR}/configure"
+        "--prefix=${INSTALL_DIR}"
+    )
 
+    configure_command+=("${GCC_OPTIMIZED_CONFIGURE_OPTIONS[@]}")
+    if [[ "${#configure_flags[@]}" -gt 0 ]]; then
+        configure_command+=("${configure_flags[@]}")
+    fi
     configure_options_text="$(printf '%s ' "${GCC_OPTIMIZED_CONFIGURE_OPTIONS[@]}")"
     if [[ "${#configure_flags[@]}" -gt 0 ]]; then
         log_message "configuring GCC ${SOFTWARE_VERSION} with ${configure_flags[*]}"
     else
-        log_message "configuring GCC ${SOFTWARE_VERSION}"
+        log_message "configuring GCC ${SOFTWARE_VERSION} without target defaults (tuning happens in the SPEC config)"
     fi
     mkdir -p "${BUILD_DIR}"
     if ! (
         cd "${BUILD_DIR}"
-        "${SRC_DIR}/configure" \
-            --prefix="${INSTALL_DIR}" \
-            "${GCC_OPTIMIZED_CONFIGURE_OPTIONS[@]}" \
-            "${configure_flags[@]}"
+        "${configure_command[@]}"
     ); then
         log_message "ERROR: GCC configure failed"
         return 40
@@ -283,7 +287,14 @@ gcc_optimized_configure_and_build() {
         return 40
     fi
     GCC_OPTIMIZED_CONFIGURE_OPTIONS_TEXT="${configure_options_text% }"
-    GCC_OPTIMIZATION_CONFIGURE_FLAGS="$(printf '%s ' "${configure_flags[@]}")"
+    GCC_OPTIMIZATION_CONFIGURE_FLAGS=""
+    if [[ "${#configure_flags[@]}" -gt 0 ]]; then
+        GCC_OPTIMIZATION_CONFIGURE_FLAGS="$(printf '%s ' "${configure_flags[@]}")"
+    fi
+    GCC_OPTIMIZATION_SPEC_CFG_FLAGS=""
+    if [[ "${#GCC_SPEC_CFG_FLAGS[@]}" -gt 0 ]]; then
+        GCC_OPTIMIZATION_SPEC_CFG_FLAGS="$(printf '%s ' "${GCC_SPEC_CFG_FLAGS[@]}")"
+    fi
 }
 
 gcc_optimized_verify_installation() {
@@ -309,7 +320,9 @@ gcc_optimized_verify_installation() {
 
 # Reads the target defaults back out of the compiler that was just installed and
 # requires the configure flags that were passed to appear in its own `-v` line.
-# A build that compiles but keeps the generic defaults is not a tuned build.
+# The community aarch64 leg passes none: its tuning lives in the SPEC config, so
+# the probe instead rejects a compiler that was built with a baked-in target
+# default.  A build that keeps a default nobody asked for is not what we measured.
 gcc_optimized_verify_target_flags() {
     local probe_file="$1" configure_line flag target_help march_value="" mcpu_value="" mtune_value=""
 
@@ -324,12 +337,17 @@ gcc_optimized_verify_target_flags() {
         log_message "ERROR: the built compiler does not report a Configured-with line"
         return 40
     fi
-    for flag in "${GCC_ARCH_TUNE_FLAGS[@]}"; do
-        if [[ "${configure_line}" != *"${flag}"* ]]; then
-            log_message "ERROR: the built compiler was not configured with ${flag}"
-            return 40
-        fi
-    done
+    if [[ "${#GCC_ARCH_TUNE_FLAGS[@]}" -gt 0 ]]; then
+        for flag in "${GCC_ARCH_TUNE_FLAGS[@]}"; do
+            if [[ "${configure_line}" != *"${flag}"* ]]; then
+                log_message "ERROR: the built compiler was not configured with ${flag}"
+                return 40
+            fi
+        done
+    elif [[ "${configure_line}" == *"--with-cpu="* ]]; then
+        log_message "ERROR: the tuned compiler must be built without --with-cpu: ${configure_line}"
+        return 40
+    fi
     # GCC prints an empty value for these rows when the default comes from the
     # generic target, so an empty field means "unset", not "unparsed".
     march_value="$(awk '$1 == "-march=" {print $NF}' "${probe_file}")"
@@ -344,28 +362,41 @@ gcc_optimized_verify_target_flags() {
         # 12.3 leaves these rows empty for defaults that come from --with-cpu.
         log_message "note: the help output shows no explicit -march/-mcpu/-mtune default; relying on the configure line"
     fi
-    GCC_PROBE_RESULT="configured with ${GCC_ARCH_TUNE_FLAGS[*]}; ${target_help}"
+    if [[ "${#GCC_SPEC_CFG_FLAGS[@]}" -gt 0 ]]; then
+        GCC_PROBE_RESULT="configured without target defaults; ${target_help}; SPEC CPU2017 compiles with ${GCC_SPEC_CFG_FLAGS[*]}"
+    elif [[ "${#GCC_ARCH_TUNE_FLAGS[@]}" -gt 0 ]]; then
+        GCC_PROBE_RESULT="configured with ${GCC_ARCH_TUNE_FLAGS[*]}; ${target_help}"
+    else
+        GCC_PROBE_RESULT="configured without target defaults; ${target_help}"
+    fi
     log_message "verified target defaults: ${GCC_PROBE_RESULT}"
 }
 
-gcc_optimized_verify_community_marker() {
+gcc_optimized_verify_community_flag() {
     local probe_file="$1" probe_source="${PERF_WORK_DIR}/community-probe.c"
     local probe_object="${PERF_WORK_DIR}/community-probe.o"
+    local probe_flag="${GCC_SPEC_CFG_FLAGS[0]:-}"
 
-    # The marker core only exists in the community tree, so a successful compile
-    # proves the openEuler AArch64 patches really landed in the binary.
+    # The tuned core only exists in the community tree, so a successful compile
+    # proves the openEuler AArch64 patches really landed in the binary and that
+    # the exact flag the SPEC config passes is accepted.
     if [[ "${EXPECTED_ARCH}" != "aarch64" ]]; then
         return 0
     fi
+    if [[ -z "${probe_flag}" ]]; then
+        log_message "ERROR: the optimized aarch64 leg has no SPEC compile flag to verify"
+        return 40
+    fi
     printf 'int main(void) { return 0; }\n' > "${probe_source}"
-    if ! "${GCC_BIN}" -O2 -mtune="${GCC_COMMUNITY_MARKER_TUNE}" -c \
+    if ! "${GCC_BIN}" -O2 "${probe_flag}" -c \
         "${probe_source}" -o "${probe_object}" 2>> "${probe_file}"; then
-        log_message "ERROR: the installed compiler does not accept -mtune=${GCC_COMMUNITY_MARKER_TUNE}"
+        log_message "ERROR: the installed compiler does not accept ${probe_flag}"
         log_message "ERROR: the build does not contain the openEuler AArch64 patches"
         return 40
     fi
+    printf '%s accepted by %s\n' "${probe_flag}" "${GCC_BIN}" >> "${probe_file}"
     rm -f "${probe_source}" "${probe_object}"
-    log_message "verified the community compiler accepts -mtune=${GCC_COMMUNITY_MARKER_TUNE}"
+    log_message "verified the community compiler accepts ${probe_flag}, the flag the SPEC config will pass"
 }
 
 gcc_optimized_write_build_variant() {
@@ -402,6 +433,7 @@ document = {
     "optimization": {
         "kind": kind,
         "configure_flags": words("GCC_OPTIMIZATION_CONFIGURE_FLAGS"),
+        "spec_cfg_flags": words("GCC_OPTIMIZATION_SPEC_CFG_FLAGS"),
         "tuned_marker": env("GCC_TUNED_MARKER"),
         "verification": {
             "probe_file": env("GCC_PROBE_FILENAME"),
@@ -416,7 +448,6 @@ if kind == "community-source":
         "commit": env("GCC_COMMUNITY_SOURCE_COMMIT"),
         "tree": env("GCC_COMMUNITY_SOURCE_TREE"),
         "base_ver": env("GCC_COMMUNITY_VERSION"),
-        "marker_tune": env("GCC_COMMUNITY_MARKER_TUNE"),
     }
 else:
     document["compiler"]["source"] = {
@@ -436,11 +467,12 @@ gcc_optimized_record() {
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR INSTALL_DIR
     export GCC_VERSION_STRING GCC_OPTIMIZED_CONFIGURE_OPTIONS_TEXT
     export GCC_OPTIMIZATION_KIND GCC_OPTIMIZATION_DESCRIPTION
-    export GCC_OPTIMIZATION_CONFIGURE_FLAGS GCC_PROBE_FILENAME GCC_PROBE_RESULT
+    export GCC_OPTIMIZATION_CONFIGURE_FLAGS GCC_OPTIMIZATION_SPEC_CFG_FLAGS
+    export GCC_PROBE_FILENAME GCC_PROBE_RESULT
     export GCC_CPU_IDENTITY GCC_TUNED_MARKER
     export GCC_SOURCE_BASE GCC_SOURCE_SHA256
     export GCC_COMMUNITY_REPOSITORY GCC_COMMUNITY_REF GCC_COMMUNITY_VERSION
-    export GCC_COMMUNITY_SOURCE_COMMIT GCC_COMMUNITY_SOURCE_TREE GCC_COMMUNITY_MARKER_TUNE
+    export GCC_COMMUNITY_SOURCE_COMMIT GCC_COMMUNITY_SOURCE_TREE
     gcc_optimized_write_build_variant "${RESULTS_DIR}/build_variant.json" || {
         log_message "ERROR: failed to record the optimized build provenance"
         return 40
@@ -456,10 +488,14 @@ build_gcc_optimized_community() {
     gcc_optimized_configure_and_build "${GCC_ARCH_TUNE_FLAGS[@]}" || return $?
     gcc_optimized_verify_installation || return $?
     gcc_optimized_verify_target_flags "${probe_file}" || return $?
-    gcc_optimized_verify_community_marker "${probe_file}" || return $?
+    gcc_optimized_verify_community_flag "${probe_file}" || return $?
 
     GCC_OPTIMIZATION_KIND="community-source"
-    GCC_OPTIMIZATION_DESCRIPTION="openEuler community gcc ${GCC_COMMUNITY_VERSION} (upstream 12.3.0 plus openEuler patches) from a pinned commit, tuned for the build host"
+    if [[ "${#GCC_SPEC_CFG_FLAGS[@]}" -gt 0 ]]; then
+        GCC_OPTIMIZATION_DESCRIPTION="openEuler community gcc ${GCC_COMMUNITY_VERSION} (upstream 12.3.0 plus openEuler patches) from a pinned commit; the aarch64 SPEC run compiles every benchmark with ${GCC_SPEC_CFG_FLAGS[0]}"
+    else
+        GCC_OPTIMIZATION_DESCRIPTION="openEuler community gcc ${GCC_COMMUNITY_VERSION} (upstream 12.3.0 plus openEuler patches) from a pinned commit, tuned through the compiler's default target flags"
+    fi
     GCC_PROBE_FILENAME="${GCC_COMMUNITY_PROBE_NAME}"
     gcc_optimized_record || return $?
     log_message "GCC ${SOFTWARE_VERSION} openEuler community compiler is ready at ${GCC_BIN}"
@@ -476,6 +512,7 @@ build_gcc_optimized_target_defaults() {
         "--with-arch=${GCC_TARGET_ARCH}"
         "--with-tune=${GCC_TARGET_TUNE}"
     )
+    GCC_SPEC_CFG_FLAGS=()
     GCC_TUNED_MARKER="${GCC_TARGET_TUNE}"
     GCC_CPU_IDENTITY="model=$(gcc_optimized_cpu_model_name | tr -d '\n')"
     prepare_gcc_source || return $?
