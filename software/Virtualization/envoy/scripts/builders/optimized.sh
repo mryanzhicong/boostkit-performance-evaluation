@@ -22,6 +22,14 @@ source "$(dirname "${BASH_SOURCE[0]}")/base.sh"
 
 KAE_PROBE_LOG=""
 KAE_PROBE_TIMEOUT="${KAE_PROBE_TIMEOUT:-30}"
+# Minimal KAE build subset vendored with the case (uadk, KAEOpensslEngine,
+# scripts/buildScript, scripts/patches, VERSION).  The Blue runner reaches
+# github.com only intermittently - run 47268042176 lost the archive download to
+# a 30-second connect timeout after one partial transfer - so the engine build
+# must not depend on fetching KAE from the network.  The tree is part of the
+# checkout, so every run gets the same bytes with no download.
+KAE_VENDOR_DIR="${KAE_VENDOR_DIR:-${SCRIPT_DIR}/third_party/KAE-kae2}"
+KAE_VENDOR_REF="${KAE_VENDOR_REF:-gitcode.com/boostkit/KAE kae2 084d718c2d951837bc43568038cf3a79c0cb15b7}"
 
 kae_probe_script() {
     cat <<'KAE_PROBE_BODY'
@@ -338,7 +346,7 @@ build_kae_engine_in_container() {
     local host_tarball="${PERF_WORK_DIR}/build/KAE-kae2.tar.gz"
     local host_log="${PERF_WORK_DIR}/build/kae-engine-build.log"
     local engine_dir="${PERF_WORK_DIR}/kae/engines35"
-    local kae_src="" engine_state="missing" rsa_state="failed"
+    local kae_src="" kae_source="missing" engine_state="missing" rsa_state="failed"
     local container_openssl="unknown" size
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
@@ -351,45 +359,69 @@ build_kae_engine_in_container() {
     container_openssl="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" openssl version 2>/dev/null | awk '{print $2}')"
     container_openssl="${container_openssl:-unknown}"
 
-    # The repository default branch is "kae2" and the archive expands to
-    # KAE-kae2/, so the source directory is resolved instead of assumed.
-    if [[ ! -s "${host_tarball}" ]]; then
-        log_message "downloading the KAE source archive on the host"
-        fetch_with_retries \
-            "https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz" \
-            "${host_tarball}" || {
-            log_message "ERROR: could not download the KAE source archive"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p /opt/kae-src || return 30
+
+    # Preferred source: the vendored tree that ships with this case.  It is
+    # copied from the checkout, so the build needs no external network and
+    # always compiles the same KAE revision.  Keep the GitHub archive as a
+    # fallback for trees that do not have the vendored copy (for example an
+    # older branch checked out by hand).
+    if [[ -f "${KAE_VENDOR_DIR}/KAEOpensslEngine/configure.ac" &&
+          -f "${KAE_VENDOR_DIR}/uadk/configure.ac" &&
+          -f "${KAE_VENDOR_DIR}/scripts/buildScript/build_uadk.sh" &&
+          -f "${KAE_VENDOR_DIR}/VERSION" ]]; then
+        log_message "staging the vendored KAE source from ${KAE_VENDOR_DIR}"
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" rm -rf /opt/kae-src/KAE || return 30
+        docker cp "${KAE_VENDOR_DIR}" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE" || {
+            log_message "ERROR: could not copy the vendored KAE source into the container"
             return 30
         }
-    fi
-    size="$(wc -c < "${host_tarball}" 2>/dev/null || echo 0)"
-    log_message "KAE source archive: ${host_tarball} (${size} bytes)"
-    [[ "${size}" -gt 1000000 ]] || {
-        log_message "ERROR: the KAE source archive is too small (${size} bytes)"
-        return 30
-    }
+        kae_src="/opt/kae-src/KAE"
+        kae_source="vendored"
+        log_message "KAE source tree: ${kae_src} (vendored, ${KAE_VENDOR_REF})"
+    else
+        log_message "the vendored KAE source is absent (${KAE_VENDOR_DIR}); falling back to the GitHub archive"
+        # The repository default branch is "kae2" and the archive expands to
+        # KAE-kae2/, so the source directory is resolved instead of assumed.
+        if [[ ! -s "${host_tarball}" ]]; then
+            log_message "downloading the KAE source archive on the host"
+            fetch_with_retries \
+                "https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz" \
+                "${host_tarball}" || {
+                log_message "ERROR: could not download the KAE source archive"
+                return 30
+            }
+        fi
+        size="$(wc -c < "${host_tarball}" 2>/dev/null || echo 0)"
+        log_message "KAE source archive: ${host_tarball} (${size} bytes)"
+        [[ "${size}" -gt 1000000 ]] || {
+            log_message "ERROR: the KAE source archive is too small (${size} bytes)"
+            return 30
+        }
 
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p /opt/kae-src || return 30
-    docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE.tar.gz" || {
-        log_message "ERROR: could not copy the KAE source archive into the container"
-        return 30
-    }
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
-        set -e
-        cd /opt/kae-src
-        rm -rf KAE-*
-        tar -xzf KAE.tar.gz
-        ls -d /opt/kae-src/KAE-*
-    " >> "${KAE_PROBE_LOG}" 2>&1 || {
-        log_message "ERROR: could not extract the KAE source archive"
-        return 30
-    }
-    kae_src="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c 'ls -d /opt/kae-src/KAE-* 2>/dev/null | head -n 1')"
+        docker cp "${host_tarball}" "${ENVOY_CONTAINER_NAME}:/opt/kae-src/KAE.tar.gz" || {
+            log_message "ERROR: could not copy the KAE source archive into the container"
+            return 30
+        }
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+            set -e
+            cd /opt/kae-src
+            rm -rf KAE-*
+            tar -xzf KAE.tar.gz
+            ls -d /opt/kae-src/KAE-*
+        " >> "${KAE_PROBE_LOG}" 2>&1 || {
+            log_message "ERROR: could not extract the KAE source archive"
+            return 30
+        }
+        kae_src="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c 'ls -d /opt/kae-src/KAE-* 2>/dev/null | head -n 1')"
+        kae_source="github-archive"
+        log_message "KAE source tree: ${kae_src} (github archive)"
+    fi
     [[ -n "${kae_src}" ]] && docker exec --user 0 "${ENVOY_CONTAINER_NAME}" test -d "${kae_src}/KAEOpensslEngine" || {
-        log_message "ERROR: the extracted KAE source has no KAEOpensslEngine directory"
+        log_message "ERROR: the KAE source has no KAEOpensslEngine directory"
         return 30
     }
-    log_message "KAE source tree: ${kae_src}"
+    printf 'kae_source=%s\nkae_source_ref=%s\n' "${kae_source}" "${KAE_VENDOR_REF}" >> "${KAE_PROBE_LOG}"
 
     log_message "building UADK inside the container against OpenSSL ${container_openssl}"
     if ! docker exec --user 0 -w "${kae_src}" "${ENVOY_CONTAINER_NAME}" bash -c \
