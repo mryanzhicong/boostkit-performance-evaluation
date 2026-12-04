@@ -23,9 +23,16 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
+# 本分支的 TPC-DS 数据集使用 Parquet（ORC 版本保留在 codex/adapter-spark-3.5.2 分支）。
+# 测试工具包的 tpcds-setup.sh 用 FORMAT 同时决定 DDL 的 ``stored as ${FILE}``
+# 和库名 ``tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}``，因此只传
+# FORMAT=parquet 即可，不需要改写工具包里的 DDL。
+DATASET_FORMAT = "parquet"
+DATASET_SCALE = 100
+DATASET_DB = f"tpcds_bin_partitioned_decimal_{DATASET_FORMAT}_{DATASET_SCALE}"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
-    "spark.task.cpus": "1", "spark.sql.orc.impl": "native",
+    "spark.task.cpus": "1",
     "spark.sql.autoBroadcastJoinThreshold": "100M",
     "spark.default.parallelism": "960", "spark.sql.shuffle.partitions": "960",
     "spark.sql.adaptive.enabled": "true", "spark.sql.adaptive.join.enabled": "true",
@@ -93,7 +100,10 @@ class Runtime:
         self.env["HADOOP_CONF_DIR"] = str(Path(self.paths["hadoop"]) / "etc/hadoop")
         self.env["HIVE_CONF_DIR"] = str(Path(self.paths["hive"]) / "conf")
         self.env["TEZ_CONF_DIR"] = str(Path(self.paths["tez"]) / "conf")
-        self.env["HADOOP_CLASSPATH"] = self.env["TEZ_CONF_DIR"] + ":" + self.paths["tez"] + "/*:" + self.paths["tez"] + "/lib/*"
+        # HADOOP_CLASSPATH stays unset on purpose: Hive's launchers build their own
+        # classpath from it, so overriding it hides hive-cli/hive-jdbc and breaks
+        # schematool and beeline. The Tez client jars are copied into $HIVE_HOME/lib
+        # instead (see install), which is the documented Hive-on-Tez setup.
         for name in ("HADOOP_LOG_DIR", "YARN_LOG_DIR"):
             self.env[name] = str(self.logs / "hadoop")
         self.env["YARN_PID_DIR"] = str(self.work / "pids")
@@ -107,12 +117,15 @@ class Runtime:
     def command(self, args: list[str], as_user: bool = True) -> list[str]:
         return ["runuser", "-u", self.user, "--", *map(str, args)] if as_user else list(map(str, args))
 
-    def run(self, args, log: str, *, as_user=True, timeout=1800, input=None, cwd=None, check=True):
+    def run(self, args, log: str, *, as_user=True, timeout=1800, input=None, cwd=None, check=True, env=None):
         path = self.results / log
         path.parent.mkdir(parents=True, exist_ok=True)
         print("[spark]", log, " ".join(map(str, args[:4])), flush=True)
+        child_env = dict(self.env)
+        if env:
+            child_env.update(env)
         with path.open("a") as out:
-            proc = subprocess.run(self.command(args, as_user), env=self.env,
+            proc = subprocess.run(self.command(args, as_user), env=child_env,
                                   cwd=cwd or self.home, input=input, text=True,
                                   stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
         if proc.returncode and check:
@@ -138,6 +151,76 @@ class Runtime:
             except OSError:
                 time.sleep(2)
         raise RuntimeError(f"Service on port {port} did not become ready")
+
+    def resource_manager_nodes(self) -> list[dict]:
+        """Read the YARN node list over the ResourceManager REST API.
+
+        The CLI equivalent (`yarn node -list`) occasionally blocks for tens of
+        seconds behind the Application History proxy, which made the readiness
+        loop non-deterministic; the REST document is fast and carries the same
+        RUNNING state plus per-node resource counters.
+        """
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open("http://server1:8088/ws/v1/cluster/nodes", timeout=10) as response:
+                nodes = (json.load(response).get("nodes") or {}).get("node") or []
+        except (OSError, ValueError):
+            return []
+        return [{"node_id": node.get("nodeHostName"), "state": node.get("state"),
+                 "http_address": node.get("nodeHTTPAddress"),
+                 "running_containers": node.get("numContainers"),
+                 "used_memory_mb": node.get("usedMemoryMB"),
+                 "available_memory_mb": node.get("availMemoryMB"),
+                 "available_vcores": node.get("availVirtualCores")}
+                for node in nodes]
+
+    def rebuild_dsdgen(self, bench: Path):
+        """Rebuild the TPC-DS generator with container-length command lines.
+
+        Upstream keeps the reconstructed command line in a 201-byte buffer and
+        reports QERR_CMDLINE_TOO_LONG as soon as the arguments pass 200 bytes;
+        its reporter then dereferences the NULL current file and dies with
+        SIGSEGV. YARN task directories under the container work root are long
+        enough to trip both, which showed up as exit code 139 in every map task.
+        The buffer is enlarged, the reporter is made NULL-safe, and the
+        dsdgen.jar that GenTable ships to the tasks is regenerated.
+        """
+        tools = bench / "tpcds-gen/target/tools"
+        driver = tools / "driver.c"
+        text = driver.read_text()
+        text = text.replace("char g_szCommandLine[201];", "char g_szCommandLine[4096];")
+        text = text.replace("if ((nCommandLineLength + nArgLength) >= 200)",
+                            "if ((nCommandLineLength + nArgLength) >= (int)sizeof(g_szCommandLine))")
+        if "sizeof(g_szCommandLine)" not in text:
+            raise RuntimeError("Unexpected dsdgen command-line limit")
+        driver.write_text(text)
+        errors = tools / "error_msg.c"
+        text = errors.read_text()
+        text = text.replace(
+            "   char e_msg[128];",
+            '   char e_msg[128];\n'
+            '   char *pFileName = (pCurrentFile == NULL) ? "command line" : pCurrentFile->name;\n'
+            '   int nLineNumber = (pCurrentFile == NULL) ? 0 : pCurrentFile->line_number;', 1)
+        text = text.replace("pCurrentFile->line_number, pCurrentFile->name", "nLineNumber, pFileName")
+        if "nLineNumber, pFileName" not in text:
+            raise RuntimeError("Unexpected dsdgen error reporter")
+        errors.write_text(text)
+        self.run(["make", "-f", "makefile", "clean"], "dsdgen-clean.log", cwd=tools,
+                 as_user=False, check=False)
+        self.run(["make", "-f", "makefile", "dsdgen", "CC=gcc",
+                  "CFLAGS=-D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DYYDEBUG -DLINUX -fcommon -O2"],
+                 "dsdgen-build.log", cwd=tools, as_user=False, timeout=3600)
+        self.run(["jar", "cf", "lib/dsdgen.jar", "tools"], "dsdgen-jar.log",
+                 cwd=bench / "tpcds-gen/target", as_user=False)
+        probe = (self.work / "dsdgen-probe/hdfs/yarn/local/usercache/bench/appcache"
+                 / "application_0_0001/container_0_0001_01_000001")
+        probe.mkdir(parents=True)
+        self.run(["./dsdgen", "-dir", str(probe), "-table", "call_center", "-force", "Y",
+                  "-scale", "100", "-parallel", "100", "-child", "1"],
+                 "dsdgen-probe.log", cwd=tools, as_user=False, timeout=600)
+        if not list(probe.glob("call_center_*.dat")):
+            raise RuntimeError("Rebuilt dsdgen produced no rows")
+        shutil.rmtree(self.work / "dsdgen-probe")
 
     def install(self):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -179,19 +262,48 @@ class Runtime:
                     raise RuntimeError(f"Wrong native generator architecture: {binary}")
         verify_queries(bench / "spark-queries-tpcds", json.loads((REFERENCE / "queries.sha256.json").read_text()))
         self.environment()
+        self.rebuild_dsdgen(bench)
         hive, hadoop, spark = (Path(self.paths[n]) for n in ("hive", "hadoop", "spark"))
         jdbc = Path(self.sources["jdbc"]["path"])
         for folder in (hive / "lib", spark / "jars"):
             shutil.copy2(jdbc, folder / jdbc.name)
-        # Hive 3.1.0 ships Guava 19, incompatible with Hadoop 3.2's Preconditions calls.
-        guavas = list((hadoop / "share/hadoop/common/lib").glob("guava-*.jar"))
-        if len(guavas) != 1:
-            raise RuntimeError("Ambiguous Hadoop Guava dependency")
-        for old in (hive / "lib").glob("guava-*.jar"):
-            old.unlink()
-        shutil.copy2(guavas[0], hive / "lib" / guavas[0].name)
+        # Hive-on-Tez needs the Tez client jars on the Hive classpath. Copying them
+        # into $HIVE_HOME/lib keeps HADOOP_CLASSPATH untouched, so Hive's own
+        # launchers still find hive-cli and hive-jdbc. Only tez-*.jar is copied:
+        # Tez's third-party dependencies travel in the tez.tar.gz that the AM and
+        # the containers read from HDFS, and copying them here would shadow the
+        # Hive/Hadoop versions (guava, jline, commons-*).
+        tez = Path(self.paths["tez"])
+        for jar in [*tez.glob("tez-*.jar"), *(tez / "lib").glob("tez-*.jar")]:
+            shutil.copy2(jar, hive / "lib" / jar.name)
+        # Neither Guava is replaced: Hadoop 3.2.0 still ships guava-11, while Hive
+        # 3.1.0 and its Calcite 1.16 planner need guava-19. Hive's launchers put
+        # $HIVE_HOME/lib first, and copying Hadoop's guava into the Hive tree made
+        # Calcite fail with IncompatibleClassChangeError on ImmutableSortedMap.
+        # hive-exec, however, bundles Guava 19 classes of its own. YARN hands that
+        # jar to the Tez AM, whose classpath lists $PWD/* (hive-exec) ahead of the
+        # Tez archive, so the bundled copy shadowed the Guava 27 that Hadoop 3.2
+        # calls and DAGAppMaster aborted with "NoSuchMethodError:
+        # Preconditions.checkArgument". The bundled copy is stripped from
+        # hive-exec: HiveServer2 still resolves Guava 19 from $HIVE_HOME/lib and
+        # the AM resolves Guava 27 from the Tez archive.
+        hive_exec = next((hive / "lib").glob("hive-exec-*.jar"))
+        repacked = hive_exec.with_name(hive_exec.name + ".new")
+        dropped = 0
+        with zipfile.ZipFile(hive_exec) as source, \
+                zipfile.ZipFile(repacked, "w", zipfile.ZIP_DEFLATED) as target:
+            for item in source.infolist():
+                if item.filename.startswith("com/google/common/"):
+                    dropped += 1
+                    continue
+                target.writestr(item, source.read(item.filename))
+        if not dropped:
+            raise RuntimeError("hive-exec does not bundle a Guava copy")
+        os.replace(repacked, hive_exec)
         write_json(self.state, self.paths)
         self.configure()
+        # configure() writes tez-site.xml, so the Hive copy happens afterwards.
+        shutil.copy2(Path(self.paths["tez"]) / "conf/tez-site.xml", hive / "conf/tez-site.xml")
         subprocess.run(["chown", "-R", f"{self.uid}:{self.gid}", str(self.work), str(self.results)], check=True)
         versions = {}
         for name, args, expected in (
@@ -205,8 +317,7 @@ class Runtime:
             if expected not in text:
                 raise RuntimeError(f"Unexpected installed {name} version")
             versions[name] = text
-        versions.update({"zookeeper": "3.4.6", "tez": "0.10.0", "jdbc": "5.1.49",
-                         "guava_compatibility": guavas[0].name})
+        versions.update({"zookeeper": "3.4.6", "tez": "0.10.0", "jdbc": "5.1.49"})
         write_json(self.results / "versions.json", versions)
         self.run(["rpm", "-qa"], "rpm-packages.txt")
         Path(os.environ["PERF_ACTUAL_VERSION_FILE"]).write_text("3.5.2\n")
@@ -231,6 +342,10 @@ class Runtime:
                 fixed["dfs.journalnode.edits.dir"] = str(self.work / "hdfs/journal")
             if component == "yarn-site":
                 fixed["yarn.nodemanager.env-whitelist"] = "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME,PATH,LANG,TZ"
+                # The Apache binary ships no aarch64 leveldbjni, so the default
+                # LeveldbTimelineStore cannot start; the history server is not
+                # part of the measured path, use the in-memory store instead.
+                fixed["yarn.timeline-service.store-class"] = "org.apache.hadoop.yarn.server.timeline.MemoryTimelineStore"
             xml_config(hconf / f"{component}.xml", fixed)
         for name in ("hadoop", "yarn"):
             with (hconf / f"{name}-env.sh").open("a") as f:
@@ -277,10 +392,13 @@ class Runtime:
         for p in (self.work / "tmp", self.work / "pids", self.logs / "hadoop",
                   self.work / "hive-tmp", self.work / "hive-resources", self.logs / "hive"):
             p.mkdir(parents=True, exist_ok=True)
+        # TMPDIR is exported to every command, and MariaDB runs as the mysql user,
+        # so the directory must stay world-writable like /tmp itself.
+        os.chmod(self.work / "tmp", 0o1777)
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         # Pass the documented shell settings into MapReduce task environments.
         env_lines = "\n".join(f"export {k}='{v}'" for k, v in self.env.items()
-                              if k in ("JAVA_HOME", "TEZ_CONF_DIR", "HADOOP_CLASSPATH", "HADOOP_MAPRED_HOME"))
+                              if k in ("JAVA_HOME", "TEZ_CONF_DIR", "HADOOP_MAPRED_HOME"))
         with (hconf / "hadoop-env.sh").open("a") as f:
             f.write("\n" + env_lines + "\n")
         conf = SPARK_CONF | {
@@ -301,7 +419,9 @@ class Runtime:
         xml_config(sconf / "hive-site.xml", {"hive.metastore.uris": "thrift://server1:9083"})
         write_json(self.results / "runtime-context.json",
                    {"resource_profile": PROFILE, "spark_conf": conf, "container_network": "bridge",
-                    "container_resource_limits": "none", "hadoop_user": self.user})
+                    "container_resource_limits": "none", "hadoop_user": self.user,
+                    "dataset": {"format": DATASET_FORMAT, "database": DATASET_DB,
+                                "scale_factor": DATASET_SCALE}})
 
     def start(self):
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
@@ -319,8 +439,9 @@ class Runtime:
         self.wait_port(8088)
         deadline = time.monotonic() + 600
         while True:
-            text = self.run(["yarn", "node", "-list"], "yarn-nodes.log", timeout=30)
-            if re.search(r"Total Nodes:\s*[1-9]", text):
+            nodes = self.resource_manager_nodes()
+            write_json(self.results / "yarn-nodes.json", nodes)
+            if any(node.get("state") == "RUNNING" for node in nodes):
                 break
             if time.monotonic() >= deadline:
                 raise RuntimeError("YARN NodeManager did not register")
@@ -343,10 +464,24 @@ class Runtime:
         self.wait_port(9083)
         self.background(["hive", "--service", "hiveserver2"], "hive/hiveserver2.log")
         self.wait_port(10000)
+        # Tez's own share/tez.tar.gz is the artifact tez.lib.uris expects: it holds
+        # every Tez jar at the archive root, which is exactly what the AM classpath
+        # (tezlib/*) globs. Repacking the distribution directory instead only
+        # carried third-party jars, and the AM died with
+        # "Could not find or load main class org.apache.tez.dag.app.DAGAppMaster".
+        # The archive ships snappy-java-1.0.5, whose bundled natives cover no
+        # aarch64, so DAGAppMaster failed in TezUtils.createByteStringFromConf.
+        # Spark's snappy-java is placed at the archive root, ahead of lib/.
+        tez_pack = self.work / "tez-pack"
+        shutil.rmtree(tez_pack, ignore_errors=True)
+        with tarfile.open(Path(self.paths["tez"]) / "share/tez.tar.gz") as archive:
+            archive.extractall(tez_pack)
+        snappy = next((Path(self.paths["spark"]) / "jars").glob("snappy-java-*.jar"))
+        shutil.copy2(snappy, tez_pack / snappy.name)
         tez = self.work / "tez.tar.gz"
-        with tarfile.open(tez, "w:gz") as tar:
-            for p in Path(self.paths["tez"]).iterdir():
-                tar.add(p, arcname=p.name)
+        with tarfile.open(tez, "w:gz") as archive:
+            for entry in sorted(tez_pack.iterdir()):
+                archive.add(entry, arcname=entry.name)
         self.run(["hdfs", "dfs", "-mkdir", "-p", "/apps/tez", "/tmp", "/user/hive/warehouse", "/spark2-history"],
                  "hdfs-directories.log")
         self.run(["hdfs", "dfs", "-chmod", "1777", "/tmp"], "hdfs-permissions.log")
@@ -357,8 +492,9 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600, cwd=bench)
-        db = "tpcds_bin_partitioned_decimal_orc_100"
+        self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
+                 timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
+        db = DATASET_DB
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -368,11 +504,12 @@ class Runtime:
         found = {line.strip() for line in tables.splitlines()} & expected
         if found != expected:
             raise RuntimeError(f"Incomplete 24-table dataset: missing {expected-found}")
+        self.adapt_customer_schema(db)
         checks = {}
         for t in sorted(expected):
             ddl = self.run(["hive", "-S", "--database", db, "-e", f"show create table {t};"], f"ddl/{t}.sql")
-            if "OrcInputFormat" not in ddl and "ORC" not in ddl.upper():
-                raise RuntimeError(f"{t} is not an ORC table")
+            if "ParquetInputFormat" not in ddl and "PARQUET" not in ddl.upper():
+                raise RuntimeError(f"{t} is not a Parquet table")
             counts = self.run(["hive", "-S", "--database", db, "-e", f"select count(*) from {t};"],
                               f"table-counts/{t}.log", timeout=1800)
             numbers = re.findall(r"(?m)^([0-9]+)\s*$", counts)
@@ -380,13 +517,46 @@ class Runtime:
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
-        write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
+        write_json(self.results / "dataset.json", {"scale_factor": DATASET_SCALE, "database": db,
+                   "format": DATASET_FORMAT,
                    "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
-        self.run(["yarn", "node", "-list", "-all"], "yarn-ready.log")
-        print("[spark] complete SF100 stack and 24 ORC tables ready", flush=True)
+        write_json(self.results / "yarn-ready.json", self.resource_manager_nodes())
+        print(f"[spark] complete SF100 stack and 24 {DATASET_FORMAT} tables ready", flush=True)
+
+    def adapt_customer_schema(self, db: str):
+        """Bridge the one column the frozen query set expects under another name.
+
+        The bundled testbench pairs a v2.13 DDL (customer.c_last_review_date_sk)
+        with a v2.4 query set, and q30 selects customer.c_last_review_date. The
+        column is added and backfilled from date_dim instead of editing the
+        checksum-frozen SQL, so all 103 files stay byte-identical.
+        """
+        columns = ("c_customer_sk", "c_customer_id", "c_current_cdemo_sk", "c_current_hdemo_sk",
+                   "c_current_addr_sk", "c_first_shipto_date_sk", "c_first_sales_date_sk",
+                   "c_salutation", "c_first_name", "c_last_name", "c_preferred_cust_flag",
+                   "c_birth_day", "c_birth_month", "c_birth_year", "c_birth_country", "c_login",
+                   "c_email_address", "c_last_review_date_sk")
+        schema = self.run(["hive", "-S", "--database", db, "-e", "describe customer;"],
+                          "customer-schema.log")
+        if re.search(r"(?m)^c_last_review_date\s", schema):
+            print("[spark] customer.c_last_review_date already present", flush=True)
+            return
+        self.run(["hive", "-S", "--database", db, "-e",
+                  f"alter table customer add columns (c_last_review_date string);"],
+                 "customer-last-review-date.log")
+        select = ", ".join(f"c.{name}" for name in columns)
+        statement = (f"create table customer_migrated using {DATASET_FORMAT} as select {select}, "
+                     f"cast(d.d_date as string) as c_last_review_date from customer c "
+                     f"left join date_dim d on c.c_last_review_date_sk = d.d_date_sk;"
+                     "alter table customer rename to customer_v213;"
+                     "alter table customer_migrated rename to customer;"
+                     "drop table customer_v213;")
+        self.run(["spark-sql", "--master", "yarn", "--deploy-mode", "client",
+                  "--conf", "spark.sql.shuffle.partitions=200", "--database", db, "-e", statement],
+                 "customer-last-review-date-backfill.log", timeout=3600)
 
     def allocation_monitor(self, stop: threading.Event, samples: list):
         opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
@@ -413,7 +583,7 @@ class Runtime:
         if timings.exists():
             raise RuntimeError("Refusing to overwrite measurement records")
         records, allocations = [], []
-        raw.write_text("Native Spark 3.5.2, TPC-DS SF100, 103 SQL files; 1 warmup + 3 measurement rounds\n")
+        raw.write_text(f"Native Spark 3.5.2, TPC-DS SF100 / {DATASET_FORMAT}, 103 SQL files; 1 warmup + 3 measurement rounds\n")
         for round_id in range(4):
             for name in queries:
                 log = self.results / "queries" / f"round-{round_id}" / (name + ".log")
@@ -421,7 +591,7 @@ class Runtime:
                 args = ["spark-sql", "--master", "yarn", "--deploy-mode", "client",
                         "--name", f"spark-tpcds-r{round_id}-{name}", "--driver-cores", "8",
                         "--driver-memory", "20G", "--num-executors", "200", "--executor-cores", "8",
-                        "--executor-memory", "23g", "--database", "tpcds_bin_partitioned_decimal_orc_100",
+                        "--executor-memory", "23g", "--database", DATASET_DB,
                         "-f", str(folder / name)]
                 print(f"[spark] round={round_id} query={name}", flush=True)
                 row = {"query": name, "round": round_id, "phase": "warmup" if round_id == 0 else "measurement",

@@ -35,16 +35,22 @@ def verify_queries(root: Path, manifest: dict[str, str]) -> list[str]:
     return sorted(expected, key=query_key)
 
 def parse_log(text: str, exit_code: int) -> tuple[float, int]:
-    if exit_code != 0 or ERROR_RE.search(text):
+    if exit_code != 0:
         raise ValueError(f"Spark query failed (exit {exit_code})")
-    times = TIME_RE.findall(text)
+    times = list(TIME_RE.finditer(text))
     if len(times) != 1:
         raise ValueError("Expected exactly one completed query timing")
-    seconds = float(times[0][0])
+    # A failure before the query completed is a failed run.  Spark prints the
+    # YARN teardown race ("Could not find CoarseGrainedScheduler" from a late
+    # RemoveExecutor message) after the results, which is not a measurement
+    # failure.
+    if ERROR_RE.search(text[:times[0].start()]):
+        raise ValueError("Spark query failed before completion")
+    seconds = float(times[0][1])
     if not math.isfinite(seconds) or seconds <= 0:
         raise ValueError("Invalid query timing")
     # Spark SQL CLI omits the Fetched suffix when zero rows were returned.
-    return seconds, int(times[0][1] or 0)
+    return seconds, int(times[0][2] or 0)
 
 def summarize(records: list[dict], manifest: dict, runtime: dict) -> dict:
     expected = set(query_names())
@@ -68,16 +74,23 @@ def summarize(records: list[dict], manifest: dict, runtime: dict) -> dict:
     if any(set(rows) != set(range(4)) for rows in groups.values()):
         raise ValueError("Incomplete 412-execution workload")
     metrics = {}
+    dataset = (runtime or {}).get("dataset") or {}
+    # The runtime context records the data format; older/partial contexts (unit
+    # tests, pre-Parquet artefacts) fall back to this branch's Parquet format.
+    dataset_format = dataset.get("format") or "parquet"
+    group = f"TPC-DS SF100 / native Spark / partitioned {dataset_format.title()}"
     for name in sorted(expected, key=query_key):
         samples = [groups[name][r]["query_time_seconds"] for r in (1, 2, 3)]
         metrics[f"{name[:-4]}/query_time"] = {
             "value": statistics.median(samples), "unit": "s", "direction": "lower_is_better",
-            "group": "TPC-DS SF100 / native Spark / partitioned ORC", "samples": samples,
+            "group": group, "samples": samples,
             "warmup_seconds": groups[name][0]["query_time_seconds"],
             "row_counts": [groups[name][r]["row_count"] for r in range(4)],
         }
     return {"software": "spark", "version": "3.5.2", "results": metrics,
-            "parameters": {"scale_factor": 100, "format": "orc", "schema": "decimal",
+            "parameters": {"scale_factor": dataset.get("scale_factor", 100),
+                           "format": dataset_format, "database": dataset.get("database"),
+                           "schema": "decimal",
                            "query_count": 103, "warmup_rounds": 1, "measurement_rounds": 3,
                            "query_manifest": manifest, "resource_profile": runtime["resource_profile"],
                            "spark_conf": runtime["spark_conf"], "variant": "base"},

@@ -38,14 +38,20 @@ def test_spark_cli_timing_and_empty_results():
     assert parse_log("Time taken: 0.03 seconds", 0) == (.03, 0)
 
 @pytest.mark.parametrize("text,code", [
-    ("Time taken: 1 seconds\nError in query: broken", 0),
-    ("Time taken: 1 seconds\nAnalysisException", 0),
+    ("Error in query: broken", 0),
+    ("AnalysisException\nTime taken: 1 seconds", 0),
     ("Time taken: 1 seconds", 124), ("nothing", 0),
     ("Time taken: 1 seconds\nTime taken: 2 seconds", 0),
     ("Time taken: 0 seconds", 0),
 ])
 def test_failed_or_ambiguous_logs(text, code):
     with pytest.raises(ValueError): parse_log(text, code)
+
+def test_yarn_teardown_race_after_results_is_not_a_failure():
+    text = ("Doors canno\tNEXT DAY\tsite_0\t12097\t12264\t12112\t12060\t0\n"
+            "Time taken: 10.636 seconds, Fetched 100 row(s)\n"
+            "org.apache.spark.SparkException: Could not find CoarseGrainedScheduler.\n")
+    assert parse_log(text, 0) == (10.636, 100)
 
 def test_query_manifest_rejects_missing_or_changed_sql(tmp_path):
     import hashlib
