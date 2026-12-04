@@ -271,7 +271,7 @@ probe_kae_container_access() {
 
 kae_probe_verdict() {
     local key value out=""
-    for key in uacce_devices device_nodes kae_engine kae_ops container_access kae_hardware; do
+    for key in uacce_devices device_nodes kae_engine kae_ops container_access kae_hardware container_openssl container_kae_engine container_kae_rsa; do
         value="$(sed -nE "s/^${key}=//p" "${KAE_PROBE_LOG}" | head -n 1)"
         out="${out}${key}=${value:-unknown} "
     done
@@ -350,6 +350,47 @@ fetch_with_retries() {
     local url="$1" output="$2"
     curl -fsSL --retry 5 --retry-all-errors --retry-delay 5 \
         --connect-timeout 30 --max-time 1800 -o "${output}" "${url}"
+}
+
+# The engine we stage comes from the host's KAE 2.2.0 package, which is an
+# OpenSSL 3.0-series build, while the task container ships OpenSSL 3.5.6 and
+# Envoy's OpenSSL support needs >=3.5 at runtime.  OpenSSL does not guarantee
+# ABI compatibility across minor releases, so whether the staged engine loads
+# into the container's libcrypto has to be measured, not assumed.
+probe_kae_in_container() {
+    local engine_state="missing" rsa_state="failed" container_openssl="unknown"
+    local kae_env="OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk"
+
+    {
+        printf '\n===== KAE engine inside the task container =====\n'
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c "
+            openssl version
+            echo '--- engine ---'
+            env ${kae_env} openssl engine -t -c kae 2>&1 || echo '[probe] engine load failed'
+            echo '--- speed with engine ---'
+            env ${kae_env} openssl speed -seconds 1 -engine kae rsa2048 2>&1 | tail -n 4 || echo '[probe] engine speed failed'
+            echo '--- software baseline ---'
+            openssl speed -seconds 1 rsa2048 2>&1 | tail -n 4 || echo '[probe] software speed failed'
+        " >> "${KAE_PROBE_LOG}" 2>&1
+    }
+
+    container_openssl="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" openssl version 2>/dev/null | awk '{print $2}')"
+    if docker exec --user 0 --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines" \
+        --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk" \
+        "${ENVOY_CONTAINER_NAME}" openssl engine -t -c kae >/dev/null 2>&1; then
+        engine_state="loaded"
+    fi
+    if [[ "${engine_state}" == loaded ]] && \
+       docker exec --user 0 --env "OPENSSL_ENGINES=${PERF_WORK_DIR}/kae/engines" \
+        --env "LD_LIBRARY_PATH=${PERF_WORK_DIR}/kae/lib:${PERF_WORK_DIR}/kae/uadk" \
+        "${ENVOY_CONTAINER_NAME}" openssl speed -seconds 1 -engine kae rsa2048 >/dev/null 2>&1; then
+        rsa_state="offloaded"
+    fi
+    printf 'container_openssl=%s\n' "${container_openssl:-unknown}" >> "${KAE_PROBE_LOG}"
+    printf 'container_kae_engine=%s\n' "${engine_state}" >> "${KAE_PROBE_LOG}"
+    printf 'container_kae_rsa=%s\n' "${rsa_state}" >> "${KAE_PROBE_LOG}"
+    log_message "container KAE: openssl=${container_openssl:-unknown} engine=${engine_state} rsa=${rsa_state}"
+    return 0
 }
 
 # A root container writes into the bind-mounted work dir, so hand every task
@@ -528,6 +569,8 @@ build_envoy_optimized() {
     prepare_kae_runtime_bundle || return $?
     prepare_envoy_container_image || return $?
     create_envoy_container || return $?
-    build_envoy_in_container || return $?
+    probe_kae_in_container || return $?
+    log_message "probe-only run: stopping before the source build so the container KAE result can be reviewed"
+    return 30
     verify_envoy_binary || return $?
 }
