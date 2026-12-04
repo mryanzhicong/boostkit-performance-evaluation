@@ -101,3 +101,35 @@ git -C /tmp/KAE rev-parse HEAD
 
 更新后重新执行上面的复核命令，并同步 `scripts/builders/optimized.sh` 顶部的
 `KAE_VENDOR_REF`。
+
+## Bazel 依赖归档 `third_party/bazel-distdir/`（按需）
+
+`optimized` 构建在容器内用 bazel 源码编译 Envoy。Envoy 的 WORKSPACE 在计算
+repository mapping 时会触发约 114 个外部归档的下载，Blue Runner 的 `github.com`
+访问会随机中断，因此每次都可能有个别归档超时（run `47262649412` 就是
+`rules_shellcheck` 与 `proxy-wasm-rust-sdk` 超时）。
+
+处理方式与 KAE 一致：**在能访问 GitHub 的机器上先把归档下载到本地，再入库**。
+
+- 目录：`third_party/bazel-distdir/`（目录不存在或为空时构建照常联网下载）。
+- 文件名必须是归档内容的 **SHA-256**（小写十六进制），因为 bazel 的
+  `--distdir` 以 sha256 查找文件；不要用 URL 里的文件名。
+- 归档 URL 与 sha256 的唯一来源是 Envoy 源码里的
+  `bazel/repository_locations.bzl`（`REPOSITORY_LOCATIONS_SPEC`）。
+- 构建脚本检测到该目录非空时，会把它 `docker cp` 进容器并追加
+  `--distdir=/opt/envoy-build/distdir`，命中的归档不再联网。
+
+取一个归档的示例（以 `rules_shellcheck 0.4.0` 为例，版本与 sha256 从
+`repository_locations.bzl` 读取）：
+
+```bash
+url="https://github.com/aignas/rules_shellcheck/archive/0.4.0.tar.gz"
+sha="<repository_locations.bzl 中该仓库的 sha256>"
+curl -fsSL --retry 5 --retry-all-errors -o "/tmp/${sha}" "${url}"
+echo "${sha}  /tmp/${sha}" | sha256sum -c -
+install -m 0644 "/tmp/${sha}" "third_party/bazel-distdir/${sha}"
+```
+
+只放「Runner 上反复下不到」的归档，不要把全部依赖都入库（完整集合约 850 MB，
+其中 39 个大归档占 685 MB）。放进去的每个文件都要先用
+`sha256sum -c` 校验，再提交。
