@@ -1,0 +1,86 @@
+#!/usr/bin/env bash
+source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
+
+write_fastdfs_configurations() {
+    local tracker_addr
+    tracker_addr="$(fastdfs_tracker_addr)"
+    mkdir -p "${CONF_DIR}" "${TRACKER_BASE}" "${STORAGE_BASE}" "${STORAGE_DATA}" "${RUNTIME_DIR}/client" || return 40
+
+    sed -e "s|^base_path *=.*|base_path = ${TRACKER_BASE}|" \
+        -e "s|^port *=.*|port = ${TRACKER_PORT}|" \
+        /etc/fdfs/tracker.conf > "${CONF_DIR}/tracker.conf" || return 40
+
+    sed -e "s|^base_path *=.*|base_path = ${STORAGE_BASE}|" \
+        -e "s|^store_path0 *=.*|store_path0 = ${STORAGE_DATA}|" \
+        -e "s|^port *=.*|port = ${STORAGE_PORT}|" \
+        -e "s|^#*tracker_server *=.*|tracker_server = ${tracker_addr}|" \
+        -e "s|^disk_reader_threads *=.*|disk_reader_threads = 1|" \
+        -e "s|^disk_writer_threads *=.*|disk_writer_threads = 1|" \
+        /etc/fdfs/storage.conf > "${CONF_DIR}/storage.conf" || return 40
+
+    sed -e "s|^base_path *=.*|base_path = ${RUNTIME_DIR}/client|" \
+        -e "s|^#*tracker_server *=.*|tracker_server = ${tracker_addr}|" \
+        /etc/fdfs/client.conf > "${CONF_DIR}/client.conf" || return 40
+
+    grep -q "tracker_server = ${tracker_addr}" "${CONF_DIR}/storage.conf" || {
+        log_message "ERROR: failed to point storage.conf at ${tracker_addr}"
+        return 40
+    }
+    grep -q "disk_reader_threads = 1" "${CONF_DIR}/storage.conf" || {
+        log_message "ERROR: failed to apply the single-disk reader/writer thread settings"
+        return 40
+    }
+}
+
+start_fastdfs_daemons() {
+    container_exec fdfs_trackerd "${CONF_DIR}/tracker.conf" start || {
+        log_message "ERROR: failed to start fdfs_trackerd"
+        return 40
+    }
+    container_exec fdfs_storaged "${CONF_DIR}/storage.conf" start || {
+        log_message "ERROR: failed to start fdfs_storaged"
+        return 40
+    }
+}
+
+wait_for_storage_active() {
+    local attempts=60 output
+    while (( attempts > 0 )); do
+        output="$(container_exec fdfs_monitor "${CONF_DIR}/client.conf" 2>&1 || true)"
+        if grep -q "ACTIVE" <<< "${output}"; then
+            return 0
+        fi
+        sleep 2
+        ((attempts--))
+    done
+    log_message "ERROR: storage did not register as ACTIVE within 120s"
+    printf '%s\n' "${output}" | tail -n 20
+    return 40
+}
+
+run_upload_smoke() {
+    local output
+    output="$(container_exec sh -c '
+        printf "Hello FastDFS on openEuler SP4\n" > /tmp/fastdfs_smoke.txt
+        fdfs_test "$1" upload /tmp/fastdfs_smoke.txt 2>&1' sh "${CONF_DIR}/client.conf" || true)"
+    if ! grep -q "group1/M00" <<< "${output}"; then
+        log_message "ERROR: upload smoke test did not return a group1/M00 file id"
+        printf '%s\n' "${output}" | tail -n 20
+        return 40
+    fi
+    log_message "upload smoke test returned a group1/M00 file id"
+}
+
+start_fastdfs_runtime() {
+    initialize_runtime || return $?
+    check_fastdfs_container || return $?
+    [[ ! -e "${RUNTIME_DIR}" ]] || {
+        log_message "ERROR: FastDFS runtime directory is not clean: ${RUNTIME_DIR}"
+        return 20
+    }
+    write_fastdfs_configurations || return $?
+    start_fastdfs_daemons || return $?
+    wait_for_storage_active || return $?
+    run_upload_smoke || return $?
+    log_message "FastDFS storage is ACTIVE on tracker 127.0.0.1:${TRACKER_PORT}, storage port ${STORAGE_PORT}"
+}
