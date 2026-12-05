@@ -363,6 +363,17 @@ def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     assert "${component#*:}" not in content
 
 
+def test_cpu_and_feature_checks_tolerate_the_indented_listing() -> None:
+    """`rustc --print target-cpus` indents every name and appends a remark."""
+    builder = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    stage = (SCRIPT_DIR / "stages" / "test.sh").read_text(encoding="utf-8")
+    combined = builder + stage
+    assert "grep -qx hip12" not in combined
+    assert "grep -qx fuse-orr-eor" not in combined
+    assert "grep -qw hip12" in builder and "grep -qw hip12" in stage
+    assert "grep -qw fuse-orr-eor" in builder
+
+
 def test_optimized_installs_cargo_from_the_tools_directory() -> None:
     """Bootstrap links stage-2 tools under stage2-tools-bin, not stage2/bin."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")

@@ -198,8 +198,8 @@ cp -a build/aarch64-unknown-linux-gnu/stage2-tools-bin/cargo "${RUST_HOME}/bin/c
 ```bash
 "${RUST_HOME}/bin/rustc" --version        # 必须形如 rustc 1.99.1 (…)
 "${RUST_HOME}/bin/rustc" -vV              # 必须报告 LLVM version: 23.1.1
-"${RUST_HOME}/bin/rustc" --print target-cpus | grep -qx hip12
-"${RUST_HOME}/bin/rustc" --print target-features | grep -qx fuse-orr-eor
+"${RUST_HOME}/bin/rustc" --print target-cpus | grep -qw hip12
+"${RUST_HOME}/bin/rustc" --print target-features | grep -qw fuse-orr-eor
 "${RUST_HOME}/bin/rustc" -Ctarget-cpu=hip12 \
   -Cllvm-args=-aarch64-expand-ordered-fadd=true -O hip12-codegen.rs -o hip12-codegen
 ```
