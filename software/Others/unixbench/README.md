@@ -63,6 +63,8 @@ ctr -n boostkit-unixbench run --detach --null-io --net-host \
 容器使用宿主网络（`--net-host`），不发布端口；工作目录和结果目录以相同绝对路径
 绑定挂载，容器内外的文件归属都是 runner 用户；`/etc/passwd`、`/etc/group`
 只读挂载，保证 `id`、`dnf` 等命令解析到与宿主一致的用户。
+`--hostname`、`--memory-limit` 只在 `ctr run --help` 列出时才传入（openEuler
+24.03 SP3 自带的 ctr 1.6 没有 `--hostname`），其余限制通过容器 cgroup 写入。
 openEuler 24.03 自带的 containerd（1.6/1.7）的 `ctr run` 没有 `--cpuset-cpus`
 （该参数 2.x 才有），所以 CPU 绑核在容器启动后直接写容器 cgroup：从
 `/proc/<容器 PID>/cgroup` 解析路径，写入 `cpuset.cpus`（aarch64 `96-127`、

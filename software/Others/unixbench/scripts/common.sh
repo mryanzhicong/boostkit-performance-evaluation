@@ -631,14 +631,21 @@ start_unixbench_container() {
         --env "UB_OUTPUT_FILE_NAME=${UB_OUTPUT_FILE_NAME}"
     )
     log "starting private UnixBench container ${UNIXBENCH_CONTAINER_NAME} (${UNIXBENCH_VCPUS} CPUs pinned to ${UNIXBENCH_CPUSET}, $((UNIXBENCH_MEMORY_BYTES / 1024 / 1024 / 1024)) GiB memory limit, host network)"
-    local -a memory_args=()
-    if containerd_cmd run --help 2>&1 | grep -q -- '--memory-limit'; then
+    # containerd 1.6 (openEuler 24.03) does not expose every ctr run flag that
+    # newer releases do, so probe the client instead of assuming support.
+    local run_help
+    run_help="$(containerd_cmd run --help 2>&1 || true)"
+    local -a memory_args=() hostname_args=()
+    if grep -q -- '--memory-limit' <<<"${run_help}"; then
         memory_args+=(--memory-limit "${UNIXBENCH_MEMORY_BYTES}")
+    fi
+    if grep -q -- '--hostname' <<<"${run_help}"; then
+        hostname_args+=(--hostname unixbench)
     fi
     local -a run_args=(
         run --detach --null-io --net-host
         --snapshotter "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}"
-        --hostname unixbench --label "boostkit.unixbench.run-id=${PERF_RUN_ID}"
+        "${hostname_args[@]}" --label "boostkit.unixbench.run-id=${PERF_RUN_ID}"
         --user "$(id -u):$(id -g)"
         "${memory_args[@]}"
         "${mounts[@]}" "${envs[@]}"
