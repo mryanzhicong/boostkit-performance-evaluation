@@ -17,8 +17,10 @@
 # README.optimize.md 的移植记录）。补丁只作用于本任务目录里的私有源码副本。
 #
 # 基准命令、数据集、轮次、解析器和指标定义完全沿用基础版：唯一新增的是
-# optimized 变体在测试阶段给基准代码注入 `-Ctarget-cpu=hip12`
-# （RUST_OPT_RUSTFLAGS），否则 hip12 调度模型与 ORR+EOR 融合不会被命中。
+# optimized 变体在测试阶段给基准代码注入
+# `-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true`
+# （RUST_OPT_RUSTFLAGS）：前者让 hip12 调度模型（568）与 ORR+EOR 融合（586）
+# 被命中，后者打开 594 新增的 ordered fadd reduction 展开选项。
 # =============================================================================
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 # 复用基础版的依赖安装、rustc-perf 获取与 collector 构建；不会调用
@@ -284,12 +286,15 @@ rust_optimized_verify() {
         log_message 'ERROR: the built rustc does not expose the fuse-orr-eor feature (PR #586 not active)'
         return 30
     }
-    # hip12 代码生成探针：用 hip12 目标编译一段 SVE2 可用的代码并检查成功。
+    # hip12 代码生成探针：用测试阶段同一组 RUSTFLAGS 编译一段 SVE2 可用的代码。
+    # `-aarch64-expand-ordered-fadd` 是补丁 AArch64 后端的 cl::opt，选项不存在时
+    # LLVM 在启动阶段就会报错，所以这条探针同时证明 594 的选项已被 stage2 rustc
+    # 链接进来；探针失败说明补丁 LLVM 或 RUSTFLAGS 没有真正生效。
     container_exec sh -c \
         "export PATH='${RUST_HOME}/bin:\$PATH' && cd '${TMPDIR}' && \
          printf 'pub fn f(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { [a[0]|b[0], a[1]^b[1], a[2]&b[2], a[3]|b[3]] }\nfn main() { println!(\"{:?}\", f([1,2,3,4],[5,6,7,8])); }\n' > hip12-codegen.rs && \
-         rustc -Ctarget-cpu=hip12 -O hip12-codegen.rs -o hip12-codegen" || {
-        log_message 'ERROR: hip12 code generation probe failed with the built rustc'
+         rustc ${RUST_OPT_RUSTFLAGS} -O hip12-codegen.rs -o hip12-codegen" || {
+        log_message "ERROR: optimized code generation probe failed with RUSTFLAGS='${RUST_OPT_RUSTFLAGS}'"
         return 30
     }
     {
@@ -302,6 +307,7 @@ rust_optimized_verify() {
         printf 'bootstrap_rustc_sha256=%s\n' "${RUSTC_BOOT_SHA256}"
         printf 'bootstrap_cargo_sha256=%s\n' "${CARGO_BOOT_SHA256}"
         printf 'benchmark_rustflags=%s\n' "${RUST_OPT_RUSTFLAGS}"
+        printf 'expand_ordered_fadd=accepted\n'
         printf 'hip12_feature=fuse-orr-eor\n'
         printf 'hip12_cpu=present\n'
     } > "${RUST_OPT_EVIDENCE}"
