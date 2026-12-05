@@ -23,6 +23,13 @@ OmniStream 1.4.0 只发布 aarch64 产物，因此调优版**只支持 aarch64**
 | 依赖库 | `Dependency_library_OmniStream.zip`（同一 Release） | `960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092` |
 | Flink 运行期 jar | `json-20240303.jar`、`gson-2.11.0.jar`（Maven Central / 华为镜像；补丁版 `TaskManagerRunner` 依赖 `org.json`、`gson`，缺了 TM 会在 native 初始化后抛 `NoClassDefFoundError` 退出，集群只剩 0 槽位） | `json` `3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed`、`gson` `57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b`（与上游发布的 sha1 逐位一致） |
 
+> **最新 release 核对（2026-12-05）**：releases 上最新的是 `26.2.RC1 / 1.4.0`
+> （`tag_BoostKit_26.2.RC1.B024`，2026-09-29）。`master` 文档里出现的 1.5.0
+> （`boostkit-omniadaptor-flink-1.5.0.jar` / `libboostkit-omnistream.so.1.5.0`）**还没有
+> 发布资产**。构建阶段按包内实际内容识别 `.so` 与 adaptor 名（两套命名都支持），
+> 所以 1.5.0 发布后只需把 `scripts/common.sh` 的 `OMNI_VERSION`/`OMNI_RELEASE_TAG`/
+> 两个 SHA-256 常量换掉即可，脚本无需改结构。
+
 包里只取 `openEuler24.03_JDK8/OmniStream_Default`：`libtnel.so`（JNI native 库）、
 `flink-tnel-0.1-SNAPSHOT.jar`（adaptor，内置 `omni-flink-table-planner.jar`）、
 `libboostkit-omniop-{codegen,operator,vector}-2.2.0-aarch64.so`、`libboundscheck.so`。
