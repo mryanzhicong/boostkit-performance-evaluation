@@ -407,8 +407,10 @@ prepare_unixbench_container_image() {
         *) log "ERROR: image architecture ${image_arch} differs from ${EXPECTED_ARCH}"; return 30 ;;
     esac
     log "importing ${image_ref} (${image_arch}) into containerd namespace ${UNIXBENCH_CONTAINERD_NAMESPACE}"
-    containerd_cmd images import "${image_tar}" >/dev/null || {
-        log 'ERROR: containerd rejected the openEuler image archive'; return 30;
+    containerd_cmd images import "${image_tar}" >"${PERF_WORK_DIR}/containerd-import.log" 2>&1 || {
+        log 'ERROR: containerd rejected the openEuler image archive'
+        sed 's/^/  /' "${PERF_WORK_DIR}/containerd-import.log" >&2 || true
+        return 30
     }
     containerd_cmd images ls -q | grep -Fx -- "${image_ref}" >/dev/null || {
         log "ERROR: image ${image_ref} is not present in containerd"; return 30;
@@ -642,8 +644,10 @@ start_unixbench_container() {
         "${mounts[@]}" "${envs[@]}"
         "${UNIXBENCH_CONTAINER_IMAGE}" "${UNIXBENCH_CONTAINER_NAME}" sleep infinity
     )
-    containerd_cmd "${run_args[@]}" >/dev/null || {
-        log 'ERROR: containerd failed to start the reference container'; return 40;
+    containerd_cmd "${run_args[@]}" >"${PERF_WORK_DIR}/containerd-run.log" 2>&1 || {
+        log 'ERROR: containerd failed to start the reference container'
+        sed 's/^/  /' "${PERF_WORK_DIR}/containerd-run.log" >&2 || true
+        return 40
     }
     UNIXBENCH_CONTAINER_ID="${UNIXBENCH_CONTAINER_NAME}"
     save_unixbench_container_state
