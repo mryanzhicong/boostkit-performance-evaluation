@@ -46,9 +46,13 @@ RUST_COMPILE_CATEGORY="${RUST_COMPILE_CATEGORY:-Primary}"
 RUST_COMPILE_ITERATIONS="${RUST_COMPILE_ITERATIONS:-1}"
 RUST_RUNTIME_ITERATIONS="${RUST_RUNTIME_ITERATIONS:-5}"
 # The optimized variant compiles the benchmark crates for the Kunpeng hip12
-# core; the flag is injected by the test stage only and recorded in
+# core; the flags are injected by the test stage only and recorded in
 # build_variant.json. The base variant keeps the toolchain defaults.
-RUST_OPT_RUSTFLAGS="${RUST_OPT_RUSTFLAGS:--Ctarget-cpu=hip12}"
+#
+# `-aarch64-expand-ordered-fadd` (LLVM PR #594) only exists in the LLVM the
+# optimized builder patches: the AArch64 backend of the official base toolchain
+# would reject the unknown option, so the two flags stay paired here.
+RUST_OPT_RUSTFLAGS="${RUST_OPT_RUSTFLAGS:--Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true}"
 if [[ "${RUST_BENCH_ID:-}" == "" ]]; then
     if [[ "${PERF_VARIANT}" == "optimized" ]]; then
         RUST_BENCH_ID="boostkit-${SOFTWARE_VERSION}-optimized"

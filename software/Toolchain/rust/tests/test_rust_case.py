@@ -332,6 +332,29 @@ rust_optimized_require_aarch64
     assert "build_rust_base" not in content.split("source \"${SCRIPT_DIR}/scripts/builders/base.sh\"")[1].split("rust_optimized_require_aarch64")[0]
 
 
+def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> None:
+    """The 594 option only exists in the patched LLVM, so it must travel with hip12."""
+    environment = {k: v for k, v in os.environ.items() if k != "RUST_OPT_RUSTFLAGS"}
+    script = f'source "{SCRIPT_DIR}/common.sh"; printf "%s\\n" "$RUST_OPT_RUSTFLAGS"'
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env=environment,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == (
+        "-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true"
+    )
+    # The test stage must export the pair verbatim and the build stage must
+    # probe it, otherwise the recorded flags and the effective flags could drift.
+    test_sh = (SCRIPT_DIR / "stages" / "test.sh").read_text(encoding="utf-8")
+    assert "rustflags_export()" in test_sh
+    assert 'printf "export RUSTFLAGS=\'%s\' && "' in test_sh
+    assert "rustc ${RUST_OPT_RUSTFLAGS}" in test_sh
+    optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "rustc ${RUST_OPT_RUSTFLAGS} -O hip12-codegen.rs" in optimized
+    assert "expand_ordered_fadd=accepted" in optimized
+
+
 def test_optimized_llvm_patch_is_pinned() -> None:
     patch = SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch"
     assert patch.is_file()
@@ -364,12 +387,17 @@ def test_release_base_uses_domestic_mirror_without_proxy(tmp_path: Path) -> None
 def test_cargo_mirror_configured_only_without_proxy(tmp_path: Path) -> None:
     work = tmp_path / "work"
     results = tmp_path / "results"
+    # configure_runtime_paths only accepts the two Linux architectures the case
+    # supports, so a developer macOS host has to skip instead of hardcoding one.
+    host_arch = os.uname().machine
+    if host_arch not in ("x86_64", "aarch64"):
+        pytest.skip(f"configure_runtime_paths supports only x86_64/aarch64 (host: {host_arch})")
     script = f"""
 source "{SCRIPT_DIR}/common.sh"
 export PERF_WORK_DIR="{work}"
 export RESULTS_DIR="{results}"
 export CARGO_HOME="{work}/cargo"
-export EXPECTED_ARCH=x86_64
+export EXPECTED_ARCH={host_arch}
 configure_runtime_paths
 configure_cargo_mirror
 cat "${{CARGO_HOME}}/config.toml"

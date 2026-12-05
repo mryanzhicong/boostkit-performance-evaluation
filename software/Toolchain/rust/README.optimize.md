@@ -8,7 +8,7 @@
 | 被测工具链 | 官方预编译 `rust-1.99.1-aarch64-unknown-linux-gnu.tar.xz` | 用同一版本**官方源码**在容器内编出的 `rustc 1.99.1`（stage2） |
 | 内置 LLVM | 官方二进制自带的 LLVM 23.1.1 | 用 openEuler 4 个 hip12 补丁前向移植到 LLVM 23.1.1 后重新编译 |
 | 适用架构 | `x86_64`、`aarch64` | 仅 `aarch64`；`x86_64` 明确返回 30，不回退基础版 |
-| 基准编译目标 | 工具链默认（`generic`） | `-Ctarget-cpu=hip12`（仅测试阶段注入） |
+| 基准编译目标 | 工具链默认（`generic`） | `-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true`（仅测试阶段注入） |
 
 调优版不改变 `case.yaml`、阶段入口、`rustc-perf` 版本（`9fa958a…`）、
 `Primary × Check,Debug,Opt × Full`、runtime 5 轮、`results/parse_benchmark.py`
@@ -180,11 +180,15 @@ cp -a build/aarch64-unknown-linux-gnu/stage2/lib "${RUST_HOME}/lib"
 "${RUST_HOME}/bin/rustc" -vV              # 必须报告 LLVM version: 23.1.1
 "${RUST_HOME}/bin/rustc" --print target-cpus | grep -qx hip12
 "${RUST_HOME}/bin/rustc" --print target-features | grep -qx fuse-orr-eor
-"${RUST_HOME}/bin/rustc" -Ctarget-cpu=hip12 -O hip12-codegen.rs -o hip12-codegen
+"${RUST_HOME}/bin/rustc" -Ctarget-cpu=hip12 \
+  -Cllvm-args=-aarch64-expand-ordered-fadd=true -O hip12-codegen.rs -o hip12-codegen
 ```
 
 - `hip12` 与 `fuse-orr-eor` 是 568/586 的直接可观测结果：前者来自
   `AArch64SchedHIP12.td` 与 `ProcessorModel`，后者是 586 新增的子目标特性。
+- 最后一条探针用与测试阶段完全相同的 RUSTFLAGS 编译：`-aarch64-expand-ordered-fadd`
+  是补丁 AArch64 后端的 `cl::opt`，选项不存在时 LLVM 会在启动阶段报未知参数，
+  所以探针通过即证明 594 的选项已随补丁 LLVM 链接进 stage2 rustc。
 - `LLVM version: 23.1.1` 证明 stage2 rustc 链接的是现场编译、已打补丁的 LLVM，
   而不是官方二进制自带的 LLVM。
 - 检查结果写入 `${RESULTS_DIR}/optimized-build-evidence.txt`；来源信息写入
@@ -196,18 +200,35 @@ cp -a build/aarch64-unknown-linux-gnu/stage2/lib "${RUST_HOME}/lib"
 `optimized` 变体的 `test` 阶段在调用 collector 前注入
 
 ```bash
-RUSTFLAGS="-Ctarget-cpu=hip12"
+RUSTFLAGS="-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true"
 ```
 
 其余一切不变：`bench_local` 的 `Primary × Check,Debug,Opt × Full`、
 `bench_runtime_local` 的 5 轮、`--db`、解析器与指标定义都与主 README 相同。
-不注入该参数时，hip12 调度模型（568）与 ORR+EOR 融合（586）不会被命中，
-所以它是本变体的固定口径，已写入 `build_variant.json.parameters.benchmark_rustflags`。
 
-在正式跑基准之前，`test` 阶段先做一次可执行性探针：用 `-Ctarget-cpu=hip12`
+两个选项各自的作用：
+
+- `-Ctarget-cpu=hip12`：让 hip12 调度模型（568）与 ORR+EOR 融合（586）被命中；
+  不注入时基准代码按 `generic` 编译，这两项优化不会生效。
+- `-Cllvm-args=-aarch64-expand-ordered-fadd=true`：打开 594 新增的后端选项
+  `ExpandOrderedFAdd`（`cl::Hidden`，默认 `false`）。开启后
+  `AArch64TTIImpl::shouldExpandReduction` 会对 **不允许重排** 的
+  `llvm.vector.reduce.fadd` 返回 `true`，让 `ExpandReductions` 在指令选择前
+  把有序向量浮点归约展开成标量加法链，而不是交给 SVE 的 `FADDA`；允许
+  `reassoc` 的归约仍然走并行归约路径。该选项只存在于本用例打好补丁的
+  LLVM（PR #594），官方基础版工具链会把它当成未知选项直接报错，因此两个
+  选项固定成对出现。
+
+这组选项是本变体的固定口径，已写入
+`build_variant.json.parameters.benchmark_rustflags` 与
+`optimized-build-evidence.txt` 的 `benchmark_rustflags` 行。
+
+在正式跑基准之前，`test` 阶段先做一次可执行性探针：用同一组 RUSTFLAGS
 编译并**运行**一个最小程序，输出写入 `${RESULTS_DIR}/optimized-benchmark-probe.txt`。
-如果 Runner 的 CPU 不支持 hip12 启用的指令（会 SIGILL），测试在此立即失败，
-而不是在数十分钟的编译基准之后才暴露。
+探针同时覆盖两件事：Runner 的 CPU 不支持 hip12 指令时会 SIGILL；
+构建出的 rustc 若没有 594 的选项（LLVM 未打补丁或链接了别的 LLVM），
+LLVM 解析 `llvm-args` 时报未知参数。两种情况都会在数十分钟的编译基准
+之前立即失败。
 
 ## 5. 运行方法
 
@@ -247,6 +268,7 @@ gh workflow run performance-test-blue.yml --ref adapt-rust-1.99.1-optimized \
   编译通过，产物 `libLLVMAArch64CodeGen.a` 等已生成）；
   容器内 Linux aarch64 的完整 rustc 构建**尚未在本机执行**（本机无 Linux
   Docker/colima），其验证以 Blue 流水线的 build 阶段日志为准。
-- 若 Runner CPU 实际不支持 hip12 指令集，`test` 阶段的可执行性探针会立即失败并
-  保留证据；此时不要把 `-Ctarget-cpu=hip12` 悄悄改成 `generic`，需要在
-  `RUST_OPT_RUSTFLAGS` 上显式决策并记录。
+- 若 Runner CPU 实际不支持 hip12 指令集、或构建出的 rustc 不带 594 的选项，
+  `test` 阶段的可执行性探针会立即失败并保留证据；此时不要把
+  `RUST_OPT_RUSTFLAGS` 悄悄降级成 `generic` 或删掉 `-Cllvm-args`，需要在
+  该变量上显式决策并记录。
