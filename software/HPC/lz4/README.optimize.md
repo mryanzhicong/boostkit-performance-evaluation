@@ -1,4 +1,4 @@
-# LZ4 1.9.4 调优版（optimized，aarch64）
+# LZ4 1.9.4 调优版（optimized，aarch64 补丁；x86_64 构建上游原版）
 
 本文件只描述 `optimized` 变体：在官方 LZ4 1.9.4 的克隆副本上应用用例自带的 BoostKit
 Kunpeng AArch64 补丁，其余流程与基础版一致。基础版（`base`）的容器、构建、数据与指标见
@@ -15,8 +15,9 @@ Kunpeng AArch64 补丁，其余流程与基础版一致。基础版（`base`）�
 
 - 补丁文件：`fixtures/kunpeng_lz4_v1.0.patch`，31360 字节，
   SHA-256 `3ed18233f1595f40814ea87d35af61959b8fd9488fe9883be8d1a1ec9e4fa170`。
-- 适用架构：仅 aarch64。补丁无条件包含 `<arm_neon.h>`，x86_64 无法编译；
-  `optimized` 在其他架构上以退出码 20 失败，不回退基础版。
+- 适用架构：补丁仅 aarch64 可用（无条件包含 `<arm_neon.h>`）。`x86_64` 及其他非
+  aarch64 架构不再以退出码 20 失败，而是构建同版本的上游原版并在
+  `build_variant.json` 标记调优未生效，见「[x86_64（及其他非 aarch64）上的行为](#x86_64及其他非-aarch64上的行为)」。
 - 来源目录：补丁随用例入库，容器内按只读方式从用例目录读取 `fixtures/`。
 
 ## 构建（容器内实际命令）
@@ -54,6 +55,31 @@ bash software/HPC/lz4/lz4_test.sh --version 1.9.4 --variant optimized
 Framework 侧选择 `variant=optimized`，结果写入版本目录下的 `optimized/`，不更新基础版
 baseline，也不与 `base` 结果混合。
 
+## x86_64（及其他非 aarch64）上的行为
+
+触发条件：`EXPECTED_ARCH` 或 runner 的 `uname -m` 归一化后不是 `aarch64`/`arm64`。
+`build_lz4_optimized` 打印一条 `NOTICE`，不校验、不应用 Kunpeng 补丁，直接调用基础版
+构建函数 `build_lz4_base`，用同一份官方 LZ4 1.9.4 源码与同一份 lzbench 2.2 完成构建，
+然后写入以下 provenance 并返回 0：
+
+```json
+{
+  "variant": "optimized",
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "the BoostKit Kunpeng LZ4 patch includes <arm_neon.h> unconditionally; x86_64 builds the upstream stock source"
+  },
+  "parameters": {"variant": "optimized", "patched": false, "source_mode": "upstream-stock"}
+}
+```
+
+`scripts/builders/dispatch.sh` 发现构建器已写 provenance 时不会再覆盖成
+`applied: true`。x86_64 的 `optimized` 数字因此只是上游原版 LZ4 的测量值，不代表调优
+收益；跨架构比较只能当作同一版本在不同硬件上的原版基线。测试命令、数据、采样与指标
+与基础版完全相同。
+
 ## 结果与比较口径
 
 三项指标（压缩吞吐 MB/s、解压吞吐 MB/s、压缩后大小比例 %）与基础版定义相同，解析器与
@@ -68,7 +94,8 @@ base→optimized 前后对照。
 
 ## 已知限制
 
-- 仅 aarch64；其他架构在构建阶段以退出码 20 失败。
+- 补丁仅在 aarch64 生效；x86_64 构建上游原版并在 provenance 中标记
+  `tuned_paths_effective=false`，不能把 x86_64 的 `optimized` 数字解读为调优收益。
 - 调优补丁固定为 LZ4 1.9.4 口径，不能直接套用到其他 LZ4 版本。
 - 与整机直跑一致：不绑核、不设配额，绝对值不能与参考材料中的绑定核数字直接比较。
 
