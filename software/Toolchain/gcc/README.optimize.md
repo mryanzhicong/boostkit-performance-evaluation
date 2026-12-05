@@ -176,16 +176,20 @@ x86_64 上 `cpu` 形如 `model=Intel(R) Xeon(R) ... baseline=x86-64-v3 host_gcc=
 |---|---|---|
 | `47069699395`（2026-12-03） | 社区 12.3.1，**未加目标参数** | 1100 |
 | `47204952950`（2026-12-04） | 社区 12.3.1，`--with-cpu=hip12` 进 configure（探针显示编译器默认 `-mcpu=hip12`，benchmark 也因此按 hip12 编译） | 1090 |
-| 本次（2026-12-04） | 社区 12.3.1，configure 不加目标默认值，SPEC `OPTIMIZE = -O3 -mcpu=hip12` | 待回填 |
+| `47440014683`（2026-12-05） | 社区 12.3.1，configure 不加目标默认值，SPEC `OPTIMIZE = -O3 -mcpu=hip12` | **1340** |
 | 同机 `base` 12.5.0（2026-11-13） | 上游 12.5.0 | 1090 |
 | 同机 `base` 14.4.0（2026-11-13 / 10-12） | 上游 14.4.0 | 1100 / 1060 |
 
-`47204952950` 的 `build_variant.json` 记录 `cpu = implementer=0x48 part=0xd06 core=hip12`、
-`configure_flags = ["--with-cpu=hip12"]`，探针里 `-mcpu= hip12`；也就是说这一轮 benchmark
-**已经**按 hip12 编译，1090 与无参数 1100 仍同处 base 的 ±4% 波动带内。把参数改到 SPEC 配置
-不改变“被测代码是 hip12”这一点，但让编译参数直接出现在
-`${RESULTS_DIR}/spec-gcc-aarch64.cfg` 的 `OPTIMIZE` 行，并且编译器自身回到通用目标，调优
-变量只剩一个；本轮的分数就是这套口径的结果。
+`47440014683` 的构建日志确认了这条链路：`detected aarch64 CPU implementer=0x48 part=0xd06
+core=hip12`、`configuring GCC 12.3.1 without target defaults`、`verified the community compiler
+accepts -mcpu=hip12`；artifact 里 `build_variant.json` 为 `configure_flags=[]`、
+`spec_cfg_flags=["-mcpu=hip12"]`，渲染后的 `spec-gcc-aarch64.cfg` 是
+`OPTIMIZE = -O3 -mcpu=hip12`，`status.json` 为 `passed`。
+
+与 `47204952950`（1090）相比整体高约 23%，但逐项看主要由 `505.mcf_r`（773 → 2182）拉高，
+其余 9 项在 +3%～+19%。两次调优运行在探针上都显示 benchmark 会按 hip12 编译，因此这个差距
+不能直接归因于“参数从 configure 改到 cfg”：旧 run 的 mcf 更像受到了内存带宽/干扰影响。
+要得到可归因的差值，应在同一个空闲窗口里背靠背跑一次 base 与 optimized 复测。
 
 ## 路径 B：上游源码 + Kunpeng 920 目标默认值（14.4.0 / 12.5.0，仅 aarch64）
 
