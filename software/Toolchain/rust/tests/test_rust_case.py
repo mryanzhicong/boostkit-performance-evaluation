@@ -363,6 +363,18 @@ def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     assert "${component#*:}" not in content
 
 
+def test_container_shell_commands_expand_path_inside_double_quotes() -> None:
+    """PATH='<dir>:$PATH' reaches the container literally, so tee/nproc/rustc vanish."""
+    for relative in (
+        "builders/optimized.sh",
+        "builders/base.sh",
+        "stages/test.sh",
+        "stages/start.sh",
+    ):
+        text = (SCRIPT_DIR / relative).read_text(encoding="utf-8")
+        assert ":$PATH'" not in text, relative
+
+
 def test_bootstrap_archives_are_named_after_the_target_triple() -> None:
     """RUST_TARGET_TRIPLE is only known at run time, so the names must be built there."""
     script = (
