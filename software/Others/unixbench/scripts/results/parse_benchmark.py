@@ -114,16 +114,17 @@ def parse_report(report: str, version: str, architecture: str, expected_copies: 
     required_copies = REFERENCE_VCPUS if expected_copies is None else expected_copies
     if system_cpu_counts[1] != required_copies:
         raise ValueError(
-            f"reference VM must run {required_copies} parallel copies, found {system_cpu_counts[1]}"
+            f"reference container must run {required_copies} parallel copies, found {system_cpu_counts[1]}"
         )
     return {
         "benchmark": "unixbench_system_index", "software": "unixbench",
         "version": version, "architecture": architecture,
         "timestamp": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
         "parameters": {"command": "./Run", "suite": "index", "copy_selection": "automatic",
-                       "iteration_policy": "upstream-default", "execution_environment": "kvm-vm",
-                       "vm_vcpus": REFERENCE_VCPUS, "vm_memory_gib": 64,
-                       "huge_page_size_kb": 2048, "cpu_pinning": "1:1-host-numa-node"},
+                       "iteration_policy": "upstream-default", "execution_environment": "docker",
+                       "container_runtime": "docker",
+                       "container_vcpus": REFERENCE_VCPUS, "container_memory_gib": 64,
+                       "cpu_pinning": "1:1-host-cpus", "huge_page_size_kb": 0},
         "runtime_context": {"system_cpus": system_cpu_counts[0], "copy_counts": copy_counts},
         "results": results,
     }
