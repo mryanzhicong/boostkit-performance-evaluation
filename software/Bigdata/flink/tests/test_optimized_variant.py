@@ -52,6 +52,10 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     assert "omnistream_write_deployment || return $" in builder
     assert 'OMNI_PREBUILT_DIR=' in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     assert "omnistream_load_deployment" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    # 包内文件名在版本间变过（flink-tnel/libtnel vs boostkit-omniadaptor/libboostkit-omnistream），
+    # 必须按实际内容识别而不是写死
+    assert "libboostkit-omnistream.so.[0-9]*" in builder
+    assert "boostkit-omniadaptor-flink-*.jar" in builder
     # 标准形态：保持 Flink 默认算子链，不引入 CSV 负载，也不注入 SET 语句
     assert "omnistream_disable_chaining_in_queries" not in builder
     assert "pipeline.operator-chaining" not in builder

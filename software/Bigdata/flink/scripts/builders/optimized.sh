@@ -139,9 +139,9 @@ omnistream_verify_package() {
         log_message "ERROR: ${adaptor} is not a readable jar"
         return 30
     }
-    if [[ "${listing}" != *'com/huawei/omniruntime/flink/TNELLibrary.class'* ||
-          "${listing}" != *'org/apache/flink/runtime/taskexecutor/TaskManagerRunner'* ]]; then
-        log_message "ERROR: ${adaptor} does not contain the OmniStream adaptor classes"
+    if [[ "${listing}" != *'org/apache/flink/runtime/taskexecutor/TaskManagerRunner'* ||
+          "${listing}" != *'com/huawei/omniruntime/flink/'* ]]; then
+        log_message "ERROR: ${adaptor} does not look like an OmniStream adaptor jar"
         return 30
     fi
     log_message "OmniStream ${OMNI_PRODUCT_VERSION} / ${OMNI_VERSION} artifacts verified for aarch64"
@@ -203,13 +203,29 @@ omnistream_install_runtime_jars() {
     log_message "installed the json/gson jars required by the patched TaskManagerRunner"
 }
 
+# 发布包的文件名在版本间变过两次：1.1.0~1.4.0 早期是
+# `boostkit-omniadaptor-flink-${ver}.jar` + `libboostkit-omnistream.so.${ver}`，
+# 26.2.RC1（1.4.0）起是 `flink-tnel-*.jar` + `libtnel.so`，master 文档（1.5.0 口径）
+# 又回到前者。这里按实际内容识别，不写死名字。
 omnistream_deploy_adaptor() {
+    local jar
     mkdir -p "${FLINK_HOME}/lib" || return 30
-    cp -f "${OMNI_DIR}/${OMNI_ADAPTOR_JAR}" "${FLINK_HOME}/lib/" || return 30
-    OMNI_DEPLOYED_LIB="${OMNI_LIBRARY}"
-    OMNI_DEPLOYED_JAR="${OMNI_ADAPTOR_JAR}"
+    OMNI_DEPLOYED_LIB="$(omnistream_first_existing \
+        "${OMNI_DIR}/libtnel.so" \
+        "${OMNI_DIR}"/libboostkit-omnistream.so.[0-9]* \
+        "${OMNI_DIR}/libboostkit-omnistream.so")"
+    jar="$(omnistream_first_existing \
+        "${OMNI_DIR}"/flink-tnel-*.jar \
+        "${OMNI_DIR}"/boostkit-omniadaptor-flink-*.jar)"
+    [[ -n "${OMNI_DEPLOYED_LIB}" && -n "${jar}" ]] || {
+        log_message "ERROR: ${OMNI_DIR} has no native library/adaptor jar for OmniStream ${OMNI_VERSION}"
+        return 40
+    }
+    cp -f "${jar}" "${FLINK_HOME}/lib/" || return 30
+    OMNI_DEPLOYED_LIB="$(basename "${OMNI_DEPLOYED_LIB}")"
+    OMNI_DEPLOYED_JAR="$(basename "${jar}")"
     OMNI_NATIVE_SOURCE=release
-    log_message "deployed OmniStream adaptor jar into ${FLINK_HOME}/lib"
+    log_message "deployed ${OMNI_DEPLOYED_JAR} into ${FLINK_HOME}/lib, native library ${OMNI_DEPLOYED_LIB}"
 }
 
 omnistream_first_existing() {
