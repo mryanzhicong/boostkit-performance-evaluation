@@ -4,8 +4,9 @@
 # optimizations that openEuler's LZ4 PR 51 ports to 1.11.0
 # (https://atomgit.com/src-openeuler/lz4/pull/51): NEON-accelerated copies,
 # decoder prefetching, five-byte hashing for 16-bit index tables and match
-# skipping tuned to the input size.  The patch is AArch64-only, so other
-# architectures fail here instead of silently falling back to the base tree.
+# skipping tuned to the input size.  The patch is AArch64-only, so a non-aarch64
+# target builds the upstream stock source through the base builder and records
+# that the tuned paths are not in effect instead of reporting stock code as tuned.
 source "$(dirname "${BASH_SOURCE[0]}")/base.sh"
 
 LZ4_PATCH_FILE="${LZ4_PATCH_FILE:-${SCRIPT_DIR}/fixtures/kunpeng_lz4_v1.0.patch}"
@@ -46,6 +47,44 @@ verify_patched_sources() {
     }
 }
 
+lz4_optimized_is_aarch64() {
+    [[ "$(normalize_arch "$(uname -m)")" == "aarch64" &&
+       "$(normalize_arch "${EXPECTED_ARCH}")" == "aarch64" ]]
+}
+
+# Record an explicit stock provenance for the non-aarch64 leg.  The variant name
+# alone ("optimized") must never imply that the Kunpeng patch is in the binary.
+lz4_optimized_write_stock_variant() {
+    mkdir -p "${RESULTS_DIR}" || return 30
+    python3 - "${RESULTS_DIR}/build_variant.json" "${EXPECTED_ARCH}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output, architecture, version, run_id = sys.argv[1:5]
+payload = {
+    "variant": "optimized",
+    "software": "lz4",
+    "version": version,
+    "architecture": architecture,
+    "run_id": run_id,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the BoostKit Kunpeng LZ4 patch includes <arm_neon.h> unconditionally; "
+            "x86_64 builds the upstream stock source"
+        ),
+    },
+    "parameters": {"variant": "optimized", "patched": False, "source_mode": "upstream-stock"},
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    log "recorded build variant: optimized (upstream stock source, tuned paths not in effect)"
+}
+
 build_lz4_optimized() {
     local tag actual_version arch registry
     [[ "${SOFTWARE_VERSION}" == "1.9.4" ]] || {
@@ -53,11 +92,13 @@ build_lz4_optimized() {
         return 10
     }
     check_architecture || return $?
-    arch="$(normalize_arch "$(uname -m)")"
-    if [[ "${arch}" != "aarch64" ]]; then
-        log "ERROR: the BoostKit Kunpeng LZ4 patch is AArch64-only;" \
-            "optimized build is unsupported on ${arch}"
-        return 20
+    if ! lz4_optimized_is_aarch64; then
+        log "NOTICE: the BoostKit Kunpeng LZ4 patch is AArch64-only" \
+            "(EXPECTED_ARCH=${EXPECTED_ARCH}, host=$(uname -m));" \
+            "building the upstream stock source for this run"
+        build_lz4_base || return $?
+        lz4_optimized_write_stock_variant || return $?
+        return 0
     fi
     require_commands patch || return $?
     verify_lz4_patch || return $?
