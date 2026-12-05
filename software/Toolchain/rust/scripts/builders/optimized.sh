@@ -206,7 +206,10 @@ docs = false
 compiler-docs = false
 extended = false
 submodules = false
-vendor = false
+# 源码 tarball 自带 vendor/ 与 .cargo/config.toml：必须让 bootstrap 走 vendoring，
+# 否则 rust_remap_debuginfo 会去扫空的 $CARGO_HOME/registry/src 并直接 panic，
+# 同时 --frozen 也保证编译不依赖外网。
+vendor = true
 python = "python3"
 rustc = "${RUST_BOOTSTRAP_DIR}/bin/rustc"
 cargo = "${RUST_BOOTSTRAP_DIR}/bin/cargo"

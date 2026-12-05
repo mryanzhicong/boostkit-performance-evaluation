@@ -155,7 +155,7 @@ docs = false
 compiler-docs = false
 extended = false
 submodules = false
-vendor = false
+vendor = true   # 源码 tarball 自带 vendor/ 与 .cargo/config.toml
 python = "python3"
 rustc = "${PERF_WORK_DIR}/rust-bootstrap/bin/rustc"
 cargo = "${PERF_WORK_DIR}/rust-bootstrap/bin/cargo"
@@ -180,6 +180,12 @@ mkdir -p "${RUST_HOME}/bin"
 cp -a build/aarch64-unknown-linux-gnu/stage2/bin/. "${RUST_HOME}/bin/"
 cp -a build/aarch64-unknown-linux-gnu/stage2/lib "${RUST_HOME}/lib"
 ```
+
+`vendor = true` 是必须的：bootstrap 在 `rust_remap_debuginfo` 打开时会用
+`vendored_crates_path()`；取不到 vendor 目录时它会去读
+`$CARGO_HOME/registry/src`，而该目录在首次构建前并不存在，会直接 panic
+（`std::fs::read_dir(registry_src) failed`）。走 vendoring 同时让 cargo 带
+`--frozen`，源码包里的 `vendor/` 就是完整依赖集。
 
 `build` 阶段日志：`${RESULTS_DIR}/optimized-rustc-build.log`（完整 `x.py` 输出）。
 

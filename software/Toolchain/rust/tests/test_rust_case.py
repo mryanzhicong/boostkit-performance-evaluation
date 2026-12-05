@@ -363,6 +363,13 @@ def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     assert "${component#*:}" not in content
 
 
+def test_optimized_config_uses_the_vendored_sources() -> None:
+    """vendor = false makes bootstrap scan an empty CARGO_HOME registry and panic."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "vendor = true" in content
+    assert "vendor = false" not in content
+
+
 def test_container_shell_commands_expand_path_inside_double_quotes() -> None:
     """PATH='<dir>:$PATH' reaches the container literally, so tee/nproc/rustc vanish."""
     for relative in (
