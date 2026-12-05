@@ -7,7 +7,7 @@
 |---|---|---|
 | 被测工具链 | 官方预编译 `rust-1.99.1-aarch64-unknown-linux-gnu.tar.xz` | 用同一版本**官方源码**在容器内编出的 `rustc 1.99.1`（stage2） |
 | 内置 LLVM | 官方二进制自带的 LLVM 23.1.1 | 用 openEuler 4 个 hip12 补丁前向移植到 LLVM 23.1.1 后重新编译 |
-| 适用架构 | `x86_64`、`aarch64` | 仅 `aarch64`；`x86_64` 明确返回 30，不回退基础版 |
+| 适用架构 | `x86_64`、`aarch64` | 仅 `aarch64` 使用 hip12 补丁；`x86_64` 安装官方原版工具链并标记调优未生效 |
 | 基准编译目标 | 工具链默认（`generic`） | `-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true`（仅测试阶段注入） |
 
 调优版不改变 `case.yaml`、阶段入口、`rustc-perf` 版本（`9fa958a…`）、
@@ -241,7 +241,9 @@ RUSTFLAGS="-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true"
 
 这组选项是本变体的固定口径，已写入
 `build_variant.json.parameters.benchmark_rustflags` 与
-`optimized-build-evidence.txt` 的 `benchmark_rustflags` 行。
+`optimized-build-evidence.txt` 的 `benchmark_rustflags` 行。仅在
+`PERF_VARIANT=optimized` 且 `EXPECTED_ARCH=aarch64` 时注入；x86_64 的上游原版
+回退见第 7 节。
 
 在正式跑基准之前，`test` 阶段先做一次可执行性探针：用同一组 RUSTFLAGS
 编译并**运行**一个最小程序，输出写入 `${RESULTS_DIR}/optimized-benchmark-probe.txt`。
@@ -262,8 +264,14 @@ SOFTWARE_VERSION=1.99.1 PERF_VARIANT=optimized \
 Blue 流水线（仅调优侧，不跑 base、不更新 baseline）：
 
 ```bash
+# aarch64：hip12 调优工具链
 gh workflow run performance-test-blue.yml --ref adapt-rust-1.99.1-optimized \
   -f software=rust -f version=1.99.1 -f architecture=aarch64 \
+  -f variant=optimized -f update_baseline=false
+
+# x86_64：官方原版工具链回退，provenance 标记 tuned_paths_effective=false
+gh workflow run performance-test-blue.yml --ref adapt-rust-1.99.1-optimized \
+  -f software=rust -f version=1.99.1 -f architecture=x86_64 \
   -f variant=optimized -f update_baseline=false
 ```
 
@@ -273,15 +281,43 @@ gh workflow run performance-test-blue.yml --ref adapt-rust-1.99.1-optimized \
   `results/1.99.1/optimized/<run-id>/`（独立入口同名规则）。
 - artifact 名仍为 `blue-result-Toolchain-rust-1.99.1-aarch64`。
 - 比较口径：**optimized 与 optimized 对比**（x86_64 optimized 与 aarch64
-  optimized）。因为调优补丁只适用于 AArch64，本变体在 `x86_64` 上返回 30，
-  因此实际只产出 aarch64 一侧结果；不生成同架构前后对照，也不更新基础版 baseline。
+  optimized）。调优补丁只适用于 AArch64：`x86_64` 上游原版回退会写入
+  `optimization.tuned_paths_effective=false`，该侧数据只代表官方工具链的原版性能，
+  不能解读为 hip12 调优收益；不生成同架构前后对照，也不更新基础版 baseline。
 - 指标与方向沿用主 README 的 `benchmark_rust.json`（compile：`Check/Debug/Opt`
   的 wall time，越小越好；runtime：各基准的 `instructions`/`cycles`/`wall time`）。
 
-## 7. 预计耗时与限制
+## 7. x86_64（及其他非 aarch64）上的行为
 
-- 单次 `build`：LLVM 23.1.1 Release + rustc stage1/stage2 + cargo，按 Kunpeng
-  Runner 核数不同约 **2.5–5 小时**；`case.yaml` 的超时是 480 分钟。
+`build_rust_optimized` 在 `initialize_runtime` 之后判断 `EXPECTED_ARCH`：不是
+`aarch64` 时打印一条 `NOTICE`，不应用 LLVM hip12 补丁，直接调用基础版构建函数
+`build_rust_base`，安装官方预编译 Rust 1.99.1 工具链并用同一份 rustc-perf 构建
+collector，然后写入：
+
+```json
+{
+  "variant": "optimized",
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "the LLVM hip12 patches are AArch64-only; x86_64 installs the official prebuilt Rust toolchain without any hip12 code generation"
+  },
+  "parameters": {"variant": "optimized", "target_cpu": null, "benchmark_rustflags": null}
+}
+```
+
+`scripts/stages/test.sh` 的 `rust_optimized_effective()` 只在
+`PERF_VARIANT=optimized` 且 `EXPECTED_ARCH=aarch64` 时导出 `RUST_OPT_RUSTFLAGS`
+并执行 hip12 可执行性探针；x86_64 回退不注入 `-Ctarget-cpu=hip12`，也不要求
+runner 认识 hip12。测试命令、数据集、轮次、解析器与指标仍与基础版一致。
+x86_64 侧标为 `optimized` 的结果只是官方工具链的原版性能，不代表 hip12 收益。
+
+## 8. 预计耗时与限制
+
+- 单次 aarch64 `build`：LLVM 23.1.1 Release + rustc stage1/stage2 + cargo，按
+  Kunpeng Runner 核数不同约 **2.5–5 小时**；`case.yaml` 的超时是 480 分钟。
+  x86_64 上游原版回退只安装官方预编译工具链并构建 collector，通常十余分钟。
 - 磁盘：源码约 2.5 GB，`build/` 约 15–20 GB，另加 collector 与基准依赖。
 - 已核实：本机（macOS arm64）用同一份补丁树编译了 `LLVMAArch64CodeGen`、
   `LLVMCodeGen`、`LLVMTransformUtils` 三个目标（含 TableGen 展开与全部 C++ 编译，
