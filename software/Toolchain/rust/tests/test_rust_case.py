@@ -307,29 +307,41 @@ def test_case_yaml_wiring_matches_scripts() -> None:
     assert collection["group_path"] == "group"
 
 
-def test_optimized_builder_targets_aarch64_only(tmp_path: Path) -> None:
+def test_optimized_builder_builds_the_stock_toolchain_off_aarch64(tmp_path: Path) -> None:
+    """A non-AArch64 target installs the official toolchain, not a fake hip12 build."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
     assert "build_rust_optimized()" in content
     assert "not implemented" not in content
-    # A non-AArch64 request must fail explicitly instead of inheriting the base
-    # build; the builder must never fall back to build_rust_base.
+    assert "rust_optimized_is_aarch64" in content
+
     script = f'''
 source "{SCRIPT_DIR}/builders/optimized.sh"
-rust_optimized_require_aarch64
+initialize_runtime() {{ mkdir -p "$RESULTS_DIR"; }}
+build_rust_base() {{ log_message "stub: official stock toolchain"; return 0; }}
+PERF_VARIANT=optimized EXPECTED_ARCH=x86_64 build_rust_optimized
 '''
     environment = {
         **os.environ,
         "EXPECTED_ARCH": "x86_64",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
+        "PERF_RUN_ID": "test-run",
     }
     result = subprocess.run(
         ["bash", "-c", script], capture_output=True, text=True, check=False,
         env=environment,
     )
-    assert result.returncode == 30
-    assert "cannot build on x86_64" in result.stdout
-    assert "build_rust_base" not in content.split("source \"${SCRIPT_DIR}/scripts/builders/base.sh\"")[1].split("rust_optimized_require_aarch64")[0]
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "AArch64-only" in result.stdout
+    assert "stub: official stock toolchain" in result.stdout
+
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "rust"
+    assert document["architecture"] == "x86_64"
+    assert document["source"]["mode"] == "upstream-stock"
+    assert document["optimization"]["tuned_paths_effective"] is False
+    assert "AArch64-only" in document["optimization"]["reason"]
 
 
 def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> None:
