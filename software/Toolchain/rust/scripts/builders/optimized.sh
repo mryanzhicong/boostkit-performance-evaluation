@@ -36,10 +36,10 @@ RUST_SRC_DATE="2026-10-15"
 # 校验值取自同一份 src/stage0 清单。
 RUST_BOOTSTRAP_VERSION="1.98.0"
 RUST_BOOTSTRAP_DATE="2026-08-20"
-RUSTC_BOOT_ARCHIVE="rustc-${RUST_BOOTSTRAP_VERSION}-${RUST_TARGET_TRIPLE}.tar.xz"
 RUSTC_BOOT_SHA256="00590657f2356d7163ca5ef295283523974c340fa21bb94b420ce794f29b358c"
-CARGO_BOOT_ARCHIVE="cargo-${RUST_BOOTSTRAP_VERSION}-${RUST_TARGET_TRIPLE}.tar.xz"
 CARGO_BOOT_SHA256="5784379d73ac881d15a9e67eed2882cd58c747c276221c23cdf9aff37e015ff6"
+# stage0 还需要宿主目标的 rust-std：rustc 组件只带编译器与 lld，不含 libstd。
+RUST_STD_BOOT_SHA256="a36f7ac98af20ef0ba6368aace0345efabbebaef7962eba99f47190fd256162d"
 
 # 固定在仓库内的 LLVM 23.1.1 前向移植补丁（4 个 PR 的合并结果）。
 RUST_LLVM_PATCH="${CASE_DIR}/patches/llvm-aarch64-hip12-23.1.1.patch"
@@ -56,6 +56,11 @@ rust_optimized_paths() {
     RUST_STAGE2_DIR="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2"
     RUST_OPT_CONFIG="${RUST_SRC_DIR}/config.toml"
     RUST_OPT_EVIDENCE="${RESULTS_DIR}/optimized-build-evidence.txt"
+    # 组件包名带目标三元组，而 RUST_TARGET_TRIPLE 由 configure_runtime_paths
+    # 在运行时才按架构填好；在文件顶层展开会得到 `rustc-1.98.0-.tar.xz`。
+    RUSTC_BOOT_ARCHIVE="rustc-${RUST_BOOTSTRAP_VERSION}-${RUST_TARGET_TRIPLE}.tar.xz"
+    CARGO_BOOT_ARCHIVE="cargo-${RUST_BOOTSTRAP_VERSION}-${RUST_TARGET_TRIPLE}.tar.xz"
+    RUST_STD_BOOT_ARCHIVE="rust-std-${RUST_BOOTSTRAP_VERSION}-${RUST_TARGET_TRIPLE}.tar.xz"
 }
 
 rust_optimized_require_aarch64() {
@@ -153,8 +158,8 @@ rust_optimized_install_bootstrap() {
     # 归档名与校验值放在并列数组里：早期版本用 "name:archive:sha256" 字符串
     # 再 ${var#*:} 取值，最短前缀匹配会把 :sha256 一起留在归档名里，导致
     # 下载 URL 末尾多出 ":<digest>" 而 404。
-    local -a bootstrap_archives=("${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}")
-    local -a bootstrap_digests=("${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}")
+    local -a bootstrap_archives=("${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}" "${RUST_STD_BOOT_ARCHIVE}")
+    local -a bootstrap_digests=("${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}" "${RUST_STD_BOOT_SHA256}")
     for index in "${!bootstrap_archives[@]}"; do
         archive="${bootstrap_archives[index]}"
         expected="${bootstrap_digests[index]}"
@@ -312,6 +317,7 @@ rust_optimized_verify() {
         printf 'llvm_patch_sha256=%s\n' "${RUST_LLVM_PATCH_SHA256}"
         printf 'bootstrap_rustc_sha256=%s\n' "${RUSTC_BOOT_SHA256}"
         printf 'bootstrap_cargo_sha256=%s\n' "${CARGO_BOOT_SHA256}"
+        printf 'bootstrap_rust_std_sha256=%s\n' "${RUST_STD_BOOT_SHA256}"
         printf 'benchmark_rustflags=%s\n' "${RUST_OPT_RUSTFLAGS}"
         printf 'expand_ordered_fadd=accepted\n'
         printf 'hip12_feature=fuse-orr-eor\n'
@@ -357,6 +363,7 @@ build_rust_optimized() {
     "bootstrap_rustc": "${RUST_BOOTSTRAP_VERSION}",
     "bootstrap_rustc_sha256": "${RUSTC_BOOT_SHA256}",
     "bootstrap_cargo_sha256": "${CARGO_BOOT_SHA256}",
+    "bootstrap_rust_std_sha256": "${RUST_STD_BOOT_SHA256}",
     "build_stage": "2",
     "evidence": "optimized-build-evidence.txt"
   }
