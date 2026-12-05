@@ -10,9 +10,11 @@ rustflags_export() {
     fi
 }
 
-# Fail before the long benchmark run when the runner cannot execute hip12 code:
-# hip12 enables AArch64 features the collector's binaries will really run on the
-# host, so a SIGILL there would otherwise surface only after the compile suite.
+# Fail before the long benchmark run when the runner cannot execute the code the
+# optimized RUSTFLAGS produce: hip12 enables AArch64 features the collector's
+# binaries will really run on, and `-aarch64-expand-ordered-fadd` only exists in
+# the patched toolchain. Either problem would otherwise surface only after the
+# compile suite.
 verify_optimized_target() {
     [[ "${PERF_VARIANT}" == "optimized" ]] || return 0
     local evidence="${RESULTS_DIR}/optimized-benchmark-probe.txt"
@@ -25,10 +27,10 @@ verify_optimized_target() {
         "export PATH=\"${RUST_HOME}/bin:\$PATH\" && cd '${TMPDIR}' && \
          rustc ${RUST_OPT_RUSTFLAGS} hip12-bench-probe.rs -o hip12-bench-probe && ./hip12-bench-probe" \
         > "${evidence}" 2>&1; then
-        log_message "ERROR: the runner cannot execute -Ctarget-cpu=hip12 code; see ${evidence}"
+        log_message "ERROR: the runner cannot execute code built with RUSTFLAGS='${RUST_OPT_RUSTFLAGS}'; see ${evidence}"
         return 40
     fi
-    log_message "hip12 target probe passed on this runner: $(head -n 1 "${evidence}")"
+    log_message "optimized RUSTFLAGS probe passed on this runner (${RUST_OPT_RUSTFLAGS}): $(head -n 1 "${evidence}")"
 }
 
 run_rust_benchmarks() {
