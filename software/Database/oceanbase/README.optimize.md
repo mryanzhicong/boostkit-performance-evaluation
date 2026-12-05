@@ -179,6 +179,29 @@ bash software/Database/oceanbase/oceanbase_test.sh \
 - 部署与测试失败的诊断日志（`obd-trace.log`、`obshell-diagnostic.log`、
   `oceanbase-ce-diagnostic.log`、`obproxy-ce-diagnostic.log`）与基础版规则一致。
 
+## x86_64（及其他非 aarch64）上的行为
+
+`build_oceanbase_optimized` 在架构校验之后判断：runner 与 `EXPECTED_ARCH` 不是
+`aarch64`/`arm64` 时打印一条 `NOTICE`，不校验补丁、不克隆源码、不编译 observer、
+也不启用 `log_apply_thread_factor`，直接调用基础版构建函数
+`build_oceanbase_base`，部署官方 oceanbase-ce 同一版本，然后写入：
+
+```json
+{
+  "variant": "optimized",
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "the four BoostKit Kunpeng OceanBase patches are AArch64-only; x86_64 deploys the official upstream oceanbase-ce build"
+  }
+}
+```
+
+start/test/stop 阶段与基础版共用，因此 x86_64 的 Sysbench 场景、并发档位、预热与
+采样口径不变。x86_64 标为 `optimized` 的结果只是上游原版 OceanBase 的测量值，
+不能解读为四补丁的调优收益。
+
 ## 与基础版的差异 / 不变项
 
 差异只在构建与激活：
@@ -201,8 +224,9 @@ bash software/Database/oceanbase/oceanbase_test.sh \
 
 ## 已知限制
 
-- 补丁面向鲲鹏 aarch64：本用例的调优结果以 aarch64 验收，x86_64 调优结果不作为本次
-  交付。
+- 补丁面向鲲鹏 aarch64：本用例的调优结果以 aarch64 验收。x86_64 不再失败，而是由
+  优化构建器部署同一版本的上游原版 OceanBase CE，并在 `build_variant.json` 标记
+  `tuned_paths_effective=false`；该侧数字不代表补丁收益。
 - 构建时间和空间显著高于基础版（RPM 模式全量编译），首次构建需要基础版部署空间之外
   的 96 GiB 余量。
 - 指南中的 `admin` 用户、资源 limits、THP/swap/SELinux 和防火墙调整属于宿主机预置，
