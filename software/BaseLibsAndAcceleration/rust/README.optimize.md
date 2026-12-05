@@ -124,14 +124,26 @@ patch -p1 --forward --batch --silent \
   -i "${CASE_DIR}/patches/llvm-aarch64-hip12-23.1.1.patch"
 
 # 4. 引导编译器：与 src/stage0 固定的 compiler_version 1.98.0 完全一致
-curl -fL -o rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
-  https://mirrors.ustc.edu.cn/rust-static/dist/2026-08-20/rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz
-curl -fL -o cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
-  https://mirrors.ustc.edu.cn/rust-static/dist/2026-08-20/cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz
-# rustc 组件 SHA-256 00590657f2356d7163ca5ef295283523974c340fa21bb94b420ce794f29b358c
-# cargo 组件 SHA-256 5784379d73ac881d15a9e67eed2882cd58c747c276221c23cdf9aff37e015ff6
-tar -xJf rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz -C "${PERF_WORK_DIR}/rust-bootstrap" --strip-components=1
-tar -xJf cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz -C "${PERF_WORK_DIR}/rust-bootstrap" --strip-components=1
+# rustc 组件只带编译器与 lld，stage0 编译还需要宿主目标的 rust-std，三个组件
+# 都解包到同一个 sysroot（各组件顶层多一层 <package>/，所以 strip 2 层）。
+for component in \
+  rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
+  cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
+  rust-std-1.98.0-aarch64-unknown-linux-gnu.tar.xz; do
+  curl -fL -o "${PERF_WORK_DIR}/${component}" \
+    "https://mirrors.ustc.edu.cn/rust-static/dist/2026-08-20/${component}"
+done
+# rustc     组件 SHA-256 00590657f2356d7163ca5ef295283523974c340fa21bb94b420ce794f29b358c
+# cargo     组件 SHA-256 5784379d73ac881d15a9e67eed2882cd58c747c276221c23cdf9aff37e015ff6
+# rust-std  组件 SHA-256 a36f7ac98af20ef0ba6368aace0345efabbebaef7962eba99f47190fd256162d
+for component in rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
+                 cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
+                 rust-std-1.98.0-aarch64-unknown-linux-gnu.tar.xz; do
+  tar -xJf "${PERF_WORK_DIR}/${component}" -C "${PERF_WORK_DIR}/rust-bootstrap" \
+    --strip-components=2
+done
+# 解包后应有 ${PERF_WORK_DIR}/rust-bootstrap/bin/{rustc,cargo} 与
+# lib/rustlib/aarch64-unknown-linux-gnu/lib/libstd-*.rlib
 
 # 5. 配置：关闭 CI-LLVM 下载，强制从打过补丁的 src/llvm-project 现场编译
 cat > "${PERF_WORK_DIR}/rust-src/config.toml" <<EOF

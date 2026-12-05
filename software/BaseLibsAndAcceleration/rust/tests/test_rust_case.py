@@ -358,9 +358,28 @@ def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> 
 def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     """Passing `name:archive:sha256` through ${var#*:} swallowed the digest into the archive name."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert '"${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}"' in content
-    assert '"${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}"' in content
+    assert '"${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}" "${RUST_STD_BOOT_ARCHIVE}"' in content
+    assert '"${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}" "${RUST_STD_BOOT_SHA256}"' in content
     assert "${component#*:}" not in content
+
+
+def test_bootstrap_archives_are_named_after_the_target_triple() -> None:
+    """RUST_TARGET_TRIPLE is only known at run time, so the names must be built there."""
+    script = (
+        f'source "{SCRIPT_DIR}/builders/optimized.sh"; '
+        "RUST_TARGET_TRIPLE=aarch64-unknown-linux-gnu; rust_optimized_paths; "
+        'printf "%s\\n%s\\n%s\\n" "$RUSTC_BOOT_ARCHIVE" "$CARGO_BOOT_ARCHIVE" "$RUST_STD_BOOT_ARCHIVE"'
+    )
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env={**os.environ, "PERF_WORK_DIR": "/tmp/rust-work", "RESULTS_DIR": "/tmp/rust-results"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == [
+        "rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+        "cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+        "rust-std-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+    ]
 
 
 def test_optimized_llvm_patch_is_pinned() -> None:
