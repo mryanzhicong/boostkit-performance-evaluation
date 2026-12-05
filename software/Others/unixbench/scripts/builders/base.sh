@@ -38,4 +38,5 @@ build_unixbench_base() {
         log 'ERROR: UnixBench build is incomplete'; return 40;
     }
     printf '%s\n' "${actual_version}" > "${PERF_ACTUAL_VERSION_FILE}"
+    container_chown_host_paths
 }

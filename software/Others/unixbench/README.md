@@ -47,7 +47,6 @@ distro 自带的 containerd socket（`/run/containerd/containerd.sock` 或
 ctr -n boostkit-unixbench run --detach --null-io --net-host \
   --snapshotter overlayfs --hostname unixbench \
   --label "boostkit.unixbench.run-id=<运行 ID>" \
-  --user "$(id -u):$(id -g)" \
   --memory-limit 68719476736 \
   --mount type=bind,src=${PERF_WORK_DIR},dst=${PERF_WORK_DIR},options=rbind:rw \
   --mount type=bind,src=${RESULTS_DIR},dst=${RESULTS_DIR},options=rbind:rw \
@@ -61,8 +60,12 @@ ctr -n boostkit-unixbench run --detach --null-io --net-host \
 ```
 
 容器使用宿主网络（`--net-host`），不发布端口；工作目录和结果目录以相同绝对路径
-绑定挂载，容器内外的文件归属都是 runner 用户；`/etc/passwd`、`/etc/group`
-只读挂载，保证 `id`、`dnf` 等命令解析到与宿主一致的用户。
+绑定挂载；`/etc/passwd`、`/etc/group` 只读挂载，保证 `id`、`dnf` 等命令解析到
+与宿主一致的用户。
+openEuler 24.03 自带的 containerd（1.6/1.7）的 ctr 没有 `--user`，容器进程以
+root 运行，`./Run` 与编译都在容器内完成；每个阶段结束把两个挂载目录 chown 回
+runner 用户，结果文件归属与清理权限与 KVM 版本一致（`./Run` 在 KVM 版本中也是
+以 root 运行）。
 `--hostname`、`--memory-limit` 只在 `ctr run --help` 列出时才传入（openEuler
 24.03 SP3 自带的 ctr 1.6 没有 `--hostname`），其余限制通过容器 cgroup 写入。
 openEuler 24.03 自带的 containerd（1.6/1.7）的 `ctr run` 没有 `--cpuset-cpus`

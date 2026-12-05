@@ -565,15 +565,24 @@ wait_for_unixbench_container() {
 container_exec() {
     containerd_cmd tasks exec \
         --exec-id "unixbench-$(date +%s%N)-$$-${RANDOM}" \
-        --user "$(id -u):$(id -g)" \
         "${UNIXBENCH_CONTAINER_ID}" "$@"
 }
 
 container_exec_root() {
     containerd_cmd tasks exec \
         --exec-id "unixbench-root-$(date +%s%N)-$$-${RANDOM}" \
-        --user 0 \
         "${UNIXBENCH_CONTAINER_ID}" "$@"
+}
+
+# ctr 1.6 (openEuler 24.03) has no --user flag for run/exec, so container
+# processes run as root; the host bind mounts are handed back to the runner
+# user after every stage that writes them, keeping the results and cleanup
+# permissions identical to the KVM version.
+container_chown_host_paths() {
+    containerd_cmd tasks exec \
+        --exec-id "unixbench-chown-$(date +%s%N)-$$-${RANDOM}" \
+        "${UNIXBENCH_CONTAINER_ID}" \
+        chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}" "${RESULTS_DIR}" >/dev/null 2>&1 || true
 }
 
 container_exec_shell() {
@@ -646,7 +655,6 @@ start_unixbench_container() {
         run --detach --null-io --net-host
         --snapshotter "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}"
         "${hostname_args[@]}" --label "boostkit.unixbench.run-id=${PERF_RUN_ID}"
-        --user "$(id -u):$(id -g)"
         "${memory_args[@]}"
         "${mounts[@]}" "${envs[@]}"
         "${UNIXBENCH_CONTAINER_IMAGE}" "${UNIXBENCH_CONTAINER_NAME}" sleep infinity
@@ -690,7 +698,7 @@ check_unixbench_container() {
     container_running || {
         log "ERROR: managed UnixBench container is not running: ${UNIXBENCH_CONTAINER_ID}"; return 40
     }
-    containerd_cmd tasks exec --exec-id "unixbench-check-$(date +%s%N)-$$" --user 0 "${UNIXBENCH_CONTAINER_ID}" true >/dev/null 2>&1 || {
+    containerd_cmd tasks exec --exec-id "unixbench-check-$(date +%s%N)-$$" "${UNIXBENCH_CONTAINER_ID}" true >/dev/null 2>&1 || {
         log "ERROR: reference container is not reachable: ${UNIXBENCH_CONTAINER_ID}"; return 40
     }
     [[ "$(container_exec nproc)" == "${UNIXBENCH_VCPUS}" ]] || {
@@ -762,6 +770,7 @@ stop_unixbench_container() {
     load_unixbench_container_state
     local id="${UNIXBENCH_CONTAINER_ID:-}"
     if [[ -n "${id}" ]]; then
+        container_chown_host_paths
         containerd_cmd task kill -s SIGKILL "${id}" >/dev/null 2>&1 || true
         containerd_cmd task delete "${id}" >/dev/null 2>&1 || true
         containerd_cmd container rm "${id}" >/dev/null 2>&1 || true

@@ -15,6 +15,7 @@ run_unixbench_benchmarks() {
     container_exec_shell "${run_command}" 2>&1 | tee "${RESULTS_DIR}/benchmark_unixbench_raw.log" || \
         run_status="${PIPESTATUS[0]}"
     [[ "${run_status}" -eq 0 ]] || { log "ERROR: ./Run exited ${run_status}"; return 50; }
+    container_chown_host_paths
     [[ -s "${UB_RESULTDIR}/${UB_OUTPUT_FILE_NAME}" ]] || {
         log 'ERROR: official UnixBench index report was not produced'; return 50;
     }
