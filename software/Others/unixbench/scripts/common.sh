@@ -12,26 +12,22 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 UNIXBENCH_ARCHIVE_DIR="${UNIXBENCH_ARCHIVE_DIR:-/home/runner/software/unixbench}"
 UNIXBENCH_ARCHIVE_URL="https://github.com/kdlucas/byte-unixbench/archive/refs/tags/v6.0.1.tar.gz"
 UNIXBENCH_ARCHIVE_SHA256="e52257ae9ba6294a0c5804d802745294cf536e8c8d9383aabff7a8b039e31faa"
-# The benchmark runs inside a dedicated KVM virtual machine, never in a container.
-UNIXBENCH_VM_IMAGE_DIR="${UNIXBENCH_VM_IMAGE_DIR:-/home/libvirt-images}"
-UNIXBENCH_VM_KEY="${UNIXBENCH_VM_KEY:-/home/runner/software/unixbench/vm/id_ed25519}"
-UNIXBENCH_VM_NETWORK="${UNIXBENCH_VM_NETWORK:-default}"
-UNIXBENCH_VM_VCPUS=32
-UNIXBENCH_VM_MEM_KIB=67108864
-UNIXBENCH_VM_HUGE_NODE=1
-UNIXBENCH_VM_HUGE_PAGES=32768
-UNIXBENCH_VM_NAME=""
-UNIXBENCH_VM_IMAGE=""
-UNIXBENCH_VM_RUN_DIR=""
-UNIXBENCH_VM_OVERLAY=""
-UNIXBENCH_VM_NVRAM=""
-UNIXBENCH_VM_STATE_FILE=""
-UNIXBENCH_VM_CPUSET=""
-UNIXBENCH_VM_IP=""
-GUEST_SOURCE_DIR="/root/byte-unixbench-6.0.1"
-GUEST_RUN_DIR="${GUEST_SOURCE_DIR}/UnixBench"
-GUEST_RESULTDIR="/root/unixbench-results/unixbench-official"
-GUEST_TMPDIR="/root/unixbench-results/tmp"
+# The benchmark runs inside a private containerd container, never in a KVM VM.
+UNIXBENCH_IMAGE_ARCHIVE_DIR="${UNIXBENCH_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
+UNIXBENCH_CA_ANCHORS_DIR="${UNIXBENCH_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
+UNIXBENCH_CONTAINERD_SOCKET="${UNIXBENCH_CONTAINERD_SOCKET:-/run/containerd/containerd.sock}"
+UNIXBENCH_CONTAINERD_NAMESPACE="${UNIXBENCH_CONTAINERD_NAMESPACE:-boostkit-unixbench}"
+UNIXBENCH_CONTAINERD_SNAPSHOTTER="${UNIXBENCH_CONTAINERD_SNAPSHOTTER:-overlayfs}"
+UNIXBENCH_VCPUS="${UNIXBENCH_VCPUS:-32}"
+UNIXBENCH_MEMORY_BYTES="${UNIXBENCH_MEMORY_BYTES:-68719476736}"
+UNIXBENCH_CPUSET="${UNIXBENCH_CPUSET:-}"
+UNIXBENCH_CONTAINER_NAME=""
+UNIXBENCH_CONTAINER_IMAGE=""
+UNIXBENCH_CONTAINER_ID=""
+UNIXBENCH_CONTAINER_STATE_FILE=""
+UNIXBENCH_CONTAINER_DIR=""
+CONTAINER_SOURCE_DIR=""
+CONTAINER_RUN_DIR=""
 STANDALONE_OWNS_WORK_DIR="${STANDALONE_OWNS_WORK_DIR:-0}"
 STANDALONE_KEEP_WORK_DIR="${STANDALONE_KEEP_WORK_DIR:-0}"
 STANDALONE_STOP_DONE="${STANDALONE_STOP_DONE:-0}"
@@ -83,26 +79,27 @@ configure_runtime_paths() {
     UB_RESULTDIR="${RESULTS_DIR}/unixbench-official"
     UB_TMPDIR="${PERF_WORK_DIR}/unixbench-tmp"
     UB_OUTPUT_FILE_NAME="unixbench-index"
-    UNIXBENCH_VM_NAME="boostkit-unixbench-${EXPECTED_ARCH}-${PERF_RUN_ID}"
-    UNIXBENCH_VM_IMAGE="${UNIXBENCH_VM_IMAGE_DIR}/boostkit-unixbench-golden-${EXPECTED_ARCH}.qcow2"
-    UNIXBENCH_VM_RUN_DIR="${UNIXBENCH_VM_IMAGE_DIR}/runs/${PERF_RUN_ID}"
-    UNIXBENCH_VM_OVERLAY="${UNIXBENCH_VM_RUN_DIR}/system.qcow2"
-    UNIXBENCH_VM_NVRAM="${UNIXBENCH_VM_RUN_DIR}/nvram.fd"
-    UNIXBENCH_VM_STATE_FILE="${PERF_WORK_DIR}/vm-state.env"
-    case "${EXPECTED_ARCH}" in
-        x86_64) UNIXBENCH_VM_CPUSET="24-39,216-231" ;;
-        aarch64) UNIXBENCH_VM_CPUSET="96-127" ;;
-    esac
+    UNIXBENCH_CONTAINER_NAME="boostkit-unixbench-${EXPECTED_ARCH}-${PERF_RUN_ID}"
+    UNIXBENCH_CONTAINER_STATE_FILE="${PERF_WORK_DIR}/container-state.env"
+    UNIXBENCH_CONTAINER_DIR="${PERF_WORK_DIR}/containerd"
+    CONTAINER_SOURCE_DIR="${PERF_WORK_DIR}/byte-unixbench-6.0.1"
+    CONTAINER_RUN_DIR="${CONTAINER_SOURCE_DIR}/UnixBench"
+    if [[ -z "${UNIXBENCH_CPUSET}" ]]; then
+        case "${EXPECTED_ARCH}" in
+            x86_64) UNIXBENCH_CPUSET="24-39,216-231" ;;
+            aarch64) UNIXBENCH_CPUSET="96-127" ;;
+        esac
+    fi
     PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-${RESULTS_DIR}/actual-version.txt}"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR UB_RESULTDIR UB_TMPDIR UB_OUTPUT_FILE_NAME
-    export UNIXBENCH_VM_NAME UNIXBENCH_VM_IMAGE UNIXBENCH_VM_RUN_DIR UNIXBENCH_VM_OVERLAY
-    export UNIXBENCH_VM_NVRAM UNIXBENCH_VM_STATE_FILE UNIXBENCH_VM_CPUSET
+    export UNIXBENCH_CONTAINER_NAME UNIXBENCH_CONTAINER_STATE_FILE UNIXBENCH_CONTAINER_DIR
+    export CONTAINER_SOURCE_DIR CONTAINER_RUN_DIR UNIXBENCH_CPUSET UNIXBENCH_MEMORY_BYTES UNIXBENCH_VCPUS
 }
 
 initialize_runtime() {
     configure_runtime_paths || return $?
-    mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${TMPDIR}" "${UB_RESULTDIR}" "${UB_TMPDIR}"
+    mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${TMPDIR}" "${UB_RESULTDIR}" "${UB_TMPDIR}" "${UNIXBENCH_CONTAINER_DIR}"
     cd "${SCRIPT_DIR}"
     return 0
 }
@@ -115,380 +112,475 @@ with_network_proxy() {
     fi
 }
 
-vm_guest_proxy_value() {
-    # A proxy bound to the host loopback is reached from the guest through virbr0.
-    printf '%s\n' "${PERF_PROXY//127.0.0.1/192.168.122.1}"
+# Run a command as root when the runner user is not root. The Blue runners
+# provide passwordless sudo for the runtime commands.
+unixbench_sudo() {
+    if [[ "$(id -u)" -eq 0 ]]; then
+        "$@"
+    else
+        sudo -n "$@"
+    fi
 }
 
-require_unixbench_vm_host() {
+containerd_cmd() {
+    unixbench_sudo ctr \
+        --address "${UNIXBENCH_CONTAINERD_SOCKET}" \
+        --namespace "${UNIXBENCH_CONTAINERD_NAMESPACE}" "$@"
+}
+
+# The container shares the host network, so the host proxy value is used as-is.
+guest_proxy_value() {
+    printf '%s\n' "${PERF_PROXY:-}"
+}
+
+require_containerd() {
     local name
-    for name in virsh qemu-img ssh scp sha256sum tar python3 awk sed grep; do
+    for name in ctr xz tar python3 awk sed grep sha256sum; do
         command -v "${name}" >/dev/null 2>&1 || {
             log "ERROR: required host command is missing: ${name}"
             return 30
         }
     done
-    [[ -c /dev/kvm ]] || { log 'ERROR: /dev/kvm is missing; KVM is required'; return 30; }
-    [[ -f "${UNIXBENCH_VM_IMAGE}" ]] || {
-        log "ERROR: golden VM image is missing: ${UNIXBENCH_VM_IMAGE}"
-        log 'ERROR: run scripts/host/prepare-vm-host.sh on this runner first'
+    [[ -S "${UNIXBENCH_CONTAINERD_SOCKET}" ]] || {
+        log "ERROR: containerd socket is missing: ${UNIXBENCH_CONTAINERD_SOCKET}"
         return 30
     }
-    [[ -r "${UNIXBENCH_VM_KEY}" ]] || {
-        log "ERROR: VM SSH key is missing: ${UNIXBENCH_VM_KEY}"; return 30
-    }
-    sudo -n virsh version >/dev/null 2>&1 || {
-        log 'ERROR: passwordless sudo for virsh is required on this runner'; return 30
+    containerd_cmd version >/dev/null 2>&1 || {
+        log "ERROR: cannot talk to containerd at ${UNIXBENCH_CONTAINERD_SOCKET} (passwordless sudo for ctr is required)"
+        return 30
     }
     return 0
 }
 
-load_unixbench_vm_state() {
-    [[ -f "${UNIXBENCH_VM_STATE_FILE}" ]] || return 0
+validate_unixbench_cpuset() {
+    local online status
+    online="$(cat /sys/devices/system/cpu/online 2>/dev/null || true)"
+    [[ -n "${online}" ]] || return 0
+    status="$(python3 - "${UNIXBENCH_CPUSET}" "${online}" <<'PY'
+import sys
+
+def ranges(text):
+    out = []
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-")
+            out.append((int(a), int(b)))
+        else:
+            out.append((int(part), int(part)))
+    return out
+
+want, have = ranges(sys.argv[1]), ranges(sys.argv[2])
+missing = [r for r in want if not any(a <= r[0] and r[1] <= b for a, b in have)]
+if missing:
+    print("missing " + ",".join(f"{a}-{b}" for a, b in missing))
+else:
+    print("ok")
+PY
+)"
+    if [[ "${status}" != ok ]]; then
+        log "ERROR: CPU set ${UNIXBENCH_CPUSET} is not online on this host (${status})"
+        return 30
+    fi
+    return 0
+}
+
+load_unixbench_container_state() {
+    [[ -f "${UNIXBENCH_CONTAINER_STATE_FILE}" ]] || return 0
     # shellcheck disable=SC1090
-    source "${UNIXBENCH_VM_STATE_FILE}"
+    source "${UNIXBENCH_CONTAINER_STATE_FILE}"
     return 0
 }
 
-save_unixbench_vm_state() {
+save_unixbench_container_state() {
     {
-        printf 'UNIXBENCH_VM_NAME=%q\n' "${UNIXBENCH_VM_NAME}"
-        printf 'UNIXBENCH_VM_IP=%q\n' "${UNIXBENCH_VM_IP:-}"
-        printf 'UNIXBENCH_VM_RUN_DIR=%q\n' "${UNIXBENCH_VM_RUN_DIR}"
-        printf 'UNIXBENCH_VM_OVERLAY=%q\n' "${UNIXBENCH_VM_OVERLAY}"
-        printf 'UNIXBENCH_VM_CPUSET=%q\n' "${UNIXBENCH_VM_CPUSET}"
-    } > "${UNIXBENCH_VM_STATE_FILE}"
+        printf 'UNIXBENCH_CONTAINER_ID=%q\n' "${UNIXBENCH_CONTAINER_ID:-}"
+        printf 'UNIXBENCH_CONTAINER_IMAGE=%q\n' "${UNIXBENCH_CONTAINER_IMAGE:-}"
+        printf 'UNIXBENCH_CONTAINER_NAME=%q\n' "${UNIXBENCH_CONTAINER_NAME}"
+    } > "${UNIXBENCH_CONTAINER_STATE_FILE}"
 }
 
-vm_ssh_opts() {
-    printf '%s\n' \
-        -p 22 \
-        -i "${UNIXBENCH_VM_KEY}" \
-        -o BatchMode=yes \
-        -o StrictHostKeyChecking=no \
-        -o UserKnownHostsFile=/dev/null \
-        -o LogLevel=ERROR \
-        -o ConnectTimeout=10 \
-        -o ServerAliveInterval=30
+container_image_architecture() {
+    case "${EXPECTED_ARCH}" in
+        x86_64) printf 'amd64\n' ;;
+        aarch64) printf 'arm64\n' ;;
+    esac
 }
 
-vm_scp_opts() {
-    printf '%s\n' \
-        -P 22 \
-        -i "${UNIXBENCH_VM_KEY}" \
-        -o BatchMode=yes \
-        -o StrictHostKeyChecking=no \
-        -o UserKnownHostsFile=/dev/null \
-        -o LogLevel=ERROR \
-        -o ConnectTimeout=10
-}
-
-vm_exec() {
-    local -a options=()
-    local remote_command
-    mapfile -t options < <(vm_ssh_opts)
-    remote_command="$(printf '%q ' "$@")"
-    ssh "${options[@]}" "root@${UNIXBENCH_VM_IP}" "${remote_command}"
-}
-
-vm_exec_shell() {
-    local -a options=()
-    mapfile -t options < <(vm_ssh_opts)
-    ssh "${options[@]}" "root@${UNIXBENCH_VM_IP}" "$1"
-}
-
-vm_copy_in() {
-    local -a options=()
-    mapfile -t options < <(vm_scp_opts)
-    scp "${options[@]}" "$1" "root@${UNIXBENCH_VM_IP}:$2"
-}
-
-vm_copy_out() {
-    local -a options=()
-    mapfile -t options < <(vm_scp_opts)
-    scp "${options[@]}" "root@${UNIXBENCH_VM_IP}:$1" "$2"
-}
-
-vm_pin_lines() {
-    local index host_cpu
-    for ((index = 0; index < UNIXBENCH_VM_VCPUS; index++)); do
-        if [[ "${EXPECTED_ARCH}" == x86_64 ]]; then
-            if ((index % 2 == 0)); then
-                host_cpu=$((24 + index / 2))
-            else
-                host_cpu=$((216 + index / 2))
-            fi
-        else
-            host_cpu=$((96 + index))
-        fi
-        printf "    <vcpupin vcpu='%d' cpuset='%d'/>\n" "${index}" "${host_cpu}"
-    done
-}
-
-emit_unixbench_vm_xml() {
-    local arch_machine arch_type features
-    if [[ "${EXPECTED_ARCH}" == x86_64 ]]; then
-        arch_type="x86_64"
-        arch_machine="pc-q35-8.2"
-        features="    <acpi/>\n    <apic/>"
+# Import the official openEuler docker archive into containerd. containerd keeps
+# the docker RepoTags, so the images manifest is the source of truth for both
+# the image reference and its architecture.
+prepare_unixbench_container_image() {
+    local archive_name="openEuler-docker.${EXPECTED_ARCH}.tar.xz"
+    local archive checksum expected actual image_tar manifest config_path image_ref image_arch
+    local image_url="https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
+    if [[ -s "${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}" ]]; then
+        archive="${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}"
+        log "using local openEuler image archive: ${archive}"
     else
-        arch_type="aarch64"
-        arch_machine="virt"
-        features="    <acpi/>"
+        archive="${PERF_WORK_DIR}/${archive_name}"
+        log "downloading openEuler image archive: ${image_url}"
+        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${image_url}" || return 30
     fi
-    cat <<XML
-<domain type='kvm'>
-  <name>${UNIXBENCH_VM_NAME}</name>
-  <description>boostkit unixbench reference VM: 32 vCPU pinned 1:1 inside one host NUMA node, 64 GiB 2M hugepages, openEuler 24.03 LTS SP4</description>
-  <memory unit='KiB'>${UNIXBENCH_VM_MEM_KIB}</memory>
-  <currentMemory unit='KiB'>${UNIXBENCH_VM_MEM_KIB}</currentMemory>
-  <memoryBacking>
-    <hugepages>
-      <page size='2048' unit='KiB'/>
-    </hugepages>
-    <source type='memfd'/>
-    <access mode='shared'/>
-    <allocation mode='immediate' threads='4'/>
-  </memoryBacking>
-  <vcpu placement='static'>${UNIXBENCH_VM_VCPUS}</vcpu>
-  <cputune>
-$(vm_pin_lines)
-    <emulatorpin cpuset='${UNIXBENCH_VM_CPUSET}'/>
-  </cputune>
-  <numatune>
-    <memory mode='strict' nodeset='${UNIXBENCH_VM_HUGE_NODE}'/>
-  </numatune>
-  <os>
-    <type arch='${arch_type}' machine='${arch_machine}'>hvm</type>
-XML
-    if [[ "${EXPECTED_ARCH}" == aarch64 ]]; then
-        cat <<XML
-    <loader readonly='yes' type='pflash'>/usr/share/edk2/aarch64/QEMU_EFI-pflash.raw</loader>
-    <nvram>${UNIXBENCH_VM_NVRAM}</nvram>
-XML
+    if [[ -s "${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum" ]]; then
+        checksum="${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum"
+    else
+        checksum="${PERF_WORK_DIR}/${archive_name}.sha256sum"
+        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum" || return 30
     fi
-    cat <<XML
-    <boot dev='hd'/>
-  </os>
-  <features>
-$(printf "%b" "${features}")
-  </features>
-  <cpu mode='host-passthrough' check='none' migratable='off'>
-    <topology sockets='1' dies='1' clusters='1' cores='16' threads='2'/>
-  </cpu>
-  <clock offset='utc'/>
-  <on_poweroff>destroy</on_poweroff>
-  <on_reboot>restart</on_reboot>
-  <on_crash>preserve</on_crash>
-  <devices>
-    <emulator>/usr/libexec/qemu-kvm</emulator>
-    <disk type='file' device='disk'>
-      <driver name='qemu' type='qcow2' cache='none' io='native'/>
-      <source file='${UNIXBENCH_VM_OVERLAY}'/>
-      <target dev='vda' bus='virtio'/>
-    </disk>
-    <interface type='network'>
-      <source network='${UNIXBENCH_VM_NETWORK}'/>
-      <model type='virtio'/>
-    </interface>
-    <serial type='pty'>
-      <log file='${UNIXBENCH_VM_RUN_DIR}/console.log' append='off'/>
-      <target port='0'/>
-    </serial>
-    <console type='pty'>
-      <target type='serial' port='0'/>
-    </console>
-    <memballoon model='none'/>
-  </devices>
-</domain>
-XML
+    expected="$(awk 'NR == 1 {print $1}' "${checksum}")"
+    [[ "${expected}" =~ ^[[:xdigit:]]{64}$ ]] || { log 'ERROR: invalid image checksum'; return 30; }
+    actual="$(sha256sum "${archive}")"
+    [[ "${actual%% *}" == "${expected,,}" ]] || { log 'ERROR: image checksum mismatch'; return 30; }
+    image_tar="${UNIXBENCH_CONTAINER_DIR}/${archive_name%.xz}"
+    if [[ ! -s "${image_tar}" ]]; then
+        log "decompressing ${archive_name} for containerd import"
+        xz -dc "${archive}" > "${image_tar}.part" || { rm -f "${image_tar}.part"; return 30; }
+        mv -f "${image_tar}.part" "${image_tar}" || return 30
+    fi
+    manifest="$(tar -xOf "${image_tar}" manifest.json)" || {
+        log 'ERROR: the openEuler archive has no docker manifest.json'; return 30;
+    }
+    config_path="$(printf '%s' "${manifest}" | python3 -c 'import json,sys; d=json.load(sys.stdin); print(d[0]["Config"])')"
+    image_ref="$(printf '%s' "${manifest}" | python3 -c 'import json,sys; d=json.load(sys.stdin); t=d[0].get("RepoTags") or []; print(t[0] if t else "")')"
+    [[ -n "${image_ref}" ]] || { log 'ERROR: the openEuler archive carries no image tag'; return 30; }
+    image_arch="$(tar -xOf "${image_tar}" "${config_path}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("architecture",""))')"
+    case "${EXPECTED_ARCH}:${image_arch}" in
+        x86_64:amd64|aarch64:arm64) ;;
+        *) log "ERROR: image architecture ${image_arch} differs from ${EXPECTED_ARCH}"; return 30 ;;
+    esac
+    log "importing ${image_ref} (${image_arch}) into containerd namespace ${UNIXBENCH_CONTAINERD_NAMESPACE}"
+    containerd_cmd images import "${image_tar}" >/dev/null || {
+        log 'ERROR: containerd rejected the openEuler image archive'; return 30;
+    }
+    containerd_cmd images ls -q | grep -Fx -- "${image_ref}" >/dev/null || {
+        log "ERROR: image ${image_ref} is not present in containerd"; return 30;
+    }
+    UNIXBENCH_CONTAINER_IMAGE="${image_ref}"
+    rm -f "${image_tar}"
+    log "openEuler container image is ready: ${UNIXBENCH_CONTAINER_IMAGE}"
 }
 
-allocate_unixbench_hugepages() {
-    local huge_dir="/sys/devices/system/node/node${UNIXBENCH_VM_HUGE_NODE}/hugepages/hugepages-2048kB"
-    local current free_pages attempt
-    sudo -n test -d "${huge_dir}" || {
-        log "ERROR: NUMA node ${UNIXBENCH_VM_HUGE_NODE} does not expose 2M hugepages"
+container_running() {
+    [[ -n "${UNIXBENCH_CONTAINER_ID:-}" ]] || return 1
+    containerd_cmd containers ls -q | grep -Fx -- "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || return 1
+    [[ "$(containerd_cmd tasks ls | awk -v id="${UNIXBENCH_CONTAINER_ID}" '$1 == id {print $3}')" == RUNNING ]]
+}
+
+unixbench_cpuset_mems() {
+    python3 - "${UNIXBENCH_CPUSET}" <<'PY'
+import glob
+import sys
+
+want = set()
+for part in sys.argv[1].split(","):
+    part = part.strip()
+    if not part:
+        continue
+    if "-" in part:
+        a, b = part.split("-")
+        want.update(range(int(a), int(b) + 1))
+    else:
+        want.add(int(part))
+
+nodes = []
+for path in sorted(glob.glob("/sys/devices/system/node/node*/cpulist")):
+    try:
+        text = open(path).read().strip()
+    except OSError:
+        continue
+    cpus = set()
+    for part in text.split(","):
+        part = part.strip()
+        if not part:
+            continue
+        if "-" in part:
+            a, b = part.split("-")
+            cpus.update(range(int(a), int(b) + 1))
+        else:
+            cpus.add(int(part))
+    if want & cpus:
+        node = int(path.split("node")[-1].split("/")[0])
+        nodes.append(str(node))
+print(",".join(nodes))
+PY
+}
+
+# Linux userland derives the CPU count from /sys/devices/system/cpu/online
+# (getconf) and /proc/cpuinfo, and neither cgroup cpuset nor taskset affects
+# them. Binding a 32-CPU view into the container makes upstream ./Run detect
+# exactly the 32 CPUs of the reference environment, like the 32-vCPU VM did.
+prepare_unixbench_cpu_view() {
+    local cpuinfo="${UNIXBENCH_CONTAINER_DIR}/cpuinfo"
+    local online="${UNIXBENCH_CONTAINER_DIR}/online"
+    mkdir -p "${UNIXBENCH_CONTAINER_DIR}"
+    awk -v n="${UNIXBENCH_VCPUS}" 'BEGIN { RS=""; ORS="\n\n" } NR <= n' /proc/cpuinfo > "${cpuinfo}" || return 30
+    [[ "$(grep -c '^processor' "${cpuinfo}" || true)" == "${UNIXBENCH_VCPUS}" ]] || {
+        log 'ERROR: cannot build the 32-CPU view from /proc/cpuinfo'
         return 30
     }
-    current="$(cat "${huge_dir}/nr_hugepages")"
-    if ((current < UNIXBENCH_VM_HUGE_PAGES)); then
-        log "allocating ${UNIXBENCH_VM_HUGE_PAGES} 2M hugepages on NUMA node ${UNIXBENCH_VM_HUGE_NODE}"
-        sudo -n sh -c "echo ${UNIXBENCH_VM_HUGE_PAGES} > ${huge_dir}/nr_hugepages" || {
-            log 'ERROR: failed to allocate hugepages for the reference VM'
-            return 30
+    printf '%s\n' "${UNIXBENCH_CPUSET}" > "${online}" || return 30
+}
+
+container_cgroup_dir() {
+    local pid cg
+    pid="$(containerd_cmd tasks ls | awk -v id="${UNIXBENCH_CONTAINER_ID}" '$1 == id {print $2}')"
+    [[ -n "${pid}" ]] || return 1
+    cg="$(awk -F: '$1 == "0" {print $3}' "/proc/${pid}/cgroup")"
+    if [[ -n "${cg}" ]]; then
+        printf '/sys/fs/cgroup%s\n' "${cg}"
+        return 0
+    fi
+    cg="$(awk -F: '$2 ~ /(^|,)cpuset(,|$)/ {print $3}' "/proc/${pid}/cgroup")"
+    [[ -n "${cg}" ]] || return 1
+    printf '/sys/fs/cgroup/cpuset%s\n' "${cg}"
+}
+
+# apply_unixbench_container_cpuset pins the whole container (all exec
+# processes included) to the reference CPU set. ctr gained --cpuset-cpus only
+# in containerd 2.x, so the cgroup is written directly, which also works on
+# the containerd 1.7 shipped by openEuler 24.03.
+apply_unixbench_container_cpuset() {
+    local dir mems attempt
+    dir="$(container_cgroup_dir)" || {
+        log 'ERROR: cannot locate the reference container cgroup'
+        return 40
+    }
+    [[ -e "${dir}/cpuset.cpus" ]] || {
+        log "ERROR: cpuset controller is unavailable at ${dir}"
+        return 40
+    }
+    mems="$(unixbench_cpuset_mems)"
+    printf '%s\n' "${UNIXBENCH_CPUSET}" > "${dir}/cpuset.cpus" || {
+        log "ERROR: cannot write ${dir}/cpuset.cpus"
+        return 40
+    }
+    if [[ -n "${mems}" && -e "${dir}/cpuset.mems" ]]; then
+        printf '%s\n' "${mems}" > "${dir}/cpuset.mems" || {
+            log "ERROR: cannot write ${dir}/cpuset.mems"
+            return 40
         }
     fi
     for attempt in $(seq 1 30); do
-        free_pages="$(cat "${huge_dir}/free_hugepages")"
-        if ((free_pages >= UNIXBENCH_VM_HUGE_PAGES)); then
-            log "hugepages ready: node=${UNIXBENCH_VM_HUGE_NODE} free=${free_pages}"
+        if [[ "$(container_exec nproc 2>/dev/null || true)" == "${UNIXBENCH_VCPUS}" ]]; then
+            log "container cpuset pinned to ${UNIXBENCH_CPUSET} (NUMA node ${mems:-all})"
             return 0
         fi
         sleep 1
     done
-    log "ERROR: only ${free_pages} free 2M hugepages on node ${UNIXBENCH_VM_HUGE_NODE}"
-    return 30
+    log 'ERROR: container did not adopt the configured cpuset'
+    return 40
 }
 
-release_unixbench_hugepages() {
-    local huge_dir="/sys/devices/system/node/node${UNIXBENCH_VM_HUGE_NODE}/hugepages/hugepages-2048kB"
-    sudo -n sh -c "echo 0 > ${huge_dir}/nr_hugepages" 2>/dev/null || {
-        log 'WARN: hugepages are still in use or could not be released'
-        return 0
-    }
-    log "released 2M hugepages on NUMA node ${UNIXBENCH_VM_HUGE_NODE}"
-}
-
-sweep_unixbench_stale_vms() {
-    local name
-    while IFS= read -r name; do
-        [[ -n "${name}" ]] || continue
-        [[ "${name}" == "${UNIXBENCH_VM_NAME}" ]] && continue
-        log "removing stale reference VM: ${name}"
-        sudo -n virsh destroy "${name}" >/dev/null 2>&1 || true
-        sudo -n virsh undefine "${name}" --nvram >/dev/null 2>&1 || sudo -n virsh undefine "${name}" >/dev/null 2>&1 || true
-    done < <(sudo -n virsh list --all --name 2>/dev/null | grep -E '^boostkit-unixbench-' || true)
-    if [[ -d "${UNIXBENCH_VM_IMAGE_DIR}/runs" ]]; then
-        find "${UNIXBENCH_VM_IMAGE_DIR}/runs" -mindepth 1 -maxdepth 1 -type d ! -name "${PERF_RUN_ID}" -exec sudo -n rm -rf {} + 2>/dev/null || true
-    fi
-}
-
-wait_for_unixbench_vm_address() {
-    local attempt address
-    for attempt in $(seq 1 120); do
-        address="$(sudo -n virsh domifaddr "${UNIXBENCH_VM_NAME}" --source lease 2>/dev/null |
-            awk '/ipv4/ {print $4}' | cut -d/ -f1 | head -n 1)"
-        if [[ -n "${address}" ]]; then
-            UNIXBENCH_VM_IP="${address}"
-            return 0
-        fi
-        sleep 2
-    done
-    return 1
-}
-
-wait_for_unixbench_vm_ssh() {
+wait_for_unixbench_container() {
     local attempt cpus
-    for attempt in $(seq 1 90); do
-        cpus="$(vm_exec nproc 2>/dev/null || true)"
-        if [[ "${cpus}" == "${UNIXBENCH_VM_VCPUS}" ]]; then
-            return 0
+    for attempt in $(seq 1 60); do
+        if container_running; then
+            cpus="$(container_exec nproc 2>/dev/null || true)"
+            if [[ "${cpus}" == "${UNIXBENCH_VCPUS}" ]]; then
+                return 0
+            fi
         fi
         sleep 2
     done
     return 1
 }
 
-start_unixbench_vm() {
-    local xml="${UNIXBENCH_VM_RUN_DIR}/vm.xml"
-    require_unixbench_vm_host || return $?
-    sweep_unixbench_stale_vms
-    allocate_unixbench_hugepages || return $?
-    sudo -n mkdir -p "${UNIXBENCH_VM_RUN_DIR}" || return 30
-    sudo -n chmod 755 "${UNIXBENCH_VM_RUN_DIR}" || return 30
-    sudo -n qemu-img create -q -f qcow2 -F qcow2 -b "${UNIXBENCH_VM_IMAGE}" "${UNIXBENCH_VM_OVERLAY}" || {
-        log 'ERROR: failed to create the reference VM overlay disk'; return 40
-    }
-    emit_unixbench_vm_xml | sudo -n tee "${xml}" >/dev/null || {
-        log 'ERROR: failed to render the reference VM definition'; return 40
-    }
-    sudo -n virsh define "${xml}" >/dev/null || {
-        log 'ERROR: libvirt rejected the reference VM definition'; return 40
-    }
-    log "starting reference VM ${UNIXBENCH_VM_NAME} (${UNIXBENCH_VM_VCPUS} vCPU, 64 GiB, 2M hugepages, pinned ${UNIXBENCH_VM_CPUSET})"
-    sudo -n virsh start "${UNIXBENCH_VM_NAME}" >/dev/null || {
-        log 'ERROR: reference VM failed to start'; return 40
-    }
-    if ! wait_for_unixbench_vm_address; then
-        log 'ERROR: reference VM did not obtain a DHCP address'
-        sudo -n virsh destroy "${UNIXBENCH_VM_NAME}" >/dev/null 2>&1 || true
-        return 40
-    fi
-    save_unixbench_vm_state
-    if ! wait_for_unixbench_vm_ssh; then
-        log 'ERROR: reference VM did not become reachable over SSH'
-        sudo -n virsh destroy "${UNIXBENCH_VM_NAME}" >/dev/null 2>&1 || true
-        return 40
-    fi
-    save_unixbench_vm_state
-    log "reference VM is ready: ${UNIXBENCH_VM_NAME} at ${UNIXBENCH_VM_IP}"
+container_exec() {
+    containerd_cmd tasks exec \
+        --exec-id "unixbench-$(date +%s%N)-$$-${RANDOM}" \
+        --user "$(id -u):$(id -g)" \
+        "${UNIXBENCH_CONTAINER_ID}" "$@"
 }
 
-check_unixbench_vm() {
-    load_unixbench_vm_state
-    [[ -n "${UNIXBENCH_VM_IP:-}" ]] || { log 'ERROR: reference VM address is unknown'; return 40; }
-    [[ "$(sudo -n virsh domstate "${UNIXBENCH_VM_NAME}" 2>/dev/null)" == running ]] || {
-        log "ERROR: reference VM is not running: ${UNIXBENCH_VM_NAME}"; return 40
+container_exec_root() {
+    containerd_cmd tasks exec \
+        --exec-id "unixbench-root-$(date +%s%N)-$$-${RANDOM}" \
+        --user 0 \
+        "${UNIXBENCH_CONTAINER_ID}" "$@"
+}
+
+container_exec_shell() {
+    container_exec sh -c "$1"
+}
+
+container_exec_root_shell() {
+    container_exec_root sh -c "$1"
+}
+
+sweep_unixbench_stale_containers() {
+    local id
+    while IFS= read -r id; do
+        [[ -n "${id}" ]] || continue
+        [[ "${id}" == "${UNIXBENCH_CONTAINER_NAME}" ]] && continue
+        log "removing stale reference container: ${id}"
+        containerd_cmd task kill -s SIGKILL "${id}" >/dev/null 2>&1 || true
+        containerd_cmd task delete "${id}" >/dev/null 2>&1 || true
+        containerd_cmd container rm "${id}" >/dev/null 2>&1 || true
+        containerd_cmd snapshots rm "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}" "${id}" >/dev/null 2>&1 || true
+        containerd_cmd snapshots rm native "${id}" >/dev/null 2>&1 || true
+    done < <(containerd_cmd containers ls -q 2>/dev/null | grep -E '^boostkit-unixbench-' || true)
+}
+
+start_unixbench_container() {
+    require_containerd || return $?
+    validate_unixbench_cpuset || return $?
+    if containerd_cmd containers ls -q | grep -Fx -- "${UNIXBENCH_CONTAINER_NAME}" >/dev/null 2>&1; then
+        log "ERROR: refusing to reuse existing container: ${UNIXBENCH_CONTAINER_NAME}"
+        return 40
+    fi
+    sweep_unixbench_stale_containers
+    prepare_unixbench_container_image || return $?
+    prepare_unixbench_cpu_view || return $?
+    local -a mounts=() envs=()
+    mounts+=(
+        --mount "type=bind,src=${PERF_WORK_DIR},dst=${PERF_WORK_DIR},options=rbind:rw"
+        --mount "type=bind,src=${RESULTS_DIR},dst=${RESULTS_DIR},options=rbind:rw"
+        --mount "type=bind,src=/etc/passwd,dst=/etc/passwd,options=rbind:ro"
+        --mount "type=bind,src=/etc/group,dst=/etc/group,options=rbind:ro"
+        --mount "type=bind,src=${UNIXBENCH_CONTAINER_DIR}/cpuinfo,dst=/proc/cpuinfo,options=rbind:ro"
+        --mount "type=bind,src=${UNIXBENCH_CONTAINER_DIR}/online,dst=/sys/devices/system/cpu/online,options=rbind:ro"
+    )
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        [[ -d "${UNIXBENCH_CA_ANCHORS_DIR}" ]] || {
+            log "ERROR: proxy CA directory is missing: ${UNIXBENCH_CA_ANCHORS_DIR}"; return 30;
+        }
+        mounts+=(--mount "type=bind,src=${UNIXBENCH_CA_ANCHORS_DIR},dst=/etc/pki/ca-trust/source/anchors,options=rbind:ro")
+        envs+=(--env "http_proxy=$(guest_proxy_value)" --env "https_proxy=$(guest_proxy_value)")
+    fi
+    envs+=(
+        --env "TMPDIR=${TMPDIR}"
+        --env "UB_RESULTDIR=${UB_RESULTDIR}"
+        --env "UB_TMPDIR=${UB_TMPDIR}"
+        --env "UB_OUTPUT_FILE_NAME=${UB_OUTPUT_FILE_NAME}"
+    )
+    log "starting private UnixBench container ${UNIXBENCH_CONTAINER_NAME} (${UNIXBENCH_VCPUS} CPUs pinned to ${UNIXBENCH_CPUSET}, $((UNIXBENCH_MEMORY_BYTES / 1024 / 1024 / 1024)) GiB memory limit, host network)"
+    local -a run_args=(
+        run --detach --null-io --net-host
+        --snapshotter "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}"
+        --hostname unixbench --label "boostkit.unixbench.run-id=${PERF_RUN_ID}"
+        --user "$(id -u):$(id -g)"
+        --memory-limit "${UNIXBENCH_MEMORY_BYTES}"
+        "${mounts[@]}" "${envs[@]}"
+        "${UNIXBENCH_CONTAINER_IMAGE}" "${UNIXBENCH_CONTAINER_NAME}" sleep infinity
+    )
+    containerd_cmd "${run_args[@]}" >/dev/null || {
+        log 'ERROR: containerd failed to start the reference container'; return 40;
     }
-    vm_exec true >/dev/null 2>&1 || {
-        log "ERROR: reference VM is not reachable over SSH: ${UNIXBENCH_VM_IP}"; return 40
+    UNIXBENCH_CONTAINER_ID="${UNIXBENCH_CONTAINER_NAME}"
+    save_unixbench_container_state
+    if ! apply_unixbench_container_cpuset; then
+        containerd_cmd task kill -s SIGKILL "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        containerd_cmd task delete "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        containerd_cmd container rm "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        return 40
+    fi
+    if ! wait_for_unixbench_container; then
+        log 'ERROR: reference container did not become ready'
+        containerd_cmd task kill -s SIGKILL "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        containerd_cmd task delete "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        containerd_cmd container rm "${UNIXBENCH_CONTAINER_ID}" >/dev/null 2>&1 || true
+        return 40
+    fi
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        container_exec_root update-ca-trust extract || return 30
+    fi
+    if container_exec_root test -f /etc/yum.repos.d/openEuler.repo; then
+        container_exec_root sed -i \
+            -e '/^meta/ s/^\(.*\)$/#\1/g' \
+            -e 's/repo.openeuler.org/repo.huaweicloud.com\/openeuler/g' \
+            /etc/yum.repos.d/openEuler.repo || return 30
+    fi
+    save_unixbench_container_state
+    log "reference container is ready: ${UNIXBENCH_CONTAINER_NAME} (${UNIXBENCH_CONTAINER_IMAGE})"
+}
+
+check_unixbench_container() {
+    load_unixbench_container_state
+    [[ -n "${UNIXBENCH_CONTAINER_ID:-}" ]] || { log 'ERROR: reference container is unknown'; return 40; }
+    container_running || {
+        log "ERROR: managed UnixBench container is not running: ${UNIXBENCH_CONTAINER_ID}"; return 40
     }
-    [[ "$(vm_exec nproc)" == "${UNIXBENCH_VM_VCPUS}" ]] || {
-        log 'ERROR: reference VM does not expose the expected vCPU count'; return 40
+    containerd_cmd tasks exec --exec-id "unixbench-check-$(date +%s%N)-$$" --user 0 "${UNIXBENCH_CONTAINER_ID}" true >/dev/null 2>&1 || {
+        log "ERROR: reference container is not reachable: ${UNIXBENCH_CONTAINER_ID}"; return 40
+    }
+    [[ "$(container_exec nproc)" == "${UNIXBENCH_VCPUS}" ]] || {
+        log 'ERROR: reference container does not expose the expected vCPU count'; return 40
+    }
+    [[ "$(container_exec getconf _NPROCESSORS_ONLN)" == "${UNIXBENCH_VCPUS}" ]] || {
+        log 'ERROR: reference container does not expose the expected CPU view'; return 40
     }
 }
 
-verify_unixbench_guest_os() {
+verify_unixbench_container_os() {
     local release version_id version
-    release="$(vm_exec cat /etc/os-release)" || {
-        log 'ERROR: cannot read /etc/os-release inside the reference VM'; return 30
+    release="$(container_exec cat /etc/os-release)" || {
+        log 'ERROR: cannot read /etc/os-release inside the reference container'; return 30
     }
     version_id="$(printf '%s\n' "${release}" | sed -n 's/^VERSION_ID="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')"
     version="$(printf '%s\n' "${release}" | sed -n 's/^VERSION="\{0,1\}\([^"]*\)"\{0,1\}$/\1/p')"
     [[ "${version_id}" == "24.03" ]] || {
-        log "ERROR: reference VM is not openEuler 24.03 (VERSION_ID=${version_id:-unknown})"; return 30
+        log "ERROR: reference container is not openEuler 24.03 (VERSION_ID=${version_id:-unknown})"; return 30
     }
-    log "reference VM operating system: ${version:-openEuler ${version_id}}"
+    log "reference container operating system: ${version:-openEuler ${version_id}}"
 }
 
-install_unixbench_guest_packages() {
-    local -a proxy_env=()
-    if [[ -n "${PERF_PROXY:-}" ]]; then
-        proxy_env=(env "http_proxy=$(vm_guest_proxy_value)" "https_proxy=$(vm_guest_proxy_value)")
-    fi
-    log 'installing UnixBench build and runtime packages inside the reference VM'
-    "${proxy_env[@]}" vm_exec dnf install -y --setopt=install_weak_deps=False \
+install_unixbench_container_packages() {
+    log 'installing UnixBench build and runtime packages inside the reference container'
+    container_exec_root dnf install -y --setopt=install_weak_deps=False \
         gcc make perl perl-Time-HiRes tar gzip coreutils findutils procps-ng \
         sed gawk grep util-linux || {
-        log 'ERROR: guest build dependencies failed'; return 30
+        log 'ERROR: container build dependencies failed'; return 30
     }
 }
 
-capture_unixbench_vm_environment() {
-    local output="${RESULTS_DIR}/vm-environment.txt"
+capture_unixbench_container_environment() {
+    local output="${RESULTS_DIR}/container-environment.txt"
     {
         printf '# collected_at: %s\n' "$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
         printf '# host: %s\n' "$(uname -n)"
         printf '# host_arch: %s\n' "$(uname -m)"
-        printf '# host_hugepages: %s\n' "$(grep -E 'HugePages_(Total|Free)' /proc/meminfo | tr '\n' ' ')"
-        printf '# vm_name: %s\n' "${UNIXBENCH_VM_NAME}"
-        printf '# vm_ip: %s\n' "${UNIXBENCH_VM_IP}"
-        printf '# --- virsh dumpxml ---\n'
-        sudo -n virsh dumpxml "${UNIXBENCH_VM_NAME}"
-        printf '# --- guest os-release ---\n'
-        vm_exec cat /etc/os-release
-        printf '# --- guest lscpu ---\n'
-        vm_exec lscpu
-        printf '# --- guest meminfo ---\n'
-        vm_exec sh -c 'grep -E "MemTotal|HugePages" /proc/meminfo'
-        printf '# --- guest cmdline ---\n'
-        vm_exec cat /proc/cmdline
+        printf '# host_cpus: %s\n' "$(nproc)"
+        printf '# host_cpu_online: %s\n' "$(cat /sys/devices/system/cpu/online 2>/dev/null || true)"
+        printf '# container_name: %s\n' "${UNIXBENCH_CONTAINER_NAME}"
+        printf '# container_image: %s\n' "${UNIXBENCH_CONTAINER_IMAGE}"
+        printf '# cpuset: %s\n' "${UNIXBENCH_CPUSET}"
+        printf '# memory_limit_bytes: %s\n' "${UNIXBENCH_MEMORY_BYTES}"
+        printf '# --- container cpu view ---\n'
+        printf 'getconf _NPROCESSORS_ONLN: %s\n' "$(container_exec getconf _NPROCESSORS_ONLN || true)"
+        printf 'nproc: %s\n' "$(container_exec nproc || true)"
+        printf 'cpuinfo processors: %s\n' "$(container_exec sh -c 'grep -c ^processor /proc/cpuinfo' || true)"
+        printf '/sys/devices/system/cpu/online: %s\n' "$(container_exec cat /sys/devices/system/cpu/online || true)"
+        printf '# --- containerd version ---\n'
+        containerd_cmd version || true
+        printf '# --- containerd task ---\n'
+        containerd_cmd tasks ls || true
+        printf '# --- contains ---\n'
+        containerd_cmd containers ls || true
+        printf '# --- container os-release ---\n'
+        container_exec cat /etc/os-release || true
+        printf '# --- container lscpu ---\n'
+        container_exec lscpu 2>/dev/null || container_exec sh -c 'grep -m1 "model name" /proc/cpuinfo' || true
+        printf '# --- container meminfo ---\n'
+        container_exec sh -c 'grep -E "MemTotal|HugePages" /proc/meminfo' || true
+        printf '# --- container cgroup ---\n'
+        container_exec sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || true; cat /sys/fs/cgroup/memory.max 2>/dev/null || true' || true
     } > "${output}"
-    log "captured reference VM environment evidence: ${output}"
+    log "captured reference container environment evidence: ${output}"
 }
 
-stop_unixbench_vm() {
-    load_unixbench_vm_state
-    if [[ -n "${UNIXBENCH_VM_NAME:-}" ]]; then
-        sudo -n virsh destroy "${UNIXBENCH_VM_NAME}" >/dev/null 2>&1 || true
-        sudo -n virsh undefine "${UNIXBENCH_VM_NAME}" --nvram >/dev/null 2>&1 || \
-            sudo -n virsh undefine "${UNIXBENCH_VM_NAME}" >/dev/null 2>&1 || true
+stop_unixbench_container() {
+    load_unixbench_container_state
+    local id="${UNIXBENCH_CONTAINER_ID:-}"
+    if [[ -n "${id}" ]]; then
+        containerd_cmd task kill -s SIGKILL "${id}" >/dev/null 2>&1 || true
+        containerd_cmd task delete "${id}" >/dev/null 2>&1 || true
+        containerd_cmd container rm "${id}" >/dev/null 2>&1 || true
+        containerd_cmd snapshots rm "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}" "${id}" >/dev/null 2>&1 || true
+        containerd_cmd snapshots rm native "${id}" >/dev/null 2>&1 || true
     fi
-    if [[ -n "${UNIXBENCH_VM_RUN_DIR:-}" ]]; then
-        sudo -n rm -rf "${UNIXBENCH_VM_RUN_DIR}" 2>/dev/null || true
-    fi
-    rm -f "${UNIXBENCH_VM_STATE_FILE}"
-    release_unixbench_hugepages
-    log "reference VM ${UNIXBENCH_VM_NAME} stopped and removed"
+    rm -f "${UNIXBENCH_CONTAINER_STATE_FILE}"
+    log "reference container ${id:-${UNIXBENCH_CONTAINER_NAME}} stopped and removed"
 }
