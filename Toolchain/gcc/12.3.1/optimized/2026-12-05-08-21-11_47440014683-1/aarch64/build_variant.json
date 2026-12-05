@@ -1,0 +1,40 @@
+{
+  "variant": "optimized",
+  "parameters": {
+    "variant": "optimized"
+  },
+  "software_version": "12.3.1",
+  "architecture": "aarch64",
+  "run_id": "47440014683-1",
+  "cpu": "implementer=0x48 part=0xd06 core=hip12",
+  "compiler": {
+    "description": "openEuler community gcc 12.3.1 (upstream 12.3.0 plus openEuler patches) from a pinned commit; the aarch64 SPEC run compiles every benchmark with -mcpu=hip12",
+    "version_string": "gcc (GCC) 12.3.1",
+    "install_dir": "/home/runner/boostkit-perf/gcc/12.3.1/aarch64/47440014683-1/gcc-install",
+    "configure_options": [
+      "--enable-languages=c,c++,fortran",
+      "--disable-bootstrap",
+      "--disable-multilib",
+      "--disable-nls"
+    ],
+    "source": {
+      "repository": "https://gitcode.com/openeuler/gcc.git",
+      "ref": "master",
+      "commit": "3092a9751c69a50b092ade25f4ac861f25b01a6b",
+      "tree": "bc3fd107f267c978a7f11536f80bdffaa36328a7",
+      "base_ver": "12.3.1"
+    }
+  },
+  "optimization": {
+    "kind": "community-source",
+    "configure_flags": [],
+    "spec_cfg_flags": [
+      "-mcpu=hip12"
+    ],
+    "tuned_marker": "hip12",
+    "verification": {
+      "probe_file": "optimized-community-probe.txt",
+      "result": "configured without target defaults; -march=unset -mcpu=unset -mtune=unset; SPEC CPU2017 compiles with -mcpu=hip12"
+    }
+  }
+}
