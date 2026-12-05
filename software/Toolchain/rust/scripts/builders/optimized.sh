@@ -136,7 +136,6 @@ rust_optimized_install_dependencies() {
 rust_optimized_fetch_source() {
     local offline="${RUST_ARCHIVE_DIR}/${RUST_SRC_ARCHIVE}"
     local archive="${PERF_WORK_DIR}/${RUST_SRC_ARCHIVE}"
-    local source_url="https://mirrors.ustc.edu.cn/rust-static/dist/${RUST_SRC_DATE}/${RUST_SRC_ARCHIVE}"
     if [[ -s "${offline}" ]]; then
         log_message "using local Rust source archive: ${offline}"
         cp "${offline}" "${archive}" || return 30
@@ -144,8 +143,7 @@ rust_optimized_fetch_source() {
         log_message "using cached Rust source archive: ${archive}"
     else
         log_message "downloading the official Rust ${SOFTWARE_VERSION} source archive"
-        with_network_proxy curl -fL --retry 3 --connect-timeout 30 -o "${archive}" \
-            "${source_url}" || return 30
+        download_rust_dist "${RUST_SRC_DATE}/${RUST_SRC_ARCHIVE}" "${archive}" || return 30
     fi
     printf '%s  %s\n' "${RUST_SRC_SHA256}" "${archive}" | sha256sum -c - || return 30
     container_exec rm -rf "${RUST_SRC_DIR}" || return 30
@@ -209,9 +207,7 @@ rust_optimized_install_bootstrap() {
                 cp "${offline}" "${PERF_WORK_DIR}/${archive}" || return 30
             else
                 log_message "downloading the bootstrap component: ${archive}"
-                with_network_proxy curl -fL --retry 3 --connect-timeout 30 \
-                    -o "${PERF_WORK_DIR}/${archive}" \
-                    "https://mirrors.ustc.edu.cn/rust-static/dist/${RUST_BOOTSTRAP_DATE}/${archive}" || return 30
+                download_rust_dist "${RUST_BOOTSTRAP_DATE}/${archive}" "${PERF_WORK_DIR}/${archive}" || return 30
             fi
         fi
         printf '%s  %s\n' "${expected}" "${PERF_WORK_DIR}/${archive}" | sha256sum -c - || return 30

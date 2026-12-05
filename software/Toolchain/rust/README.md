@@ -38,6 +38,13 @@ mount 保存在宿主机本次任务目录。
 官方 `static.rust-lang.org` 与 crates.io。两者都可用 `RUST_RELEASE_BASE`、
 `RUST_CARGO_MIRROR_INDEX` 覆盖。
 
+下载统一走 `download_rust_dist`：按 `RUST_DIST_MIRRORS`（默认
+`RUST_RELEASE_BASE` → `https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist` →
+`https://static.rust-lang.org/dist`）依次尝试，单个源持续低于 300 KB/s 超过 45 秒
+就换源，`--continue-at -` 让换源/重试从已下载的字节继续；共享 Runner 上出现过
+中科大镜像掉到 ~12 KB/s、252 MB 源码包跑 3 小时以上的情况，所以这一步必须有
+速度下限和备用源。
+
 collector 通过 Linux `perf` 采集用户态硬件计数器（`instructions:u`、`cycles:u`），
 因此容器额外授予 `PERFMON` capability；Runner 仍需保持
 `kernel.perf_event_paranoid` 不超过 2（默认值即可，本用例不改内核参数）。
