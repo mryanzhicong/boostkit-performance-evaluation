@@ -239,7 +239,7 @@ rust_optimized_build() {
     # pipefail keeps x.py's exit status visible through the tee that writes the
     # full build log into the result directory.
     if ! container_exec bash -c \
-        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH='${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
+        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH=\"${RUST_BOOTSTRAP_DIR}/bin:\$PATH\" && \
          cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 -j \$(nproc) 2>&1 | tee '${RESULTS_DIR}/optimized-rustc-build.log'"; then
         log_message 'ERROR: rustc stage2 build failed; see optimized-rustc-build.log'
         return 30
@@ -250,7 +250,7 @@ rust_optimized_build() {
     }
     log_message 'building the cargo tool with the freshly built stage2 rustc'
     if ! container_exec bash -c \
-        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH='${RUST_STAGE2_DIR}/bin:${RUST_BOOTSTRAP_DIR}/bin:\$PATH' && \
+        "set -o pipefail; export HOME='${RUST_BUILD_HOME}' PATH=\"${RUST_STAGE2_DIR}/bin:${RUST_BOOTSTRAP_DIR}/bin:\$PATH\" && \
          cd '${RUST_SRC_DIR}' && ./x.py build --stage 2 src/tools/cargo -j \$(nproc) 2>&1 | tee -a '${RESULTS_DIR}/optimized-rustc-build.log'"; then
         log_message 'ERROR: the stage2 cargo build failed; see optimized-rustc-build.log'
         return 30
@@ -289,11 +289,11 @@ rust_optimized_verify() {
         log_message "ERROR: the built rustc reports LLVM '${llvm_version}', expected ${RUST_LLVM_BASE_VERSION}"
         return 30
     }
-    container_exec sh -c "export PATH='${RUST_HOME}/bin:\$PATH' && rustc --print target-cpus | grep -qx hip12" || {
+    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qx hip12" || {
         log_message 'ERROR: the built rustc does not know the hip12 CPU'
         return 30
     }
-    container_exec sh -c "export PATH='${RUST_HOME}/bin:\$PATH' && rustc --print target-features | grep -qx fuse-orr-eor" || {
+    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-features | grep -qx fuse-orr-eor" || {
         log_message 'ERROR: the built rustc does not expose the fuse-orr-eor feature (PR #586 not active)'
         return 30
     }
@@ -302,7 +302,7 @@ rust_optimized_verify() {
     # LLVM 在启动阶段就会报错，所以这条探针同时证明 594 的选项已被 stage2 rustc
     # 链接进来；探针失败说明补丁 LLVM 或 RUSTFLAGS 没有真正生效。
     container_exec sh -c \
-        "export PATH='${RUST_HOME}/bin:\$PATH' && cd '${TMPDIR}' && \
+        "export PATH=\"${RUST_HOME}/bin:\$PATH\" && cd '${TMPDIR}' && \
          printf 'pub fn f(a: [u64; 4], b: [u64; 4]) -> [u64; 4] { [a[0]|b[0], a[1]^b[1], a[2]&b[2], a[3]|b[3]] }\nfn main() { println!(\"{:?}\", f([1,2,3,4],[5,6,7,8])); }\n' > hip12-codegen.rs && \
          rustc ${RUST_OPT_RUSTFLAGS} -O hip12-codegen.rs -o hip12-codegen" || {
         log_message "ERROR: optimized code generation probe failed with RUSTFLAGS='${RUST_OPT_RUSTFLAGS}'"
