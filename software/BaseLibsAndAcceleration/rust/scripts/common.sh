@@ -30,6 +30,21 @@ RUSTC_PERF_REPOSITORY="${RUSTC_PERF_REPOSITORY:-https://github.com/rust-lang/rus
 RUSTC_PERF_REVISION="${RUSTC_PERF_REVISION:-9fa958a70781ab8abe5ee9e0875f0a9a62ecb20c}"
 RUST_ARCHIVE_DIR="${RUST_ARCHIVE_DIR:-/home/runner/software/rust}"
 
+# Rust dist 镜像列表：共享 Runner 上单一镜像可能塌到 ~10 KB/s，因此每个传输都
+# 带速度下限和断点续传：低于下限就放弃当前源、换下一个镜像继续。
+RUST_DIST_MIRRORS="${RUST_DIST_MIRRORS:-}"
+if [[ -z "${RUST_DIST_MIRRORS}" ]]; then
+    RUST_DIST_MIRRORS="${RUST_RELEASE_BASE}"
+    for rust_dist_mirror in \
+        "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist" \
+        "https://static.rust-lang.org/dist"; do
+        [[ " ${RUST_DIST_MIRRORS} " == *" ${rust_dist_mirror} "* ]] || \
+            RUST_DIST_MIRRORS+=" ${rust_dist_mirror}"
+    done
+    unset rust_dist_mirror
+fi
+export RUST_DIST_MIRRORS
+
 # openEuler container runtime (same base image and loading method as MySQL).
 RUST_IMAGE_ARCHIVE_DIR="${RUST_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 RUST_CA_ANCHORS_DIR="${RUST_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
@@ -151,6 +166,29 @@ with_network_proxy() {
     else
         "$@"
     fi
+}
+
+# 下载 dist/ 下的单个文件：按 RUST_DIST_MIRRORS 顺序尝试，单个源持续低于
+# 300 KB/s 超过 45 秒就换源；--continue-at - 让换源时从已下载的字节继续。
+download_rust_dist() {
+    local relative_path="$1" destination="$2" base attempt
+    local -a bases
+    read -r -a bases <<< "${RUST_DIST_MIRRORS}"
+    for base in "${bases[@]}"; do
+        for attempt in 1 2; do
+            log_message "downloading ${relative_path} from ${base} (attempt ${attempt})"
+            if with_network_proxy curl -fL --connect-timeout 20 --max-time 1800 \
+                --speed-limit 300000 --speed-time 45 --continue-at - \
+                --retry 2 --retry-delay 5 \
+                -o "${destination}" "${base}/${relative_path}"; then
+                return 0
+            fi
+            [[ -s "${destination}" ]] || continue 2
+            log_message "transfer of ${relative_path} from ${base} failed or stalled; resuming"
+        done
+    done
+    log_message "ERROR: cannot download ${relative_path} from any of: ${RUST_DIST_MIRRORS}"
+    return 30
 }
 
 # Direct-network runners cannot reach the overseas crates registry; point the
