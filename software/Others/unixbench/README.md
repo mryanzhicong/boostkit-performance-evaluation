@@ -15,7 +15,7 @@ containerd 容器并在其中编译 UnixBench，`scripts/stages/` 负责容器�
 | 预置条件 | 本用例的实现 |
 |---|---|
 | 32 vCPU | 容器通过 cgroup cpuset 固定 32 个宿主 CPU：x86_64 为 `24-39,216-231`（NUMA 1 内 16 个物理核 × 2 SMT），aarch64 为 `96-127`；同时把 32 核 CPU 视图挂进容器，容器内 `nproc`、`getconf _NPROCESSORS_ONLN` 均为 32，`./Run` 因此生成 1 + 32 副本 |
-| 64 GiB 内存 | `ctr run --memory-limit 68719476736`（支持的 containerd 版本）并在容器 cgroup 写 `memory.max` 兜底，统一为 64 GiB 内存上限；容器不支持 2M hugepage 后备内存，见「与 KVM 方案的差异」 |
+| 64 GiB 内存 | `ctr run --memory-limit 68719476736`（支持的 containerd 版本）并在容器 cgroup 写 `memory.max`（cgroup v2）或 `memory.limit_in_bytes`（cgroup v1）兜底，统一为 64 GiB 内存上限；容器不支持 2M hugepage 后备内存，见「与 KVM 方案的差异」 |
 | 操作系统 | openEuler 24.03 LTS SP4 官方 docker 归档（`/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz`，SHA-256 校验），构建阶段读取容器 `/etc/os-release` 并校验 `VERSION_ID="24.03"` |
 | UnixBench 版本 | 上游 v6.0.1 固定归档（SHA-256 `e52257ae…e31faa`），`Run` 中 `version = "6.0.1"` |
 | `make all` | `make -C ${PERF_WORK_DIR}/byte-unixbench-6.0.1/UnixBench -j32`，使用上游默认编译选项，不修改源码 |

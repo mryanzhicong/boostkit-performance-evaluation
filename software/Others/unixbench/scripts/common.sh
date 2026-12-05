@@ -495,6 +495,18 @@ container_cgroup_dir() {
     printf '/sys/fs/cgroup/cpuset%s\n' "${cg}"
 }
 
+# cgroup v1 exposes the memory controller in a separate hierarchy, so the
+# memory limit is written to /sys/fs/cgroup/memory/<path>/memory.limit_in_bytes
+# instead of the unified memory.max.
+container_memory_dir() {
+    local pid cg
+    pid="$(containerd_cmd tasks ls | awk -v id="${UNIXBENCH_CONTAINER_ID}" '$1 == id {print $2}')"
+    [[ -n "${pid}" ]] || return 1
+    cg="$(awk -F: '$2 ~ /(^|,)memory(,|$)/ {print $3; exit}' "/proc/${pid}/cgroup")"
+    [[ -n "${cg}" ]] || return 1
+    printf '/sys/fs/cgroup/memory%s\n' "${cg}"
+}
+
 # apply_unixbench_container_cpuset pins the whole container (all exec
 # processes included) to the reference CPU set. ctr gained --cpuset-cpus only
 # in containerd 2.x, so the cgroup is written directly, which also works on
@@ -529,9 +541,21 @@ apply_unixbench_container_cpuset() {
         parent="$(dirname "${dir}")"
         unixbench_sudo bash -c "printf '+memory\n' > '${parent}/cgroup.subtree_control'" 2>/dev/null || true
     fi
+    local mem_dir='' mem_file=''
     if unixbench_sudo test -e "${dir}/memory.max"; then
-        printf '%s\n' "${UNIXBENCH_MEMORY_BYTES}" | unixbench_sudo tee "${dir}/memory.max" >/dev/null || {
-            log "ERROR: cannot write ${dir}/memory.max"
+        mem_dir="${dir}"
+        mem_file='memory.max'
+    else
+        mem_dir="$(container_memory_dir 2>/dev/null || true)"
+        if [[ -n "${mem_dir}" ]] && unixbench_sudo test -e "${mem_dir}/memory.limit_in_bytes"; then
+            mem_file='memory.limit_in_bytes'
+        else
+            mem_dir=''
+        fi
+    fi
+    if [[ -n "${mem_dir}" ]]; then
+        printf '%s\n' "${UNIXBENCH_MEMORY_BYTES}" | unixbench_sudo tee "${mem_dir}/${mem_file}" >/dev/null || {
+            log "ERROR: cannot write ${mem_dir}/${mem_file}"
             return 40
         }
     else
@@ -761,7 +785,7 @@ capture_unixbench_container_environment() {
         printf '# --- container meminfo ---\n'
         container_exec sh -c 'grep -E "MemTotal|HugePages" /proc/meminfo' || true
         printf '# --- container cgroup ---\n'
-        container_exec sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || true; cat /sys/fs/cgroup/memory.max 2>/dev/null || true' || true
+        container_exec sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || cat /sys/fs/cgroup/cpuset/cpuset.cpus 2>/dev/null || true; cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || true' || true
     } > "${output}"
     log "captured reference container environment evidence: ${output}"
 }
