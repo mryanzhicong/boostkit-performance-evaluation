@@ -179,6 +179,8 @@ HOME="${PERF_WORK_DIR}/home" PATH="${PERF_WORK_DIR}/rust-src/build/aarch64-unkno
 mkdir -p "${RUST_HOME}/bin"
 cp -a build/aarch64-unknown-linux-gnu/stage2/bin/. "${RUST_HOME}/bin/"
 cp -a build/aarch64-unknown-linux-gnu/stage2/lib "${RUST_HOME}/lib"
+# cargo 属于 bootstrap 的“工具”，产物在 stage2-tools-bin/，不在 stage2/bin：
+cp -a build/aarch64-unknown-linux-gnu/stage2-tools-bin/cargo "${RUST_HOME}/bin/cargo"
 ```
 
 `vendor = true` 是必须的：bootstrap 在 `rust_remap_debuginfo` 打开时会用
