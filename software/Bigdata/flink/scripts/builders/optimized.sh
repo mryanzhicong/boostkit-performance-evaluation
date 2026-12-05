@@ -117,7 +117,7 @@ omnistream_extract_dependencies() {
 # adaptor jar 必须包含 TNELLibrary 与被打补丁的 TaskManagerRunner，避免拿到
 # 22.03/JDK17 变体或残缺包后在集群上才报 UnsatisfiedLinkError。
 omnistream_verify_package() {
-    local archive="$1" version_file machine listing adaptor="${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
+    local archive="$1" version_file machine listing adaptor="${FLINK_HOME}/lib/${OMNI_DEPLOYED_JAR}"
     version_file="${PERF_WORK_DIR}/omnistream-version.txt"
     unzip -p "${archive}" version.txt > "${version_file}" 2>/dev/null || {
         log_message "ERROR: ${archive} has no version.txt"
@@ -128,9 +128,9 @@ omnistream_verify_package() {
         log_message "ERROR: unexpected OmniStream version metadata: $(tr '\n' ' ' < "${version_file}")"
         return 30
     fi
-    machine="$(readelf -h "${OMNI_DIR}/${OMNI_LIBRARY}" | sed -n 's/^ *Machine: *//p' | head -1)"
+    machine="$(readelf -h "${OMNI_DIR}/${OMNI_DEPLOYED_LIB}" | sed -n 's/^ *Machine: *//p' | head -1)"
     if [[ "${machine}" != *AArch64* ]]; then
-        log_message "ERROR: ${OMNI_DIR}/${OMNI_LIBRARY} is not an aarch64 ELF (Machine: ${machine:-unknown})"
+        log_message "ERROR: ${OMNI_DIR}/${OMNI_DEPLOYED_LIB} is not an aarch64 ELF (Machine: ${machine:-unknown})"
         return 30
     fi
     # 一次取完整 listing 再匹配：`unzip -l | grep -q` 在 pipefail 下会因为 grep
@@ -152,18 +152,18 @@ omnistream_verify_package() {
 omnistream_verify_shared_libraries() {
     local output missing
     output="$(LD_LIBRARY_PATH="$(omnistream_library_path)" \
-        ldd "${OMNI_DIR}/${OMNI_LIBRARY}" 2>&1 || true)"
+        ldd "${OMNI_DIR}/${OMNI_DEPLOYED_LIB}" 2>&1 || true)"
     if grep -q 'not a dynamic executable' <<< "${output}"; then
-        log_message "ERROR: ${OMNI_LIBRARY} is not a dynamic executable"
+        log_message "ERROR: ${OMNI_DEPLOYED_LIB} is not a dynamic executable"
         return 30
     fi
     missing="$(grep 'not found' <<< "${output}" || true)"
     if [[ -n "${missing}" ]]; then
-        log_message "ERROR: ${OMNI_LIBRARY} has unresolved dependencies: ${missing//$'\n'/; }"
+        log_message "ERROR: ${OMNI_DEPLOYED_LIB} has unresolved dependencies: ${missing//$'\n'/; }"
         return 30
     fi
     printf '%s\n' "${output}" > "${RESULTS_DIR}/omnistream-ldd.txt"
-    log_message "all ${OMNI_LIBRARY} shared libraries resolve inside the private directories"
+    log_message "all ${OMNI_DEPLOYED_LIB} shared libraries resolve inside the private directories"
 }
 
 # 补丁版 TaskManagerRunner 在 runTaskManagerProcessSecurely 里直接引用
@@ -206,7 +206,47 @@ omnistream_install_runtime_jars() {
 omnistream_deploy_adaptor() {
     mkdir -p "${FLINK_HOME}/lib" || return 30
     cp -f "${OMNI_DIR}/${OMNI_ADAPTOR_JAR}" "${FLINK_HOME}/lib/" || return 30
+    OMNI_DEPLOYED_LIB="${OMNI_LIBRARY}"
+    OMNI_DEPLOYED_JAR="${OMNI_ADAPTOR_JAR}"
+    OMNI_NATIVE_SOURCE=release
     log_message "deployed OmniStream adaptor jar into ${FLINK_HOME}/lib"
+}
+
+omnistream_first_existing() {
+    local candidate
+    for candidate in "$@"; do
+        [[ -e "${candidate}" ]] && { printf '%s\n' "${candidate}"; return 0; }
+    done
+    return 0
+}
+
+# 若离线目录里预置了自建原生产物，就用它覆盖发布包的 .so 与 adaptor：
+# 规划器的支持表编译在 Java 侧，改配置绕不过去，只能换构建。
+omnistream_deploy_prebuilt_native() {
+    local dir="${OMNI_PREBUILT_DIR}" lib jar
+    if [[ ! -d "${dir}" ]]; then
+        log_message "no prebuilt native artifacts at ${dir}; using the release package"
+        return 0
+    fi
+    # 不能直接用 `ls 通配符`：某个通配不匹配时 ls 退出码非 0，配合 set -e 会静默中断。
+    lib="$(omnistream_first_existing "${dir}/libtnel.so" "${dir}"/libboostkit-omnistream.so*)"
+    jar="$(omnistream_first_existing "${dir}"/flink-tnel-*.jar "${dir}"/boostkit-omniadaptor-flink-*.jar)"
+    [[ -n "${lib}" && -n "${jar}" ]] || {
+        log_message "ERROR: ${dir} must contain a native library and an adaptor jar"
+        return 40
+    }
+    if [[ -s "${dir}/SHA256SUMS" ]]; then
+        ( cd "${dir}" && sha256sum -c SHA256SUMS ) || {
+            log_message "ERROR: prebuilt native artifacts in ${dir} failed SHA256SUMS"
+            return 40
+        }
+    fi
+    cp -f "${lib}" "${OMNI_DIR}/" || return 40
+    cp -f "${jar}" "${FLINK_HOME}/lib/" || return 40
+    OMNI_DEPLOYED_LIB="$(basename "${lib}")"
+    OMNI_DEPLOYED_JAR="$(basename "${jar}")"
+    OMNI_NATIVE_SOURCE=prebuilt
+    log_message "using prebuilt OmniStream native artifacts: ${OMNI_DEPLOYED_LIB} + ${OMNI_DEPLOYED_JAR}"
 }
 
 # 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
@@ -243,17 +283,17 @@ omnistream_configure_flink() {
         -e '/^execution\.checkpointing\.checkpoints-after-tasks-finish\.enabled:/d' "${conf}" || return 30
     cat >> "${conf}" <<EOF
 env.java.opts: -Djava.library.path=${OMNI_DIR}:${OMNI_DEPS_DIR}
-omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}
+omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_DEPLOYED_LIB}
 EOF
     grep -q '^execution.checkpointing.interval:' "${conf}" && {
         log_message "ERROR: checkpointing must be disabled (key removed) in ${conf}"
         return 30
     }
-    grep -q "^omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_LIBRARY}$" "${conf}" || {
+    grep -q "^omni.taskmanager.binaryfiles: ${OMNI_DIR}/${OMNI_DEPLOYED_LIB}$" "${conf}" || {
         log_message "ERROR: could not write the OmniStream load configuration into ${conf}"
         return 30
     }
-    log_message "configured native loading: java.library.path=${OMNI_DIR}, binaryfiles=${OMNI_DIR}/${OMNI_LIBRARY}"
+    log_message "configured native loading: java.library.path=${OMNI_DIR}, binaryfiles=${OMNI_DIR}/${OMNI_DEPLOYED_LIB}"
 }
 
 omnistream_write_build_variant() {
@@ -292,6 +332,9 @@ payload = {
         "dependency_package": "Dependency_library_OmniStream.zip",
         "dependency_package_sha256": "960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092",
         "os_variant": "openEuler24.03_JDK8",
+        "native_source": "${OMNI_NATIVE_SOURCE:-release}",
+        "deployed_library": "${OMNI_DEPLOYED_LIB}",
+        "deployed_adaptor": "${OMNI_DEPLOYED_JAR}",
         "architecture": arch,
         "version_metadata": [line for line in version_text.splitlines() if line.strip()],
         "native_library": {
@@ -396,6 +439,8 @@ build_flink_optimized() {
     omnistream_extract_release "${package}" || return $?
     omnistream_extract_dependencies "${deps}" || return $?
     omnistream_deploy_adaptor || return $?
+    omnistream_deploy_prebuilt_native || return $?
+    omnistream_write_deployment || return $?
     omnistream_install_runtime_jars || return $?
     omnistream_verify_package "${package}" || return $?
     omnistream_verify_shared_libraries || return $?
