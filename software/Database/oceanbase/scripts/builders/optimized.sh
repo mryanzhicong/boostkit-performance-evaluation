@@ -396,6 +396,50 @@ PY
     log_message "wrote ${RESULTS_DIR}/build_variant.json with the optimized provenance"
 }
 
+# The four BoostKit Kunpeng patches are AArch64-only.  Other targets deploy the
+# same official OceanBase CE build the base variant uses and record that the
+# tuned code paths are not in effect.
+oceanbase_optimized_is_aarch64() {
+    local runner
+    runner="$(uname -m)"
+    case "${runner}" in
+        arm64) runner=aarch64 ;;
+        amd64) runner=x86_64 ;;
+    esac
+    [[ "${runner}" == "aarch64" && "${EXPECTED_ARCH}" == "aarch64" ]]
+}
+
+oceanbase_optimized_write_stock_variant() {
+    mkdir -p "${RESULTS_DIR}" || return 30
+    python3 - "${RESULTS_DIR}/build_variant.json" "${EXPECTED_ARCH}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output, architecture, version, run_id = sys.argv[1:5]
+payload = {
+    "variant": "optimized",
+    "software": "oceanbase",
+    "version": version,
+    "architecture": architecture,
+    "run_id": run_id,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the four BoostKit Kunpeng OceanBase patches are AArch64-only; "
+            "x86_64 deploys the official upstream oceanbase-ce build"
+        ),
+    },
+    "parameters": {"variant": "optimized", "patched": False, "log_apply_thread_factor": None},
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    log_message "recorded build variant: optimized (upstream stock build, tuned paths not in effect)"
+}
+
 build_oceanbase_optimized() {
     local runner_architecture source_dir
 
@@ -408,6 +452,14 @@ build_oceanbase_optimized() {
     if [[ "${runner_architecture}" != "${EXPECTED_ARCH}" ]]; then
         log_message "ERROR: expected architecture ${EXPECTED_ARCH}, runner is ${runner_architecture}"
         return 20
+    fi
+    if ! oceanbase_optimized_is_aarch64; then
+        log_message "NOTICE: the four BoostKit Kunpeng OceanBase patches are AArch64-only" \
+            "(EXPECTED_ARCH=${EXPECTED_ARCH}, host=${runner_architecture});" \
+            "deploying the official upstream OceanBase ${SOFTWARE_VERSION} build for this run"
+        build_oceanbase_base || return $?
+        oceanbase_optimized_write_stock_variant || return $?
+        return 0
     fi
     oceanbase_verify_patches || return $?
     oceanbase_check_build_space || return $?

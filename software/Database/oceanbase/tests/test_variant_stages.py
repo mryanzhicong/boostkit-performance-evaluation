@@ -108,7 +108,8 @@ def test_optimized_builder_compiles_patched_source_and_reuses_deployment() -> No
     optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
     base = (SCRIPT_DIR / "builders" / "base.sh").read_text(encoding="utf-8")
     assert "build_oceanbase_optimized" in optimized
-    assert "build_oceanbase_base" not in optimized
+    # The base builder is reachable only from the non-aarch64 stock fallback.
+    assert "build_oceanbase_base || return $?" in optimized
     assert 'source "${SCRIPT_DIR}/scripts/builders/base.sh"' in optimized
     assert "deploy_oceanbase_demo" in optimized
     assert "finalize_oceanbase_deployment" in optimized
@@ -116,6 +117,41 @@ def test_optimized_builder_compiles_patched_source_and_reuses_deployment() -> No
     assert "finalize_oceanbase_deployment() {" in base
     assert "deploy_oceanbase_demo || return $?" in base
     assert "finalize_oceanbase_deployment || return $?" in base
+
+
+def test_optimized_build_uses_the_stock_build_off_aarch64(tmp_path: Path) -> None:
+    """A non-AArch64 target deploys the official OceanBase build, not the patches."""
+    work = tmp_path / "work"
+    results = tmp_path / "results"
+    script = (
+        'uname() { printf "x86_64\\n"; }\n'
+        'source "$1"\n'
+        'initialize_runtime() { mkdir -p "$RESULTS_DIR"; }\n'
+        'build_oceanbase_base() { log_message "stub: official upstream OceanBase"; return 0; }\n'
+        "PERF_VARIANT=optimized build_oceanbase_optimized\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", str(CASE_DIR / "scripts" / "builders" / "optimized.sh")],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": "x86_64",
+            "PERF_RUN_ID": "test-run",
+            "PERF_WORK_DIR": str(work),
+            "RESULTS_DIR": str(results),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "AArch64-only" in result.stdout
+    assert "stub: official upstream OceanBase" in result.stdout
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
 
 
 def test_optimized_build_fails_before_network_without_patch_inputs(tmp_path: Path) -> None:
