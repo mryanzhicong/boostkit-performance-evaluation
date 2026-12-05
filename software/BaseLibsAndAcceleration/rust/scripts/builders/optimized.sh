@@ -296,11 +296,11 @@ rust_optimized_verify() {
         log_message "ERROR: the built rustc reports LLVM '${llvm_version}', expected ${RUST_LLVM_BASE_VERSION}"
         return 30
     }
-    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qx hip12" || {
+    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qw hip12" || {
         log_message 'ERROR: the built rustc does not know the hip12 CPU'
         return 30
     }
-    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-features | grep -qx fuse-orr-eor" || {
+    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-features | grep -qw fuse-orr-eor" || {
         log_message 'ERROR: the built rustc does not expose the fuse-orr-eor feature (PR #586 not active)'
         return 30
     }

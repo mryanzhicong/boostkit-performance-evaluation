@@ -18,7 +18,7 @@ rustflags_export() {
 verify_optimized_target() {
     [[ "${PERF_VARIANT}" == "optimized" ]] || return 0
     local evidence="${RESULTS_DIR}/optimized-benchmark-probe.txt"
-    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qx hip12" || {
+    container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qw hip12" || {
         log_message 'ERROR: the optimized toolchain does not know the hip12 CPU'
         return 40
     }
