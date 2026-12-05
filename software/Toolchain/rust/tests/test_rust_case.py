@@ -375,6 +375,19 @@ def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     assert "${component#*:}" not in content
 
 
+def test_rust_dist_downloads_have_mirror_fallback_and_resume() -> None:
+    """A single mirror can collapse to ~10 KB/s, so every dist download needs a backup."""
+    common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
+    assert "RUST_DIST_MIRRORS" in common
+    assert "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist" in common
+    assert "download_rust_dist()" in common
+    assert "--speed-limit" in common
+    assert "--continue-at -" in common
+    for relative in ("builders/base.sh", "builders/optimized.sh"):
+        text = (SCRIPT_DIR / relative).read_text(encoding="utf-8")
+        assert "download_rust_dist " in text, relative
+
+
 def test_cpu_and_feature_checks_tolerate_the_indented_listing() -> None:
     """`rustc --print target-cpus` indents every name and appends a remark."""
     builder = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")

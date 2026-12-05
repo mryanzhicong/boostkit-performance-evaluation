@@ -110,8 +110,11 @@ dnf install -y git curl tar xz gcc gcc-c++ make cmake openssl-devel zlib-devel \
   perl pkgconf python3 perf findutils sed coreutils diffutils which \
   patch ninja-build libstdc++-devel perl-Data-Dumper
 
-# 2. Rust 官方源码包（USTC 镜像，官方 static.rust-lang.org/dist 的镜像）
-curl -fL -o "${PERF_WORK_DIR}/rustc-1.99.1-src.tar.xz" \
+# 2. Rust 官方源码包：download_rust_dist 按 RUST_DIST_MIRRORS（默认 USTC →
+#    SJTU → static.rust-lang.org）依次尝试，持续 <300 KB/s 超过 45 秒即换源，
+#    并用 --continue-at - 断点续传，避免单镜像掉速把 build 卡住数小时。
+curl -fL --continue-at - --speed-limit 300000 --speed-time 45 \
+  -o "${PERF_WORK_DIR}/rustc-1.99.1-src.tar.xz" \
   https://mirrors.ustc.edu.cn/rust-static/dist/2026-10-15/rustc-1.99.1-src.tar.xz
 sha256sum -c <<< "6451598a99e77f07571960f6b21d577399d3a30f33e80cbd2e3a4aae6535d265 \
   ${PERF_WORK_DIR}/rustc-1.99.1-src.tar.xz"
@@ -130,7 +133,8 @@ for component in \
   rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
   cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz \
   rust-std-1.98.0-aarch64-unknown-linux-gnu.tar.xz; do
-  curl -fL -o "${PERF_WORK_DIR}/${component}" \
+  curl -fL --continue-at - --speed-limit 300000 --speed-time 45 \
+    -o "${PERF_WORK_DIR}/${component}" \
     "https://mirrors.ustc.edu.cn/rust-static/dist/2026-08-20/${component}"
 done
 # rustc     组件 SHA-256 00590657f2356d7163ca5ef295283523974c340fa21bb94b420ce794f29b358c
