@@ -205,11 +205,18 @@ omnistream_task_logs() {
     done
 }
 
+# The OmniStream native runtime exists for aarch64 only.  On x86_64 the
+# optimized variant is an explicit upstream-stock fallback, so the native
+# environment, adaptor checks and TM load probe must be skipped there.
+flink_optimized_native_enabled() {
+    [[ "${PERF_VARIANT}" == "optimized" && "${EXPECTED_ARCH}" == "aarch64" ]]
+}
+
 # TaskManager native 侧通过 getenv 读取这些变量，而 `flink run` 的客户端 JVM 会读
 # FLINK_PERFORMANCE 决定算子支持表，因此 TM 和客户端必须看到同一份取值：两个阶段
 # 各自在启动进程前调用本函数，从当前 shell 导出，而不是只写进 flink-conf.yaml。
 export_omnistream_environment() {
-    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    flink_optimized_native_enabled || return 0
     [[ -s "${OMNI_DIR}/${OMNI_LIBRARY}" ]] || {
         log_message "ERROR: OmniStream native library is missing: ${OMNI_DIR}/${OMNI_LIBRARY}"
         return 40
@@ -233,7 +240,7 @@ export_omnistream_environment() {
 # flink-tnel jar 没有进 TM 的 classpath（或 TM 起不来），后续用例一定全回退。
 omnistream_wait_for_tm_load() {
     local attempt log
-    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    flink_optimized_native_enabled || return 0
     for ((attempt = 1; attempt <= 30; attempt++)); do
         while IFS= read -r log; do
             if grep -q "${OMNI_NATIVE_LOAD_MARKER}" "${log}" 2>/dev/null; then

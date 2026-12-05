@@ -219,14 +219,42 @@ SQL 或结果表定义。
   `scripts/results/parse_benchmark.py` 逐条校验后生成，缺失或失败项不允许估算填充。
 - 调优版的额外产物只有 `native_status.json` 与 `native_evidence.json`；它们描述
   native 覆盖，不改变任何指标数值，也不进入指标口径。
-- 本用例只存在 aarch64 optimized：x86_64 上没有 OmniStream 产物，因此既不产生
-  “x86_64 optimized”结果，也不做跨架构 optimized 配对。
+- aarch64 侧是 OmniStream native 引擎；x86_64 侧是同一版本的上游 Apache Flink
+  原版（`optimization.tuned_paths_effective=false`）。两侧都标为 `optimized` 时可以
+  按同名指标做跨架构对照，但 x86_64 一侧是 JVM 引擎，差异不能归因于 native 调优。
 - 不生成同架构 base→optimized 的前后对照/加速比：两个变体的执行引擎不同，直接相减
   不是同一口径。若确实需要对照，只能作为引擎差异说明单独呈现，不能混入基础版报告
   或基线。
 - 框架层同样拒绝把调优结果当基线：`framework/prepare_result_history.py` 在
   `variant == "optimized"` 且 `update_baseline=True` 时直接抛
   `ValueError`，调优结果只会写进版本目录下的 `optimized/`。
+
+## x86_64（及其他非 aarch64）上的行为
+
+`build_flink_optimized` 在 `initialize_runtime` 之后判断
+`flink_optimized_native_enabled`：`PERF_VARIANT=optimized` 但 `EXPECTED_ARCH` 不是
+`aarch64` 时打印一条 `NOTICE`，不下载 OmniStream 发布包、不部署 adaptor jar、不改
+`flink-conf.yaml`，直接调用基础版构建函数 `build_flink_base`，构建同一份 Apache
+Flink 1.16.3 + Nexmark，然后写入：
+
+```json
+{
+  "variant": "optimized",
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "OmniStream 1.4.0 publishes aarch64 JNI/OmniOperator artifacts only; x86_64 builds and runs the stock Apache Flink distribution"
+  },
+  "parameters": {"variant": "optimized", "engine": "jvm", "omnistream": false}
+}
+```
+
+`start`/`test` 共用 `flink_optimized_native_enabled`：x86_64 不导出
+`OMNI_HOME`/`FLINK_PERFORMANCE`，不等待 TM 的 native 加载日志，不传
+`--native-log-dir/--native-evidence`，也不执行 `verify_native.py --require-native`。
+测试命令、Nexmark 场景、warmup/正式轮次、解析器与指标仍与基础版一致；x86_64 的
+`optimized` 数字只代表 stock Flink 的 JVM 性能，不代表 OmniStream 收益。
 
 ## 与基础版的差异 / 不变项
 
@@ -246,8 +274,8 @@ SQL 或结果表定义。
 
 ## 已知限制
 
-- 只有 aarch64：x86_64 上没有 OmniStream 产物，非 aarch64 在构建阶段返回 30，
-  因此不会产生“x86_64 optimized”结果，也没有同架构 base→optimized 前后对照。
+- OmniStream 只有 aarch64：x86_64 走优化构建器的上游原版回退，产生的是 JVM 引擎
+  的 Flink 结果，`native_status.json` 不生成；仍不生成同架构 base→optimized 前后对照。
 - native 覆盖以 task 为单位：一条 task 里只要有一个算子 NOT SUITABLE，整条回退。
   Nexmark 的 source/sink 是 Java connector，可能整条 task 回退，所以报告要结合
   `native_status.json` 的 per-query 证据解读。

@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -30,8 +31,9 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     assert 'OMNI_GSON_JAR="gson-2.11.0.jar"' in common
     assert 'OMNI_GSON_SHA256="57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"' in common
     assert '"https://repo.huaweicloud.com/repository/maven"' in common
-    # 调优构建必须自己完成校验、部署和配置，不能借基础版产物，也不能调用基础版构建。
-    assert "build_flink_base" not in builder
+    # aarch64 调优构建必须自己完成校验、部署和配置；基础版构建只允许出现在
+    # 非 aarch64 的上游原版回退分支。
+    assert "build_flink_base || return $?" in builder
     for call in (
         "prepare_flink_release || return $?",
         "prepare_nexmark || return $?",
@@ -60,12 +62,48 @@ def test_dispatch_keeps_the_optimized_provenance() -> None:
     assert 'if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then' in dispatch
 
 
+def test_optimized_build_uses_the_stock_distribution_off_aarch64(tmp_path: Path) -> None:
+    """A non-AArch64 target builds stock Flink and records the native tuning as absent."""
+    results = tmp_path / "results"
+    script = (
+        'source "$1"\n'
+        'initialize_runtime() { mkdir -p "$RESULTS_DIR"; }\n'
+        'build_flink_base() { log_message "stub: stock Apache Flink"; return 0; }\n'
+        "PERF_VARIANT=optimized EXPECTED_ARCH=x86_64 build_flink_optimized\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", str(SCRIPTS / "builders/optimized.sh")],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": "x86_64",
+            "SOFTWARE_VERSION": "1.16.3",
+            "PERF_RUN_ID": "test-run",
+            "PERF_WORK_DIR": str(tmp_path / "work"),
+            "RESULTS_DIR": str(results),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "aarch64 artifacts only" in result.stdout
+    assert "stub: stock Apache Flink" in result.stdout
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
+    assert payload["parameters"]["omnistream"] is False
+
+
 def test_start_and_test_activate_native_only_for_optimized() -> None:
     common = (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     start = (SCRIPTS / "stages/start.sh").read_text(encoding="utf-8")
     test = (SCRIPTS / "stages/test.sh").read_text(encoding="utf-8")
 
-    assert '[[ "${PERF_VARIANT}" == optimized ]] || return 0' in common
+    assert "flink_optimized_native_enabled" in common
+    assert "flink_optimized_native_enabled || return 0" in common
     assert 'export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH' in common
     assert "omnistream_wait_for_tm_load || return $?" in start
     # 集群起不来时要把 JM/TM 日志尾部打到流水线日志，便于直接定位。
