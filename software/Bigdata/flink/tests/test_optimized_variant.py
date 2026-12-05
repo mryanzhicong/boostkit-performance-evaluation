@@ -46,6 +46,12 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     ):
         assert call in builder
     assert '"flink_runtime_jars"' in builder
+    # 发布包支持表不含 datagen/blackhole，需支持预置自建原生产物
+    assert "omnistream_deploy_prebuilt_native || return $" in builder
+    assert "omnistream_first_existing" in builder
+    assert "omnistream_write_deployment || return $" in builder
+    assert 'OMNI_PREBUILT_DIR=' in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    assert "omnistream_load_deployment" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     # 标准形态：保持 Flink 默认算子链，不引入 CSV 负载，也不注入 SET 语句
     assert "omnistream_disable_chaining_in_queries" not in builder
     assert "pipeline.operator-chaining" not in builder

@@ -272,6 +272,33 @@ Flink 1.16.3 + Nexmark，然后写入：
 场景集合（q0–q23 去 q6）、warmup/正式轮次的 events 与 tps、指标定义与解析器、
 `jps` shim 与 `CpuMetricSender` 的启动方式。
 
+## 预置自建原生产物（可选，用于补足发布包支持表）
+
+若手上有用 OmniStream 源码 HEAD 构建的 `libtnel.so` / adaptor（支持表比发布包宽，
+能把 Nexmark 的 datagen 源与结果表判为可用），把它们放到 Runner 的离线目录即可，
+构建会自动优先使用，无需改脚本：
+
+```text
+/home/runner/software/flink/omnistream-native-1.4.0-aarch64/
+├── libtnel.so                          # 或 libboostkit-omnistream.so*
+├── flink-tnel-0.1-SNAPSHOT.jar         # 或 boostkit-omniadaptor-flink-*.jar
+└── SHA256SUMS                          # 可选：存在则逐个 sha256sum -c 校验
+```
+
+目录名取自 `OMNI_PREBUILT_DIR`（默认 `<离线目录>/omnistream-native-${OMNI_VERSION}-aarch64`）。
+生效顺序：解压发布包 → 部署 adaptor → **用预置产物覆盖 .so 与 jar** → 写部署清单 →
+校验。只有这两个文件被覆盖，`omniop-*` 等运行库与 `Dependency_library` 仍取发布包。
+
+构建会把实际使用的文件名写进 `${PERF_WORK_DIR}/omnistream-deployment.env`，`start`
+/`test` 阶段据此定位库与 jar（发布包与自建产物的命名不同，不能写死）；同时
+`build_variant.json` 的 provenance 记录：
+
+```json
+{"native_source": "prebuilt", "deployed_library": "libtnel.so", "deployed_adaptor": "flink-tnel-0.1-SNAPSHOT.jar"}
+```
+
+没有该目录时 `native_source` 为 `release`，行为与之前完全一致。
+
 ## 已知限制
 
 - OmniStream 只有 aarch64：x86_64 走优化构建器的上游原版回退，产生的是 JVM 引擎
@@ -279,6 +306,21 @@ Flink 1.16.3 + Nexmark，然后写入：
 - native 覆盖以 task 为单位：一条 task 里只要有一个算子 NOT SUITABLE，整条回退。
   Nexmark 的 source/sink 是 Java connector，可能整条 task 回退，所以报告要结合
   `native_status.json` 的 per-query 证据解读。
+
+  **发布包 26.2.RC1 / 1.4.0 实测就是整条回退**（run `47520493727`，开链标准形态 =
+  内存 datagen + `bin/run_query.sh` + 默认算子链 + checkpoint 关闭）。规划器
+  `OmniGraphOverride` 的 DEBUG 判定是：
+
+  ```text
+  the operator Source: datagen[1] is NOT SUITABLE for OmniTask
+  the operator Sink: nexmark_q23[15] is NOT SUITABLE for OmniTask
+  unsupported serializer for State Key in typeSerializersIn of Join[8]
+  ```
+
+  即 datagen 源、blackhole 结果表、以及 Join 的 state-key 序列化器都不在该构建的
+  支持表内；关链/开链、开/关 checkpoint 四种组合均实测 0/23 native。支持表编译在
+  Java 规划器里（包里没有任何可改的配置文件），**换配置绕不过去，只能换构建**。
+  因此本用例提供了下面的"预置自建原生产物"入口。
 - OmniStream 的运行期判定只发生在 TaskManager 侧；用 `--mode original` 之类的
   客户端参数不能把已使能的集群退回 stock。
 - UDF 翻译链路（UNT / AI4C / KSL）本用例不安装：只跑 Nexmark 内置 SQL 算子。
@@ -293,3 +335,5 @@ Flink 1.16.3 + Nexmark，然后写入：
 - 构建实现：`scripts/builders/optimized.sh`、`scripts/builders/dispatch.sh`、
   `scripts/common.sh`
 - 生效检查实现：`scripts/results/verify_native.py`、`scripts/stages/test.sh`
+- 规划器支持表判定（实测证据）：run `47520493727` 的 `flink-runner-sql-client-*.log`
+  中 `OmniGraphOverride` 的 DEBUG 行

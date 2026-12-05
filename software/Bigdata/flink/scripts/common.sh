@@ -35,6 +35,14 @@ OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34
 OMNI_DEPS_NAME="Dependency_library_OmniStream.zip"
 OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"
 OMNI_OFFLINE_DIR="${OMNI_OFFLINE_DIR:-/home/runner/software/flink}"
+# 自建原生产物的预置目录（可选）。发布包 26.2/1.4.0 的规划器把 Nexmark 的
+# `Source: datagen` 与 `Sink: nexmark_qN` 判为 NOT SUITABLE，用源码 HEAD 构建的
+# libtnel.so / adaptor 覆盖后才有机会让全 23 条查询走 native。目录里放：
+#   libtnel.so | libboostkit-omnistream.so*      （二者之一）
+#   flink-tnel-*.jar | boostkit-omniadaptor-flink-*.jar（二者之一）
+#   SHA256SUMS（可选，存在则逐个校验）
+OMNI_PREBUILT_DIR="${OMNI_PREBUILT_DIR:-${OMNI_OFFLINE_DIR}/omnistream-native-${OMNI_VERSION}-aarch64}"
+OMNI_DEPLOYMENT_FILE_NAME="omnistream-deployment.env"
 OMNI_LIBRARY="libtnel.so"
 OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"
 OMNI_NATIVE_LOAD_MARKER="Loading Task Native Execution Library"
@@ -127,6 +135,31 @@ with_network_proxy() {
 # libtnel.so 的 DT_NEEDED 含 libjvm.so / libjawt.so，而它们不在 JDK 顶层：JDK8 通
 # 常在 jre/lib/<arch>/server 与 jre/lib/<arch>，JDK17 在 lib/server 与 lib。这里
 # 既枚举常见目录，也按实际目录树找一遍 libjvm/libjawt，避免绑死某一套布局。
+# build 阶段把实际部署的文件名写进 ${PERF_WORK_DIR}/omnistream-deployment.env，
+# start/test 阶段读回来：发布包与自建产物的 .so / jar 命名不同，不能写死。
+omnistream_load_deployment() {
+    local file="${PERF_WORK_DIR}/${OMNI_DEPLOYMENT_FILE_NAME}"
+    OMNI_DEPLOYED_JAR="${OMNI_ADAPTOR_JAR}"
+    OMNI_DEPLOYED_LIB="${OMNI_LIBRARY}"
+    if [[ -s "${file}" ]]; then
+        # shellcheck disable=SC1090
+        source "${file}"
+    fi
+    export OMNI_DEPLOYED_JAR OMNI_DEPLOYED_LIB
+}
+
+omnistream_write_deployment() {
+    local file="${PERF_WORK_DIR}/${OMNI_DEPLOYMENT_FILE_NAME}"
+    omnistream_load_deployment
+    mkdir -p "${PERF_WORK_DIR}" || return 40
+    {
+        printf 'OMNI_DEPLOYED_JAR=%q\n' "${OMNI_DEPLOYED_JAR}"
+        printf 'OMNI_DEPLOYED_LIB=%q\n' "${OMNI_DEPLOYED_LIB}"
+        printf 'OMNI_NATIVE_SOURCE=%q\n' "${OMNI_NATIVE_SOURCE:-release}"
+    } > "${file}" || return 40
+    return 0
+}
+
 omnistream_library_path() {
     local path dir home="${JAVA_HOME:-}" library
     path="${OMNI_DIR}:${OMNI_DEPS_DIR}"
@@ -217,12 +250,13 @@ flink_optimized_native_enabled() {
 # 各自在启动进程前调用本函数，从当前 shell 导出，而不是只写进 flink-conf.yaml。
 export_omnistream_environment() {
     flink_optimized_native_enabled || return 0
-    [[ -s "${OMNI_DIR}/${OMNI_LIBRARY}" ]] || {
-        log_message "ERROR: OmniStream native library is missing: ${OMNI_DIR}/${OMNI_LIBRARY}"
+    omnistream_load_deployment
+    [[ -s "${OMNI_DIR}/${OMNI_DEPLOYED_LIB}" ]] || {
+        log_message "ERROR: OmniStream native library is missing: ${OMNI_DIR}/${OMNI_DEPLOYED_LIB}"
         return 40
     }
-    [[ -s "${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}" ]] || {
-        log_message "ERROR: OmniStream adaptor jar is missing: ${FLINK_HOME}/lib/${OMNI_ADAPTOR_JAR}"
+    [[ -s "${FLINK_HOME}/lib/${OMNI_DEPLOYED_JAR}" ]] || {
+        log_message "ERROR: OmniStream adaptor jar is missing: ${FLINK_HOME}/lib/${OMNI_DEPLOYED_JAR}"
         return 40
     }
     [[ -d "${OMNI_DEPS_DIR}" ]] || {
