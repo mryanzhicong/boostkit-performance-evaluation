@@ -70,7 +70,7 @@ run_mysql_benchmarks() {
         -e 'SELECT @@innodb_flush_log_at_trx_commit, @@innodb_use_native_aio, @@log_bin, @@max_connections, @@max_prepared_stmt_count' \
         | { printf '# benchmark configuration: flush_at_commit native_aio log_bin max_connections max_prepared_stmt_count\n'; cat; } \
         | tee -a "${raw_output}" "${RESULTS_DIR}/mysql-benchmark-config.log" || return 50
-    if [[ "${PERF_VARIANT}" == optimized ]]; then
+    if [[ "${PERF_VARIANT}" == optimized && "${EXPECTED_ARCH}" == "${MYSQL_OPTIMIZED_ARCH}" ]]; then
         MYSQL_ARTIFACT_SHA256="$(mysql_source_record_value artifact_sha256 "${MYSQL_SOURCE_RECORD}" || true)"
         export MYSQL_ARTIFACT_NAME="${MYSQL_EXPECTED_ARTIFACT}"
         export MYSQL_ARTIFACT_SHA256
@@ -78,6 +78,14 @@ run_mysql_benchmarks() {
         export MYSQL_ARTIFACT_SOURCE="${MYSQL_OPTIMIZED_URL}"
         printf '# measured artifact: %s sha256=%s release=%s\n' \
             "${MYSQL_ARTIFACT_NAME}" "${MYSQL_ARTIFACT_SHA256}" "${MYSQL_ARTIFACT_RELEASE}" \
+            | tee -a "${raw_output}" "${RESULTS_DIR}/mysql-benchmark-config.log"
+    elif [[ "${PERF_VARIANT}" == optimized ]]; then
+        export MYSQL_ARTIFACT_NAME="${MYSQL_EXPECTED_ARTIFACT}"
+        export MYSQL_ARTIFACT_SHA256=""
+        export MYSQL_ARTIFACT_RELEASE="stock"
+        export MYSQL_ARTIFACT_SOURCE="https://dev.mysql.com/downloads/mysql/"
+        printf '# measured artifact: %s (upstream stock tarball; vendor package unavailable on %s)\n' \
+            "${MYSQL_ARTIFACT_NAME}" "${EXPECTED_ARCH}" \
             | tee -a "${raw_output}" "${RESULTS_DIR}/mysql-benchmark-config.log"
     fi
 

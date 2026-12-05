@@ -56,23 +56,28 @@ def test_stage_scripts_do_not_depend_on_builder_only_functions() -> None:
         assert not referenced, f"{stage.name} references builder-only functions: {referenced}"
 
 
-def test_optimized_build_refuses_architectures_without_a_vendor_package(
+def test_optimized_build_uses_the_stock_tarball_without_a_vendor_package(
     tmp_path: Path,
 ) -> None:
-    """BoostKit publishes the optimized package for aarch64 only."""
+    """BoostKit publishes the optimized package for aarch64 only; x86_64 stays stock."""
+    script = (
+        'source "$1"\n'
+        'initialize_runtime() { mkdir -p "$RESULTS_DIR"; MYSQLD_BIN="$PERF_WORK_DIR/mysqld"; }\n'
+        'build_mysql_base() {\n'
+        '  printf \'#!/bin/sh\\necho "mysqld  Ver 8.0.43 for Linux on x86_64"\\n\' > "$MYSQLD_BIN"\n'
+        '  chmod +x "$MYSQLD_BIN"\n'
+        '  log_message "stub: official upstream tarball"\n'
+        '}\n'
+        'sha256sum() { printf "deadbeef  %s\\n" "$1"; }\n'
+        "PERF_VARIANT=optimized build_mysql_optimized\n"
+    )
     result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'uname() { printf "x86_64\\n"; }\n'
-            'source "$1"\n'
-            "build_mysql",
-            "bash",
-            str(SCRIPT_DIR / "builders" / "dispatch.sh"),
-        ],
+        ["bash", "-c", script, "bash", str(SCRIPT_DIR / "builders" / "optimized.sh")],
         env={
             **os.environ,
             "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": "x86_64",
+            "PERF_RUN_ID": "test-run",
             "PERF_WORK_DIR": str(tmp_path),
             "RESULTS_DIR": str(tmp_path / "results"),
         },
@@ -80,10 +85,16 @@ def test_optimized_build_refuses_architectures_without_a_vendor_package(
         text=True,
         check=False,
     )
-    assert result.returncode == 30
+    assert result.returncode == 0, result.stdout + result.stderr
     assert "is published for aarch64 only" in result.stdout
-    assert not (tmp_path / "mysql").exists()
-    assert not (tmp_path / "mysql-source.txt").exists()
+    assert "stub: official upstream tarball" in result.stdout
+
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["architecture"] == "x86_64"
+    assert document["artifact"]["kind"] == "tarball"
+    assert document["source"]["mode"] == "upstream-stock"
+    assert document["optimization"]["tuned_paths_effective"] is False
 
 
 def test_optimized_start_rejects_a_tampered_artifact_record(

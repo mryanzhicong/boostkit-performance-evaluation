@@ -1,4 +1,4 @@
-# MySQL 8.0.43 调优版（optimized，aarch64，BoostKit BoostDB-Percona 8.0.43-34）
+# MySQL 8.0.43 调优版（optimized，aarch64 BoostDB；x86_64 上游原版）
 
 调优版（`--variant optimized`）部署 BoostKit 发布的 BoostDB-Percona 8.0.43-34
 二进制包（发布版本 `26.2`，仅 aarch64），把 RPM 的 payload 解包到与基础版相同的
@@ -17,7 +17,7 @@ mysqld 服务器参数、Sysbench 命令、数据规模、场景顺序、线程�
 | 包名 | `BoostDB-Percona-8.0.43-34.aarch64.rpm` |
 | SHA-256 | `3ce5a3ca119b6237cdb9ee0628dab7ba41aa49feba847de14f84562415306faa` |
 | RPM 元数据 | `BoostDB-Percona 8.0.43 34 aarch64` |
-| 适用架构 | `aarch64`（唯一） |
+| 适用架构 | `aarch64` 使用 BoostDB 包；`x86_64` 走上游原版回退（见「x86_64 上的行为」） |
 | 安装体积 | 约 1.83 GiB（29435 个文件，payload 全部位于 `/usr/local/mysql` 下） |
 | 部署位置 | `${PERF_WORK_DIR}/mysql`（payload 前缀 `usr/local/mysql`） |
 | 取点形态 | 发布 tag `26.2` 下的固定包；厂商不发布 MySQL 源码，版本与补丁级以包名、tag 和包 SHA-256 固定 |
@@ -175,13 +175,39 @@ Sysbench 在 test 阶段按本次部署的服务器重新编译：调优版的�
 
 - 指标定义与主 README 相同：每次正式运行取 TPS、QPS、P95 latency 三个字段，
   共 12 次运行、36 个指标；预热结果不计入报告，解析器仍要求 12 次运行全部完成。
-- 调优版只有 aarch64 一个取点，不存在 x86_64 optimized 结果，因此不能按
-  “x86_64 optimized vs aarch64 optimized”比较；跨架构对照只在基础版成立。
+- aarch64 侧是 BoostDB 调优包；x86_64 侧是同一版本的上游原版 tarball
+  （`optimization.tuned_paths_effective=false`）。两侧都标为 `optimized` 时仍可做
+  跨架构数值对照，但 x86_64 一侧不代表厂商调优收益；调优前后对照仍不生成。
 - 不生成同架构 base→optimized 的前后对照报告：两个变体的结果分别归档，
   报告只呈现本变体的数字。基础版与调优版的数据规模、场景顺序、线程矩阵、
   预热时长和 Sysbench 参数一致，需要并排时可人工按同一指标口径对照。
 - `results.json` 的 `parameters` 不记录包身份，包身份在顶层 `artifact` 字段，
   报告据此指出被测包，而不是只看运行 ID。
+
+## x86_64（及其他非 aarch64）上的行为
+
+`build_mysql_optimized` 在 `initialize_runtime` 之后判断 `EXPECTED_ARCH`：不是
+`aarch64` 时打印一条 `NOTICE`，不下载、不解包 BoostDB RPM，直接调用基础版构建函数
+`build_mysql_base`，部署官方 MySQL 8.0.43 Linux Generic tarball，然后写入：
+
+```json
+{
+  "variant": "optimized",
+  "artifact": {"kind": "tarball", "install": "upstream-official-tarball"},
+  "source": {"mode": "upstream-stock"},
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "tuned_paths_effective": false,
+    "reason": "the BoostDB optimized MySQL package is published for aarch64 only; x86_64 deploys the official upstream tarball"
+  }
+}
+```
+
+`scripts/common.sh` 的 `mysql_load_expected_artifact` 与
+`mysql_verify_installed_artifact` 在非 aarch64 上按官方 tarball 校验，不再要求
+`mysql-source.txt` 或 BoostDB 包身份；`scripts/stages/test.sh` 记录
+`measured artifact: ... (upstream stock tarball)`。容器、mysqld 参数、Sysbench
+数据、场景、线程矩阵、预热/采样与解析器与基础版完全一致。
 
 ## 与基础版的差异与不变项
 
@@ -208,8 +234,10 @@ Sysbench 1.0.20（`ebf1c90`）、LuaJIT v2.1（`c6ffc141...`）和 300 秒线程
 
 ## 已知限制
 
-- 只支持 aarch64：BoostKit 26.2 只发布 aarch64 RPM，x86_64 上以
-  “no optimized MySQL package for x86_64” 明确失败，不自动回退基础版。
+- 厂商调优包只支持 aarch64：BoostKit 26.2 只发布 aarch64 RPM。x86_64 不再以
+  “no optimized MySQL package for x86_64” 失败，而是由优化构建器部署同一版本的
+  官方上游 tarball，并在 `build_variant.json` 标记 `tuned_paths_effective=false`；
+  x86_64 的 `optimized` 数字不能解读为 BoostDB 调优收益。
 - 取点无法固定源码 commit：厂商不发布 MySQL 源码，只能固定发布 tag、包名和
   SHA-256；换用其它发布版本或重新发布的包时，必须同时设置
   `MYSQL_OPTIMIZED_RELEASE` 与 `MYSQL_OPTIMIZED_SHA256`。
@@ -223,8 +251,8 @@ Sysbench 1.0.20（`ebf1c90`）、LuaJIT v2.1（`c6ffc141...`）和 300 秒线程
   满足要求；换用更旧的镜像时需要在容器内提供更新的 `libstdc++`。
 - 同一任务目录只能部署一个变体：`${MYSQL_BASE_DIR}/bin/mysqld` 已存在时构建
   返回 20，不会覆盖；切换变体需要新的任务目录。
-- 调优版只有 aarch64 取点，无法完成 x86_64 optimized 与 aarch64 optimized 的
-  对比；也不能把两个变体的结果混在同一结果集或同一基线里。
+- x86_64 侧是上游原版，不能与 aarch64 BoostDB 的数值直接归因于调优；两个变体的
+  结果仍不能混在同一结果集或同一基线里。
 - 容器首次运行可能需要通过 `dnf` 安装缺失运行库；离线环境需提前把这些库
   预置到镜像或仓库中。
 

@@ -223,8 +223,14 @@ mysql_load_expected_artifact() {
         optimized)
             local recorded_artifact recorded_sha256 recorded_arch recorded_release
             if [[ "${EXPECTED_ARCH}" != "${MYSQL_OPTIMIZED_ARCH}" ]]; then
-                log_message "ERROR: ${MYSQL_OPTIMIZED_ARTIFACT} is published for ${MYSQL_OPTIMIZED_ARCH} only; there is no optimized MySQL package for ${EXPECTED_ARCH}"
-                return 30
+                # x86_64 optimized leg: the builder deployed the official
+                # upstream tarball because no vendor package exists here.
+                MYSQL_EXPECTED_ARTIFACT="mysql-${SOFTWARE_VERSION}-linux-glibc2.28-${EXPECTED_ARCH}.tar.xz"
+                MYSQL_EXPECTED_SHA256=""
+                MYSQL_EXPECTED_RELEASE_NUMBER=""
+                log_message "NOTICE: optimized MySQL uses the upstream stock tarball on ${EXPECTED_ARCH}"
+                export MYSQL_EXPECTED_ARTIFACT MYSQL_EXPECTED_SHA256 MYSQL_EXPECTED_RELEASE_NUMBER
+                return 0
             fi
             if [[ ! -s "${MYSQL_SOURCE_RECORD}" ]]; then
                 log_message "ERROR: the optimized build did not record its artifact: ${MYSQL_SOURCE_RECORD}"
@@ -274,7 +280,7 @@ mysql_verify_installed_artifact() {
         log_message "ERROR: cannot hash the deployed mysqld binary"
         return 40
     }
-    if [[ "${PERF_VARIANT}" == optimized ]]; then
+    if [[ "${PERF_VARIANT}" == optimized && "${EXPECTED_ARCH}" == "${MYSQL_OPTIMIZED_ARCH}" ]]; then
         recorded_sha256="$(mysql_source_record_value mysqld_sha256 "${MYSQL_SOURCE_RECORD}")"
         if [[ -z "${recorded_sha256}" ]]; then
             log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not record the deployed mysqld hash"
