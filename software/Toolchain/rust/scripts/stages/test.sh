@@ -1,11 +1,19 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
+# True only when this run really carries the AArch64 hip12 toolchain.  The
+# optimized variant on x86_64 is an explicit upstream-stock fallback and must
+# not inject AArch64-only flags or require the hip12 CPU.
+rust_optimized_effective() {
+    [[ "${PERF_VARIANT}" == "optimized" && "${EXPECTED_ARCH}" == "aarch64" ]]
+}
+
 # The optimized variant compiles the benchmark crates for the Kunpeng hip12
 # core, so every collector invocation exports the same RUSTFLAGS that
-# build_variant.json records. The base variant exports nothing.
+# build_variant.json records. The base variant and the x86_64 stock fallback
+# export nothing.
 rustflags_export() {
-    if [[ "${PERF_VARIANT}" == "optimized" ]]; then
+    if rust_optimized_effective; then
         printf "export RUSTFLAGS='%s' && " "${RUST_OPT_RUSTFLAGS}"
     fi
 }
@@ -16,7 +24,7 @@ rustflags_export() {
 # the patched toolchain. Either problem would otherwise surface only after the
 # compile suite.
 verify_optimized_target() {
-    [[ "${PERF_VARIANT}" == "optimized" ]] || return 0
+    rust_optimized_effective || return 0
     local evidence="${RESULTS_DIR}/optimized-benchmark-probe.txt"
     container_exec sh -c "export PATH=\"${RUST_HOME}/bin:\$PATH\" && rustc --print target-cpus | grep -qw hip12" || {
         log_message 'ERROR: the optimized toolchain does not know the hip12 CPU'

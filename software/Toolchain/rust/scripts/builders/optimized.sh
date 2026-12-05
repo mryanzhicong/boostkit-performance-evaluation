@@ -75,6 +75,44 @@ rust_optimized_require_aarch64() {
     }
 }
 
+# The hip12 LLVM patches only exist for AArch64.  On any other target the
+# optimized leg installs the same official prebuilt toolchain the base variant
+# uses and records that no tuned code path is in the artifact.
+rust_optimized_is_aarch64() {
+    [[ "${EXPECTED_ARCH}" == "aarch64" ]]
+}
+
+rust_optimized_write_stock_variant() {
+    mkdir -p "${RESULTS_DIR}" || return 30
+    python3 - "${RESULTS_DIR}/build_variant.json" "${EXPECTED_ARCH}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output, architecture, version, run_id = sys.argv[1:5]
+payload = {
+    "variant": "optimized",
+    "software": "rust",
+    "version": version,
+    "architecture": architecture,
+    "run_id": run_id,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the LLVM hip12 patches are AArch64-only; x86_64 installs the official "
+            "prebuilt Rust toolchain without any hip12 code generation"
+        ),
+    },
+    "parameters": {"variant": "optimized", "target_cpu": None, "benchmark_rustflags": None},
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    log_message "recorded build variant: optimized (upstream stock toolchain, tuned paths not in effect)"
+}
+
 rust_optimized_install_dependencies() {
     install_build_dependencies || return $?
     log_message 'installing the extra packages needed to build rustc and LLVM from source'
@@ -336,6 +374,12 @@ rust_optimized_verify() {
 build_rust_optimized() {
     initialize_runtime || return $?
     rust_optimized_paths
+    if ! rust_optimized_is_aarch64; then
+        log_message "NOTICE: the LLVM hip12 patches are AArch64-only (EXPECTED_ARCH=${EXPECTED_ARCH}); installing the official stock Rust ${SOFTWARE_VERSION} toolchain for this run"
+        build_rust_base || return $?
+        rust_optimized_write_stock_variant || return $?
+        return 0
+    fi
     rust_optimized_require_aarch64 || return $?
     configure_cargo_mirror || return $?
     require_rust_container || return $?
