@@ -28,6 +28,7 @@
 #      hash in the source record every later stage reads back
 #   7. writes build_variant.json with the artifact provenance
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
+source "${SCRIPT_DIR}/scripts/builders/base.sh"
 
 set -euo pipefail
 
@@ -269,10 +270,66 @@ Path(output).write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
 PY
 }
 
+# The vendor publishes only an aarch64 BoostDB RPM.  On x86_64 the optimized
+# leg deploys the same official MySQL 8.0.43 tarball the base variant uses and
+# records that no vendor tuning is in effect, instead of pretending the aarch64
+# package can run on this host.
+mysql_optimized_is_aarch64() {
+    [[ "${EXPECTED_ARCH}" == "${MYSQL_OPTIMIZED_ARCH}" ]]
+}
+
+mysql_optimized_write_stock_variant() {
+    local banner="$1" mysqld_sha="$2"
+    mkdir -p "${RESULTS_DIR}" || return 30
+    python3 - "${RESULTS_DIR}/build_variant.json" "${EXPECTED_ARCH}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" "${banner}" "${mysqld_sha}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output, architecture, version, run_id, banner, mysqld_sha = sys.argv[1:7]
+payload = {
+    "software": "mysql",
+    "version": version,
+    "variant": "optimized",
+    "architecture": architecture,
+    "run_id": run_id,
+    "artifact": {
+        "kind": "tarball",
+        "name": f"mysql-{version}-linux-glibc2.28-{architecture}.tar.xz",
+        "source_url": "https://dev.mysql.com/downloads/mysql/",
+        "install": "upstream-official-tarball",
+    },
+    "mysqld": {"sha256": mysqld_sha, "banner": banner},
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "the BoostDB optimized MySQL package is published for aarch64 only; "
+            "x86_64 deploys the official upstream tarball"
+        ),
+    },
+    "parameters": {"variant": "optimized", "artifact_kind": "tarball", "vendor_package": False},
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    log_message "recorded build variant: optimized (upstream stock tarball, vendor tuning not in effect)"
+}
+
 build_mysql_optimized() {
     local artifact_path artifact_sha banner actual_version mysqld_sha
 
     initialize_runtime || return $?
+    if ! mysql_optimized_is_aarch64; then
+        log_message "NOTICE: ${MYSQL_OPTIMIZED_ARTIFACT} is published for ${MYSQL_OPTIMIZED_ARCH} only" \
+            "(EXPECTED_ARCH=${EXPECTED_ARCH}); deploying the official upstream MySQL ${SOFTWARE_VERSION} tarball for this run"
+        build_mysql_base || return $?
+        mysqld_sha="$(sha256sum "${MYSQLD_BIN}" | awk '{print $1}')" || return 40
+        banner="$("${MYSQLD_BIN}" --version 2>/dev/null)" || return 40
+        mysql_optimized_write_stock_variant "${banner}" "${mysqld_sha}" || return $?
+        return 0
+    fi
     mysql_optimized_require_platform || return $?
     require_mysql_tools || return $?
     mysql_optimized_require_tools || return $?
