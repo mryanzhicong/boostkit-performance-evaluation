@@ -786,6 +786,16 @@ capture_unixbench_container_environment() {
         container_exec sh -c 'grep -E "MemTotal|HugePages" /proc/meminfo' || true
         printf '# --- container cgroup ---\n'
         container_exec sh -c 'cat /proc/self/cgroup; cat /sys/fs/cgroup/cpuset.cpus.effective 2>/dev/null || cat /sys/fs/cgroup/cpuset/cpuset.cpus 2>/dev/null || true; cat /sys/fs/cgroup/memory.max 2>/dev/null || cat /sys/fs/cgroup/memory/memory.limit_in_bytes 2>/dev/null || true' || true
+        printf '# --- container limits (host cgroup view) ---\n'
+        local limit_dir=''
+        if limit_dir="$(container_cgroup_dir 2>/dev/null)"; then
+            printf 'cpuset.cpus: %s\n' "$(unixbench_sudo cat "${limit_dir}/cpuset.cpus" 2>/dev/null || true)"
+            printf 'cpuset.mems: %s\n' "$(unixbench_sudo cat "${limit_dir}/cpuset.mems" 2>/dev/null || true)"
+            printf 'memory.max: %s\n' "$(unixbench_sudo cat "${limit_dir}/memory.max" 2>/dev/null || true)"
+        fi
+        if limit_dir="$(container_memory_dir 2>/dev/null)"; then
+            printf 'memory.limit_in_bytes: %s\n' "$(unixbench_sudo cat "${limit_dir}/memory.limit_in_bytes" 2>/dev/null || true)"
+        fi
     } > "${output}"
     log "captured reference container environment evidence: ${output}"
 }
