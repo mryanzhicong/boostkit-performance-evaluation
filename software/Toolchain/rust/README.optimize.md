@@ -266,6 +266,8 @@ gh workflow run performance-test-blue.yml --ref adapt-rust-1.99.1-optimized \
 - 已核实：本机（macOS arm64）用同一份补丁树编译了 `LLVMAArch64CodeGen`、
   `LLVMCodeGen`、`LLVMTransformUtils` 三个目标（含 TableGen 展开与全部 C++ 编译，
   编译通过，产物 `libLLVMAArch64CodeGen.a` 等已生成）；
+  引导编译器组件 `rustc-1.98.0`/`cargo-1.98.0`（`dist/2026-08-20/`）已从 USTC
+  镜像实拉，SHA-256 与 `src/stage0` 清单一致，安装包布局也已核对；
   容器内 Linux aarch64 的完整 rustc 构建**尚未在本机执行**（本机无 Linux
   Docker/colima），其验证以 Blue 流水线的 build 阶段日志为准。
 - 若 Runner CPU 实际不支持 hip12 指令集、或构建出的 rustc 不带 594 的选项，
