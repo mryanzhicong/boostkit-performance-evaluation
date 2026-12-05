@@ -18,6 +18,13 @@ UNIXBENCH_CA_ANCHORS_DIR="${UNIXBENCH_CA_ANCHORS_DIR:-/home/runner/software/anch
 UNIXBENCH_CONTAINERD_SOCKET="${UNIXBENCH_CONTAINERD_SOCKET:-/run/containerd/containerd.sock}"
 UNIXBENCH_CONTAINERD_NAMESPACE="${UNIXBENCH_CONTAINERD_NAMESPACE:-boostkit-unixbench}"
 UNIXBENCH_CONTAINERD_SNAPSHOTTER="${UNIXBENCH_CONTAINERD_SNAPSHOTTER:-overlayfs}"
+# Containerd on the dedicated runners is either the distro service or the
+# private instance docker starts itself; when neither is reachable the case
+# starts its own instance with these paths (the container is always a
+# containerd container, never a docker container).
+UNIXBENCH_PRIVATE_CONTAINERD_STATE="${UNIXBENCH_PRIVATE_CONTAINERD_STATE:-/run/containerd-unixbench}"
+UNIXBENCH_PRIVATE_CONTAINERD_ROOT="${UNIXBENCH_PRIVATE_CONTAINERD_ROOT:-/var/lib/containerd-unixbench}"
+UNIXBENCH_PRIVATE_CONTAINERD_SOCKET="${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET:-${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/containerd.sock}"
 UNIXBENCH_VCPUS="${UNIXBENCH_VCPUS:-32}"
 UNIXBENCH_MEMORY_BYTES="${UNIXBENCH_MEMORY_BYTES:-68719476736}"
 UNIXBENCH_CPUSET="${UNIXBENCH_CPUSET:-}"
@@ -100,6 +107,11 @@ configure_runtime_paths() {
 initialize_runtime() {
     configure_runtime_paths || return $?
     mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${TMPDIR}" "${UB_RESULTDIR}" "${UB_TMPDIR}" "${UNIXBENCH_CONTAINER_DIR}"
+    # Pick the containerd socket this run uses; every stage re-resolves it so
+    # that build, start, test and stop all talk to the same daemon.
+    if command -v ctr >/dev/null 2>&1; then
+        resolve_containerd_socket >/dev/null 2>&1 || true
+    fi
     cd "${SCRIPT_DIR}"
     return 0
 }
@@ -133,6 +145,94 @@ guest_proxy_value() {
     printf '%s\n' "${PERF_PROXY:-}"
 }
 
+unixbench_containerd_candidates() {
+    local candidate
+    printf '%s\n' "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}"
+    for candidate in \
+        "${UNIXBENCH_CONTAINERD_SOCKET}" \
+        /run/containerd/containerd.sock \
+        /var/run/containerd/containerd.sock \
+        /var/run/docker/containerd/containerd.sock \
+        /run/docker/containerd/containerd.sock; do
+        [[ "${candidate}" == "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}" ]] && continue
+        printf '%s\n' "${candidate}"
+    done
+}
+
+containerd_socket_usable() {
+    local socket="$1"
+    [[ -n "${socket}" ]] || return 1
+    # The distro socket often lives in a root-only directory, so the probe runs
+    # with the same sudo prefix as every ctr call.
+    unixbench_sudo test -S "${socket}" 2>/dev/null || return 1
+    unixbench_sudo ctr --address "${socket}" --namespace "${UNIXBENCH_CONTAINERD_NAMESPACE}" version >/dev/null 2>&1 || return 1
+}
+
+resolve_containerd_socket() {
+    local candidate
+    for candidate in $(unixbench_containerd_candidates); do
+        if containerd_socket_usable "${candidate}"; then
+            UNIXBENCH_CONTAINERD_SOCKET="${candidate}"
+            export UNIXBENCH_CONTAINERD_SOCKET
+            return 0
+        fi
+    done
+    return 1
+}
+
+private_containerd_pid() {
+    unixbench_sudo cat "${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/containerd.pid" 2>/dev/null || true
+}
+
+private_containerd_running() {
+    local pid
+    pid="$(private_containerd_pid)"
+    [[ -n "${pid}" ]] || return 1
+    unixbench_sudo kill -0 "${pid}" 2>/dev/null || return 1
+    containerd_socket_usable "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}"
+}
+
+# When the runner has no reachable containerd socket (for example a runner that
+# runs docker with its own containerd and no distro service), start a private
+# containerd for this run instead of falling back to a different container
+# engine: the container is still a containerd container.
+start_private_containerd() {
+    command -v containerd >/dev/null 2>&1 || return 1
+    private_containerd_running && return 0
+    unixbench_sudo mkdir -p "${UNIXBENCH_PRIVATE_CONTAINERD_STATE}" "${UNIXBENCH_PRIVATE_CONTAINERD_ROOT}" || return 1
+    unixbench_sudo rm -f "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}" || true
+    log "starting a private containerd (socket ${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET})"
+    unixbench_sudo bash -c "echo \$\$ > '${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/containerd.pid'; exec containerd --root '${UNIXBENCH_PRIVATE_CONTAINERD_ROOT}' --state '${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/state' --address '${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}' --log-level warn >> '${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/containerd.log' 2>&1" &
+    local attempt
+    for attempt in $(seq 1 30); do
+        if containerd_socket_usable "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}"; then
+            UNIXBENCH_CONTAINERD_SOCKET="${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}"
+            export UNIXBENCH_CONTAINERD_SOCKET
+            log 'private containerd is ready'
+            return 0
+        fi
+        sleep 1
+    done
+    log 'ERROR: the private containerd did not become ready'
+    return 1
+}
+
+stop_private_containerd() {
+    local pid attempt
+    [[ -e "${UNIXBENCH_PRIVATE_CONTAINERD_STATE}/containerd.pid" ]] || return 0
+    pid="$(private_containerd_pid)"
+    if [[ -n "${pid}" ]]; then
+        unixbench_sudo kill -TERM "${pid}" 2>/dev/null || true
+        for attempt in $(seq 1 20); do
+            unixbench_sudo kill -0 "${pid}" 2>/dev/null || break
+            sleep 1
+        done
+        unixbench_sudo kill -KILL "${pid}" 2>/dev/null || true
+    fi
+    unixbench_sudo rm -rf "${UNIXBENCH_PRIVATE_CONTAINERD_STATE}" "${UNIXBENCH_PRIVATE_CONTAINERD_ROOT}" || true
+    log 'private containerd stopped and removed'
+}
+
 diagnose_container_runtime() {
     local name socket_candidate
     log 'container runtime diagnostics:'
@@ -140,14 +240,10 @@ diagnose_container_runtime() {
         log "  which ${name}: $(command -v "${name}" 2>/dev/null || printf 'missing')"
     done
     log "  passwordless sudo: $(unixbench_sudo true >/dev/null 2>&1 && printf 'ok' || printf 'denied')"
-    for socket_candidate in \
-        "${UNIXBENCH_CONTAINERD_SOCKET}" \
-        /run/containerd/containerd.sock \
-        /var/run/containerd/containerd.sock \
-        /run/docker/containerd/containerd.sock \
-        /var/run/docker/containerd/containerd.sock; do
+    for socket_candidate in $(unixbench_containerd_candidates); do
+        log "  socket ${socket_candidate}: $(containerd_socket_usable "${socket_candidate}" && printf 'usable' || printf 'unusable')"
         if [[ -d "$(dirname "${socket_candidate}")" ]]; then
-            log "  $(dirname "${socket_candidate}"): $(ls -l "$(dirname "${socket_candidate}")" 2>&1 | tr '\n' ' ')"
+            log "  $(dirname "${socket_candidate}"): $(unixbench_sudo ls -l "$(dirname "${socket_candidate}")" 2>&1 | tr '\n' ' ')"
         fi
     done
     log "  processes: $(ps -eo comm,args 2>/dev/null | grep -E 'containerd|dockerd' | grep -v grep | tr '\n' ';' || true)"
@@ -165,11 +261,13 @@ require_containerd() {
             return 30
         }
     done
-    [[ -S "${UNIXBENCH_CONTAINERD_SOCKET}" ]] || {
-        log "ERROR: containerd socket is missing: ${UNIXBENCH_CONTAINERD_SOCKET}"
-        diagnose_container_runtime
-        return 30
-    }
+    if ! resolve_containerd_socket; then
+        start_private_containerd || {
+            log 'ERROR: no containerd socket is reachable and the private containerd could not be started'
+            diagnose_container_runtime
+            return 30
+        }
+    fi
     containerd_cmd version >/dev/null 2>&1 || {
         log "ERROR: cannot talk to containerd at ${UNIXBENCH_CONTAINERD_SOCKET} (passwordless sudo for ctr is required)"
         diagnose_container_runtime
@@ -225,6 +323,7 @@ save_unixbench_container_state() {
         printf 'UNIXBENCH_CONTAINER_ID=%q\n' "${UNIXBENCH_CONTAINER_ID:-}"
         printf 'UNIXBENCH_CONTAINER_IMAGE=%q\n' "${UNIXBENCH_CONTAINER_IMAGE:-}"
         printf 'UNIXBENCH_CONTAINER_NAME=%q\n' "${UNIXBENCH_CONTAINER_NAME}"
+        printf 'UNIXBENCH_CONTAINERD_SOCKET=%q\n' "${UNIXBENCH_CONTAINERD_SOCKET}"
     } > "${UNIXBENCH_CONTAINER_STATE_FILE}"
 }
 
@@ -397,27 +496,44 @@ container_cgroup_dir() {
 # apply_unixbench_container_cpuset pins the whole container (all exec
 # processes included) to the reference CPU set. ctr gained --cpuset-cpus only
 # in containerd 2.x, so the cgroup is written directly, which also works on
-# the containerd 1.7 shipped by openEuler 24.03.
+# the containerd 1.6 and 1.7 shipped by openEuler 24.03. The writes go through
+# the sudo prefix because the cgroup tree belongs to root.
 apply_unixbench_container_cpuset() {
-    local dir mems attempt
+    local dir mems attempt parent
     dir="$(container_cgroup_dir)" || {
         log 'ERROR: cannot locate the reference container cgroup'
         return 40
     }
-    [[ -e "${dir}/cpuset.cpus" ]] || {
+    if ! unixbench_sudo test -e "${dir}/cpuset.cpus"; then
+        parent="$(dirname "${dir}")"
+        unixbench_sudo bash -c "printf '+cpuset\n' > '${parent}/cgroup.subtree_control'" 2>/dev/null || true
+    fi
+    unixbench_sudo test -e "${dir}/cpuset.cpus" || {
         log "ERROR: cpuset controller is unavailable at ${dir}"
         return 40
     }
     mems="$(unixbench_cpuset_mems)"
-    printf '%s\n' "${UNIXBENCH_CPUSET}" > "${dir}/cpuset.cpus" || {
+    printf '%s\n' "${UNIXBENCH_CPUSET}" | unixbench_sudo tee "${dir}/cpuset.cpus" >/dev/null || {
         log "ERROR: cannot write ${dir}/cpuset.cpus"
         return 40
     }
-    if [[ -n "${mems}" && -e "${dir}/cpuset.mems" ]]; then
-        printf '%s\n' "${mems}" > "${dir}/cpuset.mems" || {
+    if [[ -n "${mems}" ]] && unixbench_sudo test -e "${dir}/cpuset.mems"; then
+        printf '%s\n' "${mems}" | unixbench_sudo tee "${dir}/cpuset.mems" >/dev/null || {
             log "ERROR: cannot write ${dir}/cpuset.mems"
             return 40
         }
+    fi
+    if ! unixbench_sudo test -e "${dir}/memory.max"; then
+        parent="$(dirname "${dir}")"
+        unixbench_sudo bash -c "printf '+memory\n' > '${parent}/cgroup.subtree_control'" 2>/dev/null || true
+    fi
+    if unixbench_sudo test -e "${dir}/memory.max"; then
+        printf '%s\n' "${UNIXBENCH_MEMORY_BYTES}" | unixbench_sudo tee "${dir}/memory.max" >/dev/null || {
+            log "ERROR: cannot write ${dir}/memory.max"
+            return 40
+        }
+    else
+        log 'WARN: the container cgroup exposes no memory controller; the memory limit is only a container annotation'
     fi
     for attempt in $(seq 1 30); do
         if [[ "$(container_exec nproc 2>/dev/null || true)" == "${UNIXBENCH_VCPUS}" ]]; then
@@ -513,12 +629,16 @@ start_unixbench_container() {
         --env "UB_OUTPUT_FILE_NAME=${UB_OUTPUT_FILE_NAME}"
     )
     log "starting private UnixBench container ${UNIXBENCH_CONTAINER_NAME} (${UNIXBENCH_VCPUS} CPUs pinned to ${UNIXBENCH_CPUSET}, $((UNIXBENCH_MEMORY_BYTES / 1024 / 1024 / 1024)) GiB memory limit, host network)"
+    local -a memory_args=()
+    if containerd_cmd run --help 2>&1 | grep -q -- '--memory-limit'; then
+        memory_args+=(--memory-limit "${UNIXBENCH_MEMORY_BYTES}")
+    fi
     local -a run_args=(
         run --detach --null-io --net-host
         --snapshotter "${UNIXBENCH_CONTAINERD_SNAPSHOTTER}"
         --hostname unixbench --label "boostkit.unixbench.run-id=${PERF_RUN_ID}"
         --user "$(id -u):$(id -g)"
-        --memory-limit "${UNIXBENCH_MEMORY_BYTES}"
+        "${memory_args[@]}"
         "${mounts[@]}" "${envs[@]}"
         "${UNIXBENCH_CONTAINER_IMAGE}" "${UNIXBENCH_CONTAINER_NAME}" sleep infinity
     )
@@ -639,4 +759,7 @@ stop_unixbench_container() {
     fi
     rm -f "${UNIXBENCH_CONTAINER_STATE_FILE}"
     log "reference container ${id:-${UNIXBENCH_CONTAINER_NAME}} stopped and removed"
+    if [[ "${UNIXBENCH_CONTAINERD_SOCKET}" == "${UNIXBENCH_PRIVATE_CONTAINERD_SOCKET}" ]]; then
+        stop_private_containerd || return $?
+    fi
 }

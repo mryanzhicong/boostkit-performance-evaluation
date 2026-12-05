@@ -86,8 +86,10 @@ def test_build_and_test_use_containerd_container() -> None:
     assert "containerd" in common and "ctr " in common
     assert "virsh" not in common and "libvirt" not in common
     assert "docker run" not in common and "docker load" not in common and "docker exec" not in common
-    assert "--memory-limit" in common
+    assert "--memory-limit" in common and "memory.max" in common
     assert "cpuset.cpus" in common and "cpuset.mems" in common
+    assert "resolve_containerd_socket" in common
+    assert "start_private_containerd" in common and "stop_private_containerd" in common
     assert "dst=/proc/cpuinfo" in common and "system/cpu/online" in common
     assert "start_unixbench_container" in build
     assert "verify_unixbench_container_os" in build

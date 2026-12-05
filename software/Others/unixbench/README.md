@@ -15,22 +15,27 @@ containerd 容器并在其中编译 UnixBench，`scripts/stages/` 负责容器�
 | 预置条件 | 本用例的实现 |
 |---|---|
 | 32 vCPU | 容器通过 cgroup cpuset 固定 32 个宿主 CPU：x86_64 为 `24-39,216-231`（NUMA 1 内 16 个物理核 × 2 SMT），aarch64 为 `96-127`；同时把 32 核 CPU 视图挂进容器，容器内 `nproc`、`getconf _NPROCESSORS_ONLN` 均为 32，`./Run` 因此生成 1 + 32 副本 |
-| 64 GiB 内存 | `ctr run --memory-limit 68719476736`（64 GiB cgroup 内存上限）；容器不支持 2M hugepage 后备内存，见「与 KVM 方案的差异」 |
+| 64 GiB 内存 | `ctr run --memory-limit 68719476736`（支持的 containerd 版本）并在容器 cgroup 写 `memory.max` 兜底，统一为 64 GiB 内存上限；容器不支持 2M hugepage 后备内存，见「与 KVM 方案的差异」 |
 | 操作系统 | openEuler 24.03 LTS SP4 官方 docker 归档（`/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz`，SHA-256 校验），构建阶段读取容器 `/etc/os-release` 并校验 `VERSION_ID="24.03"` |
 | UnixBench 版本 | 上游 v6.0.1 固定归档（SHA-256 `e52257ae…e31faa`），`Run` 中 `version = "6.0.1"` |
 | `make all` | `make -C ${PERF_WORK_DIR}/byte-unixbench-6.0.1/UnixBench -j32`，使用上游默认编译选项，不修改源码 |
 | `./Run` 副本数 | 上游 `Run` 的系统测试组 `maxCopies => 0`，实际等价于「按 CPU 数」，在本容器内为 32 个副本；无需、也没有修改 `Run` |
 | BIOS SRIOV / HIBOOST | 属于宿主机 BIOS 事实，不由用例修改；两台参考机型的 BIOS 配置见 PR 说明 |
 
-宿主机只需要 containerd（`/run/containerd/containerd.sock`）、`ctr` 命令和免密 sudo，
-不再需要 libvirt/QEMU；镜像、容器和快照都在本任务结束后清理。
+宿主机只需要 containerd、`ctr` 命令和免密 sudo，不再需要 libvirt/QEMU：优先使用
+distro 自带的 containerd socket（`/run/containerd/containerd.sock` 或
+`/var/run/docker/containerd/containerd.sock`），两者都不可达时用 `containerd`
+二进制启动本用例专用的私有实例（`/run/containerd-unixbench/containerd.sock`，
+运行结束后停止并清理），容器始终是 containerd 容器。
+镜像、容器和快照都在本任务结束后清理。
 
 ## 容器规格与生命周期（每次运行）
 
 构建阶段执行以下步骤：
 
-1. 校验宿主具备 `ctr`、`xz`、`tar` 命令，containerd socket 可访问，且
-   `sudo -n ctr version` 可用（Blue Runner 已配置免密 sudo）。
+1. 校验宿主具备 `ctr`、`xz`、`tar` 命令，依次探测 containerd socket 并执行
+   `sudo -n ctr version`；没有可用的 socket 时启动私有 containerd 实例。
+   Blue Runner 已配置免密 sudo。
 2. 清理上一次异常中断遗留的 `boostkit-unixbench-*` 容器/任务/快照。
 3. 校验 CPU 集合全部在线，避免 cpuset 配额不存在的 CPU 导致容器起不来。
 4. 把 openEuler docker 归档解压成 tar，从归档的 `manifest.json` 读取镜像名和
@@ -58,8 +63,8 @@ ctr -n boostkit-unixbench run --detach --null-io --net-host \
 容器使用宿主网络（`--net-host`），不发布端口；工作目录和结果目录以相同绝对路径
 绑定挂载，容器内外的文件归属都是 runner 用户；`/etc/passwd`、`/etc/group`
 只读挂载，保证 `id`、`dnf` 等命令解析到与宿主一致的用户。
-openEuler 24.03 的 containerd 1.7 的 `ctr run` 没有 `--cpuset-cpus`（该参数
-2.x 才有），所以 CPU 绑核在容器启动后直接写容器 cgroup：从
+openEuler 24.03 自带的 containerd（1.6/1.7）的 `ctr run` 没有 `--cpuset-cpus`
+（该参数 2.x 才有），所以 CPU 绑核在容器启动后直接写容器 cgroup：从
 `/proc/<容器 PID>/cgroup` 解析路径，写入 `cpuset.cpus`（aarch64 `96-127`、
 x86_64 `24-39,216-231`）和 `cpuset.mems`（这些 CPU 所在 NUMA 节点），
 容器内所有进程（含 `./Run` 及其 32 个副本）都受该 cpuset 约束。
@@ -165,7 +170,7 @@ bash software/Others/unixbench/unixbench_test.sh \
 
 - 容器与宿主共享内核，`uname`/`/proc/version` 反映的是宿主内核，不是 openEuler
   24.03 的内核；KVM 版本才有独立 guest 内核。
-- `ctr run`（containerd 1.7）不支持 2M hugepage 后备内存，也不支持
+- `ctr run`（containerd 1.6/1.7）不支持 2M hugepage 后备内存，也不支持
   `--cpuset-cpus`；本用例用 64 GiB 内存上限 + cgroup cpuset 写值 + 32 核 CPU 视图
   替代，`benchmark_unixbench.json` 记录 `huge_page_size_kb: 0`。
 - `optimized` 构建入口未实现，构建阶段明确失败，不退回 `base` 版本。
