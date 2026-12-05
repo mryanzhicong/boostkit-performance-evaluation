@@ -133,20 +133,46 @@ guest_proxy_value() {
     printf '%s\n' "${PERF_PROXY:-}"
 }
 
+diagnose_container_runtime() {
+    local name socket_candidate
+    log 'container runtime diagnostics:'
+    for name in ctr containerd containerd-shim containerd-shim-runc-v2 docker dockerd runc nerdctl systemctl dnf; do
+        log "  which ${name}: $(command -v "${name}" 2>/dev/null || printf 'missing')"
+    done
+    log "  passwordless sudo: $(unixbench_sudo true >/dev/null 2>&1 && printf 'ok' || printf 'denied')"
+    for socket_candidate in \
+        "${UNIXBENCH_CONTAINERD_SOCKET}" \
+        /run/containerd/containerd.sock \
+        /var/run/containerd/containerd.sock \
+        /run/docker/containerd/containerd.sock \
+        /var/run/docker/containerd/containerd.sock; do
+        if [[ -d "$(dirname "${socket_candidate}")" ]]; then
+            log "  $(dirname "${socket_candidate}"): $(ls -l "$(dirname "${socket_candidate}")" 2>&1 | tr '\n' ' ')"
+        fi
+    done
+    log "  processes: $(ps -eo comm,args 2>/dev/null | grep -E 'containerd|dockerd' | grep -v grep | tr '\n' ';' || true)"
+    log "  service state: containerd=$(systemctl is-active containerd 2>&1 || true) docker=$(systemctl is-active docker 2>&1 || true)"
+    log "  docker version: $(docker --version 2>&1 || true)"
+    log "  ctr version: $(ctr version 2>&1 | tr '\n' ' ' || true)"
+}
+
 require_containerd() {
     local name
     for name in ctr xz tar python3 awk sed grep sha256sum; do
         command -v "${name}" >/dev/null 2>&1 || {
             log "ERROR: required host command is missing: ${name}"
+            diagnose_container_runtime
             return 30
         }
     done
     [[ -S "${UNIXBENCH_CONTAINERD_SOCKET}" ]] || {
         log "ERROR: containerd socket is missing: ${UNIXBENCH_CONTAINERD_SOCKET}"
+        diagnose_container_runtime
         return 30
     }
     containerd_cmd version >/dev/null 2>&1 || {
         log "ERROR: cannot talk to containerd at ${UNIXBENCH_CONTAINERD_SOCKET} (passwordless sudo for ctr is required)"
+        diagnose_container_runtime
         return 30
     }
     return 0
@@ -209,26 +235,56 @@ container_image_architecture() {
     esac
 }
 
+# Every openEuler 24.03 LTS release ships the same image format; the runner may
+# hold SP4 or SP3 archives, so search the provisioned directories newest first.
+unixbench_image_archive_candidates() {
+    local arch_name="openEuler-docker.${EXPECTED_ARCH}.tar.xz" dir
+    [[ -n "${UNIXBENCH_IMAGE_ARCHIVE_DIR}" ]] && printf '%s\n' "${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${arch_name}"
+    for dir in $(ls -d /home/runner/software/openEuler-24.03-LTS-SP*/ 2>/dev/null | sort -rV); do
+        printf '%s\n' "${dir%/}/${arch_name}"
+    done
+}
+
 # Import the official openEuler docker archive into containerd. containerd keeps
 # the docker RepoTags, so the images manifest is the source of truth for both
 # the image reference and its architecture.
 prepare_unixbench_container_image() {
     local archive_name="openEuler-docker.${EXPECTED_ARCH}.tar.xz"
     local archive checksum expected actual image_tar manifest config_path image_ref image_arch
-    local image_url="https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
-    if [[ -s "${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}" ]]; then
-        archive="${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}"
-        log "using local openEuler image archive: ${archive}"
-    else
+    local archive_url candidate url
+    local -a image_urls=(
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
+        "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/docker_img/${EXPECTED_ARCH}/${archive_name}"
+    )
+    archive=''
+    for candidate in $(unixbench_image_archive_candidates); do
+        if [[ -s "${candidate}" ]]; then
+            archive="${candidate}"
+            log "using local openEuler image archive: ${archive}"
+            break
+        fi
+    done
+    if [[ -z "${archive}" ]]; then
         archive="${PERF_WORK_DIR}/${archive_name}"
-        log "downloading openEuler image archive: ${image_url}"
-        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${image_url}" || return 30
+        for url in "${image_urls[@]}"; do
+            log "downloading openEuler image archive: ${url}"
+            if with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${url}"; then
+                archive_url="${url}"
+                break
+            fi
+            rm -f "${archive}"
+        done
+        [[ -s "${archive}" ]] || { log 'ERROR: unable to download the openEuler image archive'; return 30; }
     fi
-    if [[ -s "${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum" ]]; then
-        checksum="${UNIXBENCH_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum"
-    else
+    checksum=''
+    if [[ -s "${archive}.sha256sum" ]]; then
+        checksum="${archive}.sha256sum"
+    elif [[ -n "${archive_url}" ]]; then
         checksum="${PERF_WORK_DIR}/${archive_name}.sha256sum"
-        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum" || return 30
+        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${archive_url}.sha256sum" || return 30
+    else
+        checksum="$(ls "${archive%/*}/${archive_name}.sha256sum" 2>/dev/null || true)"
+        [[ -n "${checksum}" ]] || { log 'ERROR: openEuler image checksum file is missing'; return 30; }
     fi
     expected="$(awk 'NR == 1 {print $1}' "${checksum}")"
     [[ "${expected}" =~ ^[[:xdigit:]]{64}$ ]] || { log 'ERROR: invalid image checksum'; return 30; }
