@@ -363,6 +363,13 @@ def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
     assert "${component#*:}" not in content
 
 
+def test_optimized_installs_cargo_from_the_tools_directory() -> None:
+    """Bootstrap links stage-2 tools under stage2-tools-bin, not stage2/bin."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert 'RUST_CARGO_TOOL_BIN="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2-tools-bin/cargo"' in content
+    assert 'cp -a "${RUST_CARGO_TOOL_BIN}" "${CARGO_BIN}"' in content
+
+
 def test_optimized_config_uses_the_vendored_sources() -> None:
     """vendor = false makes bootstrap scan an empty CARGO_HOME registry and panic."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")

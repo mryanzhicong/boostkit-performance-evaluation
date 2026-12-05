@@ -54,6 +54,7 @@ rust_optimized_paths() {
     RUST_BUILD_HOME="${PERF_WORK_DIR}/home"
     RUST_BOOTSTRAP_DIR="${PERF_WORK_DIR}/rust-bootstrap"
     RUST_STAGE2_DIR="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2"
+    RUST_CARGO_TOOL_BIN="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2-tools-bin/cargo"
     RUST_OPT_CONFIG="${RUST_SRC_DIR}/config.toml"
     RUST_OPT_EVIDENCE="${RESULTS_DIR}/optimized-build-evidence.txt"
     # 组件包名带目标三元组，而 RUST_TARGET_TRIPLE 由 configure_runtime_paths
@@ -258,8 +259,10 @@ rust_optimized_build() {
         log_message 'ERROR: the stage2 cargo build failed; see optimized-rustc-build.log'
         return 30
     fi
-    container_exec test -x "${RUST_STAGE2_DIR}/bin/cargo" || {
-        log_message 'ERROR: stage2 cargo is missing after the build'
+    # cargo 是“工具”而不是 rustc 本体：bootstrap 把工具链接到
+    # build/<triple>/stage2-tools-bin/，不会出现在 stage2/bin 里。
+    container_exec test -x "${RUST_CARGO_TOOL_BIN}" || {
+        log_message "ERROR: the stage2 cargo tool is missing after the build: ${RUST_CARGO_TOOL_BIN}"
         return 30
     }
 }
@@ -271,6 +274,7 @@ rust_optimized_install_toolchain() {
     log_message "installing the stage2 toolchain into ${RUST_HOME}"
     container_exec cp -a "${RUST_STAGE2_DIR}/bin/." "${RUST_HOME}/bin/" || return 30
     container_exec cp -a "${RUST_STAGE2_DIR}/lib" "${RUST_HOME}/lib" || return 30
+    container_exec cp -a "${RUST_CARGO_TOOL_BIN}" "${CARGO_BIN}" || return 30
     container_exec test -x "${RUSTC_BIN}" && container_exec test -x "${CARGO_BIN}" || {
         log_message 'ERROR: the installed toolchain is incomplete'
         return 30
