@@ -339,9 +339,50 @@ PY
     log_message "wrote ${RESULTS_DIR}/build_variant.json with the OmniStream provenance"
 }
 
+# The OmniStream 1.4.0 release ships aarch64 artifacts only.  On x86_64 the
+# optimized leg builds the same Apache Flink 1.16.3 release the base variant
+# uses and records that no native tuning is in effect.
+flink_optimized_write_stock_variant() {
+    mkdir -p "${RESULTS_DIR}" || return 30
+    python3 - "${RESULTS_DIR}/build_variant.json" "${EXPECTED_ARCH}" \
+        "${SOFTWARE_VERSION}" "${PERF_RUN_ID}" <<'PY'
+import json
+import sys
+from pathlib import Path
+
+output, architecture, version, run_id = sys.argv[1:5]
+payload = {
+    "variant": "optimized",
+    "software": "flink",
+    "version": version,
+    "architecture": architecture,
+    "run_id": run_id,
+    "source": {"mode": "upstream-stock"},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": (
+            "OmniStream 1.4.0 publishes aarch64 JNI/OmniOperator artifacts only; "
+            "x86_64 builds and runs the stock Apache Flink distribution"
+        ),
+    },
+    "parameters": {"variant": "optimized", "engine": "jvm", "omnistream": False},
+}
+Path(output).write_text(json.dumps(payload, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+PY
+    log_message "recorded build variant: optimized (upstream stock Flink, native tuning not in effect)"
+}
+
 build_flink_optimized() {
     local package deps
     initialize_runtime || return $?
+    if ! flink_optimized_native_enabled; then
+        log_message "NOTICE: OmniStream ${OMNI_VERSION} publishes aarch64 artifacts only" \
+            "(EXPECTED_ARCH=${EXPECTED_ARCH}); building the stock Apache Flink ${SOFTWARE_VERSION} distribution for this run"
+        build_flink_base || return $?
+        flink_optimized_write_stock_variant || return $?
+        return 0
+    fi
     omnistream_require_architecture || return $?
     install_build_dependencies || return $?
     omnistream_ensure_verification_tools || return $?

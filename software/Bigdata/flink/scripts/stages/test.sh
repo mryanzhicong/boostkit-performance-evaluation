@@ -30,7 +30,7 @@ run_flink_benchmark() {
     }
     # 调优版的指标只有在 native 真正接管时才有意义：整条回退时这里必须失败，
     # 而不是把基础版性能标成 optimized。
-    if [[ "${PERF_VARIANT}" == optimized ]]; then
+    if flink_optimized_native_enabled; then
         python3 "${CASE_DIR}/scripts/results/verify_native.py" \
             --flink-log-dir "${FLINK_HOME}/log" \
             --results-dir "${RESULTS_DIR}" \
