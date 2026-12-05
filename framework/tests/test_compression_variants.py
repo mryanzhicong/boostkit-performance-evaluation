@@ -81,18 +81,18 @@ def test_compression_default_results_are_separated(software, version, variant, t
     suffix = f"/{version}/optimized/unit-test" if variant == "optimized" else f"/{version}/unit-test"
     assert completed.stdout.strip().endswith(suffix)
 
-LZ4_PATCH = ROOT / "software/HPC/lz4/fixtures/kunpeng_lz4_v1.0.patch"
+LZ4_PATCH = ROOT / "software/BaseLibsAndAcceleration/lz4/fixtures/kunpeng_lz4_v1.0.patch"
 
 
 def test_lz4_optimized_patch_is_pinned():
-    case, errors = validate_case(ROOT / "software/HPC/lz4/case.yaml", ROOT)
+    case, errors = validate_case(ROOT / "software/BaseLibsAndAcceleration/lz4/case.yaml", ROOT)
     assert errors == []
     assert case is not None
     assert LZ4_PATCH.stat().st_size == 31360
     assert hashlib.sha256(LZ4_PATCH.read_bytes()).hexdigest() == (
         "3ed18233f1595f40814ea87d35af61959b8fd9488fe9883be8d1a1ec9e4fa170"
     )
-    builder = (ROOT / "software/HPC/lz4/scripts/builders/optimized.sh").read_text()
+    builder = (ROOT / "software/BaseLibsAndAcceleration/lz4/scripts/builders/optimized.sh").read_text()
     assert "AArch64-only" in builder
     assert "patch -d" in builder
     assert "3ed18233f1595f40814ea87d35af61959b8fd9488fe9883be8d1a1ec9e4fa170" in builder
@@ -103,7 +103,7 @@ def test_lz4_optimized_patch_is_pinned():
     reason="the unsupported-architecture branch only runs on x86_64",
 )
 def test_lz4_optimized_rejects_non_aarch64(tmp_path):
-    case_dir = ROOT / "software/HPC/lz4"
+    case_dir = ROOT / "software/BaseLibsAndAcceleration/lz4"
     completed = subprocess.run(
         [
             "bash", "-c", 'source "$1"; build_lz4', "bash",
