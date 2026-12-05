@@ -147,18 +147,24 @@ rust_optimized_apply_llvm_patches() {
 
 # 引导编译器解包到本任务目录，作为 x.py 的 stage0。
 rust_optimized_install_bootstrap() {
-    local component archive expected offline
+    local archive expected offline index
     container_exec rm -rf "${RUST_BOOTSTRAP_DIR}" || return 30
     container_exec mkdir -p "${RUST_BOOTSTRAP_DIR}" || return 30
-    for component in "rustc:${RUSTC_BOOT_ARCHIVE}:${RUSTC_BOOT_SHA256}" \
-                     "cargo:${CARGO_BOOT_ARCHIVE}:${CARGO_BOOT_SHA256}"; do
-        archive="${component#*:}"
-        expected="${component##*:}"
+    # 归档名与校验值放在并列数组里：早期版本用 "name:archive:sha256" 字符串
+    # 再 ${var#*:} 取值，最短前缀匹配会把 :sha256 一起留在归档名里，导致
+    # 下载 URL 末尾多出 ":<digest>" 而 404。
+    local -a bootstrap_archives=("${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}")
+    local -a bootstrap_digests=("${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}")
+    for index in "${!bootstrap_archives[@]}"; do
+        archive="${bootstrap_archives[index]}"
+        expected="${bootstrap_digests[index]}"
         offline="${RUST_ARCHIVE_DIR}/${archive}"
         if [[ ! -s "${PERF_WORK_DIR}/${archive}" ]]; then
             if [[ -s "${offline}" ]]; then
+                log_message "using the local bootstrap component: ${offline}"
                 cp "${offline}" "${PERF_WORK_DIR}/${archive}" || return 30
             else
+                log_message "downloading the bootstrap component: ${archive}"
                 with_network_proxy curl -fL --retry 3 --connect-timeout 30 \
                     -o "${PERF_WORK_DIR}/${archive}" \
                     "https://mirrors.ustc.edu.cn/rust-static/dist/${RUST_BOOTSTRAP_DATE}/${archive}" || return 30

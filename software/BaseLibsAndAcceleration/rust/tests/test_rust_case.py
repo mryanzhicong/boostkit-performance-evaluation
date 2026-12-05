@@ -355,6 +355,14 @@ def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> 
     assert "expand_ordered_fadd=accepted" in optimized
 
 
+def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
+    """Passing `name:archive:sha256` through ${var#*:} swallowed the digest into the archive name."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert '"${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}"' in content
+    assert '"${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}"' in content
+    assert "${component#*:}" not in content
+
+
 def test_optimized_llvm_patch_is_pinned() -> None:
     patch = SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch"
     assert patch.is_file()
