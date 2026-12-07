@@ -49,6 +49,11 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     # 发布包支持表不含 datagen/blackhole，需支持预置自建原生产物
     assert "omnistream_deploy_prebuilt_native || return $" in builder
     assert "omnistream_first_existing" in builder
+    assert "omnistream_link_native_library_names" in builder
+    assert "omnistream_stage_prebuilt_from_build_tree" in builder
+    assert "OMNI_NATIVE_BUILD_DIR" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    assert "OMNI_REQUIRE_PREBUILT" in builder
+    assert "prebuilt native artifacts are required" in builder
     assert "omnistream_write_deployment || return $" in builder
     assert 'OMNI_PREBUILT_DIR=' in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     assert "omnistream_load_deployment" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
@@ -157,10 +162,57 @@ def test_native_gate_runs_after_the_whole_warmup_phase() -> None:
     """q0/q1/q2 无状态查询在开着 checkpoint 时本就整体回退，不能据此提前失败。"""
 
     runner = (SCRIPTS / "run_nexmark.py").read_text(encoding="utf-8")
-    assert "Every Nexmark query must be able to run" in runner
-    assert "--require-all-queries-native" in (SCRIPTS / "stages/test.sh").read_text(encoding="utf-8")
+    common = (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    test = (SCRIPTS / "stages/test.sh").read_text(encoding="utf-8")
+    assert "except the known fallbacks" in runner
+    assert "OMNI_KNOWN_FALLBACK_QUERIES" in runner
+    assert "OMNI_KNOWN_FALLBACK_QUERIES" in common
+    assert "--require-all-queries-native" in test
+    assert "--allow-fallback-queries" in test
     assert "--require-all-queries-native" in (SCRIPTS / "results/verify_native.py").read_text(encoding="utf-8")
     assert "NATIVE_GATE_QUERIES" not in runner
+
+
+def test_native_gate_allows_only_the_known_fallback_queries(tmp_path: Path) -> None:
+    evidence = tmp_path / "native_evidence.json"
+    queries = [{"phase": "warmup", "query": q,
+                "use_omni_flag_true": 0 if q in {"q10", "q12"} else 1,
+                "use_omni_flag_false": 2 if q in {"q10", "q12"} else 0,
+                "welcome_to_native": 0 if q in {"q10", "q12"} else 1}
+               for q in ("q0", "q10", "q12", "q13")]
+    evidence.write_text(json.dumps({"queries": queries}) + "\n", encoding="utf-8")
+
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "taskexecutor-0-localhost.log").write_text(
+        "Loading Task Native Execution Library\n"
+        "Task name is Source -> Calc and useOmniFlag is true \n"
+        "welcome to native\n",
+        encoding="utf-8",
+    )
+    accepted = subprocess.run(
+        [sys.executable, str(VERIFY), "--flink-log-dir", str(log_dir),
+         "--results-dir", str(tmp_path), "--evidence", str(evidence),
+         "--require-all-queries-native", "--allow-fallback-queries", "q10,q12"],
+        capture_output=True, text=True, check=False,
+    )
+    assert accepted.returncode == 0, accepted.stdout + accepted.stderr
+    status = json.loads((tmp_path / "native_status.json").read_text(encoding="utf-8"))
+    assert status["allowed_fallback_queries"] == ["q10", "q12"]
+    assert status["unexpected_fallback_queries"] == []
+
+    queries[3]["use_omni_flag_true"] = 0
+    queries[3]["welcome_to_native"] = 0
+    evidence.write_text(json.dumps({"queries": queries}) + "\n", encoding="utf-8")
+    rejected = subprocess.run(
+        [sys.executable, str(VERIFY), "--flink-log-dir", str(log_dir),
+         "--results-dir", str(tmp_path), "--evidence", str(evidence),
+         "--require-all-queries-native", "--allow-fallback-queries", "q10,q12"],
+        capture_output=True, text=True, check=False,
+    )
+    assert rejected.returncode == 1
+    status = json.loads((tmp_path / "native_status.json").read_text(encoding="utf-8"))
+    assert status["unexpected_fallback_queries"] == ["q13"]
 
 
 def test_count_markers_splits_native_and_fallback_tasks() -> None:

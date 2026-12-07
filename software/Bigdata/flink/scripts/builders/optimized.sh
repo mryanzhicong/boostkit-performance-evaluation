@@ -245,8 +245,16 @@ omnistream_deploy_prebuilt_native() {
         return 0
     fi
     # 不能直接用 `ls 通配符`：某个通配不匹配时 ls 退出码非 0，配合 set -e 会静默中断。
-    lib="$(omnistream_first_existing "${dir}/libtnel.so" "${dir}"/libboostkit-omnistream.so*)"
-    jar="$(omnistream_first_existing "${dir}"/flink-tnel-*.jar "${dir}"/boostkit-omniadaptor-flink-*.jar)"
+    # 自建 master 产物通常叫 libboostkit-omnistream.so.1.4.0 +
+    # boostkit-omniadaptor-flink-1.4.0.jar；发布包仍是 libtnel.so + flink-tnel-*.jar。
+    # 优先自建命名，避免预置目录里同时存在旧的 libtnel.so 时选到过期库。
+    lib="$(omnistream_first_existing \
+        "${dir}"/libboostkit-omnistream.so.[0-9]* \
+        "${dir}"/libboostkit-omnistream.so \
+        "${dir}/libtnel.so")"
+    jar="$(omnistream_first_existing \
+        "${dir}"/boostkit-omniadaptor-flink-*.jar \
+        "${dir}"/flink-tnel-*.jar)"
     [[ -n "${lib}" && -n "${jar}" ]] || {
         log_message "ERROR: ${dir} must contain a native library and an adaptor jar"
         return 40
@@ -258,11 +266,36 @@ omnistream_deploy_prebuilt_native() {
         }
     fi
     cp -f "${lib}" "${OMNI_DIR}/" || return 40
+    # 可选：预置目录里同时放了与自建 .so 匹配的 omniop/boundscheck 等运行库时，
+    # 一并覆盖发布包里的同名文件，避免自建 lib 链接到发布包的旧 ABI。
+    for extra in "${dir}"/lib*.so*; do
+        [[ -e "${extra}" ]] || continue
+        cp -f "${extra}" "${OMNI_DIR}/" || return 40
+    done
     cp -f "${jar}" "${FLINK_HOME}/lib/" || return 40
     OMNI_DEPLOYED_LIB="$(basename "${lib}")"
     OMNI_DEPLOYED_JAR="$(basename "${jar}")"
     OMNI_NATIVE_SOURCE=prebuilt
+    omnistream_link_native_library_names || return $?
     log_message "using prebuilt OmniStream native artifacts: ${OMNI_DEPLOYED_LIB} + ${OMNI_DEPLOYED_JAR}"
+}
+
+# TNELLibrary 用 System.loadLibrary 名字（boostkit-omnistream / tnel）加载 JNI 库，
+# 而自建产物文件名带版本号。只拷 libboostkit-omnistream.so.1.4.0 时 java.library.path
+# 里找不到 libboostkit-omnistream.so，TM 会静默回退；这里补兼容软链。
+omnistream_link_native_library_names() {
+    local lib="${OMNI_DIR}/${OMNI_DEPLOYED_LIB}"
+    [[ -e "${lib}" ]] || {
+        log_message "ERROR: deployed native library is missing: ${lib}"
+        return 40
+    }
+    if [[ "${OMNI_DEPLOYED_LIB}" == libboostkit-omnistream.so.* ]]; then
+        ln -sfn "${OMNI_DEPLOYED_LIB}" "${OMNI_DIR}/libboostkit-omnistream.so" || return 40
+    fi
+    if [[ "${OMNI_DEPLOYED_LIB}" != "libtnel.so" ]]; then
+        # 旧 adaptor 的 TNELLibrary 仍可能 loadLibrary("tnel")。
+        ln -sfn "${OMNI_DEPLOYED_LIB}" "${OMNI_DIR}/libtnel.so" || return 40
+    fi
 }
 
 # 基础版的 configure_flink 已经写出共享的集群参数；调优版只追加两处 native 加载
@@ -314,13 +347,29 @@ EOF
 
 omnistream_write_build_variant() {
     python3 - "${RESULTS_DIR}/build_variant.json" "${OMNI_DIR}" "${OMNI_DEPS_DIR}" \
-        "${PERF_WORK_DIR}/omnistream-version.txt" "${EXPECTED_ARCH}" <<'PY'
+        "${FLINK_HOME}" "${OMNI_DEPLOYED_LIB}" "${OMNI_DEPLOYED_JAR}" \
+        "${OMNI_NATIVE_SOURCE:-release}" "${OMNI_PREBUILT_DIR}" \
+        "${PERF_WORK_DIR}/omnistream-version.txt" "${EXPECTED_ARCH}" \
+        "${OMNI_KNOWN_FALLBACK_QUERIES}" <<'PY'
 import hashlib
 import json
+import re
 import sys
 from pathlib import Path
 
-output, omni_dir, deps_dir, version_file, arch = sys.argv[1:6]
+(
+    output,
+    omni_dir,
+    deps_dir,
+    flink_home,
+    deployed_lib,
+    deployed_jar,
+    native_source,
+    prebuilt_dir,
+    version_file,
+    arch,
+    fallbacks,
+) = sys.argv[1:12]
 
 
 def digest(path: Path) -> str:
@@ -333,7 +382,11 @@ def digest(path: Path) -> str:
 
 omni_dir = Path(omni_dir)
 deps_dir = Path(deps_dir)
+flink_home = Path(flink_home)
 version_text = Path(version_file).read_text(encoding="utf-8")
+lib_path = omni_dir / deployed_lib
+jar_path = flink_home / "lib" / deployed_jar
+fallback_queries = [q for q in re.split(r"[,\s]+", fallbacks) if q]
 payload = {
     "variant": "optimized",
     "parameters": {"variant": "optimized"},
@@ -348,18 +401,20 @@ payload = {
         "dependency_package": "Dependency_library_OmniStream.zip",
         "dependency_package_sha256": "960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092",
         "os_variant": "openEuler24.03_JDK8",
-        "native_source": "${OMNI_NATIVE_SOURCE:-release}",
-        "deployed_library": "${OMNI_DEPLOYED_LIB}",
-        "deployed_adaptor": "${OMNI_DEPLOYED_JAR}",
+        "native_source": native_source,
+        "prebuilt_dir": prebuilt_dir if native_source == "prebuilt" else "",
+        "deployed_library": deployed_lib,
+        "deployed_adaptor": deployed_jar,
         "architecture": arch,
+        "known_fallback_queries": fallback_queries,
         "version_metadata": [line for line in version_text.splitlines() if line.strip()],
         "native_library": {
-            "path": str(omni_dir / "libtnel.so"),
-            "sha256": digest(omni_dir / "libtnel.so"),
+            "path": str(lib_path),
+            "sha256": digest(lib_path),
         },
         "adaptor_jar": {
-            "path": str(omni_dir / "flink-tnel-0.1-SNAPSHOT.jar"),
-            "sha256": digest(omni_dir / "flink-tnel-0.1-SNAPSHOT.jar"),
+            "path": str(jar_path),
+            "sha256": digest(jar_path),
         },
         "dependency_libraries": sorted(path.name for path in deps_dir.iterdir() if path.is_file()),
         "flink_runtime_jars": [
@@ -374,17 +429,18 @@ payload = {
         ],
         "activation": {
             "flink_conf": [
-                "env.java.opts: -Djava.library.path=<private omnistream dir>",
-                "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
+                "env.java.opts: -Djava.library.path=<private omnistream dir>:<private dependency dir>",
+                f"omni.taskmanager.binaryfiles: <private omnistream dir>/{deployed_lib}",
                 "table.exec.mini-batch.enabled: false",
                 "execution.checkpointing.*: removed (checkpointing disabled)",
             ],
             "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
             "probes": [
-                "readelf reports an AArch64 ELF for libtnel.so",
-                "ldd resolves every libtnel.so dependency inside the private directories",
+                f"readelf reports an AArch64 ELF for {deployed_lib}",
+                f"ldd resolves every {deployed_lib} dependency inside the private directories",
                 "TaskManager log must contain 'Loading Task Native Execution Library' during start",
                 "TaskManager log must contain 'welcome to native' or 'useOmniFlag is true' during test",
+                "native evidence must cover every Nexmark query except known_fallback_queries",
             ],
         },
     },
@@ -396,6 +452,31 @@ PY
         return 30
     }
     log_message "wrote ${RESULTS_DIR}/build_variant.json with the OmniStream provenance"
+}
+
+# Runner 上如果已经有 OmniStream 源码构建树（/opt/buildtools），自动把当前的
+# libboostkit-omnistream.so 与 adaptor 整理成预置目录，省掉手工 cp。没有构建树时
+# 什么也不做，交给 OMNI_REQUIRE_PREBUILT 的早期失败给出明确提示。
+omnistream_stage_prebuilt_from_build_tree() {
+    local root="${OMNI_NATIVE_BUILD_DIR}" lib jar extra
+    [[ -d "${OMNI_PREBUILT_DIR}" ]] && return 0
+    [[ -d "${root}" ]] || return 0
+    lib="$(omnistream_first_existing \
+        "${root}"/lib/libboostkit-omnistream.so.[0-9]* \
+        "${root}"/OmniStream/cpp/build/jni/libboostkit-omnistream.so.[0-9]* \
+        "${root}/lib/libtnel.so")"
+    jar="$(omnistream_first_existing \
+        "${root}"/OmniAdaptor/omnistream/omniop-flink-extension/java/target/boostkit-omniadaptor-flink-*.jar \
+        "${root}"/OmniAdaptor/omnistream/omniop-flink-extension/java/target/flink-tnel-*.jar)"
+    [[ -n "${lib}" && -n "${jar}" ]] || return 0
+    mkdir -p "${OMNI_PREBUILT_DIR}" || return 40
+    cp -f "${lib}" "${OMNI_PREBUILT_DIR}/" || return 40
+    cp -f "${jar}" "${OMNI_PREBUILT_DIR}/" || return 40
+    for extra in "${root}"/lib/libboostkit-omniop-*.so "${root}/lib/libboundscheck.so"; do
+        [[ -e "${extra}" ]] || continue
+        cp -f "${extra}" "${OMNI_PREBUILT_DIR}/" || return 40
+    done
+    log_message "staged prebuilt native artifacts from ${root} into ${OMNI_PREBUILT_DIR}"
 }
 
 # The OmniStream 1.4.0 release ships aarch64 artifacts only.  On x86_64 the
@@ -443,6 +524,15 @@ build_flink_optimized() {
         return 0
     fi
     omnistream_require_architecture || return $?
+    omnistream_stage_prebuilt_from_build_tree || return $?
+    if [[ "${OMNI_REQUIRE_PREBUILT}" == "1" && ! -d "${OMNI_PREBUILT_DIR}" ]]; then
+        log_message "ERROR: the pinned OmniStream ${OMNI_VERSION} release package cannot run the Nexmark" \
+            "suite natively (Source: datagen is NOT SUITABLE); prebuilt native artifacts are required at" \
+            "${OMNI_PREBUILT_DIR}. Put libboostkit-omnistream.so*/libtnel.so and" \
+            "boostkit-omniadaptor-flink-*.jar/flink-tnel-*.jar there, or set OMNI_REQUIRE_PREBUILT=0" \
+            "to reproduce the release-only fallback."
+        return 30
+    fi
     install_build_dependencies || return $?
     omnistream_ensure_verification_tools || return $?
     prepare_bisheng_jdk || return $?
@@ -455,6 +545,7 @@ build_flink_optimized() {
     omnistream_extract_release "${package}" || return $?
     omnistream_extract_dependencies "${deps}" || return $?
     omnistream_deploy_adaptor || return $?
+    omnistream_link_native_library_names || return $?
     omnistream_deploy_prebuilt_native || return $?
     omnistream_write_deployment || return $?
     omnistream_install_runtime_jars || return $?

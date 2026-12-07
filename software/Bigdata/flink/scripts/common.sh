@@ -35,13 +35,27 @@ OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34
 OMNI_DEPS_NAME="Dependency_library_OmniStream.zip"
 OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"
 OMNI_OFFLINE_DIR="${OMNI_OFFLINE_DIR:-/home/runner/software/flink}"
-# 自建原生产物的预置目录（可选）。发布包 26.2/1.4.0 的规划器把 Nexmark 的
-# `Source: datagen` 与 `Sink: nexmark_qN` 判为 NOT SUITABLE，用源码 HEAD 构建的
-# libtnel.so / adaptor 覆盖后才有机会让全 23 条查询走 native。目录里放：
-#   libtnel.so | libboostkit-omnistream.so*      （二者之一）
-#   flink-tnel-*.jar | boostkit-omniadaptor-flink-*.jar（二者之一）
+# 自建原生产物的预置目录。发布包 26.2/1.4.0 的规划器把 Nexmark 的
+# `Source: datagen` 判为 NOT SUITABLE，23 条会整体回退；用源码 HEAD 构建的
+# libboostkit-omnistream.so / adaptor 覆盖后，除 q10/q12 外的 21 条才能 native。
+# 目录里放：
+#   libboostkit-omnistream.so* | libtnel.so          （二者之一，优先前者）
+#   boostkit-omniadaptor-flink-*.jar | flink-tnel-*.jar（二者之一，优先前者）
 #   SHA256SUMS（可选，存在则逐个校验）
 OMNI_PREBUILT_DIR="${OMNI_PREBUILT_DIR:-${OMNI_OFFLINE_DIR}/omnistream-native-${OMNI_VERSION}-aarch64}"
+# aarch64 调优版必须使用自建/预置原生产物：pinned 1.4.0 发布包的规划器把
+# `Source: datagen` 判为 NOT SUITABLE，整轮 23 条都会回退，流水线只会得到 stock 结果。
+# 默认要求预置目录存在；确实要复现发布包行为时显式设置 OMNI_REQUIRE_PREBUILT=0。
+OMNI_REQUIRE_PREBUILT="${OMNI_REQUIRE_PREBUILT:-1}"
+# 当前自建 master 产物仍无法 native 的查询（不是使能失败）：
+#   q10: filesystem sink 链把 datagen source 送进 DataStream 校验，只认 KafkaSource；
+#   q12: processing-time TUMBLE 窗口，WindowAggregate 只支持 event time。
+# 这两条允许回退；其余 21 条必须 native。名单可由环境变量覆盖。
+OMNI_KNOWN_FALLBACK_QUERIES="${OMNI_KNOWN_FALLBACK_QUERIES:-q10 q12}"
+# 可选：Runner 上存在 OmniStream 源码构建树时，构建阶段自动把当前产物整理到
+# OMNI_PREBUILT_DIR，避免再手工拷贝；目录不存在时保持原样。
+OMNI_NATIVE_BUILD_DIR="${OMNI_NATIVE_BUILD_DIR:-/opt/buildtools}"
+export OMNI_REQUIRE_PREBUILT OMNI_KNOWN_FALLBACK_QUERIES OMNI_NATIVE_BUILD_DIR
 OMNI_DEPLOYMENT_FILE_NAME="omnistream-deployment.env"
 OMNI_LIBRARY="libtnel.so"
 OMNI_ADAPTOR_JAR="flink-tnel-0.1-SNAPSHOT.jar"
@@ -139,8 +153,10 @@ with_network_proxy() {
 # start/test 阶段读回来：发布包与自建产物的 .so / jar 命名不同，不能写死。
 omnistream_load_deployment() {
     local file="${PERF_WORK_DIR}/${OMNI_DEPLOYMENT_FILE_NAME}"
-    OMNI_DEPLOYED_JAR="${OMNI_ADAPTOR_JAR}"
-    OMNI_DEPLOYED_LIB="${OMNI_LIBRARY}"
+    # 只在尚未由构建函数赋值时回退到发布包命名：调用方刚部署完 prebuilt 产物时，
+    # 不能被这里的默认值覆盖，否则 start/test 会去找不存在的 libtnel.so。
+    OMNI_DEPLOYED_JAR="${OMNI_DEPLOYED_JAR:-${OMNI_ADAPTOR_JAR}}"
+    OMNI_DEPLOYED_LIB="${OMNI_DEPLOYED_LIB:-${OMNI_LIBRARY}}"
     if [[ -s "${file}" ]]; then
         # shellcheck disable=SC1090
         source "${file}"
@@ -150,11 +166,10 @@ omnistream_load_deployment() {
 
 omnistream_write_deployment() {
     local file="${PERF_WORK_DIR}/${OMNI_DEPLOYMENT_FILE_NAME}"
-    omnistream_load_deployment
     mkdir -p "${PERF_WORK_DIR}" || return 40
     {
-        printf 'OMNI_DEPLOYED_JAR=%q\n' "${OMNI_DEPLOYED_JAR}"
-        printf 'OMNI_DEPLOYED_LIB=%q\n' "${OMNI_DEPLOYED_LIB}"
+        printf 'OMNI_DEPLOYED_JAR=%q\n' "${OMNI_DEPLOYED_JAR:-${OMNI_ADAPTOR_JAR}}"
+        printf 'OMNI_DEPLOYED_LIB=%q\n' "${OMNI_DEPLOYED_LIB:-${OMNI_LIBRARY}}"
         printf 'OMNI_NATIVE_SOURCE=%q\n' "${OMNI_NATIVE_SOURCE:-release}"
     } > "${file}" || return 40
     return 0

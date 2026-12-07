@@ -21,11 +21,19 @@ WARMUP_EVENTS = 500_000
 BENCH_TPS = 1_000_000
 WARMUP_TPS = 5_000
 SLOTS = 16
-# 调优版在 warmup 阶段（23 条 × 500K 事件，约数分钟）跑完后仍然没有任何 native
-# 证据时立刻失败：否则要跑完 23 条 10M 事件的正式用例才能发现“整体回退”。
-# 不能只抽查前几条：开着 checkpoint 时 OmniStream 会对“没有受支持的状态算子”的
-# 作业整体回退（StreamingJobGraphGenerator 的 rollback 日志），而 q0/q1/q2 正是
-# 无状态投影/过滤查询，天然属于这一类。
+# 已知 native 能力缺口：q10 的 filesystem sink 链把 datagen source 送进
+# DataStream 校验（只认 KafkaSource）；q12 的 processing-time TUMBLE 窗口不被
+# WindowAggregate 支持。这两条允许回退，其余查询必须 native。
+KNOWN_FALLBACK_QUERIES = {
+    query
+    for query in os.environ.get("OMNI_KNOWN_FALLBACK_QUERIES", "").replace(",", " ").split()
+    if query
+}
+# 调优版在 warmup 阶段（23 条 × 500K 事件，约数分钟）跑完后逐条判定：名单外
+# 查询没有 native 证据就立刻失败，否则要跑完 23 条 10M 事件的正式用例才能发现
+# “整体回退”。不能只抽查前几条：开着 checkpoint 时 OmniStream 会对“没有受支持的
+# 状态算子”的作业整体回退（StreamingJobGraphGenerator 的 rollback 日志），而
+# q0/q1/q2 正是无状态投影/过滤查询，天然属于这一类。
 DIRECT_OPENER = build_opener(ProxyHandler({}))
 
 
@@ -232,12 +240,25 @@ def execute(args: argparse.Namespace) -> None:
                             and entry["use_omni_flag_true"] == 0
                             and entry["welcome_to_native"] == 0
                         ]
-                        if silent:
+                        unexpected = [
+                            query for query in silent if query not in KNOWN_FALLBACK_QUERIES
+                        ]
+                        allowed = [
+                            query for query in silent if query in KNOWN_FALLBACK_QUERIES
+                        ]
+                        if allowed:
+                            print(
+                                "[flink] known native fallbacks (allowed): "
+                                f"{', '.join(allowed)}",
+                                flush=True,
+                            )
+                        if unexpected:
                             raise RuntimeError(
                                 "OmniStream ran stock Flink for "
-                                f"{len(silent)}/{len(QUERIES)} warmup queries: "
-                                f"{', '.join(silent)}. Every Nexmark query must be able to run "
-                                "natively, so the 10M benchmark will not start. Check "
+                                f"{len(unexpected)}/{len(QUERIES)} warmup queries outside the "
+                                f"known fallback list: {', '.join(unexpected)}. Every Nexmark "
+                                "query except the known fallbacks must run natively, so the "
+                                "10M benchmark will not start. Check "
                                 f"{args.native_log_dir} and the OmniStream configuration"
                             )
                 if phase == "warmup":
