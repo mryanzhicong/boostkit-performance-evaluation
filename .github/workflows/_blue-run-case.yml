@@ -44,8 +44,8 @@ jobs:
       PERF_WORK_ROOT: /home/runner/boostkit-perf
       PERF_RUN_ID: ${{ inputs.run_id }}
       PERF_VARIANT: ${{ inputs.variant }}
-      # 仓库变量可临时切到 release 回退（0）做流水线冒烟；默认仍要求 prebuilt（1）。
-      OMNI_REQUIRE_PREBUILT: ${{ vars.OMNI_REQUIRE_PREBUILT || '1' }}
+      # 默认 0 用 pinned release 包；仓库变量设为 1 时改用自建 prebuilt 产物。
+      OMNI_REQUIRE_PREBUILT: ${{ vars.OMNI_REQUIRE_PREBUILT || '0' }}
       PERF_SKIP_SYSTEM_PACKAGES: "true"
       PERF_DIRECT_NETWORK: "true"
       SONIC_GO_PROXY: https://repo.huaweicloud.com/repository/goproxy/

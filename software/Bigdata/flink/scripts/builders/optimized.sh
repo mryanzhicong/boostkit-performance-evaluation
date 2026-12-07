@@ -318,6 +318,61 @@ EOF
     log_message 'enabled DEBUG logging for the OmniStream planner decisions'
 }
 
+# 只把 adaptor 放进 $FLINK_HOME/lib 不够：flink-table-planner-loader 会先于
+# flink-tnel 被加载，规划器仍是 stock，Source: datagen / 结果表被判 NOT SUITABLE
+# （release 包实测 0/23）。这里给 Flink 自带的 bin/config.sh 注入与测试机相同的
+# PATCH 前置逻辑，配合 NATIVE_TNEL_ENABLE=1 让 adaptor 排到所有 lib 之前。
+omnistream_patch_classpath() {
+    local config="${FLINK_HOME}/bin/config.sh" adaptor="${FLINK_HOME}/lib/${OMNI_DEPLOYED_JAR}"
+    [[ -f "${config}" ]] || {
+        log_message "ERROR: Flink config.sh is missing: ${config}"
+        return 30
+    }
+    [[ -s "${adaptor}" ]] || {
+        log_message "ERROR: adaptor jar is missing before classpath patch: ${adaptor}"
+        return 30
+    }
+    python3 - "${config}" "${adaptor}" <<'PY' || return 30
+import re
+import sys
+from pathlib import Path
+
+path, adaptor = sys.argv[1:3]
+text = Path(path).read_text(encoding="utf-8")
+if "NATIVE_TNEL_ENABLE" in text:
+    # 已注入过：只更新 PATCH 路径，保证重建后指向本次任务的私有 adaptor。
+    pattern = re.compile(r"(?m)^([ \t]*)PATCH=.*$")
+    new_text, count = pattern.subn(
+        lambda match: f'{match.group(1)}PATCH="{adaptor}"', text, count=1
+    )
+else:
+    block = (
+        f'    PATCH="{adaptor}"\n'
+        '    if [[ "${NATIVE_TNEL_ENABLE:-0}" == "1" ]]; then\n'
+        '        echo "$PATCH":"$FLINK_CLASSPATH""$FLINK_DIST"\n'
+        '    else\n'
+        '        echo "$FLINK_CLASSPATH""$FLINK_DIST"\n'
+        '    fi'
+    )
+    pattern = re.compile(
+        r'(?m)^([ \t]*)echo "\$FLINK_CLASSPATH""\$FLINK_DIST"\s*$'
+    )
+    new_text, count = pattern.subn(lambda match: block, text, count=1)
+if count != 1:
+    raise SystemExit(f"cannot find the constructFlinkClassPath echo anchor in {path}")
+Path(path).write_text(new_text, encoding="utf-8")
+PY
+    grep -q 'NATIVE_TNEL_ENABLE' "${config}" || {
+        log_message "ERROR: failed to inject NATIVE_TNEL_ENABLE into ${config}"
+        return 30
+    }
+    grep -Fq "PATCH=\"${adaptor}\"" "${config}" || {
+        log_message "ERROR: failed to point config.sh PATCH at ${adaptor}"
+        return 30
+    }
+    log_message "patched ${config} to prepend ${OMNI_DEPLOYED_JAR} when NATIVE_TNEL_ENABLE=1"
+}
+
 omnistream_configure_flink() {
     local conf="${FLINK_HOME}/conf/flink-conf.yaml"
     configure_flink || return $?
@@ -433,8 +488,14 @@ payload = {
                 f"omni.taskmanager.binaryfiles: <private omnistream dir>/{deployed_lib}",
                 "table.exec.mini-batch.enabled: false",
                 "execution.checkpointing.*: removed (checkpointing disabled)",
+                "bin/config.sh: PATCH=<private adaptor> prepended when NATIVE_TNEL_ENABLE=1",
             ],
-            "environment": ["OMNI_HOME=<private dependency dir>", "FLINK_PERFORMANCE=false"],
+            "environment": [
+                "OMNI_HOME=<private dependency dir>",
+                "FLINK_PERFORMANCE=false",
+                "NATIVE_TNEL_ENABLE=1",
+                "WRITE_TO_FILE=TRUE",
+            ],
             "probes": [
                 f"readelf reports an AArch64 ELF for {deployed_lib}",
                 f"ldd resolves every {deployed_lib} dependency inside the private directories",
@@ -524,14 +585,15 @@ build_flink_optimized() {
         return 0
     fi
     omnistream_require_architecture || return $?
-    omnistream_stage_prebuilt_from_build_tree || return $?
+    if [[ "${OMNI_REQUIRE_PREBUILT}" == "1" ]]; then
+        omnistream_stage_prebuilt_from_build_tree || return $?
+    fi
     if [[ "${OMNI_REQUIRE_PREBUILT}" == "1" && ! -d "${OMNI_PREBUILT_DIR}" ]]; then
-        log_message "ERROR: the pinned OmniStream ${OMNI_VERSION} release package cannot run the Nexmark" \
-            "suite natively (Source: datagen is NOT SUITABLE); prebuilt native artifacts are required at" \
-            "${OMNI_PREBUILT_DIR}. Put libboostkit-omnistream.so*/libtnel.so and" \
+        log_message "ERROR: prebuilt native artifacts were requested (OMNI_REQUIRE_PREBUILT=1) but" \
+            "${OMNI_PREBUILT_DIR} does not exist. Put libboostkit-omnistream.so*/libtnel.so and" \
             "boostkit-omniadaptor-flink-*.jar/flink-tnel-*.jar there, point OMNI_NATIVE_BUILD_DIR" \
-            "at an existing OmniStream build tree, or set OMNI_REQUIRE_PREBUILT=0 to reproduce" \
-            "the release-only fallback."
+            "at an existing OmniStream build tree, or leave OMNI_REQUIRE_PREBUILT unset to use the" \
+            "pinned release package."
         return 30
     fi
     install_build_dependencies || return $?
@@ -547,7 +609,11 @@ build_flink_optimized() {
     omnistream_extract_dependencies "${deps}" || return $?
     omnistream_deploy_adaptor || return $?
     omnistream_link_native_library_names || return $?
-    omnistream_deploy_prebuilt_native || return $?
+    if [[ "${OMNI_REQUIRE_PREBUILT}" == "1" ]]; then
+        omnistream_deploy_prebuilt_native || return $?
+        omnistream_link_native_library_names || return $?
+    fi
+    omnistream_patch_classpath || return $?
     omnistream_write_deployment || return $?
     omnistream_install_runtime_jars || return $?
     omnistream_verify_package "${package}" || return $?
