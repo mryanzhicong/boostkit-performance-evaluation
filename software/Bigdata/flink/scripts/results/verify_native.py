@@ -53,8 +53,17 @@ def merge_counts(target: dict, addition: dict) -> dict:
 
 
 def task_logs(log_dir: Path) -> list[Path]:
-    logs = sorted(log_dir.glob("*taskexecutor*.log")) + sorted(log_dir.glob("*taskmanager*.log"))
-    return [path for path in logs if path.is_file()]
+    # 第二个 TM 与第一个 TM 共用 FLINK_IDENT_STRING，日志会被 log4j 滚到
+    # taskexecutor-0.log.1；只读 *.log 会把落在第二个 TM 上的查询误判成 stock。
+    candidates = []
+    for pattern in (
+        "*taskexecutor*.log",
+        "*taskexecutor*.log.*",
+        "*taskmanager*.log",
+        "*taskmanager*.log.*",
+    ):
+        candidates.extend(log_dir.glob(pattern))
+    return sorted({path for path in candidates if path.is_file()})
 
 
 def scan_logs(log_dir: Path) -> dict:

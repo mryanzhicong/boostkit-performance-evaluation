@@ -220,6 +220,17 @@ def test_native_gate_allows_only_the_known_fallback_queries(tmp_path: Path) -> N
     assert status["unexpected_fallback_queries"] == ["q13"]
 
 
+def test_task_logs_includes_rotated_taskmanager_logs(tmp_path: Path) -> None:
+    log_dir = tmp_path / "log"
+    log_dir.mkdir()
+    (log_dir / "taskexecutor-0.log").write_text("a\n", encoding="utf-8")
+    (log_dir / "taskexecutor-0.log.1").write_text("b\n", encoding="utf-8")
+    (log_dir / "taskmanager-0.log.2").write_text("c\n", encoding="utf-8")
+    (log_dir / "other.log").write_text("d\n", encoding="utf-8")
+    names = sorted(path.name for path in verify_native.task_logs(log_dir))
+    assert names == ["taskexecutor-0.log", "taskexecutor-0.log.1", "taskmanager-0.log.2"]
+
+
 def test_count_markers_splits_native_and_fallback_tasks() -> None:
     text = (
         "Loading Task Native Execution Library\n"
