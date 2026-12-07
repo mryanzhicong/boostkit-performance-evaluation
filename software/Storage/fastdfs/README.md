@@ -171,7 +171,9 @@ fdfs_test "${PERF_WORK_DIR}/runtime/conf/client.conf" upload /tmp/fastdfs_smoke.
 `scripts/results/run_parallel_suite.py` 为每项基准启动 N 个 `--threads 1` 进程（默认 10），
 把工作负载分摊到各进程，再合并成与 `run_all_benchmarks.sh` 相同结构的 JSON，供上游
 `generate_report.py` 直接使用。负载规模与一键脚本一致：upload 1000×1 MB、download 1000 次、
-concurrent 60s、小文件 10000 个（1–100 KB）、大文件 10 个（100–500 MB）、元数据 10000 次。
+concurrent 60s（每进程 1 用户、256 KB 文件）、小文件 10000 个（1–100 KB）、大文件 10 个（固定
+100 MB）、元数据 10000 次。每项基准之间会清空 storage 数据并重启 storage（`reset_storage.sh`），
+避免累计写入（上游默认口径约 4 GB 以上）写满 Runner 工作盘后被 FastDFS 的 20% 保留空间拒绝。
 
 ```bash
 python3 software/Storage/fastdfs/scripts/results/run_parallel_suite.py \
@@ -216,6 +218,7 @@ docker rm "${FASTDFS_CONTAINER_NAME}"
 | 并发模型 | 上游套件的 `--threads` 在 FastDFS 6.15.4 客户端上不可用（并发建连崩溃）；改为每项基准启动 10 个单线程进程并由 `run_parallel_suite.py` 合并。延迟分位按操作数加权合并，属近似值 |
 | benchmark 补丁 | 上游套件引用的客户端 API 不存在，无法编译；补丁 `scripts/patches/benchmarks-compat.patch` 只改 `benchmarks/`（兼容层 + include + Makefile），被测软件不改。补丁 SHA-256 为 `a5b221ed834d3a519369ee14f8b26b55da3b9cbf9a9daf3e17514d9ed333fceb` |
 | 成功率阈值 | `concurrent` 场景含 delete，允许成功率低于 100%；解析器默认阈值 95% |
+| 磁盘保护 | 基准之间清空 storage 数据并重启；`concurrent` 文件大小固定 256 KB（上游默认 1 MB）；`large_files` 上限由 500 MB 收紧为 100 MB。否则累计写入约 4 GB 会触发 FastDFS 20% 保留空间，后面的基准连锁失败（已在 aarch64 Run 47729081386 上复现：small_files 43.8%、large_files 0/10、metadata 1.8%） |
 | 报告生成 | 文档在容器内执行 `python3 scripts/generate_report.py`；本用例在宿主机执行同一脚本（只读 JSON、输出 HTML），避免为容器额外安装 Python |
 | 环境 | 文档基于 SP3 镜像；本用例统一为 SP4，与仓库其他用例一致 |
 | benchmark 编译 | 上游 `benchmarks/Makefile` 只加 `-I../client -I../common`，但源码还引用 `tracker/`、`storage/` 头文件；编译时通过 `CFLAGS` 补上这两个 include 路径，不修改上游文件 |

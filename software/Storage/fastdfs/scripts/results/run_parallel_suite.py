@@ -59,7 +59,8 @@ def build_args(benchmark: str, index: int, total: int, settings: dict) -> list[s
                 "--prepare", str(split(settings["download_prepare"]))]
     if benchmark == "concurrent":
         return ["--users", "1", "--duration", str(settings["concurrent_duration"]),
-                "--mix", settings["concurrent_mix"]]
+                "--mix", settings["concurrent_mix"],
+                "--size", str(settings["concurrent_file_size"])]
     if benchmark == "small_files":
         return ["--count", str(split(settings["small_files_count"])),
                 "--min-size", str(settings["small_files_min_size"]),
@@ -204,6 +205,9 @@ def main() -> int:
     parser.add_argument("--processes", type=int, default=10)
     parser.add_argument("--output", required=True, type=Path)
     parser.add_argument("--only", action="append", choices=BENCHMARKS, default=None)
+    parser.add_argument("--reset-command",
+                        help="command run between benchmarks to free the storage "
+                             "disk (for example: restart storage with empty data)")
     parser.add_argument("--quick", action="store_true",
                         help="tiny workload for smoke tests, not for measurements")
     args = parser.parse_args()
@@ -216,10 +220,13 @@ def main() -> int:
         "upload_files": 1000, "upload_file_size": 1048576,
         "download_iterations": 1000, "download_prepare": 100,
         "concurrent_duration": 60, "concurrent_mix": "50:45:5",
+        "concurrent_file_size": 262144,
         "small_files_count": 10000, "small_files_min_size": 1024,
         "small_files_max_size": 102400,
         "large_files_count": 10, "large_files_min_size": 104857600,
-        "large_files_max_size": 524288000,
+        # run_all_benchmarks.sh uses 500 MB max, which can write ~5 GB and fill
+        # the runner disk; pin both ends to 100 MB so the benchmark stays ~1 GB.
+        "large_files_max_size": 104857600,
         "metadata_operations": 10000, "metadata_mix": "70:20:10",
     }
 
@@ -237,7 +244,15 @@ def main() -> int:
     selected = args.only or list(BENCHMARKS)
     exec_prefix = args.exec_prefix.split()
     results = {}
-    for benchmark in selected:
+    for index, benchmark in enumerate(selected):
+        if index > 0 and args.reset_command:
+            print(f"[fastdfs-suite] resetting storage before {benchmark}", flush=True)
+            reset = subprocess.run(args.reset_command, shell=True, text=True,
+                                   capture_output=True, check=False)
+            if reset.returncode != 0:
+                raise SuiteError(f"storage reset failed ({reset.returncode}): "
+                                 f"{reset.stderr.strip()[-400:]}")
+
         binary = str(args.binary_dir / f"benchmark_{benchmark}")
         args_list = [build_args(benchmark, i, args.processes, settings)
                      for i in range(args.processes)]

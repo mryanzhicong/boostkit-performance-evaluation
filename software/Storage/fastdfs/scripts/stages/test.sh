@@ -21,6 +21,7 @@ run_upstream_suite() {
         --binary-dir "${BENCHMARK_DIR}" \
         --tracker "${tracker_addr}" \
         --processes "${FASTDFS_SUITE_PROCESSES}" \
+        --reset-command "bash '${SCRIPT_DIR}/scripts/results/reset_storage.sh' '${FASTDFS_CONTAINER_NAME}' '${CONF_DIR}' '${STORAGE_DATA}'" \
         "${quick_args[@]}" \
         --output "${combined}" 2>&1 | tee -a "${raw}"
     local status="${PIPESTATUS[0]}"
