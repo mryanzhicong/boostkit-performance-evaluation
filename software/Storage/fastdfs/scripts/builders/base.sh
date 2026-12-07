@@ -28,7 +28,7 @@ install_build_dependencies() {
 }
 
 fetch_verified_source() {
-    local name="$1" url="$2" sha256="$3" target="$4" proxy="$5"
+    local name="$1" url="$2" sha256="$3" target="$4" proxy="$5" tag="$6"
     container_exec env \
         "SOURCE_NAME=${name}" \
         "SOURCE_URL=${url}" \
@@ -36,16 +36,23 @@ fetch_verified_source() {
         "SOURCE_TARGET=${target}" \
         "SOURCE_OFFLINE_DIR=${FASTDFS_OFFLINE_DIR}" \
         "SOURCE_PROXY=${proxy}" \
+        "SOURCE_TAG=${tag}" \
         bash -c '
             set -euo pipefail
             mkdir -p "$(dirname "${SOURCE_TARGET}")"
             preset=""
-            if [[ -s "${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}" ]]; then
-                preset="${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}"
-            else
-                # Accept any file name in the preset directory: the SHA-256
-                # below is the authority, so a differently named archive is
-                # still a valid offline copy.
+            # Presets on the runners are named after the upstream tag
+            # (V1.0.84.tar.gz), while a browser download is named after the
+            # repository (libfastcommon-V1.0.84.tar.gz); accept both.
+            for preset_name in "${SOURCE_NAME}" "${SOURCE_TAG}.tar.gz"; do
+                if [[ -s "${SOURCE_OFFLINE_DIR}/${preset_name}" ]]; then
+                    preset="${SOURCE_OFFLINE_DIR}/${preset_name}"
+                    break
+                fi
+            done
+            if [[ -z "${preset}" ]]; then
+                # Last resort: the SHA-256 is the authority, so any file in the
+                # preset directory with a matching hash is a valid copy.
                 for candidate in "${SOURCE_OFFLINE_DIR}"/*; do
                     [[ -f "${candidate}" ]] || continue
                     actual="$(sha256sum "${candidate}")"
@@ -186,13 +193,13 @@ build_fastdfs_base() {
 
     fetch_verified_source "libfastcommon-${LIBFASTCOMMON_TAG}.tar.gz" "${LIBFASTCOMMON_URL}" \
         "${LIBFASTCOMMON_SHA256}" "${BUILD_ROOT}/libfastcommon-${LIBFASTCOMMON_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${LIBFASTCOMMON_TAG}" || return $?
     fetch_verified_source "libserverframe-${LIBSERVERFRAME_TAG}.tar.gz" "${LIBSERVERFRAME_URL}" \
         "${LIBSERVERFRAME_SHA256}" "${BUILD_ROOT}/libserverframe-${LIBSERVERFRAME_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${LIBSERVERFRAME_TAG}" || return $?
     fetch_verified_source "fastdfs-${FASTDFS_TAG}.tar.gz" "${FASTDFS_URL}" \
         "${FASTDFS_SHA256}" "${BUILD_ROOT}/fastdfs-${FASTDFS_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${FASTDFS_TAG}" || return $?
 
     container_exec env "BUILD_ROOT=${BUILD_ROOT}" \
         "LIBFASTCOMMON_TAG=${LIBFASTCOMMON_TAG}" \
