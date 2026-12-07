@@ -73,17 +73,18 @@ dnf [--setopt=proxy=${PERF_PROXY}] install -y \
 ```bash
 mkdir -p "${PERF_WORK_DIR}/build"
 for spec in \
-  "libfastcommon-V1.0.84.tar.gz 1007b529dd45daef3e7c2bd1fef6e565b5df0a87e0d9606a55ee2ffac162de56" \
-  "libserverframe-V1.2.12.tar.gz b4ce0ec5542a91173e6c7eae2f28300cbefdb60ac8a640a6ff43b03de6801b67" \
-  "fastdfs-V6.15.4.tar.gz e707fb23c9c636dbcf031b958ddeddafc18baaa12f35c311c767705e88273a7b"; do
+  "libfastcommon V1.0.84 1007b529dd45daef3e7c2bd1fef6e565b5df0a87e0d9606a55ee2ffac162de56" \
+  "libserverframe V1.2.12 b4ce0ec5542a91173e6c7eae2f28300cbefdb60ac8a640a6ff43b03de6801b67" \
+  "fastdfs V6.15.4 e707fb23c9c636dbcf031b958ddeddafc18baaa12f35c311c767705e88273a7b"; do
   set -- ${spec}
-  name="$1"; sha="$2"
+  repo="$1"; tag="$2"; sha="$3"
+  name="${tag}.tar.gz"
   if [[ -s "/home/runner/software/fastdfs/${name}" ]]; then
     cp "/home/runner/software/fastdfs/${name}" "${PERF_WORK_DIR}/build/"
   else
-    curl -fsSL --retry 3 --connect-timeout 30 \
+    curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 \
       -o "${PERF_WORK_DIR}/build/${name}" \
-      "https://github.com/happyfish100/${name%%-*}/archive/refs/tags/V$(basename "${name}" .tar.gz | sed "s/.*-V//").tar.gz"
+      "https://github.com/happyfish100/${repo}/archive/refs/tags/${tag}.tar.gz"
   fi
   printf '%s  %s\n' "${sha}" "${PERF_WORK_DIR}/build/${name}" | sha256sum -c -
   tar -xzf "${PERF_WORK_DIR}/build/${name}" -C "${PERF_WORK_DIR}/build"
