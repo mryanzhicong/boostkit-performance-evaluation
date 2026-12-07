@@ -36,7 +36,7 @@ run_single_rally_round() {
     local track_params="number_of_shards:${ES_RALLY_SHARDS},number_of_replicas:${ES_RALLY_REPLICAS},bulk_indexing_clients:${ES_RALLY_BULK_CLIENTS},bulk_size:${ES_RALLY_BULK_SIZE}"
     local -a rally_cmd=(
         "${ES_RALLY_VENV}/bin/esrally" race
-        "--track=${ES_RALLY_TRACK}"
+        "--track-path=${ES_RALLY_TRACK_PATH}"
         "--challenge=${ES_RALLY_CHALLENGE}"
         "--pipeline=benchmark-only"
         "--target-hosts=127.0.0.1:${ES_HTTP_PORT}"

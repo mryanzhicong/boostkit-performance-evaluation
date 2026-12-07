@@ -176,7 +176,6 @@ stage_rally_cache() {
         "CORPUS_BYTES=${ES_GEONAMES_CORPUS_BYTES}" \
         "CORPUS_1K_BYTES=${ES_GEONAMES_CORPUS_1K_BYTES}" \
         "TEST_MODE=${ES_RALLY_TEST_MODE}" \
-        "VENV=${ES_RALLY_VENV}" \
         bash -c '
             set -euo pipefail
             bench="${RALLY_HOME}/benchmarks"
@@ -290,14 +289,19 @@ stage_rally_cache() {
             else
                 stage_corpus "documents-2.json.bz2" "${CORPUS_BYTES}" "${CORPUS_URL}"
             fi
-
-            # Verify ESRally recognizes the staged geonames track completely offline.
-            "${VENV}/bin/esrally" list tracks --offline | grep -q "geonames"
         ' || {
-        log_message "ERROR: failed to stage or verify ESRally tracks/teams/corpus cache"
+        log_message "ERROR: failed to stage ESRally tracks/teams/corpus cache"
         return 30
     }
-    log_message "staged and verified ESRally offline track cache (geonames, branch ${ES_RALLY_TRACK_BRANCH})"
+
+    # Inspect only the workload this case will run, and record Rally's full output.
+    local track_check_log="${RESULTS_DIR}/rally_track_check.log"
+    container_exec "${ES_RALLY_VENV}/bin/esrally" list tracks \
+        "--track-path=${ES_RALLY_TRACK_PATH}" --offline 2>&1 | tee "${track_check_log}" || {
+        log_message "ERROR: failed to load ESRally track ${ES_RALLY_TRACK_PATH}; see ${track_check_log}"
+        return 30
+    }
+    log_message "staged and verified ESRally offline track cache (${ES_RALLY_TRACK}, branch ${ES_RALLY_TRACK_BRANCH})"
 }
 
 verify_elasticsearch_build() {

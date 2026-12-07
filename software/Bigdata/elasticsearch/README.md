@@ -75,7 +75,9 @@ python3 -m venv "${ES_RALLY_VENV}"
 
 # 3. 预置 rally.ini、tracks/default（7 分支）、teams/default（7 分支）与 documents-2.json.bz2
 #    （优先离线缓存包，缺失项在 build 阶段下载并做精确字节数校验），然后离线自检：
-"${ES_RALLY_VENV}/bin/esrally" list tracks --offline | grep -q "geonames"
+ES_RALLY_TRACK_PATH="${ES_RALLY_HOME}/benchmarks/tracks/default/geonames"
+"${ES_RALLY_VENV}/bin/esrally" list tracks --track-path="${ES_RALLY_TRACK_PATH}" --offline \
+  2>&1 | tee "${RESULTS_DIR}/rally_track_check.log"
 ```
 
 构建完成后，脚本校验 `elasticsearch --version` 输出 `7.10.2` 并写入 `${PERF_ACTUAL_VERSION_FILE}`，将 `esrally --version` 与 `pip freeze` 写入 `${RESULTS_DIR}/esrally_version.txt` 和 `${RESULTS_DIR}/python_dependencies.txt`，并将完整构建口径写入 `${RESULTS_DIR}/build_variant.json`。
@@ -107,7 +109,7 @@ ES_PATH_CONF="${ES_NODE_DIR}/config" ES_JAVA_HOME="${ES_HOME}/jdk" \
 ```bash
 env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
   "${ES_RALLY_VENV}/bin/esrally" race \
-    --track=geonames \
+    --track-path="${ES_RALLY_TRACK_PATH}" \
     --challenge=append-no-conflicts \
     --pipeline=benchmark-only \
     --target-hosts="127.0.0.1:${ES_HTTP_PORT}" \
