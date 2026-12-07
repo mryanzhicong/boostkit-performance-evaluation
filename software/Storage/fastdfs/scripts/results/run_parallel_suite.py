@@ -220,13 +220,11 @@ def main() -> int:
         "upload_files": 1000, "upload_file_size": 1048576,
         "download_iterations": 1000, "download_prepare": 100,
         "concurrent_duration": 60, "concurrent_mix": "50:45:5",
-        "concurrent_file_size": 262144,
+        "concurrent_file_size": 1048576,
         "small_files_count": 10000, "small_files_min_size": 1024,
         "small_files_max_size": 102400,
         "large_files_count": 10, "large_files_min_size": 104857600,
-        # run_all_benchmarks.sh uses 500 MB max, which can write ~5 GB and fill
-        # the runner disk; pin both ends to 100 MB so the benchmark stays ~1 GB.
-        "large_files_max_size": 104857600,
+        "large_files_max_size": 524288000,
         "metadata_operations": 10000, "metadata_mix": "70:20:10",
     }
 
