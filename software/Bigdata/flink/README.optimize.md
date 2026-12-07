@@ -158,7 +158,7 @@ optimized 结果。
 | build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
 | build | classpath 激活 | `$FLINK_HOME/bin/config.sh` 的 `PATCH` 指向本次任务私有 adaptor；start/test 导出 `NATIVE_TNEL_ENABLE=1` |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（30 次 × 2 秒的有界等待，超时返回 40） |
-| test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
+| test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true`；证据读取同时包含 `*.log` 与 log4j 滚动文件 `*.log.N`（两个 TM 共用 ident 时第二个 TM 会滚到 `.log.1`） |
 | test | 除 q10/q12 外 21 条 native | warmup 阶段逐条判定；q10、q12 为已知 native 能力缺口，允许回退，其余任一查询没有 native 证据即失败，10M 正式负载不启动 |
 | test | 客户端不挂死 | warmup 180 秒 / bench 600 秒内既看不到作业也没有结果时，先杀客户端再按规则判失败 |
 
