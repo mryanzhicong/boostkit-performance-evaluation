@@ -103,13 +103,16 @@ def run_workers(benchmark: str, args_list: list[list[str]], exec_prefix: list[st
         processes.append((command, subprocess.Popen(command, stdout=subprocess.PIPE,
                                                     stderr=subprocess.PIPE, text=True)))
     results = []
+    stderrs = []
     for command, process in processes:
         stdout, stderr = process.communicate()
         if process.returncode != 0:
             raise SuiteError(f"{benchmark}: worker failed ({process.returncode}): "
                              f"{stderr.strip()[-400:]}")
         results.append(extract_json(stdout, benchmark))
-    return results
+        if stderr.strip():
+            stderrs.append((benchmark, stderr))
+    return results, stderrs
 
 
 def worker_counts(benchmark: str, metrics: dict) -> tuple[int, int, int]:
@@ -242,6 +245,7 @@ def main() -> int:
     selected = args.only or list(BENCHMARKS)
     exec_prefix = args.exec_prefix.split()
     results = {}
+    worker_logs = []
     for index, benchmark in enumerate(selected):
         if index > 0 and args.reset_command:
             print(f"[fastdfs-suite] resetting storage before {benchmark}", flush=True)
@@ -255,8 +259,10 @@ def main() -> int:
         args_list = [build_args(benchmark, i, args.processes, settings)
                      for i in range(args.processes)]
         print(f"[fastdfs-suite] {benchmark}: {args.processes} processes", flush=True)
-        workers = run_workers(benchmark, args_list, exec_prefix, binary, args.tracker)
+        workers, stderrs = run_workers(benchmark, args_list, exec_prefix, binary, args.tracker)
         results[benchmark] = merge_benchmark(benchmark, workers, args.processes)
+        for name, text in stderrs:
+            worker_logs.append((name, text))
 
     document = {
         "benchmark_suite": "FastDFS Performance Benchmark",
@@ -266,6 +272,17 @@ def main() -> int:
                           "threads": args.processes, "mode": "processes"},
         "results": results,
     }
+    if worker_logs:
+        # Keep the client-side errors of failed operations for diagnosis; each
+        # worker contributes at most the last 120 lines.
+        log_path = args.output.with_suffix(".workers.log")
+        with log_path.open("w", encoding="utf-8") as handle:
+            for name, text in worker_logs:
+                handle.write(f"===== {name} worker stderr =====\n")
+                handle.write("\n".join(text.strip().splitlines()[-120:]))
+                handle.write("\n")
+        print(f"[fastdfs-suite] worker errors saved to {log_path}")
+
     args.output.parent.mkdir(parents=True, exist_ok=True)
     args.output.write_text(json.dumps(document, indent=2) + "\n", encoding="utf-8")
     print(f"[fastdfs-suite] merged {len(results)} benchmarks into {args.output}")
