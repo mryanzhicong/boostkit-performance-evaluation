@@ -28,7 +28,7 @@ install_build_dependencies() {
 }
 
 fetch_verified_source() {
-    local name="$1" url="$2" sha256="$3" target="$4" proxy="$5" tag="$6"
+    local name="$1" url="$2" sha256="$3" target="$4" proxy="$5"
     container_exec env \
         "SOURCE_NAME=${name}" \
         "SOURCE_URL=${url}" \
@@ -36,38 +36,13 @@ fetch_verified_source() {
         "SOURCE_TARGET=${target}" \
         "SOURCE_OFFLINE_DIR=${FASTDFS_OFFLINE_DIR}" \
         "SOURCE_PROXY=${proxy}" \
-        "SOURCE_TAG=${tag}" \
         bash -c '
             set -euo pipefail
             mkdir -p "$(dirname "${SOURCE_TARGET}")"
-            preset=""
-            # Presets on the runners are named after the upstream tag
-            # (V1.0.84.tar.gz), while a browser download is named after the
-            # repository (libfastcommon-V1.0.84.tar.gz); accept both.
-            for preset_name in "${SOURCE_NAME}" "${SOURCE_TAG}.tar.gz"; do
-                if [[ -s "${SOURCE_OFFLINE_DIR}/${preset_name}" ]]; then
-                    preset="${SOURCE_OFFLINE_DIR}/${preset_name}"
-                    break
-                fi
-            done
-            if [[ -z "${preset}" ]]; then
-                # Last resort: the SHA-256 is the authority, so any file in the
-                # preset directory with a matching hash is a valid copy.
-                for candidate in "${SOURCE_OFFLINE_DIR}"/*; do
-                    [[ -f "${candidate}" ]] || continue
-                    actual="$(sha256sum "${candidate}")"
-                    if [[ "${actual%% *}" == "${SOURCE_SHA256}" ]]; then
-                        preset="${candidate}"
-                        break
-                    fi
-                done
-            fi
-            if [[ -n "${preset}" ]]; then
-                echo "[build] using local preset ${preset}"
-                cp "${preset}" "${SOURCE_TARGET}"
+            if [[ -s "${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}" ]]; then
+                echo "[build] using local preset ${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}"
+                cp "${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}" "${SOURCE_TARGET}"
             else
-                echo "[build] no preset with the expected SHA-256 under ${SOURCE_OFFLINE_DIR}:"
-                ls -1 "${SOURCE_OFFLINE_DIR}" 2>/dev/null | head -n 20 || true
                 download_url="${SOURCE_URL}"
                 if [[ -n "${SOURCE_PROXY}" ]]; then
                     download_url="${SOURCE_PROXY%/}/${SOURCE_URL}"
@@ -191,24 +166,24 @@ build_fastdfs_base() {
     require_fastdfs_container || return $?
     install_build_dependencies || return $?
 
-    fetch_verified_source "libfastcommon-${LIBFASTCOMMON_TAG}.tar.gz" "${LIBFASTCOMMON_URL}" \
-        "${LIBFASTCOMMON_SHA256}" "${BUILD_ROOT}/libfastcommon-${LIBFASTCOMMON_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${LIBFASTCOMMON_TAG}" || return $?
-    fetch_verified_source "libserverframe-${LIBSERVERFRAME_TAG}.tar.gz" "${LIBSERVERFRAME_URL}" \
-        "${LIBSERVERFRAME_SHA256}" "${BUILD_ROOT}/libserverframe-${LIBSERVERFRAME_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${LIBSERVERFRAME_TAG}" || return $?
-    fetch_verified_source "fastdfs-${FASTDFS_TAG}.tar.gz" "${FASTDFS_URL}" \
-        "${FASTDFS_SHA256}" "${BUILD_ROOT}/fastdfs-${FASTDFS_TAG}.tar.gz" \
-        "${PERF_GITHUB_DOWNLOAD_PROXY}" "${FASTDFS_TAG}" || return $?
+    fetch_verified_source "${LIBFASTCOMMON_TAG}.tar.gz" "${LIBFASTCOMMON_URL}" \
+        "${LIBFASTCOMMON_SHA256}" "${BUILD_ROOT}/${LIBFASTCOMMON_TAG}.tar.gz" \
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
+    fetch_verified_source "${LIBSERVERFRAME_TAG}.tar.gz" "${LIBSERVERFRAME_URL}" \
+        "${LIBSERVERFRAME_SHA256}" "${BUILD_ROOT}/${LIBSERVERFRAME_TAG}.tar.gz" \
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
+    fetch_verified_source "${FASTDFS_TAG}.tar.gz" "${FASTDFS_URL}" \
+        "${FASTDFS_SHA256}" "${BUILD_ROOT}/${FASTDFS_TAG}.tar.gz" \
+        "${PERF_GITHUB_DOWNLOAD_PROXY}" || return $?
 
     container_exec env "BUILD_ROOT=${BUILD_ROOT}" \
         "LIBFASTCOMMON_TAG=${LIBFASTCOMMON_TAG}" \
         "LIBSERVERFRAME_TAG=${LIBSERVERFRAME_TAG}" \
         "FASTDFS_TAG=${FASTDFS_TAG}" bash -c '
         set -euo pipefail
-        tar -xzf "${BUILD_ROOT}/libfastcommon-${LIBFASTCOMMON_TAG}.tar.gz" -C "${BUILD_ROOT}"
-        tar -xzf "${BUILD_ROOT}/libserverframe-${LIBSERVERFRAME_TAG}.tar.gz" -C "${BUILD_ROOT}"
-        tar -xzf "${BUILD_ROOT}/fastdfs-${FASTDFS_TAG}.tar.gz" -C "${BUILD_ROOT}"
+        tar -xzf "${BUILD_ROOT}/${LIBFASTCOMMON_TAG}.tar.gz" -C "${BUILD_ROOT}"
+        tar -xzf "${BUILD_ROOT}/${LIBSERVERFRAME_TAG}.tar.gz" -C "${BUILD_ROOT}"
+        tar -xzf "${BUILD_ROOT}/${FASTDFS_TAG}.tar.gz" -C "${BUILD_ROOT}"
     ' || {
         log_message "ERROR: failed to extract a FastDFS source archive"
         return 30
