@@ -1,0 +1,50 @@
+{
+  "variant": "optimized",
+  "parameters": {
+    "variant": "optimized"
+  },
+  "software_version": "33.0",
+  "architecture": "aarch64",
+  "run_id": "47828911094-1",
+  "cpu": "implementer=0x48 part=0xd06 sve2",
+  "source": {
+    "repository": "https://gitcode.com/boostkit/protobuf.git",
+    "ref": "dev_forJD_v33.0",
+    "commit": "2b761929aca4026945905074658eac222e17307d",
+    "tree": "f5dfc8a07086cbfd4ee8df96c9192d999bde8c02",
+    "release": "V1.0.1",
+    "upstream_base": {
+      "tag": "v33.0",
+      "commit": "a79f2d2e9fadd75e94f3fe40a0399bf0a5d90551"
+    },
+    "changed_files": 12,
+    "insertions": 772,
+    "deletions": 4
+  },
+  "optimization": {
+    "kind": "kunpeng-aarch64-source-and-sve2",
+    "cxx_standard": "23",
+    "cxx_flags": [
+      "-O3",
+      "-march=armv8.5-a+crc+sve+sve2+sve2-bitperm"
+    ],
+    "applied_to": [
+      "protobuf library and protoc",
+      "the benchmark project's generated protobuf code (header-inline kernels)"
+    ],
+    "effective_paths": [
+      "packed varint encode/decode (SVE2)",
+      "arena alignment (aarch64)"
+    ],
+    "not_exercised_by_this_suite": [
+      "map parse lookahead (no map field in the 168 cases)",
+      "repeated-string lookahead and StringBlock cache (no repeated string field)",
+      "AppendPartialToString resize_and_overwrite (cases use SerializeToArray)"
+    ],
+    "verification": {
+      "probe": "optimized_probe.txt",
+      "sve2_disassembly": "optimized_sve2_disassembly.txt",
+      "evidence": "optimized_evidence.txt"
+    }
+  }
+}
