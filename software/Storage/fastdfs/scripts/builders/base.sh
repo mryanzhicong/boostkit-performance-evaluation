@@ -39,10 +39,28 @@ fetch_verified_source() {
         bash -c '
             set -euo pipefail
             mkdir -p "$(dirname "${SOURCE_TARGET}")"
+            preset=""
             if [[ -s "${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}" ]]; then
-                echo "[build] using local preset ${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}"
-                cp "${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}" "${SOURCE_TARGET}"
+                preset="${SOURCE_OFFLINE_DIR}/${SOURCE_NAME}"
             else
+                # Accept any file name in the preset directory: the SHA-256
+                # below is the authority, so a differently named archive is
+                # still a valid offline copy.
+                for candidate in "${SOURCE_OFFLINE_DIR}"/*; do
+                    [[ -f "${candidate}" ]] || continue
+                    actual="$(sha256sum "${candidate}")"
+                    if [[ "${actual%% *}" == "${SOURCE_SHA256}" ]]; then
+                        preset="${candidate}"
+                        break
+                    fi
+                done
+            fi
+            if [[ -n "${preset}" ]]; then
+                echo "[build] using local preset ${preset}"
+                cp "${preset}" "${SOURCE_TARGET}"
+            else
+                echo "[build] no preset with the expected SHA-256 under ${SOURCE_OFFLINE_DIR}:"
+                ls -1 "${SOURCE_OFFLINE_DIR}" 2>/dev/null | head -n 20 || true
                 download_url="${SOURCE_URL}"
                 if [[ -n "${SOURCE_PROXY}" ]]; then
                     download_url="${SOURCE_PROXY%/}/${SOURCE_URL}"
