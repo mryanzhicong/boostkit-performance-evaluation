@@ -137,6 +137,8 @@ ls "${PERF_WORK_DIR}/build/fastdfs-6.15.4/benchmarks"/benchmark_{upload,download
 `start` 阶段基于 `/etc/fdfs/*.conf` 生成任务私有配置：tracker 用 `${PERF_WORK_DIR}/runtime/tracker`
 作为 `base_path`，storage 用 `${PERF_WORK_DIR}/runtime/storage-base` 作为 `base_path`、
 `${PERF_WORK_DIR}/runtime/storage` 作为 `store_path0`（两者分开，避免数据与日志目录混用），两者端口取任务派生端口，`tracker_server` 指向 `127.0.0.1:<tracker 端口>`。
+FastDFS 的 storage 拒绝 loopback 的 `tracker_server`，因此 storage.conf 使用容器内
+`hostname -I` 取到的非 loopback IPv4；tracker 与 benchmark 客户端仍走 `127.0.0.1`。
 单盘环境按文档显式设置 `disk_reader_threads = 1`、`disk_writer_threads = 1`：
 
 ```bash
@@ -146,10 +148,10 @@ sed -e "s|^base_path *=.*|base_path = ${PERF_WORK_DIR}/runtime/tracker|" \
 sed -e "s|^base_path *=.*|base_path = ${PERF_WORK_DIR}/runtime/storage-base|" \
     -e "s|^store_path0 *=.*|store_path0 = ${PERF_WORK_DIR}/runtime/storage|" \
     -e "s|^port *=.*|port = ${STORAGE_PORT}|" \
-    -e "s|^#*tracker_server *=.*|tracker_server = 127.0.0.1:${TRACKER_PORT}|" \
+    -e "s|^#*tracker_server *=.*|tracker_server = ${CONTAINER_IP}:${TRACKER_PORT}|" \
     -e "s|^disk_reader_threads *=.*|disk_reader_threads = 1|" \
     -e "s|^disk_writer_threads *=.*|disk_writer_threads = 1|" /etc/fdfs/storage.conf > storage.conf
-sed -e "s|^#*tracker_server *=.*|tracker_server = 127.0.0.1:${TRACKER_PORT}|" \
+sed -e "s|^#*tracker_server *=.*|tracker_server = ${CONTAINER_IP}:${TRACKER_PORT}|" \
     /etc/fdfs/client.conf > client.conf
 ```
 

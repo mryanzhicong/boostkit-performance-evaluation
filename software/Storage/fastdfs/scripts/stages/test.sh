@@ -1,7 +1,6 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
-RUN_ALL_BENCHMARKS="${BENCHMARK_DIR}/scripts/run_all_benchmarks.sh"
 
 run_upstream_suite() {
     local tracker_addr combined raw
@@ -12,11 +11,17 @@ run_upstream_suite() {
     rm -f "${combined}"
 
     log_message "running the suite as ${FASTDFS_SUITE_PROCESSES} single-threaded processes per benchmark"
+    local -a quick_args=()
+    if [[ "${FASTDFS_SUITE_QUICK:-0}" == "1" ]]; then
+        quick_args+=(--quick)
+        log_message "WARNING: FASTDFS_SUITE_QUICK=1 runs the smoke workload, not the formal matrix"
+    fi
     python3 "${SCRIPT_DIR}/scripts/results/run_parallel_suite.py" \
         --exec-prefix "docker exec ${FASTDFS_CONTAINER_NAME}" \
         --binary-dir "${BENCHMARK_DIR}" \
         --tracker "${tracker_addr}" \
         --processes "${FASTDFS_SUITE_PROCESSES}" \
+        "${quick_args[@]}" \
         --output "${combined}" 2>&1 | tee -a "${raw}"
     local status="${PIPESTATUS[0]}"
     if [[ "${status}" -ne 0 ]]; then
@@ -54,8 +59,8 @@ collect_suite_artifacts() {
 run_fastdfs_benchmarks() {
     initialize_runtime || return $?
     check_fastdfs_container || return $?
-    [[ -x "${RUN_ALL_BENCHMARKS}" ]] || {
-        log_message "ERROR: upstream benchmark suite is missing: ${RUN_ALL_BENCHMARKS}"
+    [[ -x "${BENCHMARK_DIR}/benchmark_upload" ]] || {
+        log_message "ERROR: benchmark binaries are missing in ${BENCHMARK_DIR}"
         return 40
     }
     run_upstream_suite || return $?

@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 FASTDFS_BUILD_DEPENDENCIES=(
-    gcc gcc-c++ make perl tar gzip xz git patch
+    gcc gcc-c++ make perl tar gzip xz git patch hostname
     findutils which procps-ng curl coreutils
 )
 
@@ -48,7 +48,7 @@ fetch_verified_source() {
                     download_url="${SOURCE_PROXY%/}/${SOURCE_URL}"
                 fi
                 echo "[build] downloading ${download_url}"
-                curl -fsSL --retry 3 --connect-timeout 30 -o "${SOURCE_TARGET}" "${download_url}"
+                curl -fsSL --retry 3 --retry-all-errors --connect-timeout 30 -o "${SOURCE_TARGET}" "${download_url}"
             fi
             printf "%s  %s\n" "${SOURCE_SHA256}" "${SOURCE_TARGET}" | sha256sum -c -
         ' || {
