@@ -216,7 +216,7 @@ docker rm "${FASTDFS_CONTAINER_NAME}"
 | 单盘参数 | 按文档显式设置 `disk_reader_threads = 1`、`disk_writer_threads = 1`（上游样例默认为 2/1），视为单盘环境适配，不视为调优 |
 | 测试范围 | 文档 §5 列出三项分项命令，§6 要求一键跑全部并出报告；本用例按 §6 跑全部六项，负载规模沿用一键脚本默认值 |
 | 并发模型 | 上游套件的 `--threads` 在 FastDFS 6.15.4 客户端上不可用（并发建连崩溃）；改为每项基准启动 10 个单线程进程并由 `run_parallel_suite.py` 合并。延迟分位按操作数加权合并，属近似值 |
-| benchmark 补丁 | 上游套件引用的客户端 API 不存在，无法编译；补丁 `scripts/patches/benchmarks-compat.patch` 只改 `benchmarks/`（兼容层 + include + Makefile），被测软件不改。补丁 SHA-256 为 `16f1dc8a0ef92ebbe722dac9319226fe06751183babaa14ee405d77370e1e4a8` |
+| benchmark 补丁 | 上游套件引用的客户端 API 不存在，无法编译；补丁 `scripts/patches/benchmarks-compat.patch` 只改 `benchmarks/`（兼容层 + include + Makefile），被测软件不改。补丁 SHA-256 为 `856c85c93c84c16208f4109ef3b5a8c78e52cc92b969dd3c2972a7bd3a5ae452` |
 | 成功率阈值 | `concurrent` 场景含 delete，允许成功率低于 100%；解析器默认阈值 95% |
 | 上传重试 | 兼容层对上传做最多 3 次、间隔 50 ms 的重试，吸收存储单盘写队列瞬时打满引起的失败（aarch64 Run 47734064750 上 small_files 43.3%）；worker 的 stderr 会写到 `benchmark_fastdfs_combined.workers.log` 便于定位 |
 | 连接复用 | 兼容层最初关闭了客户端连接池，于是每次上传都新建一条 storage 连接；10000 个小文件会把客户端临时端口耗在 TIME_WAIT 上，后面的基准连锁失败（aarch64 Run 47729081386：small_files 43.8%、large_files 0/10、metadata 1.8%，而上传总量仅 4.16 GB）。现在每个 worker 是独立进程，连接池在多进程下安全，已重新开启复用 |

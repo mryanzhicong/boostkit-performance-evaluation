@@ -1,7 +1,7 @@
 diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/benchmarks/bench_compat.c
 --- clean/fastdfs-6.15.4/benchmarks/bench_compat.c	1970-01-01 08:00:00.000000000 +0800
-+++ patch2/fastdfs-6.15.4/benchmarks/bench_compat.c	2026-12-07 10:44:57.228715934 +0800
-@@ -0,0 +1,299 @@
++++ patch2/fastdfs-6.15.4/benchmarks/bench_compat.c	2026-12-07 11:01:45.584478499 +0800
+@@ -0,0 +1,331 @@
 +#include "bench_compat.h"
 +
 +#include <errno.h>
@@ -251,8 +251,15 @@ diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/b
 +        return EIO;
 +    }
 +    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
-+    result = storage_download_file_ex1(tracker, NULL, file_id, 0, 0,
++    if (bench_storage_connection(tracker) != 0) {
++        free(ctx.data);
++        return EIO;
++    }
++    result = storage_download_file_ex1(tracker, &t_storage, file_id, 0, 0,
 +                                       bench_download_cb, &ctx, &reported_size);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
 +    if (result != 0) {
 +        free(ctx.data);
 +        return result;
@@ -266,12 +273,20 @@ diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/b
 +{
 +    ConnectionInfo *tracker = bench_tracker();
 +    char file_id[BENCH_FILE_ID_MAX];
++    int result;
 +
 +    if (tracker == NULL) {
 +        return EIO;
 +    }
 +    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
-+    return storage_delete_file1(tracker, NULL, file_id);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_delete_file1(tracker, &t_storage, file_id);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
 +}
 +
 +int fdfs_get_metadata(const char *group_name, const char *remote_filename,
@@ -279,12 +294,21 @@ diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/b
 +{
 +    ConnectionInfo *tracker = bench_tracker();
 +    char file_id[BENCH_FILE_ID_MAX];
++    int result;
 +
 +    if (tracker == NULL) {
 +        return EIO;
 +    }
 +    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
-+    return storage_get_metadata1(tracker, NULL, file_id, meta_list, meta_count);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_get_metadata1(tracker, &t_storage, file_id, meta_list,
++                                   meta_count);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
 +}
 +
 +int fdfs_set_metadata(const char *group_name, const char *remote_filename,
@@ -293,13 +317,21 @@ diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/b
 +{
 +    ConnectionInfo *tracker = bench_tracker();
 +    char file_id[BENCH_FILE_ID_MAX];
++    int result;
 +
 +    if (tracker == NULL) {
 +        return EIO;
 +    }
 +    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
-+    return storage_set_metadata1(tracker, NULL, file_id, meta_list, meta_count,
-+                                 (char)op_flag);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_set_metadata1(tracker, &t_storage, file_id, meta_list,
++                                   meta_count, (char)op_flag);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
 +}
 diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.h patch2/fastdfs-6.15.4/benchmarks/bench_compat.h
 --- clean/fastdfs-6.15.4/benchmarks/bench_compat.h	1970-01-01 08:00:00.000000000 +0800

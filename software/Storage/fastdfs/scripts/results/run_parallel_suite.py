@@ -263,6 +263,11 @@ def main() -> int:
         results[benchmark] = merge_benchmark(benchmark, workers, args.processes)
         for name, text in stderrs:
             worker_logs.append((name, text))
+            # Also surface the first errors in the job log so a failed run can
+            # be diagnosed without the artifact upload.
+            preview = text.strip().splitlines()[:3]
+            for line in preview:
+                print(f"[fastdfs-suite] {name} stderr: {line[:300]}", flush=True)
 
     document = {
         "benchmark_suite": "FastDFS Performance Benchmark",
