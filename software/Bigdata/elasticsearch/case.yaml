@@ -1,0 +1,48 @@
+name: elasticsearch
+category: Bigdata
+enabled: true
+versions:
+  - "7.10.2"
+test_tools:
+  es-perf:
+    version: "preset test package (ESPerformanceMain)"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_elasticsearch
+    start:
+      script: scripts/stages/start.sh
+      function: start_elasticsearch_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_elasticsearch_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_elasticsearch_runtime
+  timeout_minutes: 600
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  benchmark_elasticsearch_raw:
+    path: write_100g.log
+    stage: test
+    format: text
+    required: true
+  benchmark_elasticsearch_result:
+    path: benchmark_elasticsearch.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_elasticsearch_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
