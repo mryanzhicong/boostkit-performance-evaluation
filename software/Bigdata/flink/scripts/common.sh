@@ -35,18 +35,18 @@ OMNI_PACKAGE_SHA256="09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34
 OMNI_DEPS_NAME="Dependency_library_OmniStream.zip"
 OMNI_DEPS_SHA256="960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092"
 OMNI_OFFLINE_DIR="${OMNI_OFFLINE_DIR:-/home/runner/software/flink}"
-# 自建原生产物的预置目录。发布包 26.2/1.4.0 的规划器把 Nexmark 的
-# `Source: datagen` 判为 NOT SUITABLE，23 条会整体回退；用源码 HEAD 构建的
-# libboostkit-omnistream.so / adaptor 覆盖后，除 q10/q12 外的 21 条才能 native。
-# 目录里放：
+# 可选的自建原生产物预置目录（默认不使用）。release 1.4.0 配合
+# NATIVE_TNEL_ENABLE=1 + config.sh PATCH 前置 adaptor 即可让除 q10/q12 外的
+# 21 条 native；只有需要换用源码 HEAD 构建的 impl 时才设置
+# OMNI_REQUIRE_PREBUILT=1 并提供本目录。目录里放：
 #   libboostkit-omnistream.so* | libtnel.so          （二者之一，优先前者）
 #   boostkit-omniadaptor-flink-*.jar | flink-tnel-*.jar（二者之一，优先前者）
 #   SHA256SUMS（可选，存在则逐个校验）
 OMNI_PREBUILT_DIR="${OMNI_PREBUILT_DIR:-${OMNI_OFFLINE_DIR}/omnistream-native-${OMNI_VERSION}-aarch64}"
-# aarch64 调优版必须使用自建/预置原生产物：pinned 1.4.0 发布包的规划器把
-# `Source: datagen` 判为 NOT SUITABLE，整轮 23 条都会回退，流水线只会得到 stock 结果。
-# 默认要求预置目录存在；确实要复现发布包行为时显式设置 OMNI_REQUIRE_PREBUILT=0。
-OMNI_REQUIRE_PREBUILT="${OMNI_REQUIRE_PREBUILT:-1}"
+# 默认 0：直接用 pinned release 包；构建阶段会把 adaptor 前置到 config.sh 的
+# classpath（NATIVE_TNEL_ENABLE=1），release 1.4.0 实测 21/23 native。
+# 需要自建 prebuilt 产物时显式设置 OMNI_REQUIRE_PREBUILT=1。
+OMNI_REQUIRE_PREBUILT="${OMNI_REQUIRE_PREBUILT:-0}"
 # 当前自建 master 产物仍无法 native 的查询（不是使能失败）：
 #   q10: filesystem sink 链把 datagen source 送进 DataStream 校验，只认 KafkaSource；
 #   q12: processing-time TUMBLE 窗口，WindowAggregate 只支持 event time。
@@ -280,9 +280,15 @@ export_omnistream_environment() {
     }
     OMNI_HOME="${OMNI_DEPS_DIR}"
     FLINK_PERFORMANCE=false
+    # 关键：让 Flink 的 bin/config.sh 把 adaptor 前置到 classpath。只把 jar 放进
+    # $FLINK_HOME/lib 不够——flink-table-planner-loader 会先于 flink-tnel 被加载，
+    # 规划器仍是 stock，datagen/结果表会被判 NOT SUITABLE（release 包实测 0/23）。
+    NATIVE_TNEL_ENABLE=1
+    WRITE_TO_FILE=TRUE
     LD_LIBRARY_PATH="$(omnistream_library_path)${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
-    export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH
-    log_message "OmniStream environment: OMNI_HOME=${OMNI_HOME} FLINK_PERFORMANCE=false"
+    export OMNI_HOME FLINK_PERFORMANCE NATIVE_TNEL_ENABLE WRITE_TO_FILE LD_LIBRARY_PATH
+    log_message "OmniStream environment: OMNI_HOME=${OMNI_HOME} FLINK_PERFORMANCE=false" \
+        "NATIVE_TNEL_ENABLE=1 WRITE_TO_FILE=TRUE"
 }
 
 # L3 自检：TM 进程启动后必须打出 adaptor jar 里的加载日志，否则说明

@@ -4,7 +4,10 @@
 1.16.3、同一个 Nexmark 固定提交 `6b3646c3baec701f1fa74baf938d235f742e5d3c`、
 同一套测试命令、数据、500K warmup + 10M × 23 条 OA 查询、预热/正式轮次、指标定义
 和解析规则；**唯一差异是构建与激活**——optimized 把 OmniStream 1.4.0 的 native
-执行库装进本次任务的私有 Flink，让 SQL 算子由 C++ 侧执行。基础版的 Runner 依赖、
+执行库装进本次任务的私有 Flink，让 SQL 算子由 C++ 侧执行。激活的关键不是把 adaptor
+放进 `lib` 就完事：必须让 `flink-tnel` 排在 `flink-table-planner-loader`/`flink-dist`
+之前，否则规划器仍是 stock，`Source: datagen` 会被判 NOT SUITABLE（release 包
+0/23 的根因）。基础版的 Runner 依赖、
 构建、数据、测试与指标见主 [README.md](README.md)；本文件不再重复，只描述差异部分。
 
 OmniStream 1.4.0 只发布 aarch64 产物，因此调优版**只支持 aarch64**：`EXPECTED_ARCH`
@@ -153,6 +156,7 @@ optimized 结果。
 | build | 包身份 | `readelf -h <deployed lib>` 是 `AArch64`；`version.txt` = 26.2.RC1 / 1.4.0；adaptor jar 含 `TNELLibrary` 与打补丁的 `TaskManagerRunner` |
 | build | 依赖完整性 | 带私有 `LD_LIBRARY_PATH` 的 `ldd <deployed lib>` 无 `not found`，输出存 `${RESULTS_DIR}/omnistream-ldd.txt` |
 | build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
+| build | classpath 激活 | `$FLINK_HOME/bin/config.sh` 的 `PATCH` 指向本次任务私有 adaptor；start/test 导出 `NATIVE_TNEL_ENABLE=1` |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（30 次 × 2 秒的有界等待，超时返回 40） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
 | test | 除 q10/q12 外 21 条 native | warmup 阶段逐条判定；q10、q12 为已知 native 能力缺口，允许回退，其余任一查询没有 native 证据即失败，10M 正式负载不启动 |
@@ -202,13 +206,20 @@ optimized 结果。
 ```bash
 export OMNI_HOME="${OMNI_DEPS_DIR}"
 export FLINK_PERFORMANCE=false
+export NATIVE_TNEL_ENABLE=1
+export WRITE_TO_FILE=TRUE
 export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch64:${LD_LIBRARY_PATH}"
 ```
 
-`FLINK_PERFORMANCE=false` 是关键：未设置时走官方精简白名单（默认只有 `Calc`、
-`LookupJoin` 等少数算子参与判定），大量算子会“假回退”。框架**不显式导出**
-`WRITE_TO_FILE`；`$FLINK_HOME/bin/config.sh` 启动 TM 时会导出 `WRITE_TO_FILE=TRUE`，
-它只影响 native 文件 sink 的落点（`/tmp/flink_output.txt`），不参与算子判定。
+`NATIVE_TNEL_ENABLE=1` 是关键：构建阶段会给 `$FLINK_HOME/bin/config.sh` 注入
+`PATCH=<本次任务私有 adaptor>`，start/test 导出该变量后，`constructFlinkClassPath`
+会把 adaptor 排到所有 `lib` jar（含 `flink-table-planner-loader`）之前。只在
+`$FLINK_HOME/lib` 里放 jar 时，规划器仍是 stock，会出现之前 release 0/23 的
+`Source: datagen is NOT SUITABLE`。
+
+`FLINK_PERFORMANCE=false` 同样关键：未设置时走官方精简白名单（默认只有 `Calc`、
+`LookupJoin` 等少数算子参与判定），大量算子会“假回退”。`WRITE_TO_FILE=TRUE` 只影响
+native 文件 sink 的落点（`/tmp/flink_output.txt`），不参与算子判定。
 
 `common.sh` 还导出 `OMNI_KNOWN_FALLBACK_QUERIES`（默认 `q10 q12`），作为
 `test` 阶段放行已知回退的唯一名单；需要临时调整时改这个环境变量，不要改
@@ -285,7 +296,8 @@ Flink 1.16.3 + Nexmark，然后写入：
 | 输入 | 两个 OmniStream 发布包（依赖与运行库）、自建原生产物（`OMNI_PREBUILT_DIR`）、`json`/`gson` 两个 jar；发布包按 SHA-256 固定 |
 | Flink lib | 多一个 adaptor jar（`flink-tnel-*.jar` 或 `boostkit-omniadaptor-flink-*.jar`）、`json-20240303.jar`、`gson-2.11.0.jar` |
 | `flink-conf.yaml` | 追加 `env.java.opts` / `omni.taskmanager.binaryfiles`；`table.exec.mini-batch.enabled: false`；删除 `execution.checkpointing.*` 三行 |
-| 进程环境 | `start`/`test` 导出 `OMNI_HOME`、`FLINK_PERFORMANCE=false`、扩展 `LD_LIBRARY_PATH` |
+| 进程环境 | `start`/`test` 导出 `OMNI_HOME`、`FLINK_PERFORMANCE=false`、`NATIVE_TNEL_ENABLE=1`、`WRITE_TO_FILE=TRUE`，扩展 `LD_LIBRARY_PATH` |
+| 激活 | 给 `$FLINK_HOME/bin/config.sh` 注入 `PATCH=<私有 adaptor>`，由 `NATIVE_TNEL_ENABLE=1` 前置到 classpath；只放 lib 会被 `flink-table-planner-loader` 抢先 |
 | 判定 | 新增 `verify_native.py`：warmup 逐条取证 + 除 q10/q12 外 21 条 native 的硬性要求 |
 | 集群规模/端口/stop | 不变：1 JM + 2 TM × 8 槽、并行度 8、端口由运行 ID 派生、只停本任务私有进程 |
 
@@ -294,12 +306,13 @@ Flink 1.16.3 + Nexmark，然后写入：
 场景集合（q0–q23 去 q6）、warmup/正式轮次的 events 与 tps、指标定义与解析器、
 `jps` shim 与 `CpuMetricSender` 的启动方式。
 
-## 预置自建原生产物（aarch64 默认必需）
+## 预置自建原生产物（可选，默认不用）
 
-pinned 的 1.4.0 发布包对 Nexmark 是 0/23 native，因此 aarch64 调优版默认要求
-`OMNI_PREBUILT_DIR` 存在（`OMNI_REQUIRE_PREBUILT=1`）；缺失时构建阶段直接返回 30，
-不再下载发布包后跑出一轮 stock 结果。自建产物来自 OmniStream 源码 HEAD，支持表比
-发布包宽，能把 `datagen` 源判为可用，从而让除 q10/q12 外的 21 条查询 native：
+默认 `OMNI_REQUIRE_PREBUILT=0`，直接用 pinned release 包；构建会把 adaptor 前置到
+classpath，release 1.4.0 实测 21/23 native。只有需要换用源码 HEAD 构建的 `.so` /
+adaptor 时才设置 `OMNI_REQUIRE_PREBUILT=1` 并提供 `OMNI_PREBUILT_DIR`；缺失时构建
+阶段直接返回 30。自建库文件名带版本号，构建会补 `libboostkit-omnistream.so` /
+`libtnel.so` 兼容软链：
 
 ```text
 /home/runner/software/flink/omnistream-native-1.4.0-aarch64/
@@ -313,7 +326,7 @@ pinned 的 1.4.0 发布包对 Nexmark 是 0/23 native，因此 aarch64 调优版
 如果 Runner 上已经有 OmniStream 源码构建树（默认 `/opt/buildtools`），构建阶段会
 先尝试把当前 `libboostkit-omnistream.so*`、adaptor 以及同批 `libboostkit-omniop-*`/
 `libboundscheck` 自动整理到 `OMNI_PREBUILT_DIR`；可用 `OMNI_NATIVE_BUILD_DIR` 改构建树
-路径。构建树不存在时才要求手工准备。
+路径。构建树不存在时保持 release 路径，不强制。
 
 在 40111 容器（`/opt/buildtools` 里有自建产物）里也可这样打包，再拷到 Runner 的
 `/home/runner/software/flink/` 下：
@@ -346,8 +359,8 @@ tar -czf "$PRE.tar.gz" "$PRE"
 {"native_source": "prebuilt", "deployed_library": "libboostkit-omnistream.so.1.4.0", "deployed_adaptor": "boostkit-omniadaptor-flink-1.4.0.jar", "known_fallback_queries": ["q10", "q12"]}
 ```
 
-确实要复现发布包行为（0/23 native，仅用于对照）时设置 `OMNI_REQUIRE_PREBUILT=0`；
-此时 `native_source` 为 `release`，`test` 阶段的全 native 闸门会按预期失败。
+不设置 `OMNI_REQUIRE_PREBUILT` 时 `native_source` 为 `release`；构建仍会注入
+`config.sh` 的 `PATCH`，因此 release 1.4.0 同样可以跑出 21/23 native。
 
 ## 已知限制
 
@@ -357,24 +370,16 @@ tar -czf "$PRE.tar.gz" "$PRE"
   Nexmark 的 source/sink 是 Java connector，可能整条 task 回退，所以报告要结合
   `native_status.json` 的 per-query 证据解读。
 
-  **发布包 26.2.RC1 / 1.4.0 实测就是整条回退**（run `47520493727`，开链标准形态 =
-  内存 datagen + `bin/run_query.sh` + 默认算子链 + checkpoint 关闭）。规划器
-  `OmniGraphOverride` 的 DEBUG 判定是：
+  **release 1.4.0 早期 0/23 的根因是激活方式，不是规划器支持表**：只把
+  `flink-tnel` 放进 `$FLINK_HOME/lib` 时，`flink-table-planner-loader` 会先加载，
+  规划器仍是 stock，`OmniGraphOverride` 看到的是 stock `Source: datagen` / 结果表，
+  因而判 NOT SUITABLE。构建阶段给 `$FLINK_HOME/bin/config.sh` 注入
+  `PATCH=<本次任务私有 adaptor>`，start/test 导出 `NATIVE_TNEL_ENABLE=1` 后，
+  adaptor 排到所有 lib 之前，规划器才真正接管。
 
-  ```text
-  the operator Source: datagen[1] is NOT SUITABLE for OmniTask
-  the operator Sink: nexmark_q23[15] is NOT SUITABLE for OmniTask
-  unsupported serializer for State Key in typeSerializersIn of Join[8]
-  ```
-
-  即 datagen 源、blackhole 结果表、以及 Join 的 state-key 序列化器都不在该构建的
-  支持表内；关链/开链、开/关 checkpoint 四种组合均实测 0/23 native。支持表编译在
-  Java 规划器里（包里没有任何可改的配置文件），**换配置绕不过去，只能换构建**。
-  因此 aarch64 调优版默认要求预置自建原生产物（见上一节）。
-
-  **自建 master 产物实测 21/23 native**（容器 192.168.25.106:40111，1 JM + 2 TM × 8
-  槽，50K/5K 逐条冒烟，`useOmniFlag is true` 逐条取证）。仍回退的两条是能力缺口，
-  不是使能问题：
+  **release 1.4.0 修正激活后实测 21/23 native**（容器 192.168.25.106:40111，
+  1 JM + 2 TM × 8 槽，50K/5K 冒烟，q0/q1/q23 逐条 `SUITABLE`，`useOmniFlag is true`）。
+  自建 master 产物同样 21/23。仍回退的两条是能力缺口，不是使能问题：
 
   - `q10`：filesystem sink 链（`StreamRecordTimestampInserter` → `StreamingFileWriter`）
     走 DataStream 校验，`Source: datagen` 只认 `KafkaSource`，日志
@@ -398,5 +403,5 @@ tar -czf "$PRE.tar.gz" "$PRE"
 - 构建实现：`scripts/builders/optimized.sh`、`scripts/builders/dispatch.sh`、
   `scripts/common.sh`
 - 生效检查实现：`scripts/results/verify_native.py`、`scripts/stages/test.sh`
-- 规划器支持表判定（实测证据）：run `47520493727` 的 `flink-runner-sql-client-*.log`
-  中 `OmniGraphOverride` 的 DEBUG 行
+- 激活修复实测：容器 192.168.25.106:40111 上 release 1.4.0 的 q0/q1/q23
+  `OmniGraphOverride ... SUITABLE` 日志（q10/q12 仍回退）

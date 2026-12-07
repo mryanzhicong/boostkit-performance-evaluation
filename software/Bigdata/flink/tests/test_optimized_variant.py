@@ -50,12 +50,15 @@ def test_optimized_builder_deploys_the_pinned_release() -> None:
     assert "omnistream_deploy_prebuilt_native || return $" in builder
     assert "omnistream_first_existing" in builder
     assert "omnistream_link_native_library_names" in builder
+    assert "omnistream_patch_classpath || return $" in builder
     assert "omnistream_stage_prebuilt_from_build_tree" in builder
     assert "OMNI_NATIVE_BUILD_DIR" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     assert "OMNI_REQUIRE_PREBUILT" in builder
-    assert "prebuilt native artifacts are required" in builder
+    assert "prebuilt native artifacts were requested" in builder
     assert "omnistream_write_deployment || return $" in builder
-    assert 'OMNI_PREBUILT_DIR=' in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    common = (SCRIPTS / "common.sh").read_text(encoding="utf-8")
+    assert 'OMNI_PREBUILT_DIR=' in common
+    assert 'OMNI_REQUIRE_PREBUILT="${OMNI_REQUIRE_PREBUILT:-0}"' in common
     assert "omnistream_load_deployment" in (SCRIPTS / "common.sh").read_text(encoding="utf-8")
     # 包内文件名在版本间变过（flink-tnel/libtnel vs boostkit-omniadaptor/libboostkit-omnistream），
     # 必须按实际内容识别而不是写死
@@ -119,7 +122,9 @@ def test_start_and_test_activate_native_only_for_optimized() -> None:
 
     assert "flink_optimized_native_enabled" in common
     assert "flink_optimized_native_enabled || return 0" in common
-    assert 'export OMNI_HOME FLINK_PERFORMANCE LD_LIBRARY_PATH' in common
+    assert "NATIVE_TNEL_ENABLE=1" in common
+    assert 'export OMNI_HOME FLINK_PERFORMANCE NATIVE_TNEL_ENABLE WRITE_TO_FILE LD_LIBRARY_PATH' in common
+    assert "omnistream_patch_classpath" in (SCRIPTS / "builders/optimized.sh").read_text(encoding="utf-8")
     assert "omnistream_wait_for_tm_load || return $?" in start
     # 集群起不来时要把 JM/TM 日志尾部打到流水线日志，便于直接定位。
     assert "dump_runtime_log_tails" in common
