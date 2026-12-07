@@ -116,9 +116,23 @@ def main() -> int:
     parser.add_argument("--evidence", type=Path, default=None)
     parser.add_argument("--require-native", action="store_true")
     parser.add_argument("--require-all-queries-native", action="store_true")
+    parser.add_argument(
+        "--allow-fallback-queries",
+        default="",
+        help="Comma/space separated Nexmark queries whose native fallback is known and accepted.",
+    )
     args = parser.parse_args()
 
     status = build_status(args.flink_log_dir, args.evidence)
+    allowed = {
+        query
+        for query in args.allow_fallback_queries.replace(",", " ").split()
+        if query
+    }
+    without_native = status.get("queries_without_native_tasks", [])
+    status["configured_fallback_queries"] = sorted(allowed)
+    status["allowed_fallback_queries"] = sorted(q for q in without_native if q in allowed)
+    status["unexpected_fallback_queries"] = sorted(q for q in without_native if q not in allowed)
     args.results_dir.mkdir(parents=True, exist_ok=True)
     output = args.results_dir / "native_status.json"
     output.write_text(json.dumps(status, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -133,12 +147,19 @@ def main() -> int:
         ),
         flush=True,
     )
+    if status["allowed_fallback_queries"]:
+        print(
+            "[flink] known native fallbacks (allowed): "
+            f"{', '.join(status['allowed_fallback_queries'])}",
+            flush=True,
+        )
     if args.require_all_queries_native:
-        missed = status.get("queries_without_native_tasks", [])
+        missed = status["unexpected_fallback_queries"]
         if missed:
             print(
                 "[flink] ERROR: OmniStream did not run natively for "
-                f"{len(missed)} Nexmark queries: {', '.join(missed)}. See {output}",
+                f"{len(missed)} Nexmark queries outside the known fallback list: "
+                f"{', '.join(missed)}. See {output}",
                 file=sys.stderr,
                 flush=True,
             )

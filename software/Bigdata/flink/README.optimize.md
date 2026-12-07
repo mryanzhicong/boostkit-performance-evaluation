@@ -150,12 +150,12 @@ optimized 结果。
 
 | 阶段 | 检查 | 判据 |
 |---|---|---|
-| build | 包身份 | `readelf -h libtnel.so` 是 `AArch64`；`version.txt` = 26.2.RC1 / 1.4.0；adaptor jar 含 `TNELLibrary` 与打补丁的 `TaskManagerRunner` |
-| build | 依赖完整性 | 带私有 `LD_LIBRARY_PATH` 的 `ldd libtnel.so` 无 `not found`，输出存 `${RESULTS_DIR}/omnistream-ldd.txt` |
+| build | 包身份 | `readelf -h <deployed lib>` 是 `AArch64`；`version.txt` = 26.2.RC1 / 1.4.0；adaptor jar 含 `TNELLibrary` 与打补丁的 `TaskManagerRunner` |
+| build | 依赖完整性 | 带私有 `LD_LIBRARY_PATH` 的 `ldd <deployed lib>` 无 `not found`，输出存 `${RESULTS_DIR}/omnistream-ldd.txt` |
 | build | 运行期 jar 就位 | `$FLINK_HOME/lib/` 下有 `json-20240303.jar`、`gson-2.11.0.jar`，SHA-256 与上表一致 |
 | start | TM 加载 native 库 | TaskManager 日志出现 `Loading Task Native Execution Library`（30 次 × 2 秒的有界等待，超时返回 40） |
 | test | 作业真的走 native | TM 日志出现 `welcome to native` 或 `Task name is ... and useOmniFlag is true` |
-| test | 23 条全部 native | warmup 阶段逐条判定，任一查询没有 native 证据即失败，10M 正式负载不启动 |
+| test | 除 q10/q12 外 21 条 native | warmup 阶段逐条判定；q10、q12 为已知 native 能力缺口，允许回退，其余任一查询没有 native 证据即失败，10M 正式负载不启动 |
 | test | 客户端不挂死 | warmup 180 秒 / bench 600 秒内既看不到作业也没有结果时，先杀客户端再按规则判失败 |
 
 集群没有登记到预期槽位时，`start` 会把 `$FLINK_HOME/log/` 下每个日志的最后 30 行
@@ -167,18 +167,29 @@ optimized 结果。
 并给出 `useOmniFlag` 的 true/false 计数、native/回退 task 名，以及
 `queries_with_native_tasks`、`queries_without_native_tasks`。逐查询增量来自
 `${RESULTS_DIR}/native_evidence.json`（按查询消费 TM 日志的增量，不重复计数整个
-历史）。`test` 阶段以 `--require-native --require-all-queries-native` 调用它：
-脚本返回 1 时 `run_flink_benchmark` 返回 50，明确拒绝把基础版性能标成 optimized。
+历史）。`test` 阶段以
+`--require-native --require-all-queries-native --allow-fallback-queries "${OMNI_KNOWN_FALLBACK_QUERIES}"`
+调用它：`queries_without_native_tasks` 中只有名单内的查询允许缺失，名单外任一查询回退
+都会让脚本返回 1、`run_flink_benchmark` 返回 50，明确拒绝把基础版性能标成 optimized。
 基础版不生成这两个文件，也不做这项判定。
 
-为什么要求 23 条全部 native 而不是抽查前几条：OmniStream 的回退策略是整条作业级
-的，开着 checkpoint 时补丁版 `StreamingJobGraphGenerator` 会对“没有受支持的状态
-算子（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
+当前名单固定为 `q10 q12`，原因来自容器实测：
+
+- `q10`（Log to File System）：`StreamingFileWriter`/`StreamRecordTimestampInserter`
+  让整条链按 DataStream 校验，`Source: datagen` 只认 `KafkaSource`，规划器打
+  `Source: datagen[1] is NOT SUITABLE`，整条回退；
+- `q12`（Processing-Time TUMBLE Window）：`ValidateWindowAggOpStrategy` 只接受
+  `event` time，日志为 `The time type processing is not supported.`，
+  `WindowAggregate[6] is NOT SUITABLE`。
+
+为什么仍要求其余 21 条全部 native 而不是抽查前几条：OmniStream 的回退策略是整条
+作业级的，开着 checkpoint 时补丁版 `StreamingJobGraphGenerator` 会对“没有受支持的
+状态算子（`StreamGroupedReduceOperator` / `KeyedCoProcessOperator`）”的作业打
 `will roll back to Original` 并整体回退，而 `q0`/`q1`/`q2` 正是无状态投影/过滤
-查询。所以调优版先关 checkpoint，再在 warmup 跑完 23 条时统一判定：任何一条没有
-native 证据就立刻失败，不必等 10M 正式轮次跑完才发现“整体回退”。即便如此，报告
-仍要按 `native_status.json` 的 per-query 证据解读，不能仅凭“构建成功 + 集群起来了”
-假定 native 生效。
+查询。所以调优版先关 checkpoint，再在 warmup 跑完 23 条时统一判定：名单外任何一条
+没有 native 证据就立刻失败，不必等 10M 正式轮次跑完才发现“整体回退”。报告仍要按
+`native_status.json` 的 per-query 证据解读；q10/q12 的数值来自 stock 引擎，不能与
+其余 21 条的 native 数值混为一谈。
 
 ## 运行
 
@@ -195,9 +206,13 @@ export LD_LIBRARY_PATH="${OMNI_DIR}:${OMNI_DEPS_DIR}:${JAVA_HOME}/jre/lib/aarch6
 ```
 
 `FLINK_PERFORMANCE=false` 是关键：未设置时走官方精简白名单（默认只有 `Calc`、
-`LookupJoin` 等少数算子参与判定），大量算子会“假回退”。本用例**不设置**
-`WRITE_TO_FILE`：native 文件 sink 会把结果写到 `/tmp/flink_output.txt`，而 Nexmark
-的结果由它自己的 metric sink 上报，设置该变量只会改变结果落点、不影响判定。
+`LookupJoin` 等少数算子参与判定），大量算子会“假回退”。框架**不显式导出**
+`WRITE_TO_FILE`；`$FLINK_HOME/bin/config.sh` 启动 TM 时会导出 `WRITE_TO_FILE=TRUE`，
+它只影响 native 文件 sink 的落点（`/tmp/flink_output.txt`），不参与算子判定。
+
+`common.sh` 还导出 `OMNI_KNOWN_FALLBACK_QUERIES`（默认 `q10 q12`），作为
+`test` 阶段放行已知回退的唯一名单；需要临时调整时改这个环境变量，不要改
+`verify_native.py` 的判定逻辑。
 
 独立入口（Runner 上）：
 
@@ -267,11 +282,11 @@ Flink 1.16.3 + Nexmark，然后写入：
 
 | 维度 | 差异（只有构建与激活） |
 |---|---|
-| 输入 | 增加两个 OmniStream 发布包与 `json`/`gson` 两个 jar，均按 SHA-256 固定 |
-| Flink lib | 多一个 `flink-tnel-0.1-SNAPSHOT.jar`、`json-20240303.jar`、`gson-2.11.0.jar` |
+| 输入 | 两个 OmniStream 发布包（依赖与运行库）、自建原生产物（`OMNI_PREBUILT_DIR`）、`json`/`gson` 两个 jar；发布包按 SHA-256 固定 |
+| Flink lib | 多一个 adaptor jar（`flink-tnel-*.jar` 或 `boostkit-omniadaptor-flink-*.jar`）、`json-20240303.jar`、`gson-2.11.0.jar` |
 | `flink-conf.yaml` | 追加 `env.java.opts` / `omni.taskmanager.binaryfiles`；`table.exec.mini-batch.enabled: false`；删除 `execution.checkpointing.*` 三行 |
 | 进程环境 | `start`/`test` 导出 `OMNI_HOME`、`FLINK_PERFORMANCE=false`、扩展 `LD_LIBRARY_PATH` |
-| 判定 | 新增 `verify_native.py`：warmup 逐条取证 + 23 条全 native 的硬性要求 |
+| 判定 | 新增 `verify_native.py`：warmup 逐条取证 + 除 q10/q12 外 21 条 native 的硬性要求 |
 | 集群规模/端口/stop | 不变：1 JM + 2 TM × 8 槽、并行度 8、端口由运行 ID 派生、只停本任务私有进程 |
 
 不变项：Apache Flink 1.16.3 发行包与 SHA-512 校验、毕昇 JDK 8u472-b11、Nexmark
@@ -279,32 +294,60 @@ Flink 1.16.3 + Nexmark，然后写入：
 场景集合（q0–q23 去 q6）、warmup/正式轮次的 events 与 tps、指标定义与解析器、
 `jps` shim 与 `CpuMetricSender` 的启动方式。
 
-## 预置自建原生产物（可选，用于补足发布包支持表）
+## 预置自建原生产物（aarch64 默认必需）
 
-若手上有用 OmniStream 源码 HEAD 构建的 `libtnel.so` / adaptor（支持表比发布包宽，
-能把 Nexmark 的 datagen 源与结果表判为可用），把它们放到 Runner 的离线目录即可，
-构建会自动优先使用，无需改脚本：
+pinned 的 1.4.0 发布包对 Nexmark 是 0/23 native，因此 aarch64 调优版默认要求
+`OMNI_PREBUILT_DIR` 存在（`OMNI_REQUIRE_PREBUILT=1`）；缺失时构建阶段直接返回 30，
+不再下载发布包后跑出一轮 stock 结果。自建产物来自 OmniStream 源码 HEAD，支持表比
+发布包宽，能把 `datagen` 源判为可用，从而让除 q10/q12 外的 21 条查询 native：
 
 ```text
 /home/runner/software/flink/omnistream-native-1.4.0-aarch64/
-├── libtnel.so                          # 或 libboostkit-omnistream.so*
-├── flink-tnel-0.1-SNAPSHOT.jar         # 或 boostkit-omniadaptor-flink-*.jar
-└── SHA256SUMS                          # 可选：存在则逐个 sha256sum -c 校验
+├── libboostkit-omnistream.so.1.4.0      # 优先；也接受 libtnel.so
+├── boostkit-omniadaptor-flink-1.4.0.jar # 优先；也接受 flink-tnel-*.jar
+└── SHA256SUMS                           # 可选：存在则逐个 sha256sum -c 校验
 ```
 
 目录名取自 `OMNI_PREBUILT_DIR`（默认 `<离线目录>/omnistream-native-${OMNI_VERSION}-aarch64`）。
+
+如果 Runner 上已经有 OmniStream 源码构建树（默认 `/opt/buildtools`），构建阶段会
+先尝试把当前 `libboostkit-omnistream.so*`、adaptor 以及同批 `libboostkit-omniop-*`/
+`libboundscheck` 自动整理到 `OMNI_PREBUILT_DIR`；可用 `OMNI_NATIVE_BUILD_DIR` 改构建树
+路径。构建树不存在时才要求手工准备。
+
+在 40111 容器（`/opt/buildtools` 里有自建产物）里也可这样打包，再拷到 Runner 的
+`/home/runner/software/flink/` 下：
+
+```bash
+PRE=omnistream-native-1.4.0-aarch64
+mkdir -p "$PRE"
+cp /opt/buildtools/lib/libboostkit-omnistream.so.1.4.0 "$PRE/"
+cp /opt/buildtools/OmniAdaptor/omnistream/omniop-flink-extension/java/target/boostkit-omniadaptor-flink-1.4.0.jar "$PRE/"
+# 可选但推荐：带上与自建 lib 同批构建的运行库
+cp /opt/buildtools/lib/libboostkit-omniop-*.so /opt/buildtools/lib/libboundscheck.so "$PRE/" 2>/dev/null || true
+( cd "$PRE" && sha256sum * > SHA256SUMS )
+tar -czf "$PRE.tar.gz" "$PRE"
+```
+
 生效顺序：解压发布包 → 部署 adaptor → **用预置产物覆盖 .so 与 jar** → 写部署清单 →
-校验。只有这两个文件被覆盖，`omniop-*` 等运行库与 `Dependency_library` 仍取发布包。
+校验。若预置目录里同时放了与自建 `.so` 匹配的 `libboostkit-omniop-*`、`libboundscheck`
+等运行库，构建会一并覆盖同名文件，避免自建 lib 链接到发布包的旧 ABI；其余
+`Dependency_library` 仍取发布包。
+
+自建库文件名带版本号，而 `TNELLibrary` 用 `System.loadLibrary("boostkit-omnistream")`
+（旧版为 `"tnel"`）加载；构建会在 `OMNI_DIR` 里补
+`libboostkit-omnistream.so` / `libtnel.so` 兼容软链，避免 TM 静默回退。
 
 构建会把实际使用的文件名写进 `${PERF_WORK_DIR}/omnistream-deployment.env`，`start`
 /`test` 阶段据此定位库与 jar（发布包与自建产物的命名不同，不能写死）；同时
 `build_variant.json` 的 provenance 记录：
 
 ```json
-{"native_source": "prebuilt", "deployed_library": "libtnel.so", "deployed_adaptor": "flink-tnel-0.1-SNAPSHOT.jar"}
+{"native_source": "prebuilt", "deployed_library": "libboostkit-omnistream.so.1.4.0", "deployed_adaptor": "boostkit-omniadaptor-flink-1.4.0.jar", "known_fallback_queries": ["q10", "q12"]}
 ```
 
-没有该目录时 `native_source` 为 `release`，行为与之前完全一致。
+确实要复现发布包行为（0/23 native，仅用于对照）时设置 `OMNI_REQUIRE_PREBUILT=0`；
+此时 `native_source` 为 `release`，`test` 阶段的全 native 闸门会按预期失败。
 
 ## 已知限制
 
@@ -327,7 +370,20 @@ Flink 1.16.3 + Nexmark，然后写入：
   即 datagen 源、blackhole 结果表、以及 Join 的 state-key 序列化器都不在该构建的
   支持表内；关链/开链、开/关 checkpoint 四种组合均实测 0/23 native。支持表编译在
   Java 规划器里（包里没有任何可改的配置文件），**换配置绕不过去，只能换构建**。
-  因此本用例提供了下面的"预置自建原生产物"入口。
+  因此 aarch64 调优版默认要求预置自建原生产物（见上一节）。
+
+  **自建 master 产物实测 21/23 native**（容器 192.168.25.106:40111，1 JM + 2 TM × 8
+  槽，50K/5K 逐条冒烟，`useOmniFlag is true` 逐条取证）。仍回退的两条是能力缺口，
+  不是使能问题：
+
+  - `q10`：filesystem sink 链（`StreamRecordTimestampInserter` → `StreamingFileWriter`）
+    走 DataStream 校验，`Source: datagen` 只认 `KafkaSource`，日志
+    `Source: datagen[1] is NOT SUITABLE`；
+  - `q12`：processing-time `TUMBLE` 窗口，`ValidateWindowAggOpStrategy` 只接受
+    `event` time，日志 `The time type processing is not supported.`。
+
+  这两条已进入 `OMNI_KNOWN_FALLBACK_QUERIES`，其余 21 条仍按硬失败处理。q10/q12 的
+  正式指标来自 stock 引擎，报告需单独标注，不能与 native 指标混算。
 - OmniStream 的运行期判定只发生在 TaskManager 侧；用 `--mode original` 之类的
   客户端参数不能把已使能的集群退回 stock。
 - UDF 翻译链路（UNT / AI4C / KSL）本用例不安装：只跑 Nexmark 内置 SQL 算子。
