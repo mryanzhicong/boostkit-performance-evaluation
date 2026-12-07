@@ -4,8 +4,8 @@ enabled: true
 versions:
   - "7.10.2"
 test_tools:
-  es-perf:
-    version: "preset test package (ESPerformanceMain)"
+  esrally:
+    version: "2.13.0"
 execution:
   type: shell-functions
   stages:
@@ -21,7 +21,7 @@ execution:
     stop:
       script: scripts/stages/stop.sh
       function: stop_elasticsearch_runtime
-  timeout_minutes: 600
+  timeout_minutes: 360
 outputs:
   build_variant:
     path: build_variant.json
@@ -29,9 +29,14 @@ outputs:
     format: json
     required: true
   benchmark_elasticsearch_raw:
-    path: write_100g.log
+    path: esrally_race.log
     stage: test
     format: text
+    required: true
+  benchmark_elasticsearch_race:
+    path: race.json
+    stage: test
+    format: json
     required: true
   benchmark_elasticsearch_result:
     path: benchmark_elasticsearch.json

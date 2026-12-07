@@ -1,141 +1,134 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
-TIMINGS="${RESULTS_DIR}/elasticsearch_timings.tsv"
-COUNT_JSON="${RESULTS_DIR}/elasticsearch_count.json"
-
-set_esperf_property() {
-    local key="$1" value="$2"
-    container_exec env "TOOL_DIR=${ES_TOOL_DIR}" "KEY=${key}" "VALUE=${value}" bash -c '
-        set -euo pipefail
-        sed -i -E "s|^${KEY}=.*|${KEY}=${VALUE}|" "${TOOL_DIR}/conf/espara.properties"
-        grep -q "^${KEY}=${VALUE}$" "${TOOL_DIR}/conf/espara.properties"
-    ' || { log_message "ERROR: failed to set es-perf property ${key}"; return 40; }
-}
-
-configure_esperf() {
-    local http_urls="" index
-    for index in $(seq 1 "${ES_INSTANCES}"); do
-        http_urls+="127.0.0.1:$(es_http_port "${index}")"
-        [[ "${index}" -lt "${ES_INSTANCES}" ]] && http_urls+=","
-    done
-    container_exec test -f "${ES_TOOL_DIR}/conf/espara.properties" || {
-        log_message "ERROR: es-perf config is missing"
+check_cluster_healthy() {
+    local base_url body
+    base_url="$(es_http_url)"
+    body="$(curl --noproxy '*' --silent --show-error --fail --max-time 15 "${base_url}/_cluster/health")" || {
+        log_message "ERROR: Elasticsearch health endpoint is unreachable at ${base_url}"
         return 40
     }
-    set_esperf_property "httpUrl" "${http_urls}" || return $?
-    set_esperf_property "index" "${ES_INDEX_NAME}" || return $?
-    set_esperf_property "type" "myType" || return $?
-    set_esperf_property "isSecurity" "0" || return $?
-    set_esperf_property "connectTimeout" "30000" || return $?
-    set_esperf_property "socketTimeout" "60000" || return $?
+    if [[ "${body}" != *'"status":"green"'* ]]; then
+        log_message "ERROR: Elasticsearch cluster is not green before benchmark: ${body}"
+        return 40
+    fi
 }
 
-create_index() {
-    local http_port body
-    http_port="$(es_http_port 1)"
-    body="$(curl --silent --max-time 10 "http://127.0.0.1:${http_port}/${ES_INDEX_NAME}" 2>/dev/null || true)"
-    if [[ "${body}" == *'"error"'* && "${body}" == *'index_not_found_exception'* ]]; then
-        curl --silent --show-error --fail --max-time 60 -XPUT \
-            -H 'Content-Type: application/json' \
-            -d "{\"settings\":{\"number_of_shards\":${ES_INDEX_SHARDS},\"number_of_replicas\":${ES_INDEX_REPLICAS}}}" \
-            "http://127.0.0.1:${http_port}/${ES_INDEX_NAME}" >/dev/null || {
-            log_message "ERROR: failed to create index ${ES_INDEX_NAME}"
-            return 40
-        }
-        log_message "created index ${ES_INDEX_NAME} with ${ES_INDEX_SHARDS} shards and ${ES_INDEX_REPLICAS} replica"
+prepare_round_cluster_state() {
+    local round="$1" base_url
+    if (( round <= 1 )); then
         return 0
     fi
-    local shards replicas
-    shards="$(sed -nE 's/.*"number_of_shards":"([0-9]+)".*/\1/p' <<< "${body}" | head -n1)"
-    replicas="$(sed -nE 's/.*"number_of_replicas":"([0-9]+)".*/\1/p' <<< "${body}" | head -n1)"
-    if [[ "${shards}" != "${ES_INDEX_SHARDS}" || "${replicas}" != "${ES_INDEX_REPLICAS}" ]]; then
-        log_message "ERROR: existing index ${ES_INDEX_NAME} has ${shards:-?} shards / ${replicas:-?} replicas"
+    base_url="$(es_http_url)"
+    log_message "clearing Elasticsearch caches and refreshing before round ${round}"
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 -XPOST "${base_url}/_cache/clear" >/dev/null || return 40
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 -XPOST "${base_url}/_refresh" >/dev/null || return 40
+    check_cluster_healthy || return $?
+}
+
+run_single_rally_round() {
+    local round="$1"
+    local race_id="boostkit-$(sanitize_identifier "${PERF_RUN_ID}")-r${round}"
+    local round_log="${RESULTS_DIR}/esrally_race_round_${round}.log"
+    local round_csv="${RESULTS_DIR}/esrally_report_round_${round}.csv"
+    local round_race_json="${RESULTS_DIR}/race_round_${round}.json"
+    local src_race_json="${ES_RALLY_HOME}/benchmarks/races/${race_id}/race.json"
+    local track_params="number_of_shards:${ES_RALLY_SHARDS},number_of_replicas:${ES_RALLY_REPLICAS},bulk_indexing_clients:${ES_RALLY_BULK_CLIENTS},bulk_size:${ES_RALLY_BULK_SIZE}"
+    local -a rally_cmd=(
+        "${ES_RALLY_VENV}/bin/esrally" race
+        "--track=${ES_RALLY_TRACK}"
+        "--challenge=${ES_RALLY_CHALLENGE}"
+        "--pipeline=benchmark-only"
+        "--target-hosts=127.0.0.1:${ES_HTTP_PORT}"
+        "--client-options=timeout:${ES_RALLY_CLIENT_TIMEOUT},use_ssl:false"
+        "--track-params=${track_params}"
+        "--user-tag=env:boostkit,es:${SOFTWARE_VERSION},arch:${EXPECTED_ARCH},round:${round}"
+        "--race-id=${race_id}"
+        "--on-error=abort"
+        "--report-format=csv"
+        "--report-file=${round_csv}"
+        "--offline"
+    )
+    if [[ "${ES_RALLY_TEST_MODE}" == "1" ]]; then
+        rally_cmd+=("--test-mode")
+    fi
+
+    log_message "starting ESRally round ${round}/${ES_ROUNDS}: track=${ES_RALLY_TRACK}, challenge=${ES_RALLY_CHALLENGE}, race_id=${race_id}"
+    local rc=0
+    set +e
+    container_exec env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+        "${rally_cmd[@]}" 2>&1 | tee "${round_log}"
+    rc="${PIPESTATUS[0]}"
+    set -e
+    if [[ "${rc}" -ne 0 ]]; then
+        log_message "ERROR: ESRally round ${round} exited with code ${rc}"
         return 40
     fi
-    log_message "reusing index ${ES_INDEX_NAME} (${shards} shards, ${replicas} replicas)"
-}
-
-run_es_perf() {
-    local label="$1" log_file="$2"
-    container_exec env "TOOL_DIR=${ES_TOOL_DIR}" "ES_JAVA_HOME=${ES_HOME}/jdk" \
-        "LOG_FILE=${log_file}" "LABEL=${label}" "TIMINGS=${TIMINGS}" bash -c '
-        set -euo pipefail
-        cd "${TOOL_DIR}"
-        start_ms="$(date +%s%3N)"
-        set +e
-        "${ES_JAVA_HOME}/bin/java" -cp "conf/*:libs/*" \
-            com.huawei.fusioninsight.es.performance.ESPerformanceMain > "${LOG_FILE}" 2>&1
-        rc=$?
-        set -e
-        end_ms="$(date +%s%3N)"
-        elapsed=$(( end_ms - start_ms ))
-        printf "%s\t%s\n" "${LABEL}" "${elapsed}" >> "${TIMINGS}"
-        exit "${rc}"
-    ' || {
-        log_message "ERROR: es-perf ${label} failed; see ${log_file}"
-        return 40
-    }
-}
-
-write_dataset() {
-    log_message "writing ${ES_WRITE_DOCS} documents of ${ES_DOC_BYTES} bytes (about 100 GB)"
-    set_esperf_property "isIndex" "0" || return $?
-    set_esperf_property "processRecordNum" "${ES_WRITE_DOCS}" || return $?
-    set_esperf_property "singleRecordData" "${ES_DOC_BYTES}" || return $?
-    set_esperf_property "threadNum" "${ES_WRITE_THREADS}" || return $?
-    run_es_perf "write" "${RESULTS_DIR}/write_100g.log" || return $?
-}
-
-verify_documents() {
-    local http_port body
-    http_port="$(es_http_port 1)"
-    curl --silent --show-error --fail --max-time 60 -XPOST \
-        "http://127.0.0.1:${http_port}/${ES_INDEX_NAME}/_refresh" >/dev/null || return 40
-    body="$(curl --silent --show-error --fail --max-time 60 \
-        "http://127.0.0.1:${http_port}/${ES_INDEX_NAME}/_count")" || return 40
-    printf '%s\n' "${body}" > "${COUNT_JSON}" || return 40
-    local count
-    count="$(sed -nE 's/.*"count":([0-9]+).*/\1/p' <<< "${body}" | head -n1)"
-    [[ -n "${count}" ]] || { log_message "ERROR: cannot read document count"; return 40; }
-    if (( count < ES_WRITE_DOCS )); then
-        log_message "ERROR: index holds ${count} documents, expected ${ES_WRITE_DOCS}"
+    if [[ ! -s "${src_race_json}" ]]; then
+        log_message "ERROR: expected ESRally race.json not found at ${src_race_json}"
         return 40
     fi
-    log_message "index ${ES_INDEX_NAME} holds ${count} documents"
-}
+    cp "${src_race_json}" "${round_race_json}" || return 40
 
-run_queries() {
-    local type log_file
-    set_esperf_property "isIndex" "1" || return $?
-    set_esperf_property "processRecordNum" "${ES_QUERY_OPS}" || return $?
-    for type in ${ES_QUERY_TYPES}; do
-        log_message "running ${ES_QUERY_OPS} ${type} queries"
-        set_esperf_property "queryType" "${type}" || return $?
-        log_file="${RESULTS_DIR}/query_${type}.log"
-        run_es_perf "query:${type}" "${log_file}" || return $?
-    done
+    local base_url
+    base_url="$(es_http_url)"
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 -XPOST \
+        "${base_url}/${ES_RALLY_TRACK}/_refresh" >/dev/null || return 40
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 \
+        "${base_url}/${ES_RALLY_TRACK}/_count" > "${RESULTS_DIR}/index_count_round_${round}.json" || return 40
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 \
+        "${base_url}/_cat/indices?v&bytes=b&h=index,pri,rep,docs.count,store.size,health" \
+        > "${RESULTS_DIR}/indices_round_${round}.txt" || return 40
+    curl --noproxy '*' --silent --show-error --fail --max-time 60 \
+        "${base_url}/_cluster/health" > "${RESULTS_DIR}/cluster_health_round_${round}.json" || return 40
 }
 
 run_elasticsearch_benchmarks() {
     initialize_runtime || return $?
     check_elasticsearch_container || return $?
-    : > "${TIMINGS}" || return 40
-    configure_esperf || return $?
-    create_index || return $?
-    write_dataset || return $?
-    verify_documents || return $?
-    run_queries || return $?
-    python3 "${SCRIPT_DIR}/scripts/results/parse_es.py" \
-        --timings "${TIMINGS}" \
-        --count "${COUNT_JSON}" \
-        --docs "${ES_WRITE_DOCS}" \
-        --doc-bytes "${ES_DOC_BYTES}" \
-        --ops "${ES_QUERY_OPS}" \
-        --query-types "${ES_QUERY_TYPES}" \
+    check_cluster_healthy || return $?
+
+    local -a race_args=() count_args=()
+    local round
+    : > "${RESULTS_DIR}/esrally_race.log" || return 40
+
+    for round in $(seq 1 "${ES_ROUNDS}"); do
+        prepare_round_cluster_state "${round}" || return $?
+        run_single_rally_round "${round}" || return $?
+        {
+            printf '===== ESRally Round %s/%s =====\n' "${round}" "${ES_ROUNDS}"
+            cat "${RESULTS_DIR}/esrally_race_round_${round}.log"
+        } >> "${RESULTS_DIR}/esrally_race.log" || return 40
+        race_args+=(--race "${RESULTS_DIR}/race_round_${round}.json")
+        count_args+=(--count "${RESULTS_DIR}/index_count_round_${round}.json")
+    done
+
+    cp "${RESULTS_DIR}/race_round_${ES_ROUNDS}.json" "${RESULTS_DIR}/race.json" || return 40
+
+    local -a parser_flags=()
+    if [[ "${ES_RALLY_TEST_MODE}" == "1" ]]; then
+        parser_flags+=(--test-mode)
+    fi
+
+    python3 "${SCRIPT_DIR}/scripts/results/parse_esrally.py" \
+        "${race_args[@]}" \
+        "${count_args[@]}" \
+        --track "${ES_RALLY_TRACK}" \
+        --challenge "${ES_RALLY_CHALLENGE}" \
+        --es-version "${SOFTWARE_VERSION}" \
+        --rally-version "${ESRALLY_VERSION}" \
+        --heap "${ES_HEAP_SIZE}" \
+        --shards "${ES_RALLY_SHARDS}" \
+        --replicas "${ES_RALLY_REPLICAS}" \
+        --bulk-clients "${ES_RALLY_BULK_CLIENTS}" \
+        --bulk-size "${ES_RALLY_BULK_SIZE}" \
+        --rounds "${ES_ROUNDS}" \
+        --expected-docs "${ES_GEONAMES_DOCUMENT_COUNT}" \
+        --uncompressed-bytes "${ES_GEONAMES_CORPUS_UNCOMPRESSED_BYTES}" \
+        "${parser_flags[@]}" \
         --output "${RESULTS_DIR}/benchmark_elasticsearch.json" || {
-        log_message "ERROR: failed to build the metrics document"
+        log_message "ERROR: failed to parse ESRally race results"
         return 40
     }
-    log_message "Elasticsearch benchmark finished; metrics written to ${RESULTS_DIR}/benchmark_elasticsearch.json"
+    log_message "Elasticsearch ESRally benchmark finished; metrics written to ${RESULTS_DIR}/benchmark_elasticsearch.json"
 }

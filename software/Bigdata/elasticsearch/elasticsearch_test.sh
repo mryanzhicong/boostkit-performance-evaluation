@@ -80,6 +80,7 @@ run_elasticsearch_standalone() {
     standalone_runtime build-info "${RESULTS_DIR}/build_info.json" \
         "${SOFTWARE_VERSION}" "${PERF_ACTUAL_VERSION_FILE}" \
         "$(normalize_architecture "${EXPECTED_ARCH}")" "${PERF_RUN_ID}"
+    cleanup_standalone_workdir || { cleanup_status='failed'; stage_status=70; }
     STANDALONE_CLEANUP_DONE=1
 
     [[ "${stage_status}" -eq 0 ]] || command_status='failed'
@@ -96,12 +97,13 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Run Elasticsearch ${SOFTWARE_VERSION} as four instances inside a task-private
-openEuler container, load 100 GB with the preset es-perf tool and run the eight
-query types. The optimized build is reserved and fails until implemented.
+Run single-node Elasticsearch ${SOFTWARE_VERSION} with ESRally ${ESRALLY_VERSION}
+(${ES_RALLY_TRACK}/${ES_RALLY_CHALLENGE}, benchmark-only) inside a task-private
+openEuler 24.03 LTS SP4 container. The optimized build is reserved and fails
+until implemented.
 
 Options:
-  --version VERSION       elasticsearch version (default: ${SOFTWARE_VERSION})
+  --version VERSION       Elasticsearch version (default: ${SOFTWARE_VERSION})
   --variant VARIANT       base or optimized (default: base)
   --results-dir DIR       Persistent result directory
   --keep-workdir          Keep the isolated work directory for debugging
@@ -109,8 +111,9 @@ Options:
 
 Environment overrides:
   SOFTWARE_VERSION, EXPECTED_ARCH, PERF_VARIANT, RESULTS_DIR, PERF_WORK_DIR,
-  ELASTICSEARCH_OFFLINE_DIR, ELASTICSEARCH_PRELOADED_IMAGE,
-  ELASTICSEARCH_CONTAINER_CPUS, ELASTICSEARCH_CONTAINER_MEMORY, ELASTICSEARCH_HEAP_SIZE
+  ES_OFFLINE_DIR, ES_IMAGE_ARCHIVE_DIR, ES_PRELOADED_IMAGE, ES_PYPI_INDEX_URL,
+  ES_CONTAINER_CPUS, ES_CONTAINER_MEMORY, ES_HEAP_SIZE, ES_ROUNDS,
+  ES_RALLY_TEST_MODE
 USAGE
 }
 

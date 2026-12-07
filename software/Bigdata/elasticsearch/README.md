@@ -1,161 +1,180 @@
-# Elasticsearch 7.10.2 100G 性能测试（基础版）
+# Elasticsearch 7.10.2 ESRally 性能测试
 
-本用例在 x86_64、aarch64 上使用同一个 Elasticsearch `7.10.2` 官方 tar 包，在本次任务的 openEuler
-24.03 LTS SP4 私有容器内以 **4 个实例**、**64 vCPU / 256 GiB** 的形式部署单集群，用预置的 es-perf
-写入约 100 GB（1 亿 × 1 KB）数据，再执行 8 类查询各 10 万次，按墙钟时间统计写入吞吐与查询 QPS/延迟。
-容器不启用 `--privileged`；宿主只调整 `vm.max_map_count` 与 `vm.swappiness` 两个参数，并在结束时还原，
-其余系统配置（swap、SELinux、firewalld、limits.conf）不做任何修改。
+本用例在 x86_64、aarch64 上使用同一个上游 Elasticsearch `7.10.2` 官方发行包与上游 ESRally `2.13.0`。构建、单节点集群启动与正式压测都在本次任务的 openEuler 24.03 LTS SP4 私有容器内完成；容器限额 `64U / 256G`、堆内存 `31g`，不绑核、不修改宿主机内核参数，也不添加架构专用调优。测试采用官方 `geonames` track（`rally-tracks` `7` 分支、`append-no-conflicts` challenge，11,396,503 文档 / 3.55 GB 未压缩语料），按 `benchmark-only` 模式连接容器内单节点集群。
 
-结构参考 `software/AI/lance/`。软件入口为 `elasticsearch_test.sh`；Framework 按 `case.yaml` 调用
-`scripts/builders/dispatch.sh` 与 `scripts/stages/`。`base` 为上游原版、开箱配置；`optimized`
-尚未实现，选择后明确失败，不回退基础版。
+软件入口为 `elasticsearch_test.sh`；Framework 按 `case.yaml` 调用 `scripts/builders/dispatch.sh` 和 `scripts/stages/`。`base` 构建上游原版；`optimized` 尚未实现，选择后明确失败，不会回退到基础版，也不会生成 `build_variant.json`。
 
 ## 软件与测试工具
 
-| 项目 | 来源与版本 | 位置 |
+| 项目 | 来源与版本 | 离线优先路径与回退 |
 |---|---|---|
-| Elasticsearch | 官方 `elasticsearch-7.10.2-linux-<arch>.tar.gz`（aarch64 315846360 B，x86_64 318808405 B），SHA-512 按架构固定 | 优先 `/home/runner/software/elasticsearch/` 同名归档，缺失才从 `https://artifacts.elastic.co/downloads/elasticsearch/` 下载；解到 `${PERF_WORK_DIR}/elasticsearch-7.10.2` |
-| es-perf | 预置测试包（`com.huawei.fusioninsight.es.performance.ESPerformanceMain`） | 优先 `/home/runner/software/elasticsearch/es-perf/`，也接受同目录 `es-perf*.zip`；构建阶段复制到 `${PERF_WORK_DIR}/es-perf` |
-| JDK | ES 7.10.2 自带 JDK（`${ES_HOME}/jdk`） | 不额外安装 |
-| 容器镜像 | openEuler 24.03 LTS SP4 官方 Docker 归档 | 优先 `/home/runner/software/openEuler-24.03-LTS-SP4/`，缺失时下载 |
+| Elasticsearch | [Elastic 官方发行包](https://artifacts.elastic.co/downloads/elasticsearch/) `7.10.2`（自带 JDK；双架构 SHA-512 强校验） | 优先 `/home/runner/software/elasticsearch/elasticsearch-7.10.2-linux-<arch>.tar.gz`，缺失时从上游下载到 `${PERF_WORK_DIR}/downloads/` |
+| ESRally | [PyPI `esrally`](https://pypi.org/project/esrally/2.13.0/) `2.13.0`，安装在容器私有 venv `${PERF_WORK_DIR}/esrally-venv` | 优先 `/home/runner/software/elasticsearch/esrally-2.13.0-wheelhouse-<arch>.tar.gz` 或 `wheelhouse-<arch>/`，缺失时经 `ES_PYPI_INDEX_URL`（默认华为云 PyPI 镜像）在线安装 |
+| Rally Track 与 Car | [elastic/rally-tracks](https://github.com/elastic/rally-tracks/tree/7) 与 [elastic/rally-teams](https://github.com/elastic/rally-teams/tree/7) `7` 分支 | 优先组合包 `rally-geonames-cache.tar.gz` 或 `rally-cache/`，其次单包 `rally-tracks-7.tar.gz` / `rally-teams-7.tar.gz`，缺失时 `git clone --depth 1 --branch 7`（支持 `PERF_GITHUB_DOWNLOAD_PROXY`） |
+| Geonames 语料 | [Elastic Rally Tracks](https://rally-tracks.elastic.co/geonames/documents-2.json.bz2) `documents-2.json.bz2`（265,208,777 字节，解压 3,547,613,828 字节，11,396,503 文档） | 优先 `rally-geonames-cache.tar.gz` 或 `/home/runner/software/elasticsearch/documents-2.json.bz2`，缺失时下载并按精确字节数校验 |
+| 容器镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先 `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz` 及 `.sha256sum`，缺失时下载并校验 SHA-256 |
 
-es-perf 不是公开下载的产物：只有预置目录存在可用工具时用例才会开始，否则构建阶段直接失败并打印
-所需路径。
+官方发行包校验值（SHA-512）：
+
+- `x86_64`：`d1956a9945b86099b1c89b246ec74ada294eab40f342a1af590f7dde7f69a3dce835f7f555dfeb1bc02726febc3facb3d92f52c8421b5d96cf803df16c1d4240`
+- `aarch64`：`50e618298c53d80fc5d49dcce7d4cdd06a0989992329b63d2c7b9e08eb98f3f203d7f091800bdbde3e001d3fff0bd1e53203b4488c8e891206696653d966a403`
 
 ## 构建与容器
 
-容器名 `boostkit-elasticsearch-<arch>-<PERF_RUN_ID>`，label
-`boostkit.elasticsearch.run-id=<PERF_RUN_ID>`。资源与网络按手册口径：
+`build` 阶段先加载并校验 `openEuler 24.03 LTS SP4` 镜像（核对 SHA-256、镜像架构和 `/etc/os-release`），再创建本次任务独享的非特权容器 `boostkit-elasticsearch-<arch>-<run_id>`，并打上标签 `boostkit.elasticsearch.run-id=${PERF_RUN_ID}`。同名容器已存在时直接报错退出，不复用旧容器。
+
+容器使用 `--network=host`、当前 Runner UID/GID、任务私有 `HOME=${PERF_WORK_DIR}/home`、`--cpus=64`、`--memory=256g`，以及 `--ulimit nofile=655350:655350` 和 `--ulimit nproc=65535:65535`；不启用特权模式，也不改动宿主机 `sysctl`、`swap`、`limits.conf` 或防火墙。宿主机存在 `/home/runner/.gitconfig` 或 `/home/runner/software/elasticsearch` 时以只读方式挂载；若工作流配置了 `PERF_PROXY`，额外只读挂载 `/home/runner/software/anchors` 并在容器内执行 `update-ca-trust extract`，同时把容器内 `openEuler.repo` 切到华为云镜像。
+
+下面是同时存在代理证书、`.gitconfig` 与离线目录时的完整容器启动与初始化命令形态（缺省项自动省略对应的 `--mount`）：
 
 ```bash
-mkdir -p "${PERF_WORK_DIR}/home"
 docker run --detach --name "${ES_CONTAINER_NAME}" \
-  --label "boostkit.elasticsearch.run-id=${PERF_RUN_ID}" --network=host \
-  --ulimit "nofile=655350:655350" \
-  --cpus=64 --memory=256g \
+  --label "boostkit.elasticsearch.run-id=${PERF_RUN_ID}" \
+  --network=host \
+  --ulimit "nofile=${ES_NOFILE}:${ES_NOFILE}" \
+  --ulimit "nproc=${ES_NPROC}:${ES_NPROC}" \
+  --cpus="${ES_CONTAINER_CPUS}" \
+  --memory="${ES_CONTAINER_MEMORY}" \
   --user "$(id -u):$(id -g)" \
   --env "HOME=${PERF_WORK_DIR}/home" \
   --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
   --mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}" \
-  --mount type=bind,source=/etc/passwd,target=/etc/passwd,readonly \
-  --mount type=bind,source=/etc/group,target=/etc/group,readonly \
-  --mount "type=bind,source=/home/runner/software/elasticsearch,target=/home/runner/software/elasticsearch,readonly" \
+  --mount "type=bind,source=/etc/passwd,target=/etc/passwd,readonly" \
+  --mount "type=bind,source=/etc/group,target=/etc/group,readonly" \
+  --mount "type=bind,source=${ES_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly" \
+  --mount "type=bind,source=/home/runner/.gitconfig,target=/home/runner/.gitconfig,readonly" \
+  --mount "type=bind,source=${ES_OFFLINE_DIR},target=${ES_OFFLINE_DIR},readonly" \
   "${ES_CONTAINER_IMAGE}" sleep infinity
+
+docker exec --user 0 "${ES_CONTAINER_NAME}" update-ca-trust extract
+docker exec --user 0 "${ES_CONTAINER_NAME}" sed -i \
+  -e '/^meta/ s/^\(.*\)$/#\1/g' \
+  -e 's/repo.openeuler.org/repo.huaweicloud.com\/openeuler/g' \
+  /etc/yum.repos.d/openEuler.repo
 ```
 
-- **不使用 `--privileged`**。宿主只改两个参数，且 `start` 记录、`stop` 还原：
-  `vm.max_map_count`（设置为 262144）与 `vm.swappiness`（设置为 0），原值写入
-  `host_tuning.state`。swap、SELinux、firewalld、`/etc/security/limits.conf` 一概不动；
-  文件句柄与进程数改用容器参数 `--ulimit nofile=655350:655350 --ulimit nproc=65535:65535`。
-  需要 Runner 具备免密 sudo，失败时 `start` 直接非零退出。
-- 容器以 Runner 的 UID/GID 运行；`ES_PATH_CONF` 指向任务私有目录，数据与日志都在
-  `${PERF_WORK_DIR}/runtime/node-0N/` 下。
-- `--cpus` / `--memory` / `--heap` / 实例数都可以用 `ES_CONTAINER_CPUS`、`ES_CONTAINER_MEMORY`、
-  `ES_HEAP_SIZE`、`ES_INSTANCES` 覆盖，实际取值记入 `build_variant.json`。
-
-容器内只装最小依赖（`tar gzip curl coreutils findutils which procps-ng`），ES 与 es-perf 都来自预置或
-固定来源：
+基础版在容器内的关键构建命令如下（依赖安装使用 `docker exec --user 0`，其余均以 Runner 非 root UID/GID 执行）：
 
 ```bash
-# 归档：预置优先，缺失下载，两种来源都验 SHA-512
-cp "/home/runner/software/elasticsearch/elasticsearch-7.10.2-linux-${arch}.tar.gz" "${ES_ARCHIVE}"
-sha512sum -c <<< "<sha512>  ${ES_ARCHIVE}"
+dnf install -y tar gzip bzip2 unzip curl git jq coreutils findutils which procps-ng \
+  gcc gcc-c++ make python3 python3-devel python3-pip \
+  libffi-devel openssl-devel zlib-devel ca-certificates
+
+# 1. 获取并校验 Elasticsearch 7.10.2（优先离线目录，缺失则从 artifacts.elastic.co 下载）
+printf '%s  %s\n' "${ES_SHA512}" "${ES_ARCHIVE}" | sha512sum -c -
 tar -xzf "${ES_ARCHIVE}" -C "${PERF_WORK_DIR}"
+ES_JAVA_HOME="${ES_HOME}/jdk" "${ES_HOME}/bin/elasticsearch" --version
 
-# es-perf：目录或 zip 二选一，复制到任务私有目录
-cp -a /home/runner/software/elasticsearch/es-perf "${PERF_WORK_DIR}/es-perf"
+# 2. 在私有 venv 中安装 ESRally 2.13.0（优先离线 wheelhouse，缺失则在线 pip 安装）
+python3 -m venv "${ES_RALLY_VENV}"
+"${ES_RALLY_VENV}/bin/pip" install --no-index --find-links "${PERF_WORK_DIR}/wheelhouse" esrally==2.13.0
+# 无离线 wheelhouse 时回退：
+# "${ES_RALLY_VENV}/bin/pip" install --cache-dir "${PERF_WORK_DIR}/pip-cache" \
+#   -i "${ES_PYPI_INDEX_URL}" esrally==2.13.0
+"${ES_RALLY_VENV}/bin/esrally" --version
+
+# 3. 预置 rally.ini、tracks/default（7 分支）、teams/default（7 分支）与 documents-2.json.bz2
+#    （优先离线缓存包，缺失项在 build 阶段下载并做精确字节数校验），然后离线自检：
+"${ES_RALLY_VENV}/bin/esrally" list tracks --offline | grep -q "geonames"
 ```
 
-构建结束在容器内执行 `${ES_HOME}/bin/elasticsearch --version`，输出必须包含 `7.10.2`，然后写
-`actual-version.txt`。
+构建完成后，脚本校验 `elasticsearch --version` 输出 `7.10.2` 并写入 `${PERF_ACTUAL_VERSION_FILE}`，将 `esrally --version` 与 `pip freeze` 写入 `${RESULTS_DIR}/esrally_version.txt` 和 `${RESULTS_DIR}/python_dependencies.txt`，并将完整构建口径写入 `${RESULTS_DIR}/build_variant.json`。
 
-## 数据准备与测试
+## 启动与测试
 
-`start` 阶段为 4 个实例生成独立配置（集群名 `my-application`，节点 `node-01`～`node-04`，
-8 主分片、1 副本，堆 31 GiB），端口按 run ID 派生：HTTP 端口为
-`20000 + (cksum("${PERF_RUN_ID}") % 3000) * 10` 起的连续 4 个，transport 端口为其后 4 个。
+### 服务启动（`start` 阶段）
 
-```yaml
-cluster.name: my-application
-node.name: node-01
-node.roles: [ master, data, ingest ]
-path.data: ${PERF_WORK_DIR}/runtime/node-01/data
-path.logs: ${PERF_WORK_DIR}/runtime/node-01/logs
-network.host: 0.0.0.0
-http.port: ${HTTP_PORT}
-transport.port: ${TRANSPORT_PORT}
-discovery.seed_hosts: ["127.0.0.1:9301", "127.0.0.1:9302", "127.0.0.1:9303", "127.0.0.1:9304"]
-cluster.initial_master_nodes: ["node-01", "node-02", "node-03", "node-04"]
-bootstrap.memory_lock: false
-xpack.security.enabled: false
-```
+`start` 阶段复用 `build` 创建的同一容器，先只读读取 `/proc/sys/vm/max_map_count` 与主机 CPU 核数记录到 `${RESULTS_DIR}/runtime-context.json`（不写入跨架构比对的 `parameters`），随后在 `${PERF_WORK_DIR}/runtime/node-1/` 下生成单节点配置：
 
-实例通过 `docker exec` 以 `-d -p` 方式拉起，随后有界等待 `_cluster/health` 变为 `green`
-（默认最多 900 s）。
+- 端口按 `PERF_RUN_ID` 哈希从非特权端口段（`20000` 起步）确定性分配 `ES_HTTP_PORT` 与 `ES_TRANSPORT_PORT = ES_HTTP_PORT + 1`；
+- `elasticsearch.yml` 固定写入 `cluster.name: es-perf`、`node.name: node-1`、`network.host: 127.0.0.1`、`discovery.type: single-node`、`bootstrap.memory_lock: false`、`xpack.security.enabled: false`、`xpack.ml.enabled: false`；
+- `config/jvm.options.d/heap.options` 固定写入 `-Xms31g` / `-Xmx31g`（由 `ES_HEAP_SIZE` 控制）。
 
-`test` 阶段按手册顺序执行：
-
-1. 创建索引（不存在时）：`PUT /index0 {"settings":{"number_of_shards":8,"number_of_replicas":1}}`；
-2. 写入：es-perf `isIndex=0`、`processRecordNum=100000000`、`singleRecordData=1000`、`threadNum=100`，
-   `httpUrl` 指向 4 个实例；墙钟计时写入 `elasticsearch_timings.tsv`；
-3. 校验：`_refresh` 后 `_count` 必须达到 1 亿；
-4. 查询：`isIndex=1`、`processRecordNum=100000`，依次执行 `a1 a3 m1 m3 m5 s1 s3 default`
-   八类查询，各自墙钟计时；
-5. 解析：`parse_es.py` 生成指标文档。
+启动命令与就绪条件：
 
 ```bash
-# 写入（节选）
-java -cp "conf/*:libs/*" com.huawei.fusioninsight.es.performance.ESPerformanceMain
-# 查询（每类一次）
-sed -i 's/^isIndex=.*/isIndex=1/;s/^processRecordNum=.*/processRecordNum=100000/;s/^queryType=.*/queryType=a1/' conf/espara.properties
-java -cp "conf/*:libs/*" com.huawei.fusioninsight.es.performance.ESPerformanceMain
+ES_PATH_CONF="${ES_NODE_DIR}/config" ES_JAVA_HOME="${ES_HOME}/jdk" \
+  "${ES_HOME}/bin/elasticsearch" -d -p "${ES_NODE_DIR}/es.pid"
+
+# 轮询 http://127.0.0.1:${ES_HTTP_PORT}/_cluster/health（上限 300s），
+# 直到 status == "green" 且 number_of_nodes == 1。
 ```
 
-### 与参考材料的差异
+### 正式测试（`test` 阶段）
 
-| 项目 | 参考手册 | 本用例 | 原因 |
-|---|---|---|---|
-| 镜像 | 手册内 `Dockerfile` 基于 `openeuler/openeuler:22.03-lts` 自建 `es-7.10.2:latest` | 仓库规范镜像 openEuler 24.03 LTS **SP4**，容器内解包官方 ES tar | 与仓库其他用例统一，且不依赖私有镜像仓库 |
-| 特权 | `--privileged` | 不启用 | 仓库规范禁止；ES 不需要特权，`nofile` 在创建容器时设置 |
-| 宿主调优 | `sysctl vm.max_map_count`、`vm.swappiness`、`swapoff`、`limits.conf`、SELinux、firewalld | **只改 `vm.max_map_count` 与 `vm.swappiness`**，开始设置、结束还原；其余不动，`nofile/nproc` 通过 `--ulimit` 作用于容器 | 用户明确只允许这两个参数；限制进入容器而不是改系统文件 |
-| 路径 | `/data/es-config`、`/data/data1..4/es` | `${PERF_WORK_DIR}/runtime/node-0N/` | 任务私有目录，避免跨任务串扰 |
-| 端口 | 固定 9201–9204 / 9301–9304 | 按 run ID 派生 4 组 HTTP + 4 组 transport | 并行任务不冲突 |
-| 工具 | `es-perf` 从“测试工具包仓库或项目提供的链接”获取 | 只读预置目录 `/home/runner/software/elasticsearch/` | 无公开下载地址，缺失即失败 |
-| 资源 | 64U / 256G，`--cpuset-cpus=0-63` | 64U / 256G，不绑定具体 CPU 集合；每实例 `node.processors: 16` | 不写死机器核编号；实际值记录在构建产物 |
-| 数据盘 | 4 块 NVMe，每实例 `path.data` 跨 4 个目录 | 每实例 1 个数据目录，位于任务私有 `runtime/node-0N/data` | Runner 磁盘布局未知；多条 `path.data` 需要多块盘才有意义 |
-| 堆配置 | 直接改 `jvm.options` | `jvm.options.d/heap.options` 覆盖 `-Xms/-Xmx` | 不改上游包内文件，效果相同 |
-| 数据量 | 1 亿 × 1 KB ≈ 100 GB，1 副本 | 相同 | 严格按 100G 口径 |
+`test` 阶段在同一容器内先确认集群为 `green`，再按轮次（默认 `ES_ROUNDS=1`，支持 `ES_ROUNDS=3` 且轮间执行 `POST /_cache/clear` 与 `POST /_refresh`）以离线模式执行 `esrally race`（并清空代理环境变量防止回环地址被代理拦截）：
+
+```bash
+env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
+  "${ES_RALLY_VENV}/bin/esrally" race \
+    --track=geonames \
+    --challenge=append-no-conflicts \
+    --pipeline=benchmark-only \
+    --target-hosts="127.0.0.1:${ES_HTTP_PORT}" \
+    --client-options="timeout:60,use_ssl:false" \
+    --track-params="number_of_shards:5,number_of_replicas:0,bulk_indexing_clients:8,bulk_size:5000" \
+    --user-tag="env:boostkit,es:7.10.2,arch:${EXPECTED_ARCH},round:${round}" \
+    --race-id="boostkit-${SAFE_RUN_ID}-r${round}" \
+    --on-error=abort \
+    --report-format=csv \
+    --report-file="${RESULTS_DIR}/esrally_report_round_${round}.csv" \
+    --offline
+```
+
+默认 `geonames` / `append-no-conflicts` 包含 `index-append`（8 客户端、bulk size 5000，全量 11,396,503 文档）、`force-merge` 以及 26 项标准检索/聚合/脚本评分/排序/统计任务，单轮耗时约 65–75 分钟。每轮结束后自动归档 `race.json`、完整控制台日志、`esrally_report_round_<r>.csv`，并调用 `/geonames/_refresh`、`/geonames/_count`、`/_cat/indices` 与 `/_cluster/health` 校验文档数完整。若本地需要快速冒烟验证链路，可设置 `ES_RALLY_TEST_MODE=1`（追加 `--test-mode`，结果中会显式标记 `test_mode: true`，不可作正式成绩）。
+
+### 清理边界（`stop` 阶段）
+
+`stop` 阶段在容器销毁前先采集集群健康、节点状态、索引、写入线程池及 ES/Rally 日志到 `${RESULTS_DIR}/diagnostics/`，再按 `es.pid` 优雅停止 Elasticsearch 进程；最后核对容器标签 `boostkit.elasticsearch.run-id == ${PERF_RUN_ID}` 后仅 `docker stop` / `docker rm` 本任务容器，绝不触及宿主机共享缓存、其他任务容器或 `${RESULTS_DIR}`。
+
+### 与测试指导手册的差异
+
+| 差异项 | 手册原文 | 当前适配做法与原因 |
+|---|---|---|
+| 系统参数修改 | 手册 3.4 节修改 `limits.conf`、`sysctl vm.max_map_count=262144`、`swapoff -a`、关 `firewalld` | 容器化用例禁止修改宿主机内核参数；`nofile=655350`/`nproc=65535` 由容器 `--ulimit` 传入，`vm.max_map_count` 仅只读核查并记录到 `runtime-context.json`。 |
+| 监听地址与端口 | 手册 4.2 节写 `network.host: 0.0.0.0` 与默认端口 `9200/9300` | ES 与 ESRally 同容器运行，绑定 `127.0.0.1` 并按 `PERF_RUN_ID` 分配非特权端口，避免宿主机端口冲突及对外暴露未认证接口。 |
+| 离线缓存准备 | 手册 5.5 节要求在联网机跑完一次再手工拷贝 `~/.rally/benchmarks` | `build` 阶段自动实现“优先离线缓存、缺失则在线拉取并校验”，保证 `test` 阶段始终 `--offline` 可复现执行。 |
+| 默认轮次 | 手册 7.7 节建议连续 3 轮取中位数 | CI 默认 `ES_ROUNDS=1` 以将单次耗时控制在 1.5 小时内；需要多轮时设置 `ES_ROUNDS=3`，解析器自动按中位数聚合。 |
+| 测试负载范围 | 手册同时列出官方 `geonames`（默认）与自定义 `es-100g` 骨架 | 本用例默认采用手册主路径官方 `geonames`（`append-no-conflicts`），确保 100% 上游标准可复现。 |
 
 ## 结果与报告
 
-| 结果 | 位置 | 用途 |
+| 产物 | 位置 | 用途 |
 |---|---|---|
-| 写入原始日志 | `${RESULTS_DIR}/write_100g.log` | es-perf 完整输出 |
-| 查询原始日志 | `${RESULTS_DIR}/query_<type>.log` | 8 类查询各自输出 |
-| 墙钟计时 | `${RESULTS_DIR}/elasticsearch_timings.tsv` | 写入与各类查询的毫秒耗时 |
-| 文档数 | `${RESULTS_DIR}/elasticsearch_count.json` | 写入后 `_count` 原始响应 |
-| 归一化指标 | `${RESULTS_DIR}/benchmark_elasticsearch.json` | Framework 读取的指标 |
-| 运行诊断 | `${RESULTS_DIR}/diagnostics/` | 集群健康、索引状态、各实例日志 |
+| ESRally 原始日志 | `${RESULTS_DIR}/esrally_race.log`（及分轮日志） | 完整控制台输出，保留原退出码 |
+| ESRally 原始结果 | `${RESULTS_DIR}/race.json`（及 `race_round_<r>.json`） | ESRally 原始 `race.json`，结果复核依据 |
+| ESRally CSV 摘要 | `${RESULTS_DIR}/esrally_report_round_<r>.csv` | ESRally 内置 CSV 汇总表 |
+| 运行上下文 | `${RESULTS_DIR}/runtime-context.json` | 架构、主机核数、`vm.max_map_count`、容器配额与端口 |
+| 归一化指标 | `${RESULTS_DIR}/benchmark_elasticsearch.json` | 共 134 项指标，供 Framework 单架构与跨架构报告读取 |
+| 诊断归档 | `${RESULTS_DIR}/diagnostics/` | 结束前采集的集群健康、节点/索引状态与 ES/Rally 日志 |
 
-指标共 27 项：写入 3 项（`write/elapsed_s`、`write/docs_per_sec`、`write/mb_per_sec`），8 类查询各 3 项
-（`query_<type>/elapsed_s`、`qps`、`latency_ms`）。写入吞吐按 1 亿文档与 `docs × 1000 B` 计算，
-查询 QPS 与平均延迟按 10 万次操作和墙钟时间计算；`parameters` 只记录实例数、分片、副本、文档数、
-单文档字节数与查询次数等固定负载，不含端口等环境相关值。
+`scripts/results/parse_esrally.py` 从每轮 `race.json` 的 `results.op_metrics[]` 与 `index_count_round_<r>.json` 严格提取并校验以下 134 项指标（缺失任务、重复任务、任意任务 `error_rate > 0` 或正式模式下文档数不等于 `11,396,503` 均直接失败）：
 
-解析器要求：写入计时存在且为正、`_count` 不小于 1 亿、8 类查询计时齐全、数值有限为正；缺项直接非零
-退出，不生成“成功”指标。
+- **写入组（`write`，4 项）**：
+  - `write/index_append_docs_per_sec`（`docs/s`，越高越好）：`document_count / (index-append.duration / 1000)`
+  - `write/index_append_mb_per_sec`（`MB/s`，越高越好）：`uncompressed_bytes / 1048576 / (index-append.duration / 1000)`
+  - `write/index_append_duration_s`（`s`，越低越好）
+  - `write/force_merge_duration_s`（`s`，越低越好）
+- **查询与统计组（26 项任务 × 5 项 = 130 项，分入 `cluster_stats`、`search_query`、`search_agg`、`search_script`、`search_sort`）**：
+  - `<task>/throughput_ops_s`（`ops/s`，越高越好，取 `throughput.median`）
+  - `<task>/latency_mean_ms`、`latency_p50_ms`、`latency_p90_ms`、`latency_p99_ms`（`ms`，越低越好，取 `latency` 的 `mean`/`50_0`/`90_0`/`99_0`）
+
+`results.total_time`、`merge_time`、`store_size`、`young_gc_time`、`old_gc_time` 与 `index-append` 稳态吞吐保留在 `benchmark_elasticsearch.json` 的 `summary` 字段中作辅助诊断。
 
 ## 独立执行
 
-全量只在 Runner 上执行（写入 100 GB + 8 类查询，耗时以小时计）：
+在仓库根目录运行；Runner 需具备 Docker 权限，并预留足够的内存（≥ 64 GB，推荐 256 GB）与磁盘空间（≥ 30 GB）：
 
 ```bash
 bash software/Bigdata/elasticsearch/elasticsearch_test.sh \
-  --version 7.10.2 --variant base \
-  --results-dir /home/runner/elasticsearch-results
+  --version 7.10.2 \
+  --variant base \
+  --results-dir /tmp/elasticsearch-7.10.2-results
 ```
 
-独立入口依次构建、启动、写入、查询、停止容器，并在结果目录写出 `results.json`、`status.json` 和
-`report.md`；工作目录默认位于 `/home/runner/boostkit-perf/elasticsearch/local-<运行 ID>/`，正常结束后
-清理该私有目录，`--keep-workdir` 保留现场。**不要在本地运行**：本用例没有缩小负载的快速档，
-100 GB 写入与 8 类查询只适合在 Runner 上做正式验证。
+常用环境变量：
+
+- `ES_OFFLINE_DIR`：离线包目录（默认 `/home/runner/software/elasticsearch`）；
+- `ES_ROUNDS`：执行轮次（默认 `1`，设为 `3` 时自动取各指标中位数）；
+- `ES_CONTAINER_CPUS` / `ES_CONTAINER_MEMORY` / `ES_HEAP_SIZE`：容器配额与 ES 堆大小（默认 `64` / `256g` / `31g`）；
+- `ES_RALLY_TEST_MODE=1`：启用 ESRally `--test-mode` 快速冒烟（仅用于链路验证，不可作正式性能结果）。
