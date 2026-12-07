@@ -269,7 +269,31 @@ def execute(args: argparse.Namespace) -> None:
                     if query == QUERIES[0]:
                         require_cpu_metrics(home / "log/metric-client.log")
                     continue
-                parse_result(output, query, BENCH_EVENTS)
+                # x86 stock 的短查询偶尔在第一次采样前就结束，Nexmark 抛
+                # "metric reporter doesn't collect any metrics" 并丢掉结果行。
+                # 同一查询重跑最多 3 次；只有这个已知竞态才重试。
+                for attempt in range(3):
+                    try:
+                        parse_result(output, query, BENCH_EVENTS)
+                        break
+                    except ValueError as exc:
+                        retryable = (
+                            "metric reporter doesn't collect any metrics" in output
+                            or "expected one Nexmark Results row" in str(exc)
+                        )
+                        if attempt == 2 or not retryable:
+                            raise
+                        print(
+                            f"[flink] bench/{query}: no metrics/result, retry {attempt + 2}/3",
+                            flush=True,
+                        )
+                        wait_idle(args.rest_port)
+                        rc, observed_finish = run_query(
+                            home, args.rest_port, phase, query, log_path
+                        )
+                        output = log_path.read_text(encoding="utf-8", errors="replace")
+                        record.write(f"## {phase}/{query} retry={attempt + 1} rc={rc}\n{output}\n")
+                        record.flush()
                 if rc != 0 and not observed_finish:
                     raise RuntimeError(f"bench/{query}: Nexmark runner failed with exit {rc}")
     print(f"[flink] completed {len(QUERIES)} official Nexmark queries; parsing results next", flush=True)
