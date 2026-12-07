@@ -1,0 +1,48 @@
+name: hive
+category: Bigdata
+enabled: true
+versions:
+  - "3.1.0"
+test_tools:
+  hive-testbench:
+    version: "hdp3 preset"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_hive
+    start:
+      script: scripts/stages/start.sh
+      function: start_hive_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_hive_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_hive_runtime
+  timeout_minutes: 720
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  benchmark_hive_raw:
+    path: summary.csv
+    stage: test
+    format: text
+    required: true
+  benchmark_hive_result:
+    path: benchmark_hive.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_hive_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
