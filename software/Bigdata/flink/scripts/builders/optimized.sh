@@ -529,8 +529,9 @@ build_flink_optimized() {
         log_message "ERROR: the pinned OmniStream ${OMNI_VERSION} release package cannot run the Nexmark" \
             "suite natively (Source: datagen is NOT SUITABLE); prebuilt native artifacts are required at" \
             "${OMNI_PREBUILT_DIR}. Put libboostkit-omnistream.so*/libtnel.so and" \
-            "boostkit-omniadaptor-flink-*.jar/flink-tnel-*.jar there, or set OMNI_REQUIRE_PREBUILT=0" \
-            "to reproduce the release-only fallback."
+            "boostkit-omniadaptor-flink-*.jar/flink-tnel-*.jar there, point OMNI_NATIVE_BUILD_DIR" \
+            "at an existing OmniStream build tree, or set OMNI_REQUIRE_PREBUILT=0 to reproduce" \
+            "the release-only fallback."
         return 30
     fi
     install_build_dependencies || return $?
