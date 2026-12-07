@@ -1,0 +1,83 @@
+{
+  "parameters": {
+    "variant": "optimized"
+  },
+  "provenance": {
+    "activation": {
+      "environment": [
+        "OMNI_HOME=<private dependency dir>",
+        "FLINK_PERFORMANCE=false",
+        "NATIVE_TNEL_ENABLE=1",
+        "WRITE_TO_FILE=TRUE"
+      ],
+      "flink_conf": [
+        "env.java.opts: -Djava.library.path=<private omnistream dir>:<private dependency dir>",
+        "omni.taskmanager.binaryfiles: <private omnistream dir>/libtnel.so",
+        "table.exec.mini-batch.enabled: false",
+        "execution.checkpointing.*: removed (checkpointing disabled)",
+        "bin/config.sh: PATCH=<private adaptor> prepended when NATIVE_TNEL_ENABLE=1"
+      ],
+      "probes": [
+        "readelf reports an AArch64 ELF for libtnel.so",
+        "ldd resolves every libtnel.so dependency inside the private directories",
+        "TaskManager log must contain 'Loading Task Native Execution Library' during start",
+        "TaskManager log must contain 'welcome to native' or 'useOmniFlag is true' during test",
+        "native evidence must cover every Nexmark query except known_fallback_queries"
+      ]
+    },
+    "adaptor_jar": {
+      "path": "/home/runner/boostkit-perf/flink/1.16.3/aarch64/47843862735-1/flink-1.16.3/lib/flink-tnel-0.1-SNAPSHOT.jar",
+      "sha256": "7edf755bc6f6b7a2cd21e017210d26f3fa2490619ca452cfa81c97414d0e6cbf"
+    },
+    "architecture": "aarch64",
+    "component": "OmniStream (Kunpeng BoostKit)",
+    "component_version": "1.4.0",
+    "dependency_libraries": [
+      "libLLVM-15.so",
+      "libjemalloc.so.2",
+      "librdkafka++.so.1",
+      "librdkafka.so.1",
+      "libre2.so.11",
+      "librocksdb.so.8",
+      "libsnappy.so.1",
+      "libxxhash.so.0"
+    ],
+    "dependency_package": "Dependency_library_OmniStream.zip",
+    "dependency_package_sha256": "960a7c6fb392a9d24b80cb095c7b15eb4a9a3cf1011ee53eece4c5be5fd58092",
+    "deployed_adaptor": "flink-tnel-0.1-SNAPSHOT.jar",
+    "deployed_library": "libtnel.so",
+    "flink_runtime_jars": [
+      {
+        "name": "json-20240303.jar",
+        "sha256": "3cf6cd6892e32e2b4c1c39e0f52f5248a2f5b37646fdfbb79a66b46b618414ed"
+      },
+      {
+        "name": "gson-2.11.0.jar",
+        "sha256": "57928d6e5a6edeb2abd3770a8f95ba44dce45f3b23b7a9dc2b309c581552a78b"
+      }
+    ],
+    "known_fallback_queries": [
+      "q10",
+      "q12"
+    ],
+    "native_library": {
+      "path": "/home/runner/boostkit-perf/flink/1.16.3/aarch64/47843862735-1/omnistream/libtnel.so",
+      "sha256": "c9897398f3b9626819c73a147ccbccf24822fe21008c9605ded6ca4ae7790bc9"
+    },
+    "native_source": "release",
+    "os_variant": "openEuler24.03_JDK8",
+    "package": "BoostKit-omniruntime-omnistream-1.4.0.zip",
+    "package_sha256": "09e695f047ba6174ff7e0dec06d7b5106eb23c4e0d9edbfea5afad98f34dea55",
+    "prebuilt_dir": "",
+    "product_version": "26.2.RC1",
+    "release_tag": "tag_BoostKit_26.2.RC1.B024",
+    "release_url": "https://gitcode.com/openeuler/OmniStream/releases/download/tag_BoostKit_26.2.RC1.B024",
+    "version_metadata": [
+      "Product Name: Kunpeng BoostKit",
+      "Product Version: 26.2.RC1",
+      "Component Name: BoostKit-omnistream",
+      "Component Version: 1.4.0"
+    ]
+  },
+  "variant": "optimized"
+}
