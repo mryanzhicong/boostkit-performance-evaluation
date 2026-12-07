@@ -247,12 +247,23 @@ concurrent 报 `ops_per_second`；metadata 报 `ops_per_second` 与 `latency_mea
 
 ## 独立执行
 
-在仓库根目录运行；Runner 需具备 Docker 权限，测试期间保留足够的磁盘（大文件基准会写入数 GB）：
+在仓库根目录运行；Runner 需具备 Docker 权限，测试期间保留足够的磁盘（全量口径累计写入约 4–9 GB）。
+
+全量只在 Runner 上执行：
 
 ```bash
 bash software/Storage/fastdfs/fastdfs_test.sh \
   --version 6.15.4 --variant base \
   --results-dir /home/runner/fastdfs-results
+```
+
+本地只做冒烟，不要跑全量：加 `FASTDFS_SUITE_QUICK=1`（每项基准用极小负载）和
+`FASTDFS_SUITE_PROCESSES=2`，几分钟内验证构建、启停、六项基准与解析链路即可：
+
+```bash
+FASTDFS_SUITE_QUICK=1 FASTDFS_SUITE_PROCESSES=2 \
+  bash software/Storage/fastdfs/fastdfs_test.sh --version 6.15.4 --variant base \
+  --results-dir /tmp/fastdfs-smoke
 ```
 
 独立入口依次构建、启动、测试、停止容器，并在结果目录写出 `results.json`、`status.json` 和
