@@ -1,94 +1,171 @@
-# Hive 3.1.0 TPC-DS 100G 性能测试（基础版）
+# Hive 3.1.0 TPC-DS 100G 性能测试
 
-本用例在 x86_64、aarch64 上于本次任务的 openEuler 24.03 LTS SP4 私有容器内从零部署
-Hive 3.1.0 + Tez 0.10.0 + Hadoop 3.2.0 + MariaDB + ZooKeeper 3.6.2，执行 TPC-DS SF=100 的
-99 条查询，按墙钟时间统计成功率与耗时分布。容器不启用 `--privileged`，不修改任何宿主参数。
+本用例在 x86_64、aarch64 上使用同一套上游 Apache Hive `3.1.0` + Tez `0.10.0` + Hadoop `3.2.0` + ZooKeeper `3.6.2` 与 MariaDB。构建、服务启动、数据生成和 99 条查询都在本次任务的 openEuler 24.03 LTS SP4 私有容器内完成；容器规格固定为 64 vCPU、256 GiB 内存，按宿主拓扑绑定 NUMA（aarch64 绑 1 个 NUMA 节点，x86_64 绑 2 个 NUMA 节点），不启用特权模式，也不修改宿主机任何内核或系统参数。测试采用 `hive-testbench-hdp3` 的 TPC-DS SF=100（24 张 ORC 分区表，HDFS 1 副本）与 `sample-queries-tpcds/` 下的 99 条查询。
 
-结构参考 `software/AI/lance/`。`base` 为上游原版、开箱配置；`optimized` 尚未实现，选择后明确
-失败，不回退基础版。
+软件入口为 `hive_test.sh`；Framework 按 `case.yaml` 调用 `scripts/builders/dispatch.sh` 和 `scripts/stages/`。`base` 构建上游原版（不含 OmniOperator、AppCDS）；`optimized` 尚未实现，选择后以退出码 10 明确失败，不会回退到基础版，也不会写出 `build_variant.json`。
 
-## 软件与来源
+## 软件与测试工具
 
-| 组件 | 来源 | 说明 |
+| 项目 | 来源与版本 | 位置 |
 |---|---|---|
-| JDK 8u252 | AdoptOpenJDK：`aarch64` / `x64` 两个包 | `JAVA_HOME` 指向解压目录 |
-| Hadoop 3.2.0 | Apache 官方 `hadoop-3.2.0.tar.gz` | **两架构共用一份**；ARM 上 native 库加载失败时 Hadoop 自动回退 Java 实现 |
-| Tez 0.10.0 | aarch64 用鲲鹏包，x86 用 Apache 包 | ARM 侧替换 `snappy-java-1.0.5.jar`、`leveldbjni-all-1.8.jar` 为 ARM 版本 |
-| Hive 3.1.0 | Apache `apache-hive-3.1.0-bin.tar.gz` | 两架构共用 |
-| ZooKeeper 3.6.2 | Apache `apache-zookeeper-3.6.2-bin.tar.gz` | 两架构共用 |
-| MariaDB | openEuler dnf（`mariadb-server`） | 版本随发行版，非手册写的 8.0.35（该版本不存在） |
-| JDBC 驱动 | MySQL Connector/J 5.1.49（Maven Central） | 放入 `apache-hive-3.1.0-bin/lib` |
-| hive-testbench | **预置包**：`/home/runner/software/hive/` 下按架构命名 | ARM 含 `arm`/`aarch64`，x86 含 `x86`/`amd64`；缺失即失败 |
-| TPCDS 数据 | 由预置 hive-testbench 生成（`tpcds-gen`） | 不在用例内编译 |
+| Apache Hive | [Apache 归档](https://archive.apache.org/dist/hive/hive-3.1.0/apache-hive-3.1.0-bin.tar.gz) `3.1.0`，SHA-256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `${PERF_WORK_DIR}/packages/hive/apache-hive-3.1.0-bin` |
+| Apache Tez | [华为云镜像](https://repo.huaweicloud.com/apache/tez/0.10.0/apache-tez-0.10.0-bin.tar.gz)（备 `archive.apache.org`）`0.10.0`，SHA-512 `bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e` | `${PERF_WORK_DIR}/packages/tez/apache-tez-0.10.0-bin`；重打包后上传 HDFS `/apps/tez/tez.tar.gz` |
+| Apache Hadoop | [Apache 归档](https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz) `3.2.0`，SHA-256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `${PERF_WORK_DIR}/packages/hadoop/hadoop-3.2.0` |
+| Apache ZooKeeper | [华为云镜像](https://repo.huaweicloud.com/apache/zookeeper/zookeeper-3.6.2/apache-zookeeper-3.6.2-bin.tar.gz)（备 `archive.apache.org`）`3.6.2`，SHA-256 `476f6fce10f9528e3a4ad00e6cd1714563f602dd4924db78e506c0df28fea1e5` | `${PERF_WORK_DIR}/packages/zookeeper/apache-zookeeper-3.6.2-bin` |
+| OpenJDK 8 | AdoptOpenJDK `8u252-b09`：`aarch64`（SHA-256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453`）与 `x86_64`（SHA-256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862`） | `${PERF_WORK_DIR}/packages/java/jdk8u252-b09` |
+| JDBC / Snappy JNI | Maven Central `mysql-connector-java-5.1.49.jar`（SHA-1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5`）、`snappy-java-1.1.10.5.jar`（SHA-1 `ac605269f3598506196e469f1fb0d7ed5c55059e`） | 分别复制到 `$HIVE_HOME/lib/` 与重打包的 `tez.tar.gz` 根目录 |
+| MariaDB | openEuler 24.03 源 `mariadb-server`、`mariadb` | 容器内 `dnf` 安装，实际版本写入 `versions.json` |
+| hive-testbench | GitCode `helloxteen_/OmniOperatorDebugAgent` `tpcds` release：`hive-testbench-hdp3-arm.zip`（SHA-256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de`）、`hive-testbench-hdp3-x86.zip`（SHA-256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee`） | `${PERF_WORK_DIR}/hive-testbench`（使用 `tpcds-gen`、`settings`、`ddl-tpcds`、`sample-queries-tpcds`、`tpcds-setup.sh`） |
+| 容器镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取 `/home/runner/software/openEuler-24.03-LTS-SP4/`；缺失时下载到 `${PERF_WORK_DIR}` |
 
-预置目录中的同名包优先，缺失时才从上面列出的上游地址下载；只有 hive-testbench 必须预置。
+以上软件包均优先从本地缓存目录读取（依次检查 `${HIVE_OFFLINE_DIR}` 默认 `/home/runner/software/hive`、`${HIVE_OFFLINE_DIR}/packages`、`/home/runner/software/{zookeeper,hadoop,tez,jdk,tpcds}` 与 `/home/runner/software/spark/packages`），校验通过才命中，缺失时再从上游地址下载到 `${PERF_WORK_DIR}/downloads/` 并做摘要校验，全部来源与摘要记入 `${RESULTS_DIR}/sources.json`。
 
-## 容器与宿主
+## 构建与容器
 
-- 容器名 `boostkit-hive-<arch>-<PERF_RUN_ID>`，label `boostkit.hive.run-id`；
-- `--network host`、`--ulimit nofile=655350`、`--ulimit nproc=65535`、`--cpus=64`、`--memory=256g`
-  （`HIVE_CONTAINER_CPUS`、`HIVE_CONTAINER_MEMORY` 可覆盖），以 Runner UID/GID 运行；
-- **不使用 `--privileged`，不修改宿主任何内核/系统参数**（`sysctl`、swap、SELinux、firewalld、
-  limits.conf 均不动）；
-- 端口按 run ID 派生：HDFS `N`、NameNode HTTP `N+1`、YARN `N+2`、ZooKeeper `N+3`、
-  Metastore `N+4`、HiveServer2 `N+5`、MariaDB `N+6`；
-- 所有数据落在 `${PERF_WORK_DIR}/runtime/`：`hdfs/nn`、`hdfs/dn1..3`（3 副本）、`yarn/`、
-  `mariadb/`、`zookeeper/`、`tmp/`、`logs/`。
+构建前，`scripts/assets.py preflight` 在宿主机校验可用 CPU（≥ 64）、可用内存（≥ 256 GiB）和 `${PERF_WORK_DIR}` 可用磁盘（SF=100、1 副本要求 ≥ 200 GiB），并将结果写入 `preflight.json`。同时依据 `/sys/devices/system/node/node*/cpulist` 自动解析 NUMA 绑核方案：aarch64 默认取 1 个 NUMA 节点（`HIVE_NUMA_NODES=1`，如 Kunpeng 950 单节点 96 核/384 GiB 解析为 `--cpuset-cpus=0-63 --cpuset-mems=0`）；x86_64 默认取 2 个 NUMA 节点（`HIVE_NUMA_NODES=2`，如 EPYC 9654 每节点 48 核/192 GiB 在 node 0 与 node 1 各均分取前 32 核并设置 `--cpuset-mems=0-1`）。如需显式指定，可通过环境变量 `HIVE_CPUSET`、`HIVE_MEMSET` 覆盖。
 
-## 部署与执行
+脚本读取 `openEuler-docker.<架构>.tar.xz` 与 `.sha256sum`，校验 SHA-256 后执行 `docker load --input "${ARCHIVE}"`，再核对镜像架构与 `/etc/os-release` 确认为 openEuler 24.03 LTS SP4。容器名为 `boostkit-hive-<架构>-<运行 ID>`，采用 `--network bridge --hostname server1` 彻底隔离所有 Hadoop/YARN/ZooKeeper/MariaDB/Hive 端口；`${PERF_WORK_DIR}`、`${RESULTS_DIR}` 以原路径读写挂载，`${CASE_DIR}` 只读挂载；容器设置 `--cpus=64`、`--memory=256g`、`--memory-swap=256g`、`--ulimit nofile=655350:655350`、`--ulimit nproc=65535:65535`、`--ulimit memlock=-1:-1`，不启用特权模式，不修改宿主机任何配置。
 
-`start` 阶段依次：写 Hadoop/Tez/Hive/ZooKeeper 配置 → 初始化并启动 MariaDB → 启动 ZooKeeper →
-格式化（仅首次）并启动 HDFS（NN+DN）→ 启动 YARN（RM+NM）→ 在 `${TEZ_HOME}` 内打包
-`tez.tar.gz` 上传 `/apps/tez/` → `schematool -initSchema` → 启动 Metastore 与 HiveServer2 →
-等待端口就绪。
+如果工作流设置 `PERF_PROXY`，容器只读挂载 `${HIVE_CA_ANCHORS_DIR}`（默认 `/home/runner/software/anchors`）到 `/etc/pki/ca-trust/source/anchors`，注入 `http_proxy`/`https_proxy` 与 `NO_PROXY=localhost,127.0.0.1,server1`，运行 `update-ca-trust extract`，并在容器内 `dnf` 中传入 `--setopt=proxy=${PERF_PROXY}`。容器内的 `/etc/yum.repos.d/openEuler.repo` 换源到 `repo.huaweicloud.com/openeuler`（仅存在该文件时执行），不影响宿主机。
 
-`test` 阶段：确认数据库 `tpcds_bin_partitioned_varchar_orc_100` 存在 → 逐条执行
-`sample-queries-tpcds*` 下的 99 条 SQL（16 个 `--hiveconf`，与手册 7.3 一致）→ 写
-`summary.csv`（`sql_name,elapsed_ms,return_code`）→ 解析指标。单条 SQL 失败不中断整轮。
+下面是存在代理证书时的容器启动命令形态；无代理时去掉证书目录的 `--mount`、代理环境变量和 `update-ca-trust extract`：
 
 ```bash
-hive --database tpcds_bin_partitioned_varchar_orc_100 \
+docker run --detach --name "${HIVE_CONTAINER_NAME}" \
+  --hostname server1 \
+  --network bridge \
+  --label "boostkit.hive.run-id=${PERF_RUN_ID}" \
+  --cpus="${HIVE_CONTAINER_CPUS}" \
+  --memory="${HIVE_CONTAINER_MEMORY}" \
+  --memory-swap="${HIVE_CONTAINER_MEMORY_SWAP}" \
+  --cpuset-cpus="${HIVE_CPUSET}" \
+  --cpuset-mems="${HIVE_MEMSET}" \
+  --ulimit "nofile=${HIVE_NOFILE}:${HIVE_NOFILE}" \
+  --ulimit "nproc=${HIVE_NPROC}:${HIVE_NPROC}" \
+  --ulimit "memlock=-1:-1" \
+  --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
+  --mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}" \
+  --mount "type=bind,source=${CASE_DIR},target=${CASE_DIR},readonly" \
+  --mount "type=bind,source=${HIVE_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly" \
+  -e "http_proxy=${PERF_PROXY}" -e "https_proxy=${PERF_PROXY}" \
+  -e "NO_PROXY=localhost,127.0.0.1,server1" -e "no_proxy=localhost,127.0.0.1,server1" \
+  "${HIVE_IMAGE}" sleep infinity
+
+docker exec "${HIVE_CONTAINER_NAME}" update-ca-trust extract
+docker exec "${HIVE_CONTAINER_NAME}" sed -i \
+  -e '/^meta/ s/^\(.*\)$/#\1/g' \
+  -e 's,repo.openeuler.org,repo.huaweicloud.com/openeuler,g' \
+  /etc/yum.repos.d/openEuler.repo
+```
+
+容器内由 `scripts/builders/base.sh` 安装依赖，再由 `scripts/runtime.py install` 完成解压、重编、配置和版本校验。容器内会创建与宿主机 Runner 同 UID/GID（`BENCH_UID:BENCH_GID`）的非 root 用户 `bench`，所有 ZooKeeper、Hadoop、Hive、Tez 与 TPC-DS 进程均通过 `runuser -u bench` 运行，MariaDB 以 `mysql` 用户运行；每个阶段（含异常退出）结束时都将 `${PERF_WORK_DIR}` 与 `${RESULTS_DIR}` 属主归还 Runner，并保持 `${PERF_WORK_DIR}/tmp` 权限为 `1777`。
+
+基础版在容器内执行的关键构建命令如下：
+
+```bash
+dnf install -y python3 mariadb-server mariadb procps-ng util-linux coreutils \
+  findutils tar gzip unzip xz which hostname shadow iproute make gcc \
+  libaio openssl-libs zlib
+
+# 重编 hive-testbench 的 dsdgen（g_szCommandLine[201] -> 4096、空指针保护、-fcommon）
+make -f makefile clean
+make -f makefile dsdgen CC=gcc \
+  CFLAGS="-D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DYYDEBUG -DLINUX -fcommon -O2"
+jar cf lib/dsdgen.jar tools
+./dsdgen -dir "${PERF_WORK_DIR}/dsdgen-probe/..." -table call_center \
+  -force Y -scale 100 -parallel 100 -child 1
+
+# 安装 JDBC 与 Tez 客户端 jar（保持 HADOOP_CLASSPATH 未设置），并剥离 hive-exec 内嵌 Guava 19
+cp mysql-connector-java-5.1.49.jar "${HIVE_HOME}/lib/"
+cp "${TEZ_HOME}"/tez-*.jar "${TEZ_HOME}"/lib/tez-*.jar "${HIVE_HOME}/lib/"
+# Python zipfile 过滤 hive-exec-*.jar 中 com/google/common/* 类并原子替换
+
+java -version && hadoop version && hive --version && mariadb --version
+```
+
+配置写入时完整覆盖参考手册 §4.5–§4.7、§5.4（`dfs.datanode.max.transfer.threads=16384` 与 `replace-datanode-on-failure`）和 §5.5 的全部 29 项 Hive/Tez 服务端参数（包括 `hive.auto.convert.join.noconditionaltask.size=5798205849`、`hive.tez.auto.reducer.parallelism=true`、`hive.tez.cartesian-product.enabled=true`、`hive.optimize.index.filter=true`、`hive.tez.java.opts` G1GC+UseNUMA 等）；YARN 资源配额固定为 64 vCore / 230000 MB（`HIVE_YARN_MEMORY_MB` 可覆盖），Timeline Server 使用 `MemoryTimelineStore` 规避 aarch64 缺失 `leveldbjni`。
+
+`start` 阶段复用同一个容器执行 `scripts/runtime.py start`，依次拉起并逐项等待真实就绪：ZooKeeper（`2181`）→ HDFS NameNode 格式化与 NameNode/DataNode 启动（`9000` + `hdfs dfsadmin -safemode wait`）→ YARN ResourceManager/NodeManager/TimelineServer（`8088` + REST API 确认存在 `RUNNING` 节点）→ MariaDB（`3306`，UTF-8、`max_connections=1000` 并创建 `hive` 库与容器内专用账号）→ `schematool -dbType mysql -initSchema` → Hive Metastore（`9083`）→ HiveServer2（`10000`）。随后解包 `$TEZ_HOME/share/tez.tar.gz`，移除旧版 `snappy-java-1.0.*.jar`，放入跨架构 `snappy-java-1.1.10.5.jar`，重打包上传至 HDFS `/apps/tez/tez.tar.gz`，创建并赋权 `/tmp`（`1777`）与 `/user/hive/warehouse`（`777`），最后用 `beeline` 执行建表、插入两行、查询并删表的 Hive-on-Tez 功能冒烟。
+
+执行结束后，`stop` 阶段先在容器内运行 `scripts/runtime.py collect` 保存脱敏后的有效配置、各组件日志、`ss -lnt` 和 `ps -ef` 到 `${RESULTS_DIR}/diagnostics/`，再核对 `boostkit.hive.run-id` 标签后执行 `docker stop --time 120` 与 `docker rm`。宿主机挂载的工作目录与结果目录不随容器删除。
+
+## 数据准备与测试
+
+`test` 阶段复用同一容器执行 `scripts/runtime.py test`。首先检查数据库 `${HIVE_DB_NAME}`（默认 `tpcds_bin_partitioned_decimal_orc_100`）；若不存在，在 `${PERF_WORK_DIR}/hive-testbench` 内以 `DEBUG_SCRIPT=1` 执行：
+
+```bash
+bash tpcds-setup.sh 100
+```
+
+数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 确认为 ORC 存储且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。
+
+正式测试按单轮、不清宿主机页缓存（热缓存口径）执行 `sample-queries-tpcds/query1.sql` … `query99.sql` 共 99 条 SQL，单条超时默认 1800 秒（超时按进程组终止）。每条 SQL 的实际命令与参考手册 §5.6 / §7.3 一致：
+
+```bash
+hive --database tpcds_bin_partitioned_decimal_orc_100 \
   --hiveconf hive.execution.engine=tez \
+  --hiveconf hive.cbo.enable=true \
+  --hiveconf hive.exec.compress.intermediate=true \
   --hiveconf hive.tez.container.size=7168 \
   --hiveconf tez.am.resource.memory.mb=7168 \
   --hiveconf tez.task.resource.memory.mb=7168 \
+  --hiveconf tez.runtime.io.sort.mb=128 \
+  --hiveconf tez.am.container.reuse.enabled=true \
+  --hiveconf hive.merge.tezfiles=true \
   --hiveconf hive.exec.reducers.max=200 \
-  ... -f sample-queries-tpcds/query1.sql
+  --hiveconf hive.map.aggr=true \
+  --hiveconf hive.vectorized.execution.enabled=true \
+  --hiveconf hive.auto.convert.join=true \
+  --hiveconf hive.auto.convert.join.noconditionaltask=true \
+  --hiveconf hive.convert.join.bucket.mapjoin.tez=false \
+  --hiveconf hive.cli.tez.session.async=false \
+  --hiveconf hive.fetch.task.conversion=none \
+  --hiveconf hive.session.id="${sqlname}" \
+  -f "${PERF_WORK_DIR}/hive-testbench/sample-queries-tpcds/${sqlname}.sql"
 ```
 
-## 与手册的差异
+每条查询以客户端墙钟耗时（`time.monotonic()` 毫秒精度）记录到 `summary.csv`，输出行数记入 `timings.jsonl`，完整 stderr 保存到 `sql-logs/${sqlname}.log`。单条失败不提前中断循环，以便保留 99 条完整诊断信息；全部跑完后由解析器严格判定是否通过。
 
-| 项目 | 手册 | 本用例 | 原因 |
-|---|---|---|---|
-| 镜像 | 预构建 `bdimg_64t256g` | openEuler 24.03 LTS SP4 官方镜像 + 容器内从零部署 | 预构建镜像无公开来源 |
-| 特权 | `--privileged` | 不启用 | 仓库规范禁止；不需要特权即可运行 |
-| 宿主调优 | BIOS、`sysctl`、swapoff、limits.conf、SELinux、firewalld | 全部不做 | 只允许必要的宿主改动，Hive 不依赖这些参数 |
-| 缓存 | 每轮 `drop_caches` | **不清缓存**（热缓存口径） | 用户指定；结果不可与手册冷缓存直接比较 |
-| 磁盘 | 4 块 NVMe 挂载 `/data/data1..4` | 单目录下 `dn1..3`，仍为 3 副本 | Runner 磁盘布局未知；副本数保持 3 |
-| Hadoop 包 | `hadoop-3.2.0-aarch64.tar.gz`（无地址） | Apache `hadoop-3.2.0.tar.gz`，两架构共用 | 手册未给来源；Apache 包 Java 部分跨架构 |
-| Tez 包 | 手册 4.6.1 的 ARM/x86 两个地址 | 相同 | — |
-| 数据生成 | 预编译 ARM 包或源码编译 | 预置包（你提供，两架构各一份） | 源码编译依赖失效的 dsgen 下载源 |
-| MariaDB | 8.0.35 | openEuler 自带版本 | MariaDB 无 8.0.x 版本 |
-| JDBC | “放入 JDBC 驱动” | Connector/J 5.1.49 | 手册未指定版本 |
+### 与参考手册的差异
 
-## 结果与产物
+参考文档：`/root/hive/hive-container-100g-tpcds-test-guide.md`。
 
-| 产物 | 说明 |
+| 差异 | 当前做法与原因 |
 |---|---|
-| `summary.csv` | 99 条 SQL 的墙钟耗时与返回码 |
-| `benchmark_hive.json` | 7 项指标：SQL 总数、成功率、总耗时、平均、中位数、P95、最大单条 |
-| `sql-logs/` | 每条 SQL 的 stderr 日志 |
-| `diagnostics/` | 停止前收集的进程、端口与各服务日志 |
+| 镜像与部署 | 手册假设使用内网预构建镜像 `bdimg_64t256g`；本用例改为官方 openEuler 24.03 LTS SP4 镜像在容器内从零部署，并固定全部上游包校验值，保证两架构可复现。 |
+| 容器网络与特权 | 手册使用 `--network host`、`--privileged` 和 root；本用例改为 `--network bridge --hostname server1`、无特权模式和非 root `bench` 用户，彻底隔离全部组件端口并满足仓库安全边界。 |
+| 宿主机调优 | 手册要求改 BIOS、SELinux、swapoff、`sysctl`、`limits.conf`、firewalld；本用例全部不做，仅将宿主机现状只读记录到 `kernel-state.txt`。 |
+| 容器 NUMA 绑核 | 手册要求 64U/256G 单 NUMA；实测 x86_64 Runner（EPYC 9654）每 NUMA 节点仅 48 核/192 GiB 无法容纳，改为 aarch64 绑 1 个 NUMA 节点（`mems=0`）、x86_64 绑 2 个 NUMA 节点（`mems=0-1`），各自在最小 NUMA 集合内绑定 64 核。 |
+| HDFS 副本数 | 手册为 4 块 NVMe 配 3 副本；单机单盘目录下 3 副本无容灾意义且增加 2/3 空间与写入耗时，默认改为 `HIVE_REPLICATION=1`（支持环境变量覆盖）。 |
+| 数据库名与 Schema | 手册示例写作 `tpcds_bin_partitioned_varchar_orc_100`；公开 `hive-testbench-hdp3` 的 `tpcds-setup.sh` 实际建库为 `tpcds_bin_partitioned_decimal_orc_100`，本用例使用真实库名与 schema。 |
+| 缓存与轮次 | 手册建议每轮前清宿主机 `drop_caches`；本用例不操作宿主机缓存，采用单轮热缓存口径，结果不可与冷缓存测试直接混比。 |
+| Tez 与原生库 | 手册依赖内网 ARM 定制包及 `snappy-java-1.0.5`、`leveldbjni-1.8`；本用例使用官方 Apache Tez 0.10.0 重打 `share/tez.tar.gz` 替换跨架构 `snappy-java-1.1.10.5.jar`，Timeline Server 使用 `MemoryTimelineStore`，并容器内重编 `dsdgen` 修复长路径 201 字节缓冲段错误。 |
+| MariaDB 与调优特性 | 手册写作 MariaDB 8.0.35（不存在），本用例改用 openEuler 24.03 源自带 MariaDB；手册中的 OmniOperator 与 AppCDS 属于调优项，本次 `base` 不启用。 |
 
-解析器要求：表头正确、SQL 名唯一、耗时为正、至少一条成功；缺项或异常直接非零退出。
+## 结果与报告
+
+| 结果 | 位置 | 用途 |
+|---|---|---|
+| 原始 CSV | `${RESULTS_DIR}/summary.csv` | 保留全部 99 行 `sql_name,elapsed_ms,return_code` |
+| 原始日志 | `${RESULTS_DIR}/benchmark_hive_raw.log`、`sql-logs/`、`timings.jsonl` | 数据集摘要、逐条耗时与结果行数、每条 SQL 完整 stderr |
+| 归一化指标 | `${RESULTS_DIR}/benchmark_hive.json` | 104 条指标与固定负载 `parameters`，供 Framework 单架构和跨架构报告读取 |
+| 数据与环境证据 | `${RESULTS_DIR}/dataset.json`、`sources.json`、`preflight.json`、`versions.json`、`runtime-context.json` | 24 表校验与行数、包摘要、硬件预检、组件版本与 NUMA 上下文 |
+| 停机诊断 | `${RESULTS_DIR}/diagnostics/` | 脱敏后的有效配置、服务日志及进程/端口快照 |
+
+`scripts/results/parse_hive.py` 输出 **104 项 `lower_is_better` 指标**（单位均为 `s`）：5 项汇总指标（分组 `tpcds-99-total`：`total_time_s`、`avg_time_s`、`median_time_s`、`p95_time_s`、`max_time_s`）以及 99 项单 SQL 耗时（分组 `tpcds-q01` … `tpcds-q99`：`tpcds-qNN/duration_s`）。`sql_count`（99）、`scale_factor`、`replication`、`rounds`、`cache_policy` 等跨架构一致的固定参数写入 `parameters`（不作为常量指标稀释跨架构比值），架构相关的 NUMA 绑核信息写入 `runtime-context.json`。
+
+解析器严格校验 `summary.csv` 表头、`query1` … `query99` 全部 99 条齐全且无重复、耗时为正有限值，**要求 99 条 SQL 全部 `return_code == 0` 且对应日志无 `FAILED:`、`OutOfMemoryError`、`SemanticException`、`ParseException`、`Execution Error` 等致命错误**；任一不满足即非零退出，不会把不完整结果标成成功。
+
+当前仅在本地完成了静态接线检查、`framework/catalog.py validate` 与离线单元测试（32 passed）；尚未在真实 64U/256G Runner 上运行完整的容器构建、SF=100 造数与 99 条 SQL 正式流水线，正式性能数字以 Blue Actions 实测为准。
 
 ## 独立执行
 
-全量只在 Runner 上执行（生成 100G 数据 + 99 条 SQL，以小时计）：
+在仓库根目录运行；Runner 需具备 Docker 权限，且满足 64 vCPU、256 GiB 可用内存及 ≥ 200 GiB 可用磁盘空间（全量 SF=100 耗时以小时计，`case.yaml` 超时为 720 分钟）：
 
 ```bash
-bash software/Bigdata/hive/hive_test.sh --version 3.1.0 --variant base \
+bash software/Bigdata/hive/hive_test.sh \
+  --version 3.1.0 --variant base \
   --results-dir /home/runner/hive-results
 ```
 
-不要在本地运行。首次执行前需确认预置目录中已有 hive-testbench 包（两架构各一份）。
+独立入口依次执行构建、启动、测试、停止容器，并在结果目录写出 `results.json`、`build_info.json` 和 `report.md`。工作目录默认位于 `/home/runner/boostkit-perf/hive/local-<运行 ID>/`；正常或异常结束后自动清理该私有目录。需要保留容器构建产物或中间数据排查问题时添加 `--keep-workdir`。Framework 分阶段调用时，工作目录由 Framework 分配，脚本不会清理 Framework 管理的目录。

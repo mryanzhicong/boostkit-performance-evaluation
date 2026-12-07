@@ -2,7 +2,7 @@
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 build_hive_optimized() {
-    log_message "ERROR: the optimized Hive build variant is not implemented"
+    log_error "the optimized Hive build variant is not implemented (OmniOperator/AppCDS excluded from base)"
     log_message "only the base (upstream out-of-the-box) variant is adapted for Hive ${SOFTWARE_VERSION}"
-    return 30
+    return 10
 }

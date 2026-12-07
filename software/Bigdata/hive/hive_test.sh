@@ -21,7 +21,7 @@ cleanup_standalone_workdir() {
         return 0
     fi
     [[ "${PERF_WORK_DIR}" == /home/runner/boostkit-perf/hive/local-* && "${PERF_WORK_DIR}" != '/home/runner/boostkit-perf/hive' ]] || {
-        log_message "ERROR: refusing to clean unexpected work directory: ${PERF_WORK_DIR}"
+        log_error "refusing to clean unexpected work directory: ${PERF_WORK_DIR}"
         return 70
     }
     if [[ -d "${PERF_WORK_DIR}" ]]; then
@@ -32,10 +32,10 @@ cleanup_standalone_workdir() {
 
 emergency_standalone_cleanup() {
     set +e
-    if [[ "${STANDALONE_STOP_DONE}" -ne 1 ]]; then
+    if [[ "${STANDALONE_STOP_DONE:-0}" -ne 1 ]]; then
         stop_hive_runtime
     fi
-    if [[ "${STANDALONE_CLEANUP_DONE}" -ne 1 ]]; then
+    if [[ "${STANDALONE_CLEANUP_DONE:-0}" -ne 1 ]]; then
         cleanup_standalone_workdir
     fi
 }
@@ -80,6 +80,7 @@ run_hive_standalone() {
     standalone_runtime build-info "${RESULTS_DIR}/build_info.json" \
         "${SOFTWARE_VERSION}" "${PERF_ACTUAL_VERSION_FILE}" \
         "$(normalize_architecture "${EXPECTED_ARCH}")" "${PERF_RUN_ID}"
+    cleanup_standalone_workdir || { cleanup_status='failed'; stage_status=70; }
     STANDALONE_CLEANUP_DONE=1
 
     [[ "${stage_status}" -eq 0 ]] || command_status='failed'
@@ -96,13 +97,13 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [OPTIONS]
 
-Build FastDFS ${SOFTWARE_VERSION} (with libfastcommon and libserverframe) from the
-upstream tarballs inside a task-private openEuler container, start one tracker and
-one storage on private ports, then run the upstream benchmark suite. The optimized
-build is reserved and fails until its implementation is supplied.
+Deploy Apache Hive ${SOFTWARE_VERSION} (with Tez ${TEZ_VERSION}, Hadoop ${HADOOP_VERSION},
+ZooKeeper ${ZOOKEEPER_VERSION}, and MariaDB) inside a task-private openEuler 24.03 LTS SP4
+container (64 vCPU / 256 GiB, NUMA-pinned), generate TPC-DS SF=${HIVE_SCALE} ORC data,
+and execute all 99 TPC-DS queries. The optimized variant is not implemented and fails fast.
 
 Options:
-  --version VERSION       hive version (default: ${SOFTWARE_VERSION})
+  --version VERSION       Hive version (default: ${SOFTWARE_VERSION})
   --variant VARIANT       base or optimized (default: base)
   --results-dir DIR       Persistent result directory
   --keep-workdir          Keep the isolated work directory for debugging
@@ -110,8 +111,10 @@ Options:
 
 Environment overrides:
   SOFTWARE_VERSION, EXPECTED_ARCH, PERF_VARIANT, RESULTS_DIR, PERF_WORK_DIR,
-  HIVE_OFFLINE_DIR, HIVE_PRELOADED_IMAGE, HIVE_CONTAINER_CPUS, HIVE_CONTAINER_MEMORY,
-  HIVE_SCALE, HIVE_REPLICATION
+  HIVE_OFFLINE_DIR, HIVE_IMAGE_ARCHIVE_DIR, HIVE_PRELOADED_IMAGE,
+  HIVE_CONTAINER_CPUS, HIVE_CONTAINER_MEMORY, HIVE_CPUSET, HIVE_MEMSET,
+  HIVE_NUMA_NODES, HIVE_SCALE, HIVE_REPLICATION, HIVE_YARN_MEMORY_MB,
+  HIVE_TEZ_CONTAINER_MB, HIVE_REDUCERS_MAX
 USAGE
 }
 
@@ -119,17 +122,17 @@ main() {
     while [[ "$#" -gt 0 ]]; do
         case "$1" in
             --version)
-                [[ "$#" -ge 2 ]] || { log_message "ERROR: --version requires a value"; return 10; }
+                [[ "$#" -ge 2 ]] || { log_error "--version requires a value"; return 10; }
                 SOFTWARE_VERSION="$2"
                 shift 2
                 ;;
             --variant)
-                [[ "$#" -ge 2 ]] || { log_message "ERROR: --variant requires a value"; return 10; }
+                [[ "$#" -ge 2 ]] || { log_error "--variant requires a value"; return 10; }
                 PERF_VARIANT="$2"
                 shift 2
                 ;;
             --results-dir)
-                [[ "$#" -ge 2 ]] || { log_message "ERROR: --results-dir requires a value"; return 10; }
+                [[ "$#" -ge 2 ]] || { log_error "--results-dir requires a value"; return 10; }
                 RESULTS_DIR="$2"
                 shift 2
                 ;;
@@ -142,7 +145,7 @@ main() {
                 return 0
                 ;;
             *)
-                log_message "ERROR: unsupported option: $1"
+                log_error "unsupported option: $1"
                 usage
                 return 10
                 ;;

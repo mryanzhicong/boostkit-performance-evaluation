@@ -1,0 +1,1050 @@
+#!/usr/bin/env python3
+"""Container-side Hive 3.1.0 + Tez 0.10.0 + Hadoop 3.2.0 deployment and TPC-DS execution."""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import os
+import pwd
+import re
+import shutil
+import signal
+import socket
+import subprocess
+import sys
+import tarfile
+import threading
+import time
+import urllib.request
+import zipfile
+from pathlib import Path
+from typing import Any
+from xml.etree import ElementTree as ET
+
+TPCDS_TABLES = (
+    "call_center",
+    "catalog_page",
+    "catalog_returns",
+    "catalog_sales",
+    "customer",
+    "customer_address",
+    "customer_demographics",
+    "date_dim",
+    "household_demographics",
+    "income_band",
+    "inventory",
+    "item",
+    "promotion",
+    "reason",
+    "ship_mode",
+    "store",
+    "store_returns",
+    "store_sales",
+    "time_dim",
+    "warehouse",
+    "web_page",
+    "web_returns",
+    "web_sales",
+    "web_site",
+)
+
+EXPECTED_QUERY_NAMES = tuple(f"query{i}" for i in range(1, 100))
+MARIADB_LOCAL_PASSWORD = "isolated-container-only"
+
+
+def write_json(path: Path, value: Any) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n", encoding="utf-8")
+
+
+def write_xml_config(path: Path, properties: dict[str, str]) -> None:
+    root = ET.Element("configuration")
+    for name, value in properties.items():
+        prop = ET.SubElement(root, "property")
+        ET.SubElement(prop, "name").text = name
+        ET.SubElement(prop, "value").text = str(value)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    ET.ElementTree(root).write(path, encoding="utf-8", xml_declaration=True)
+
+
+def extract_tar_safe(archive: Path, destination: Path) -> Path:
+    destination.mkdir(parents=True, exist_ok=True)
+    dest_resolved = destination.resolve()
+    with tarfile.open(archive) as tar:
+        for member in tar.getmembers():
+            target = (destination / member.name).resolve()
+            if not target.is_relative_to(dest_resolved) or member.isdev():
+                raise ValueError(f"Unsafe archive entry in {archive.name}: {member.name}")
+            if member.issym() or member.islnk():
+                link_target = (target.parent if member.issym() else destination) / member.linkname
+                if not link_target.resolve().is_relative_to(dest_resolved):
+                    raise ValueError(f"Unsafe archive link in {archive.name}: {member.name} -> {member.linkname}")
+        tar.extractall(destination)
+    children = [p for p in destination.iterdir() if p.is_dir()]
+    if len(children) != 1:
+        raise ValueError(f"Expected one top-level directory in {archive.name}, found {len(children)}")
+    return children[0]
+
+
+def read_text_safe(path: Path) -> str:
+    try:
+        return path.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return "unavailable"
+
+
+def hive_server_tuning_properties() -> dict[str, str]:
+    """Fixed Hive/Tez server-side properties from guide section 5.5."""
+    return {
+        "hive.auto.convert.join.noconditionaltask.size": "5798205849",
+        "hive.auto.convert.sortmerge.join.to.mapjoin": "true",
+        "hive.convert.join.bucket.mapjoin.tez": "false",
+        "hive.default.fileformat.managed": "ORC",
+        "hive.driver.parallel.compilation": "true",
+        "hive.enforce.sortmergebucketmapjoin": "true",
+        "hive.limit.optimize.enable": "true",
+        "hive.limit.pushdown.memory.usage": "0.04",
+        "hive.mapjoin.bucket.cache.size": "10000",
+        "hive.mapjoin.hybridgrace.hashtable": "false",
+        "hive.mapred.reduce.tasks.speculative.execution": "false",
+        "hive.optimize.bucketmapjoin": "true",
+        "hive.optimize.dynamic.partition.hashjoin": "true",
+        "hive.optimize.index.filter": "true",
+        "hive.optimize.metadataonly": "true",
+        "hive.prewarm.numcontainers": "3",
+        "hive.stats.fetch.column.stats": "false",
+        "hive.stats.fetch.partition.stats": "true",
+        "hive.tez.auto.reducer.parallelism": "true",
+        "hive.tez.bucket.pruning": "true",
+        "hive.tez.cartesian-product.enabled": "true",
+        "hive.tez.exec.print.summary": "true",
+        "hive.tez.java.opts": (
+            "-server -Djava.net.preferIPv4Stack=true -XX:NewRatio=8 -XX:+UseNUMA "
+            "-XX:+UseG1GC -XX:+ResizeTLAB -XX:+PrintGCDetails -verbose:gc -XX:+PrintGCTimeStamps"
+        ),
+        "hive.vectorized.execution.mapjoin.minmax.enabled": "true",
+        "hive.vectorized.execution.mapjoin.native.fast.hashtable.enabled": "true",
+        "hive.vectorized.groupby.checkinterval": "4096",
+        "hive.vectorized.groupby.maxentries": "100000",
+        "hive.cli.print.current.db": "false",
+        "hive.cli.print.header": "false",
+    }
+
+
+def session_hiveconf_args(tez_container_mb: int, reducers_max: int, sqlname: str) -> list[str]:
+    """Fixed session-level --hiveconf arguments from guide section 5.6 / 7.3."""
+    pairs = [
+        ("hive.execution.engine", "tez"),
+        ("hive.cbo.enable", "true"),
+        ("hive.exec.compress.intermediate", "true"),
+        ("hive.tez.container.size", str(tez_container_mb)),
+        ("tez.am.resource.memory.mb", str(tez_container_mb)),
+        ("tez.task.resource.memory.mb", str(tez_container_mb)),
+        ("tez.runtime.io.sort.mb", "128"),
+        ("tez.am.container.reuse.enabled", "true"),
+        ("hive.merge.tezfiles", "true"),
+        ("hive.exec.reducers.max", str(reducers_max)),
+        ("hive.map.aggr", "true"),
+        ("hive.vectorized.execution.enabled", "true"),
+        ("hive.auto.convert.join", "true"),
+        ("hive.auto.convert.join.noconditionaltask", "true"),
+        ("hive.convert.join.bucket.mapjoin.tez", "false"),
+        ("hive.cli.tez.session.async", "false"),
+        ("hive.fetch.task.conversion", "none"),
+        ("hive.session.id", sqlname),
+    ]
+    args: list[str] = []
+    for k, v in pairs:
+        args.extend(["--hiveconf", f"{k}={v}"])
+    return args
+
+
+class HiveRuntime:
+    def __init__(self) -> None:
+        self.work = Path(os.environ["PERF_WORK_DIR"])
+        self.results = Path(os.environ["RESULTS_DIR"])
+        self.uid = int(os.environ["BENCH_UID"])
+        self.gid = int(os.environ["BENCH_GID"])
+        self.arch = os.environ["EXPECTED_ARCH"]
+        self.version = os.environ.get("SOFTWARE_VERSION", "3.1.0")
+        self.scale = int(os.environ.get("HIVE_SCALE", "100"))
+        self.db_name = os.environ.get("HIVE_DB_NAME", f"tpcds_bin_partitioned_decimal_orc_{self.scale}")
+        self.replication = int(os.environ.get("HIVE_REPLICATION", "1"))
+        self.yarn_memory_mb = int(os.environ.get("HIVE_YARN_MEMORY_MB", "230000"))
+        self.yarn_vcores = int(os.environ.get("HIVE_YARN_VCORES", "64"))
+        self.tez_container_mb = int(os.environ.get("HIVE_TEZ_CONTAINER_MB", "7168"))
+        self.reducers_max = int(os.environ.get("HIVE_REDUCERS_MAX", "200"))
+        self.query_timeout = int(os.environ.get("HIVE_QUERY_TIMEOUT_SECONDS", "1800"))
+        self.datagen_timeout = int(os.environ.get("HIVE_DATA_GEN_TIMEOUT_SECONDS", "28800"))
+        self.start_timeout = int(os.environ.get("HIVE_START_TIMEOUT_SECONDS", "600"))
+
+        self.packages = self.work / "packages"
+        self.runtime_dir = self.work / "runtime"
+        self.home = self.work / "home"
+        self.logs = self.runtime_dir / "logs"
+        self.state_file = self.work / "runtime.json"
+        self.sources = json.loads((self.work / "sources.json").read_text(encoding="utf-8"))
+        self.paths: dict[str, str] = (
+            json.loads(self.state_file.read_text(encoding="utf-8")) if self.state_file.is_file() else {}
+        )
+        self.user = self.paths.get("user", "bench")
+
+        self.env = os.environ.copy()
+        self.env.update(
+            {
+                "HOME": str(self.home),
+                "LANG": "C.UTF-8",
+                "LC_ALL": "C.UTF-8",
+                "NO_PROXY": "localhost,127.0.0.1,server1",
+                "no_proxy": "localhost,127.0.0.1,server1",
+                "TMPDIR": str(self.work / "tmp"),
+                "JMXDISABLE": "true",
+            }
+        )
+        self.env.pop("JAVA_TOOL_OPTIONS", None)
+        self.env.pop("HADOOP_CLASSPATH", None)
+        if self.paths:
+            self._configure_env()
+
+    def _configure_env(self) -> None:
+        self.env["JAVA_HOME"] = self.paths["java"]
+        self.env["HADOOP_HOME"] = self.paths["hadoop"]
+        self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
+        self.env["HIVE_HOME"] = self.paths["hive"]
+        self.env["TEZ_HOME"] = self.paths["tez"]
+        self.env["ZOOKEEPER_HOME"] = self.paths["zookeeper"]
+        self.env["HADOOP_CONF_DIR"] = str(Path(self.paths["hadoop"]) / "etc/hadoop")
+        self.env["HIVE_CONF_DIR"] = str(Path(self.paths["hive"]) / "conf")
+        self.env["TEZ_CONF_DIR"] = str(Path(self.paths["tez"]) / "conf")
+        self.env["PATH"] = (
+            f"{self.paths['java']}/bin:{self.paths['hadoop']}/bin:{self.paths['hive']}/bin:"
+            f"{self.paths['zookeeper']}/bin:/usr/bin:/bin:/usr/sbin:/sbin"
+        )
+        self.env["HADOOP_LOG_DIR"] = str(self.logs / "hadoop")
+        self.env["YARN_LOG_DIR"] = str(self.logs / "hadoop")
+        self.env["HADOOP_PID_DIR"] = str(self.runtime_dir / "pids")
+        self.env["YARN_PID_DIR"] = str(self.runtime_dir / "pids")
+        self.env["ZOO_LOG_DIR"] = str(self.logs / "zookeeper")
+        self.env["HIVE_LOG_DIR"] = str(self.logs / "hive")
+        self.env["HADOOP_HEAPSIZE"] = "10000"
+
+    def _chown_owned(self) -> None:
+        subprocess.run(
+            ["chown", "-R", f"{self.uid}:{self.gid}", str(self.work), str(self.results)],
+            check=False,
+        )
+        tmp_dir = self.work / "tmp"
+        if tmp_dir.is_dir():
+            os.chmod(tmp_dir, 0o1777)
+
+    def _cmd(self, args: list[str], as_user: bool = True) -> list[str]:
+        if not as_user:
+            return [str(a) for a in args]
+        return ["runuser", "-u", self.user, "--", *(str(a) for a in args)]
+
+    def run(
+        self,
+        args: list[str],
+        log_rel: str,
+        *,
+        as_user: bool = True,
+        timeout: int = 1800,
+        input_text: str | None = None,
+        cwd: Path | None = None,
+        check: bool = True,
+        extra_env: dict[str, str] | None = None,
+    ) -> str:
+        log_path = self.results / log_rel
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        run_env = self.env if extra_env is None else {**self.env, **extra_env}
+        print(f"[hive] {log_rel}: {' '.join(map(str, args[:5]))}", flush=True)
+        with log_path.open("a", encoding="utf-8") as handle:
+            proc = subprocess.run(
+                self._cmd(args, as_user=as_user),
+                env=run_env,
+                cwd=cwd or self.home,
+                input=input_text,
+                text=True,
+                stdout=handle,
+                stderr=subprocess.STDOUT,
+                timeout=timeout,
+                check=False,
+            )
+        text = log_path.read_text(encoding="utf-8", errors="replace")
+        if proc.returncode != 0 and check:
+            print(text[-6000:], flush=True)
+            raise RuntimeError(f"{log_rel} exited with code {proc.returncode}")
+        return text
+
+    def background(self, args: list[str], log_rel: str, *, as_user: bool = True) -> None:
+        log_path = self.logs / log_rel
+        log_path.parent.mkdir(parents=True, exist_ok=True)
+        with log_path.open("a", encoding="utf-8") as handle:
+            proc = subprocess.Popen(
+                self._cmd(args, as_user=as_user),
+                env=self.env,
+                cwd=self.home,
+                stdout=handle,
+                stderr=subprocess.STDOUT,
+                start_new_session=True,
+            )
+        with (self.runtime_dir / "services.jsonl").open("a", encoding="utf-8") as handle:
+            handle.write(json.dumps({"pid": proc.pid, "log": str(log_path)}) + "\n")
+
+    def wait_port(self, port: int, timeout: int | None = None) -> None:
+        deadline = time.monotonic() + (timeout or self.start_timeout)
+        while time.monotonic() < deadline:
+            try:
+                with socket.create_connection(("server1", port), timeout=2):
+                    return
+            except OSError:
+                time.sleep(2)
+        raise RuntimeError(f"Service on server1:{port} did not become ready within {timeout or self.start_timeout}s")
+
+    def yarn_nodes(self) -> list[dict[str, Any]]:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open("http://server1:8088/ws/v1/cluster/nodes", timeout=10) as resp:
+                nodes = (json.load(resp).get("nodes") or {}).get("node") or []
+        except (OSError, ValueError):
+            return []
+        return [
+            {
+                "node_id": n.get("nodeHostName"),
+                "state": n.get("state"),
+                "running_containers": n.get("numContainers"),
+                "used_memory_mb": n.get("usedMemoryMB"),
+                "available_memory_mb": n.get("availMemoryMB"),
+                "available_vcores": n.get("availVirtualCores"),
+            }
+            for n in nodes
+        ]
+
+    def _ensure_bench_user(self) -> None:
+        try:
+            self.user = pwd.getpwuid(self.uid).pw_name
+        except KeyError:
+            if subprocess.run(["getent", "group", str(self.gid)], stdout=subprocess.DEVNULL).returncode != 0:
+                subprocess.run(["groupadd", "-g", str(self.gid), "bench"], check=True)
+            subprocess.run(
+                [
+                    "useradd", "-u", str(self.uid), "-g", str(self.gid),
+                    "-M", "-d", str(self.home), "-s", "/bin/bash", "bench",
+                ],
+                check=True,
+            )
+            self.user = "bench"
+        self.paths["user"] = self.user
+
+    def _rebuild_dsdgen(self, bench: Path) -> None:
+        """Rebuild dsdgen with a 4096-byte command buffer and NULL-safe error reporting.
+
+        Upstream dsdgen keeps reconstructed argv in char g_szCommandLine[201] and
+        triggers SIGSEGV (exit 139) under long YARN task directories.
+        """
+        tools = bench / "tpcds-gen/target/tools"
+        driver = tools / "driver.c"
+        text = driver.read_text(encoding="utf-8")
+        text = text.replace("char g_szCommandLine[201];", "char g_szCommandLine[4096];")
+        text = text.replace(
+            "if ((nCommandLineLength + nArgLength) >= 200)",
+            "if ((nCommandLineLength + nArgLength) >= (int)sizeof(g_szCommandLine))",
+        )
+        if "sizeof(g_szCommandLine)" not in text:
+            raise RuntimeError("Unexpected dsdgen driver.c command-line buffer layout")
+        driver.write_text(text, encoding="utf-8")
+
+        errors = tools / "error_msg.c"
+        etext = errors.read_text(encoding="utf-8")
+        etext = etext.replace(
+            "   char e_msg[128];",
+            '   char e_msg[128];\n'
+            '   char *pFileName = (pCurrentFile == NULL) ? "command line" : pCurrentFile->name;\n'
+            '   int nLineNumber = (pCurrentFile == NULL) ? 0 : pCurrentFile->line_number;',
+            1,
+        )
+        etext = etext.replace("pCurrentFile->line_number, pCurrentFile->name", "nLineNumber, pFileName")
+        if "nLineNumber, pFileName" not in etext:
+            raise RuntimeError("Unexpected dsdgen error_msg.c layout")
+        errors.write_text(etext, encoding="utf-8")
+
+        self.run(["make", "-f", "makefile", "clean"], "build-logs/dsdgen-clean.log", cwd=tools, as_user=False, check=False)
+        self.run(
+            [
+                "make", "-f", "makefile", "dsdgen", "CC=gcc",
+                "CFLAGS=-D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DYYDEBUG -DLINUX -fcommon -O2",
+            ],
+            "build-logs/dsdgen-build.log",
+            cwd=tools,
+            as_user=False,
+            timeout=1800,
+        )
+        self.run(
+            ["jar", "cf", "lib/dsdgen.jar", "tools"],
+            "build-logs/dsdgen-jar.log",
+            cwd=bench / "tpcds-gen/target",
+            as_user=False,
+        )
+        probe = (
+            self.work
+            / "dsdgen-probe/runtime/yarn/local/usercache/bench/appcache/application_0_0001/container_0_0001_01_000001"
+        )
+        probe.mkdir(parents=True, exist_ok=True)
+        self.run(
+            [
+                "./dsdgen", "-dir", str(probe), "-table", "call_center",
+                "-force", "Y", "-scale", "100", "-parallel", "100", "-child", "1",
+            ],
+            "build-logs/dsdgen-probe.log",
+            cwd=tools,
+            as_user=False,
+            timeout=600,
+        )
+        if not list(probe.glob("call_center_*.dat")):
+            raise RuntimeError("Rebuilt dsdgen probe produced no rows")
+        shutil.rmtree(self.work / "dsdgen-probe")
+
+    def _write_configs(self) -> None:
+        hadoop = Path(self.paths["hadoop"])
+        hconf = hadoop / "etc/hadoop"
+        hive = Path(self.paths["hive"])
+        tez = Path(self.paths["tez"])
+        zk = Path(self.paths["zookeeper"])
+
+        classpath = ",".join(
+            [
+                str(hconf),
+                f"{hadoop}/share/hadoop/common/*",
+                f"{hadoop}/share/hadoop/common/lib/*",
+                f"{hadoop}/share/hadoop/hdfs/*",
+                f"{hadoop}/share/hadoop/hdfs/lib/*",
+                f"{hadoop}/share/hadoop/mapreduce/*",
+                f"{hadoop}/share/hadoop/mapreduce/lib/*",
+                f"{hadoop}/share/hadoop/yarn/*",
+                f"{hadoop}/share/hadoop/yarn/lib/*",
+            ]
+        )
+
+        # 1. core-site.xml
+        core_props = {
+            "fs.defaultFS": "hdfs://server1:9000",
+            "hadoop.tmp.dir": str(self.runtime_dir / "hadoop-tmp"),
+            "ipc.client.connect.max.retries": "100",
+            "ipc.client.connect.retry.interval": "10000",
+            f"hadoop.proxyuser.{self.user}.hosts": "*",
+            f"hadoop.proxyuser.{self.user}.groups": "*",
+            "hadoop.proxyuser.root.hosts": "*",
+            "hadoop.proxyuser.root.groups": "*",
+        }
+        write_xml_config(hconf / "core-site.xml", core_props)
+
+        # 2. hdfs-site.xml (guide 4.5.3 + 5.4 HDFS tuning; replication=1 default)
+        hdfs_props = {
+            "dfs.replication": str(self.replication),
+            "dfs.namenode.name.dir": str(self.runtime_dir / "hdfs/nn"),
+            "dfs.datanode.data.dir": str(self.runtime_dir / "hdfs/dn"),
+            "dfs.namenode.checkpoint.dir": str(self.runtime_dir / "hdfs/checkpoint"),
+            "dfs.namenode.http-address": "server1:50070",
+            "dfs.http.address": "server1:50070",
+            "dfs.namenode.http-bind-host": "0.0.0.0",
+            "dfs.datanode.handler.count": "600",
+            "dfs.namenode.handler.count": "600",
+            "dfs.namenode.service.handler.count": "600",
+            "ipc.server.handler.queue.size": "300",
+            "dfs.webhdfs.enabled": "true",
+            # Guide 5.4 HDFS tuning
+            "dfs.datanode.max.transfer.threads": "16384",
+            "dfs.client.block.write.replace-datanode-on-failure.enable": "true",
+            "dfs.client.block.write.replace-datanode-on-failure.policy": "NEVER",
+        }
+        write_xml_config(hconf / "hdfs-site.xml", hdfs_props)
+
+        # 3. mapred-site.xml (guide 4.5.4)
+        mapred_props = {
+            "mapreduce.framework.name": "yarn",
+            "mapreduce.job.reduce.slowstart.completedmaps": "0.88",
+            "mapreduce.application.classpath": classpath,
+            "mapreduce.map.memory.mb": "6144",
+            "mapreduce.reduce.memory.mb": "6144",
+            "mapreduce.map.java.opts": "-Xmx5530m",
+            "mapreduce.reduce.java.opts": "-Xmx2765m",
+            "mapred.child.java.opts": "-Xmx2048m -Xms2048m",
+            "mapred.reduce.parallel.copies": "20",
+            "yarn.app.mapreduce.am.env": f"HADOOP_MAPRED_HOME={hadoop}",
+            "mapreduce.map.env": f"HADOOP_MAPRED_HOME={hadoop}",
+            "mapreduce.reduce.env": f"HADOOP_MAPRED_HOME={hadoop}",
+            "mapreduce.job.counters.max": "1000",
+        }
+        write_xml_config(hconf / "mapred-site.xml", mapred_props)
+
+        # 4. yarn-site.xml (guide 4.5.5 + MemoryTimelineStore for cross-arch compatibility)
+        yarn_props = {
+            "yarn.nodemanager.aux-services": "mapreduce_shuffle",
+            "yarn.resourcemanager.hostname": "server1",
+            "yarn.resourcemanager.bind-host": "0.0.0.0",
+            "yarn.nodemanager.resource.memory-mb": str(self.yarn_memory_mb),
+            "yarn.scheduler.maximum-allocation-mb": str(self.yarn_memory_mb),
+            "yarn.scheduler.minimum-allocation-mb": "1024",
+            "yarn.nodemanager.resource.cpu-vcores": str(self.yarn_vcores),
+            "yarn.scheduler.maximum-allocation-vcores": str(self.yarn_vcores),
+            "yarn.scheduler.minimum-allocation-vcores": "1",
+            "yarn.log-aggregation-enable": "true",
+            "yarn.client.nodemanager-connect.max-wait-ms": "300000",
+            "yarn.nodemanager.vmem-pmem-ratio": "2.1",
+            "yarn.nodemanager.vmem-check-enabled": "false",
+            "yarn.nodemanager.pmem-check-enabled": "false",
+            "yarn.application.classpath": classpath,
+            "yarn.nodemanager.local-dirs": str(self.runtime_dir / "yarn/local"),
+            "yarn.nodemanager.log-dirs": str(self.runtime_dir / "yarn/log"),
+            "yarn.nodemanager.env-whitelist": (
+                "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,"
+                "HADOOP_CONF_DIR,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME,PATH,LANG,TZ"
+            ),
+            "yarn.timeline-service.enabled": "true",
+            "yarn.timeline-service.hostname": "server1",
+            "yarn.timeline-service.http-cross-origin.enabled": "true",
+            "yarn.resourcemanager.system-metrics-publisher.enabled": "true",
+            "yarn.timeline-service.store-class": "org.apache.hadoop.yarn.server.timeline.MemoryTimelineStore",
+        }
+        write_xml_config(hconf / "yarn-site.xml", yarn_props)
+        (hconf / "workers").write_text("server1\n", encoding="utf-8")
+
+        for env_script in ("hadoop-env.sh", "yarn-env.sh"):
+            with (hconf / env_script).open("a", encoding="utf-8") as handle:
+                handle.write(
+                    f"\nexport JAVA_HOME='{self.paths['java']}'\n"
+                    f"export HADOOP_HOME='{hadoop}'\n"
+                    f"export HADOOP_MAPRED_HOME='{hadoop}'\n"
+                    f"export HADOOP_CONF_DIR='{hconf}'\n"
+                    f"export TEZ_CONF_DIR='{tez / 'conf'}'\n"
+                    f"export HADOOP_LOG_DIR='{self.logs / 'hadoop'}'\n"
+                    f"export YARN_LOG_DIR='{self.logs / 'hadoop'}'\n"
+                    f"export HADOOP_PID_DIR='{self.runtime_dir / 'pids'}'\n"
+                    f"export YARN_PID_DIR='{self.runtime_dir / 'pids'}'\n"
+                    f"export HADOOP_HEAPSIZE=10000\n"
+                )
+
+        # 5. tez-site.xml (copied into both $TEZ_HOME/conf and $HIVE_HOME/conf)
+        tez_props = {
+            "tez.lib.uris": "${fs.defaultFS}/apps/tez/tez.tar.gz",
+            "tez.use.cluster.hadoop-libs": "false",
+            "tez.history.logging.service.class": "org.apache.tez.dag.history.logging.ats.ATSHistoryLoggingService",
+            "tez.allow.disabled.timeline-domains": "true",
+            "tez.tez-ui.history-url.base": "http://server1:8822/tez-ui",
+        }
+        write_xml_config(tez / "conf/tez-site.xml", tez_props)
+        write_xml_config(hive / "conf/tez-site.xml", tez_props)
+
+        # 6. hive-site.xml (guide 4.7.4 + all 29 section 5.5 server-side properties)
+        hive_props = {
+            "javax.jdo.option.ConnectionURL": (
+                "jdbc:mysql://server1:3306/hive?createDatabaseIfNotExist=true"
+                "&useUnicode=true&characterEncoding=UTF-8&useSSL=false"
+            ),
+            "javax.jdo.option.ConnectionDriverName": "com.mysql.jdbc.Driver",
+            "javax.jdo.option.ConnectionUserName": "hive",
+            "javax.jdo.option.ConnectionPassword": MARIADB_LOCAL_PASSWORD,
+            "hive.metastore.uris": "thrift://server1:9083",
+            "hive.metastore.warehouse.dir": "/user/hive/warehouse",
+            "hive.execution.engine": "tez",
+            "hive.tez.container.size": str(self.tez_container_mb),
+            "hive.exec.local.scratchdir": str(self.runtime_dir / "hive-tmp"),
+            "hive.exec.scratchdir": "/tmp/hive",
+            "hive.downloaded.resources.dir": str(self.runtime_dir / "hive-resources/${hive.session.id}_resources"),
+            "hive.querylog.location": str(self.logs / "hive"),
+            "hive.server2.logging.operation.log.location": str(self.logs / "hive/operation_logs"),
+            "hive.exec.dynamic.partition.mode": "nonstrict",
+            "hive.exec.max.dynamic.partitions": "100000",
+            "hive.exec.max.dynamic.partitions.pernode": "100000",
+            "hive.exec.max.created.files": "1000000",
+            "hive.zookeeper.quorum": "server1:2181",
+            "hive.server2.thrift.port": "10000",
+            "hive.server2.thrift.bind.host": "server1",
+            "hive.server2.enable.doAs": "false",
+            "hive.server2.support.dynamic.service.discovery": "false",
+            **hive_server_tuning_properties(),
+        }
+        write_xml_config(hive / "conf/hive-site.xml", hive_props)
+
+        (hive / "conf/hive-env.sh").write_text(
+            f"export JAVA_HOME='{self.paths['java']}'\n"
+            f"export HADOOP_HOME='{hadoop}'\n"
+            f"export HIVE_CONF_DIR='{hive / 'conf'}'\n"
+            f"export TEZ_CONF_DIR='{tez / 'conf'}'\n",
+            encoding="utf-8",
+        )
+        log_tpl = hive / "conf/hive-log4j2.properties.template"
+        if log_tpl.is_file():
+            rendered = re.sub(
+                r"(?m)^property\.hive\.log\.dir\s*=.*$",
+                f"property.hive.log.dir = {self.logs / 'hive'}",
+                log_tpl.read_text(encoding="utf-8"),
+            )
+            (hive / "conf/hive-log4j2.properties").write_text(rendered, encoding="utf-8")
+
+        # 7. zoo.cfg
+        zk_data = self.runtime_dir / "zookeeper"
+        zk_data.mkdir(parents=True, exist_ok=True)
+        (zk / "conf/zoo.cfg").write_text(
+            f"tickTime=2000\ninitLimit=10\nsyncLimit=5\ndataDir={zk_data}\nclientPort=2181\nmaxClientCnxns=0\n",
+            encoding="utf-8",
+        )
+
+        for p in (
+            self.work / "tmp",
+            self.runtime_dir / "pids",
+            self.runtime_dir / "hadoop-tmp",
+            self.runtime_dir / "hdfs/nn",
+            self.runtime_dir / "hdfs/dn",
+            self.runtime_dir / "hdfs/checkpoint",
+            self.runtime_dir / "yarn/local",
+            self.runtime_dir / "yarn/log",
+            self.runtime_dir / "hive-tmp",
+            self.runtime_dir / "hive-resources",
+            self.logs / "hadoop",
+            self.logs / "hive",
+            self.logs / "zookeeper",
+            self.logs / "mariadb",
+        ):
+            p.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.work / "tmp", 0o1777)
+
+    def install(self) -> None:
+        try:
+            self.home.mkdir(parents=True, exist_ok=True)
+            self.logs.mkdir(parents=True, exist_ok=True)
+            self._ensure_bench_user()
+
+            for name in ("java", "hadoop", "hive", "tez", "zookeeper"):
+                self.paths[name] = str(extract_tar_safe(Path(self.sources[name]["path"]), self.packages / name))
+
+            bench = self.work / "hive-testbench"
+            bench.mkdir(parents=True, exist_ok=True)
+            self.paths["tpcds"] = str(bench)
+            keep_roots = {"tpcds-gen", "settings", "ddl-tpcds", "sample-queries-tpcds", "tpcds-setup.sh"}
+            with zipfile.ZipFile(self.sources["tpcds"]["path"]) as zf:
+                for name in zf.namelist():
+                    parts = Path(name).parts[1:]
+                    if not parts or parts[0] not in keep_roots:
+                        continue
+                    if ".." in parts:
+                        raise ValueError(f"Unsafe testbench entry: {name}")
+                    dest = bench.joinpath(*parts)
+                    if name.endswith("/"):
+                        dest.mkdir(parents=True, exist_ok=True)
+                    else:
+                        dest.parent.mkdir(parents=True, exist_ok=True)
+                        dest.write_bytes(zf.read(name))
+
+            # Validate 99 Hive TPC-DS queries are present and record their SHA-256 manifest.
+            query_dir = bench / "sample-queries-tpcds"
+            query_manifest: dict[str, str] = {}
+            for qname in EXPECTED_QUERY_NAMES:
+                qfile = query_dir / f"{qname}.sql"
+                if not qfile.is_file():
+                    raise RuntimeError(f"Missing expected Hive TPC-DS query: {qfile}")
+                query_manifest[qname] = hashlib.sha256(qfile.read_bytes()).hexdigest()
+            write_json(self.results / "queries-manifest.json", query_manifest)
+
+            # Validate native generator ELF arch before rebuilding dsdgen.
+            expected_machine = 183 if self.arch == "aarch64" else 62
+            for bin_name in ("dsdgen", "dsqgen"):
+                for binary in bench.rglob(bin_name):
+                    binary.chmod(0o755)
+                    header = binary.read_bytes()[:20]
+                    if header[:4] != b"\x7fELF" or int.from_bytes(header[18:20], "little") != expected_machine:
+                        raise RuntimeError(f"Wrong ELF architecture for {binary}")
+
+            self._configure_env()
+            self._rebuild_dsdgen(bench)
+
+            hive = Path(self.paths["hive"])
+            tez = Path(self.paths["tez"])
+            jdbc = Path(self.sources["jdbc"]["path"])
+            shutil.copy2(jdbc, hive / "lib" / jdbc.name)
+
+            # Copy only tez-*.jar into $HIVE_HOME/lib so HADOOP_CLASSPATH stays unset and
+            # Hive launchers keep hive-cli/hive-jdbc while avoiding third-party jar shadowing.
+            for jar in [*tez.glob("tez-*.jar"), *(tez / "lib").glob("tez-*.jar")]:
+                shutil.copy2(jar, hive / "lib" / jar.name)
+
+            # Strip bundled Guava 19 classes from hive-exec so Tez AM resolves Guava 27 from
+            # tez.tar.gz while HiveServer2/Calcite still resolves Guava 19 from $HIVE_HOME/lib.
+            hive_exec = next((hive / "lib").glob("hive-exec-*.jar"))
+            repacked = hive_exec.with_name(hive_exec.name + ".new")
+            dropped = 0
+            with zipfile.ZipFile(hive_exec) as src, zipfile.ZipFile(repacked, "w", zipfile.ZIP_DEFLATED) as dst:
+                for item in src.infolist():
+                    if item.filename.startswith("com/google/common/"):
+                        dropped += 1
+                        continue
+                    dst.writestr(item, src.read(item.filename))
+            if dropped == 0:
+                raise RuntimeError("hive-exec jar does not contain expected bundled Guava classes")
+            os.replace(repacked, hive_exec)
+
+            write_json(self.state_file, self.paths)
+            self._write_configs()
+            self._chown_owned()
+
+            versions: dict[str, str] = {}
+            for name, cmd, expected in (
+                ("java", ["java", "-version"], "1.8.0_252"),
+                ("hadoop", ["hadoop", "version"], "Hadoop 3.2.0"),
+                ("hive", ["hive", "--version"], f"Hive {self.version}"),
+                ("mariadb", ["mariadb", "--version"], "MariaDB"),
+            ):
+                out = self.run(cmd, f"build-logs/version-{name}.log")
+                if expected not in out:
+                    raise RuntimeError(f"Unexpected {name} version output: {out[:400]}")
+                versions[name] = out.strip()
+            versions.update({"tez": "0.10.0", "zookeeper": "3.6.2", "jdbc": "5.1.49", "snappy_java": "1.1.10.5"})
+            write_json(self.results / "versions.json", versions)
+            self.run(["rpm", "-qa"], "build-logs/rpm-packages.txt")
+            Path(os.environ["PERF_ACTUAL_VERSION_FILE"]).write_text(f"{self.version}\n", encoding="utf-8")
+            write_json(
+                self.results / "runtime-context.json",
+                {
+                    "architecture": self.arch,
+                    "container_network": "bridge",
+                    "container_cpus": int(os.environ.get("HIVE_CONTAINER_CPUS", "64")),
+                    "container_memory": os.environ.get("HIVE_CONTAINER_MEMORY", "256g"),
+                    "cpuset": os.environ.get("HIVE_CPUSET", ""),
+                    "memset": os.environ.get("HIVE_MEMSET", ""),
+                    "numa_nodes": int(os.environ.get("HIVE_NUMA_NODES", "1")),
+                    "hadoop_user": self.user,
+                    "scale_factor": self.scale,
+                    "replication": self.replication,
+                    "database": self.db_name,
+                },
+            )
+            print("[hive] build/install verification completed", flush=True)
+        finally:
+            self._chown_owned()
+
+    def _record_kernel_state(self) -> None:
+        lines = [
+            f"uname: {subprocess.check_output(['uname', '-a'], text=True).strip()}",
+            f"nproc: {subprocess.check_output(['nproc'], text=True).strip()}",
+            f"thp_enabled: {read_text_safe(Path('/sys/kernel/mm/transparent_hugepage/enabled'))}",
+            f"thp_defrag: {read_text_safe(Path('/sys/kernel/mm/transparent_hugepage/defrag'))}",
+            f"vm_swappiness: {read_text_safe(Path('/proc/sys/vm/swappiness'))}",
+            f"swaps: {read_text_safe(Path('/proc/swaps'))}",
+        ]
+        (self.results / "kernel-state.txt").write_text("\n".join(lines) + "\n", encoding="utf-8")
+
+    def start(self) -> None:
+        try:
+            self._record_kernel_state()
+
+            # 1. ZooKeeper
+            self.background([f"{self.paths['zookeeper']}/bin/zkServer.sh", "start-foreground"], "zookeeper/server.log")
+            self.wait_port(2181)
+
+            # 2. HDFS (NameNode + DataNode)
+            nn_ver = self.runtime_dir / "hdfs/nn/current/VERSION"
+            if not nn_ver.is_file():
+                self.run(["hdfs", "namenode", "-format", "-force", "-nonInteractive"], "start-logs/hdfs-format.log")
+            self.run(["hdfs", "--daemon", "start", "namenode"], "start-logs/start-namenode.log")
+            self.run(["hdfs", "--daemon", "start", "datanode"], "start-logs/start-datanode.log")
+            self.wait_port(9000)
+            self.run(["hdfs", "dfsadmin", "-safemode", "wait"], "start-logs/hdfs-safemode.log", timeout=600)
+
+            # 3. YARN (ResourceManager + NodeManager + TimelineServer)
+            for daemon in ("resourcemanager", "nodemanager", "timelineserver"):
+                self.run(["yarn", "--daemon", "start", daemon], f"start-logs/start-{daemon}.log")
+            self.wait_port(8088)
+            deadline = time.monotonic() + self.start_timeout
+            while True:
+                nodes = self.yarn_nodes()
+                write_json(self.results / "yarn-nodes.json", nodes)
+                if any(n.get("state") == "RUNNING" for n in nodes):
+                    break
+                if time.monotonic() >= deadline:
+                    raise RuntimeError("YARN NodeManager did not register as RUNNING")
+                time.sleep(3)
+
+            # 4. MariaDB (UTF-8 + max_connections=1000)
+            mysql_dir = self.runtime_dir / "mariadb"
+            mysql_dir.mkdir(parents=True, exist_ok=True)
+            subprocess.run(["chown", "-R", "mysql:mysql", str(mysql_dir)], check=True)
+            if not (mysql_dir / "mysql").is_dir():
+                self.run(
+                    ["mariadb-install-db", "--user=mysql", f"--datadir={mysql_dir}", "--skip-test-db"],
+                    "start-logs/mariadb-init.log",
+                    as_user=False,
+                )
+            self.background(
+                [
+                    "mariadbd",
+                    "--user=mysql",
+                    f"--datadir={mysql_dir}",
+                    f"--socket={mysql_dir}/mysql.sock",
+                    f"--pid-file={mysql_dir}/mysql.pid",
+                    "--port=3306",
+                    "--bind-address=0.0.0.0",
+                    "--skip-name-resolve",
+                    "--character-set-server=utf8",
+                    "--collation-server=utf8_unicode_ci",
+                    "--max-connections=1000",
+                ],
+                "mariadb/server.log",
+                as_user=False,
+            )
+            self.wait_port(3306)
+            self.run(
+                ["mariadb", "--protocol=socket", f"--socket={mysql_dir}/mysql.sock", "-u", "root"],
+                "start-logs/mariadb-grant.log",
+                as_user=False,
+                input_text=(
+                    f"CREATE DATABASE IF NOT EXISTS hive CHARACTER SET utf8 COLLATE utf8_unicode_ci;\n"
+                    f"CREATE USER IF NOT EXISTS 'hive'@'%' IDENTIFIED BY '{MARIADB_LOCAL_PASSWORD}';\n"
+                    f"GRANT ALL PRIVILEGES ON hive.* TO 'hive'@'%';\n"
+                    f"FLUSH PRIVILEGES;\n"
+                ),
+            )
+
+            # 5. Hive schema + Metastore + HiveServer2
+            self.run(["schematool", "-dbType", "mysql", "-initSchema"], "start-logs/hive-schema.log")
+            self.background(["hive", "--service", "metastore", "-p", "9083"], "hive/metastore.log")
+            self.wait_port(9083)
+            self.background(["hive", "--service", "hiveserver2"], "hive/hiveserver2.log")
+            self.wait_port(10000)
+
+            # 6. Repack Tez share/tez.tar.gz with cross-arch snappy-java-1.1.10.5 (includes aarch64 native)
+            tez_pack = self.work / "tez-pack"
+            shutil.rmtree(tez_pack, ignore_errors=True)
+            tez_pack.mkdir(parents=True, exist_ok=True)
+            with tarfile.open(Path(self.paths["tez"]) / "share/tez.tar.gz") as src_tar:
+                src_tar.extractall(tez_pack)
+            for old_snappy in tez_pack.rglob("snappy-java-1.0.*.jar"):
+                old_snappy.unlink()
+            snappy_jar = Path(self.sources["snappy_java"]["path"])
+            shutil.copy2(snappy_jar, tez_pack / snappy_jar.name)
+            tez_archive = self.work / "tez.tar.gz"
+            with tarfile.open(tez_archive, "w:gz") as out_tar:
+                for entry in sorted(tez_pack.iterdir()):
+                    out_tar.add(entry, arcname=entry.name)
+            shutil.rmtree(tez_pack, ignore_errors=True)
+
+            self.run(["hdfs", "dfs", "-mkdir", "-p", "/apps/tez", "/tmp", "/user/hive/warehouse"], "start-logs/hdfs-dirs.log")
+            self.run(["hdfs", "dfs", "-chmod", "1777", "/tmp"], "start-logs/hdfs-chmod-tmp.log")
+            self.run(["hdfs", "dfs", "-chmod", "777", "/user/hive/warehouse"], "start-logs/hdfs-chmod-wh.log")
+            self.run(["hdfs", "dfs", "-put", "-f", str(tez_archive), "/apps/tez/tez.tar.gz"], "start-logs/tez-upload.log")
+            self.run(["hdfs", "dfs", "-ls", "/apps/tez/tez.tar.gz"], "start-logs/tez-ls.log")
+
+            # 7. Hive-on-Tez functional smoke check
+            smoke_sql = (
+                "set hive.execution.engine=tez;"
+                "drop table if exists student_smoke;"
+                "create table student_smoke(id int, name string);"
+                "insert into student_smoke values (1, 'zhangsan'), (2, 'lisi');"
+                "select id, name from student_smoke order by id;"
+                "drop table student_smoke;"
+            )
+            smoke_out = self.run(
+                [
+                    "beeline", "-u", "jdbc:hive2://server1:10000", "-n", self.user,
+                    "--showHeader=false", "--outputformat=tsv2", "-e", smoke_sql,
+                ],
+                "start-logs/hive-tez-smoke.log",
+                timeout=1200,
+            )
+            if "zhangsan" not in smoke_out or "lisi" not in smoke_out or re.search(r"Error:|FAILED:", smoke_out):
+                raise RuntimeError("Hive-on-Tez functional smoke test failed")
+
+            self.run(["hadoop", "checknative", "-a"], "start-logs/native-libraries.log", check=False)
+            self.run(["hdfs", "dfsadmin", "-report"], "start-logs/hdfs-report.log")
+            write_json(self.results / "yarn-ready.json", self.yarn_nodes())
+            print("[hive] stack started and Hive-on-Tez smoke test passed", flush=True)
+        finally:
+            self._chown_owned()
+
+    def _prepare_and_verify_dataset(self) -> dict[str, Any]:
+        bench = Path(self.paths["tpcds"])
+        dbs = self.run(["hive", "-S", "-e", "show databases;"], "test-logs/show-databases.log")
+        gen_seconds = 0.0
+        if self.db_name not in {line.strip() for line in dbs.splitlines()}:
+            print(f"[hive] generating TPC-DS SF={self.scale} dataset via tpcds-setup.sh", flush=True)
+            t0 = time.monotonic()
+            self.run(
+                ["bash", "tpcds-setup.sh", str(self.scale)],
+                "test-logs/data-generation.log",
+                cwd=bench,
+                timeout=self.datagen_timeout,
+                extra_env={"DEBUG_SCRIPT": "1"},
+            )
+            gen_seconds = round(time.monotonic() - t0, 3)
+
+        tables_out = self.run(["hive", "-S", "--database", self.db_name, "-e", "show tables;"], "test-logs/show-tables.log")
+        found = {line.strip() for line in tables_out.splitlines()} & set(TPCDS_TABLES)
+        if found != set(TPCDS_TABLES):
+            missing = sorted(set(TPCDS_TABLES) - found)
+            raise RuntimeError(f"Incomplete TPC-DS dataset in {self.db_name}: missing {missing}")
+
+        row_counts: dict[str, int] = {}
+        for table in TPCDS_TABLES:
+            ddl = self.run(["hive", "-S", "--database", self.db_name, "-e", f"show create table {table};"], f"ddl/{table}.sql")
+            if "ORC" not in ddl.upper():
+                raise RuntimeError(f"Table {table} is not stored as ORC")
+            cnt_out = self.run(
+                ["hive", "-S", "--database", self.db_name, "-e", f"select count(*) from {table};"],
+                f"table-counts/{table}.log",
+                timeout=1800,
+            )
+            nums = re.findall(r"(?m)^([0-9]+)\s*$", cnt_out)
+            if not nums or int(nums[-1]) <= 0:
+                raise RuntimeError(f"Table {table} has zero or unparseable row count")
+            row_counts[table] = int(nums[-1])
+
+        du_out = self.run(
+            ["hdfs", "dfs", "-du", "-s", "-h", f"/user/hive/warehouse/{self.db_name}.db"],
+            "test-logs/hdfs-du.log",
+        )
+        dataset = {
+            "scale_factor": self.scale,
+            "database": self.db_name,
+            "format": "orc",
+            "schema": "decimal",
+            "replication": self.replication,
+            "data_generation_seconds": gen_seconds,
+            "table_count": len(TPCDS_TABLES),
+            "row_counts": row_counts,
+            "hdfs_du": du_out.strip(),
+        }
+        write_json(self.results / "dataset.json", dataset)
+        return dataset
+
+    def test(self) -> None:
+        try:
+            dataset = self._prepare_and_verify_dataset()
+            query_dir = Path(self.paths["tpcds"]) / "sample-queries-tpcds"
+            sql_log_dir = self.results / "sql-logs"
+            sql_log_dir.mkdir(parents=True, exist_ok=True)
+            summary_path = self.results / "summary.csv"
+            raw_log = self.results / "benchmark_hive_raw.log"
+            timings_path = self.results / "timings.jsonl"
+
+            summary_path.write_text("sql_name,elapsed_ms,return_code\n", encoding="utf-8")
+            raw_log.write_text(
+                f"Hive {self.version} TPC-DS SF={self.scale} (db={self.db_name}, replication={self.replication}, "
+                f"single-round warm cache, 99 queries)\n"
+                f"dataset_generation_seconds={dataset['data_generation_seconds']}\n"
+                f"hdfs_du={dataset['hdfs_du']}\n\n",
+                encoding="utf-8",
+            )
+            timings_path.write_text("", encoding="utf-8")
+
+            for idx, sqlname in enumerate(EXPECTED_QUERY_NAMES, start=1):
+                qfile = query_dir / f"{sqlname}.sql"
+                if not qfile.is_file():
+                    raise RuntimeError(f"Missing SQL file: {qfile}")
+                log_file = sql_log_dir / f"{sqlname}.log"
+                cmd = [
+                    "hive",
+                    "--database",
+                    self.db_name,
+                    *session_hiveconf_args(self.tez_container_mb, self.reducers_max, sqlname),
+                    "-f",
+                    str(qfile),
+                ]
+                start_t = time.monotonic()
+                result_rows = 0
+                timed_out = False
+                with log_file.open("w", encoding="utf-8") as err_handle:
+                    proc = subprocess.Popen(
+                        self._cmd(cmd, as_user=True),
+                        env=self.env,
+                        cwd=self.home,
+                        stdout=subprocess.PIPE,
+                        stderr=err_handle,
+                        start_new_session=True,
+                    )
+
+                    def _kill_timed_out() -> None:
+                        nonlocal timed_out
+                        timed_out = True
+                        try:
+                            os.killpg(proc.pid, signal.SIGTERM)
+                            time.sleep(5)
+                            if proc.poll() is None:
+                                os.killpg(proc.pid, signal.SIGKILL)
+                        except ProcessLookupError:
+                            pass
+
+                    timer = threading.Timer(self.query_timeout, _kill_timed_out)
+                    timer.start()
+                    try:
+                        assert proc.stdout is not None
+                        for _ in proc.stdout:
+                            result_rows += 1
+                        rc = proc.wait()
+                    finally:
+                        timer.cancel()
+                    if timed_out:
+                        rc = 124
+                        err_handle.write(f"\n[hive] ERROR: query timed out after {self.query_timeout}s\n")
+                elapsed_ms = max(1, int(round((time.monotonic() - start_t) * 1000)))
+                with summary_path.open("a", encoding="utf-8") as sh:
+                    sh.write(f"{sqlname},{elapsed_ms},{rc}\n")
+                rec = {
+                    "index": idx,
+                    "sql_name": sqlname,
+                    "elapsed_ms": elapsed_ms,
+                    "return_code": rc,
+                    "timed_out": timed_out,
+                    "result_rows": result_rows,
+                    "log": f"sql-logs/{sqlname}.log",
+                }
+                with timings_path.open("a", encoding="utf-8") as th:
+                    th.write(json.dumps(rec, allow_nan=False) + "\n")
+                with raw_log.open("a", encoding="utf-8") as rh:
+                    rh.write(f"[{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}\n")
+                print(f"[hive] [{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}", flush=True)
+        finally:
+            self._chown_owned()
+
+    def collect(self) -> None:
+        try:
+            diag = self.results / "diagnostics"
+            diag.mkdir(parents=True, exist_ok=True)
+            if self.paths:
+                for comp, rel in (
+                    ("hadoop", "etc/hadoop"),
+                    ("hive", "conf"),
+                    ("tez", "conf"),
+                    ("zookeeper", "conf"),
+                ):
+                    src = Path(self.paths[comp]) / rel
+                    if src.is_dir():
+                        shutil.copytree(src, diag / "effective-config" / comp, dirs_exist_ok=True)
+                for hs in (diag / "effective-config").rglob("hive-site.xml"):
+                    hs.write_text(
+                        hs.read_text(encoding="utf-8").replace(MARIADB_LOCAL_PASSWORD, "[REDACTED]"),
+                        encoding="utf-8",
+                    )
+            if self.logs.is_dir():
+                shutil.copytree(self.logs, diag / "service-logs", dirs_exist_ok=True)
+            for fname, cmd in (
+                ("listening-ports.txt", ["ss", "-lnt"]),
+                ("processes.txt", ["ps", "-ef"]),
+            ):
+                try:
+                    out = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT, timeout=15)
+                except Exception as exc:
+                    out = f"failed: {exc}\n"
+                (diag / fname).write_text(out, encoding="utf-8")
+        finally:
+            self._chown_owned()
+
+
+def main() -> int:
+    if len(sys.argv) < 2 or sys.argv[1] not in {"install", "start", "test", "collect"}:
+        raise SystemExit("Usage: runtime.py <install|start|test|collect>")
+    getattr(HiveRuntime(), sys.argv[1])()
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

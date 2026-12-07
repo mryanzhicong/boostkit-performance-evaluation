@@ -5,7 +5,7 @@ versions:
   - "3.1.0"
 test_tools:
   hive-testbench:
-    version: "hdp3 preset"
+    version: "hdp3 (TPC-DS 99 queries, ORC decimal partitioned)"
 execution:
   type: shell-functions
   stages:
@@ -28,18 +28,23 @@ outputs:
     stage: build
     format: json
     required: true
-  benchmark_hive_raw:
+  benchmark_raw:
+    path: benchmark_hive_raw.log
+    stage: test
+    format: text
+    required: true
+  benchmark_summary:
     path: summary.csv
     stage: test
     format: text
     required: true
-  benchmark_hive_result:
+  benchmark_result:
     path: benchmark_hive.json
     stage: test
     format: json
     required: true
 metrics:
-  source: benchmark_hive_result
+  source: benchmark_result
   collection:
     path: results
     value_path: value
