@@ -5,8 +5,9 @@ Strict validation contract (aligned with the Elasticsearch ESRally test guide):
 - Every round's race.json must exist and match the expected track and challenge.
 - Every operation recorded in results.op_metrics must have error_rate == 0.
 - The geonames/append-no-conflicts formal matrix must include index-append,
-  force-merge, and all 26 query/stats tasks with unique task names and finite
+  force-merge, and all 25 query/stats tasks. Query/stats metrics require finite
   positive throughput and latency (mean, P50, P90, P99) values.
+- When Rally omits force-merge from race.json, use its task duration in rally.log.
 - The post-race Elasticsearch _count check must match the expected document count.
 - Multi-round runs aggregate each metric by median across rounds.
 """
@@ -16,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import math
+import re
 import statistics
 import sys
 from pathlib import Path
@@ -49,7 +51,6 @@ GEONAMES_QUERY_GROUPS: tuple[tuple[str, str], ...] = (
     ("desc_sort_population", "search_sort"),
     ("asc_sort_population", "search_sort"),
     ("asc_sort_with_after_population", "search_sort"),
-    ("desc_sort_with_after_population", "search_sort"),
     ("desc_sort_geonameid", "search_sort"),
     ("desc_sort_with_after_geonameid", "search_sort"),
     ("asc_sort_geonameid", "search_sort"),
@@ -105,6 +106,21 @@ def extract_latency_value(latency: dict[str, Any], key: str, label: str, *, fall
     raise ParseError(f"missing {label}.{key}")
 
 
+def read_force_merge_duration(log_path: Path) -> float:
+    try:
+        durations = re.findall(
+            r"esrally\.driver\.driver INFO Worker\[\d+\] finished executing tasks "
+            r"\['force-merge'\] in (\d+(?:\.\d+)?) seconds\s*$",
+            log_path.read_text(encoding="utf-8"),
+            re.MULTILINE,
+        )
+    except (OSError, UnicodeError) as exc:
+        raise ParseError(f"cannot read ESRally detail log ({log_path}): {exc}") from exc
+    if len(durations) != 1:
+        raise ParseError(f"{log_path}: expected one force-merge completion, found {len(durations)}")
+    return positive_float(float(durations[0]), "force-merge elapsed seconds")
+
+
 def parse_single_round(
     race_path: Path,
     count_path: Path,
@@ -114,6 +130,7 @@ def parse_single_round(
     expected_docs: int,
     uncompressed_bytes: int,
     test_mode: bool,
+    rally_log_path: Path | None = None,
 ) -> tuple[dict[str, dict[str, Any]], dict[str, Any]]:
     race = load_json(race_path, "race.json")
     doc_count = read_doc_count(count_path)
@@ -187,17 +204,20 @@ def parse_single_round(
         "group": "write",
     }
 
-    if "force-merge" not in by_task:
+    if "force-merge" in by_task:
+        merge_duration_s = positive_float(by_task["force-merge"].get("duration"), "force-merge.duration") / 1000.0
+    elif rally_log_path is not None:
+        merge_duration_s = read_force_merge_duration(rally_log_path)
+    else:
         raise ParseError(f"{race_path}: missing required task 'force-merge'")
-    merge_duration_ms = positive_float(by_task["force-merge"].get("duration"), "force-merge.duration")
     round_metrics["write/force_merge_duration_s"] = {
-        "value": merge_duration_ms / 1000.0,
+        "value": merge_duration_s,
         "unit": "s",
         "direction": "lower_is_better",
         "group": "write",
     }
 
-    # 2. Query / stats metrics: all 26 tasks in geonames append-no-conflicts
+    # 2. Query / stats metrics: all 25 tasks in geonames append-no-conflicts
     if expected_track == "geonames" and expected_challenge == "append-no-conflicts":
         expected_queries = GEONAMES_QUERY_GROUPS
     else:
@@ -300,6 +320,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--race", type=Path, action="append", required=True)
     parser.add_argument("--count", type=Path, action="append", required=True)
+    parser.add_argument("--rally-log", type=Path, action="append", help="Per-round ESRally detail log")
     parser.add_argument("--track", required=True)
     parser.add_argument("--challenge", required=True)
     parser.add_argument("--es-version", required=True)
@@ -323,7 +344,10 @@ def main() -> int:
             )
         round_metrics_list: list[dict[str, dict[str, Any]]] = []
         round_summaries: list[dict[str, Any]] = []
-        for race_path, count_path in zip(args.race, args.count):
+        rally_logs = args.rally_log if args.rally_log is not None else [None] * args.rounds
+        if len(rally_logs) != args.rounds:
+            raise ParseError(f"expected {args.rounds} ESRally detail logs, got {len(rally_logs)}")
+        for race_path, count_path, rally_log_path in zip(args.race, args.count, rally_logs):
             metrics, summary = parse_single_round(
                 race_path,
                 count_path,
@@ -332,6 +356,7 @@ def main() -> int:
                 expected_docs=args.expected_docs,
                 uncompressed_bytes=args.uncompressed_bytes,
                 test_mode=args.test_mode,
+                rally_log_path=rally_log_path,
             )
             round_metrics_list.append(metrics)
             round_summaries.append(summary)

@@ -245,8 +245,8 @@ def test_parser_extracts_all_geonames_metrics_single_round(tmp_path: Path) -> No
     assert completed.returncode == 0, completed.stderr
     doc = json.loads(output.read_text(encoding="utf-8"))
     results = doc["results"]
-    # 4 write metrics + 26 query tasks * 5 metrics = 134 metrics
-    assert len(results) == 4 + 26 * 5
+    # 4 write metrics + 25 query/stat tasks * 5 metrics = 129 metrics
+    assert len(results) == 4 + 25 * 5
     assert results["write/index_append_docs_per_sec"]["unit"] == "docs/s"
     assert results["write/index_append_docs_per_sec"]["direction"] == "higher_is_better"
     assert results["write/index_append_mb_per_sec"]["unit"] == "MB/s"
@@ -256,6 +256,31 @@ def test_parser_extracts_all_geonames_metrics_single_round(tmp_path: Path) -> No
     assert results["term/latency_p99_ms"]["direction"] == "lower_is_better"
     assert doc["parameters"]["test_mode"] is False
     assert doc["summary"]["aggregation"] == "single_round"
+
+
+def test_parser_reads_force_merge_duration_from_detail_log(tmp_path: Path) -> None:
+    payload = make_race_payload()
+    payload["results"]["op_metrics"].pop(1)
+    race_path = tmp_path / "race.json"
+    count_path = tmp_path / "count.json"
+    log_path = tmp_path / "rally.log"
+    race_path.write_text(json.dumps(payload), encoding="utf-8")
+    count_path.write_text(json.dumps({"count": GEONAMES_DOCS}), encoding="utf-8")
+    log_path.write_text(
+        "esrally.driver.driver INFO Worker[0] finished executing tasks ['force-merge'] in 1.029094 seconds\n",
+        encoding="utf-8",
+    )
+    metrics, _ = parse_esrally.parse_single_round(
+        race_path,
+        count_path,
+        expected_track="geonames",
+        expected_challenge="append-no-conflicts",
+        expected_docs=GEONAMES_DOCS,
+        uncompressed_bytes=GEONAMES_UNCOMPRESSED_BYTES,
+        test_mode=False,
+        rally_log_path=log_path,
+    )
+    assert metrics["write/force_merge_duration_s"]["value"] == 1.029094
 
 
 def test_parser_aggregates_three_rounds_by_median(tmp_path: Path) -> None:
@@ -337,4 +362,4 @@ def test_cross_arch_comparison_pairs_cleanly(tmp_path: Path) -> None:
         "metrics": arm_bench["results"],
     }
     comparison = generate_comparison.compare_pair(x86_result, arm_result)
-    assert len(comparison["metrics"]) == 134
+    assert len(comparison["metrics"]) == 129

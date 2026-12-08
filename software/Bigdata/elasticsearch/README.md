@@ -78,9 +78,19 @@ python3 -m venv "${ES_RALLY_VENV}"
 ES_RALLY_TRACK_PATH="${ES_RALLY_HOME}/benchmarks/tracks/default/geonames"
 "${ES_RALLY_VENV}/bin/esrally" list tracks --track-path="${ES_RALLY_TRACK_PATH}" --offline \
   2>&1 | tee "${RESULTS_DIR}/rally_track_check.log"
+track_params="number_of_shards:5,number_of_replicas:0,bulk_indexing_clients:8,bulk_size:5000"
+"${ES_RALLY_VENV}/bin/esrally" render-track --track-path="${ES_RALLY_TRACK_PATH}" \
+  --track-params="${track_params}" --build-flavor=default --offline \
+  --output-path="${RESULTS_DIR}/rally_track_rendered.json" \
+  2>&1 | tee -a "${RESULTS_DIR}/rally_track_check.log"
+python3 scripts/results/check_track.py "${RESULTS_DIR}/rally_track_rendered.json" \
+  append-no-conflicts 11396503 265208777 3547613828 \
+  2>&1 | tee -a "${RESULTS_DIR}/rally_track_check.log"
 ```
 
-构建完成后，脚本校验 `elasticsearch --version` 输出 `7.10.2` 并写入 `${PERF_ACTUAL_VERSION_FILE}`，将 `esrally --version` 与 `pip freeze` 写入 `${RESULTS_DIR}/esrally_version.txt` 和 `${RESULTS_DIR}/python_dependencies.txt`，并将完整构建口径写入 `${RESULTS_DIR}/build_variant.json`。
+`track_params` 以默认值为例，实际分别取 `ES_RALLY_SHARDS`、`ES_RALLY_REPLICAS`、`ES_RALLY_BULK_CLIENTS` 和 `ES_RALLY_BULK_SIZE`，与正式测试相同。构建阶段核对渲染后的 33 项任务、报告所需任务及语料元数据。若有任务缺失、重复或禁用了必需指标，构建即失败，详情见 `rally_track_check.log`。
+
+构建完成后，脚本校验 `elasticsearch --version` 输出 `7.10.2` 并写入 `${PERF_ACTUAL_VERSION_FILE}`，将 `esrally --version` 与 `pip freeze` 写入 `${RESULTS_DIR}/esrally_version.txt` 和 `${RESULTS_DIR}/python_dependencies.txt`。`build_variant.json` 顶层保留当前架构安装包的下载地址和 SHA-512，`parameters` 用于跨架构核对负载。
 
 ## 启动与测试
 
@@ -124,7 +134,7 @@ env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
     --offline
 ```
 
-默认 `geonames` / `append-no-conflicts` 包含 `index-append`（8 客户端、bulk size 5000，全量 11,396,503 文档）、`force-merge` 以及 26 项标准检索/聚合/脚本评分/排序/统计任务，单轮耗时约 65–75 分钟。每轮结束后自动归档 `race.json`、完整控制台日志、`esrally_report_round_<r>.csv`，并调用 `/geonames/_refresh`、`/geonames/_count`、`/_cat/indices` 与 `/_cluster/health` 校验文档数完整。若本地需要快速冒烟验证链路，可设置 `ES_RALLY_TEST_MODE=1`（追加 `--test-mode`，结果中会显式标记 `test_mode: true`，不可作正式成绩）。
+默认 `geonames` / `append-no-conflicts` 包含 `index-append`（8 客户端、bulk size 5000，全量 11,396,503 文档）、`force-merge` 以及 25 项标准检索/聚合/脚本评分/排序/统计任务，单轮耗时约 65–75 分钟。运行中，Actions 的测试步骤会实时显示 Rally worker 的任务开始、完成和同步点。每轮结束后自动归档 `race.json`、完整控制台日志、分轮详细日志和 `esrally_report_round_<r>.csv`，并调用 `/geonames/_refresh`、`/geonames/_count`、`/_cat/indices` 与 `/_cluster/health` 校验文档数完整。若本地需要快速冒烟验证链路，可设置 `ES_RALLY_TEST_MODE=1`（追加 `--test-mode`，结果中会显式标记 `test_mode: true`，不可作正式成绩）。
 
 ### 清理边界（`stop` 阶段）
 
@@ -145,20 +155,21 @@ env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
 | 产物 | 位置 | 用途 |
 |---|---|---|
 | ESRally 原始日志 | `${RESULTS_DIR}/esrally_race.log`（及分轮日志） | 完整控制台输出，保留原退出码 |
+| ESRally 分轮详细日志 | `${RESULTS_DIR}/rally_detail_round_<r>.log` | 本轮 `rally.log` 新增记录，供进度复核与提取 `force-merge` 耗时 |
 | ESRally 原始结果 | `${RESULTS_DIR}/race.json`（及 `race_round_<r>.json`） | ESRally 原始 `race.json`，结果复核依据 |
 | ESRally CSV 摘要 | `${RESULTS_DIR}/esrally_report_round_<r>.csv` | ESRally 内置 CSV 汇总表 |
 | 运行上下文 | `${RESULTS_DIR}/runtime-context.json` | 架构、主机核数、`vm.max_map_count`、容器配额与端口 |
-| 归一化指标 | `${RESULTS_DIR}/benchmark_elasticsearch.json` | 共 134 项指标，供 Framework 单架构与跨架构报告读取 |
+| 归一化指标 | `${RESULTS_DIR}/benchmark_elasticsearch.json` | 共 129 项指标，供 Framework 单架构与跨架构报告读取 |
 | 诊断归档 | `${RESULTS_DIR}/diagnostics/` | 结束前采集的集群健康、节点/索引状态与 ES/Rally 日志 |
 
-`scripts/results/parse_esrally.py` 从每轮 `race.json` 的 `results.op_metrics[]` 与 `index_count_round_<r>.json` 严格提取并校验以下 134 项指标（缺失任务、重复任务、任意任务 `error_rate > 0` 或正式模式下文档数不等于 `11,396,503` 均直接失败）：
+`scripts/results/parse_esrally.py` 读取每轮 `race.json` 的 `results.op_metrics[]`、`rally_detail_round_<r>.log` 与 `index_count_round_<r>.json`，提取并校验以下 129 项指标。缺失任务、重复任务、任意任务 `error_rate > 0` 或正式模式下文档数不等于 `11,396,503` 均直接失败。
 
 - **写入组（`write`，4 项）**：
   - `write/index_append_docs_per_sec`（`docs/s`，越高越好）：`document_count / (index-append.duration / 1000)`
   - `write/index_append_mb_per_sec`（`MB/s`，越高越好）：`uncompressed_bytes / 1048576 / (index-append.duration / 1000)`
   - `write/index_append_duration_s`（`s`，越低越好）
-  - `write/force_merge_duration_s`（`s`，越低越好）
-- **查询与统计组（26 项任务 × 5 项 = 130 项，分入 `cluster_stats`、`search_query`、`search_agg`、`search_script`、`search_sort`）**：
+  - `write/force_merge_duration_s`（`s`，越低越好），取 `race.json` 中的任务耗时，若该操作未出现在报告中，则取本轮详细日志的唯一一条 `force-merge` 完成记录
+- **查询与统计组（25 项任务 × 5 项 = 125 项，分入 `cluster_stats`、`search_query`、`search_agg`、`search_script`、`search_sort`）**：
   - `<task>/throughput_ops_s`（`ops/s`，越高越好，取 `throughput.median`）
   - `<task>/latency_mean_ms`、`latency_p50_ms`、`latency_p90_ms`、`latency_p99_ms`（`ms`，越低越好，取 `latency` 的 `mean`/`50_0`/`90_0`/`99_0`）
 

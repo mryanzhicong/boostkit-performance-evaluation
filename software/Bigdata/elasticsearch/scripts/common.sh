@@ -139,6 +139,10 @@ configure_runtime_paths() {
         log_message "ERROR: only Elasticsearch 7.10.2 is adapted (requested: ${SOFTWARE_VERSION})"
         return 10
     fi
+    if [[ "${ES_RALLY_TRACK}/${ES_RALLY_CHALLENGE}" != geonames/append-no-conflicts ]]; then
+        log_message "ERROR: unsupported Rally workload ${ES_RALLY_TRACK}/${ES_RALLY_CHALLENGE}; expected geonames/append-no-conflicts"
+        return 10
+    fi
     validate_positive_int "ES_ROUNDS" "${ES_ROUNDS}" || return $?
     validate_positive_int "ES_RALLY_BULK_CLIENTS" "${ES_RALLY_BULK_CLIENTS}" || return $?
     validate_positive_int "ES_RALLY_BULK_SIZE" "${ES_RALLY_BULK_SIZE}" || return $?
@@ -392,4 +396,9 @@ remove_elasticsearch_container() {
 
 es_http_url() {
     printf 'http://127.0.0.1:%s\n' "${ES_HTTP_PORT}"
+}
+
+es_rally_track_params() {
+    printf 'number_of_shards:%s,number_of_replicas:%s,bulk_indexing_clients:%s,bulk_size:%s\n' \
+        "${ES_RALLY_SHARDS}" "${ES_RALLY_REPLICAS}" "${ES_RALLY_BULK_CLIENTS}" "${ES_RALLY_BULK_SIZE}"
 }

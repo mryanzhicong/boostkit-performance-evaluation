@@ -44,12 +44,12 @@ from pathlib import Path
 
 payload = {
     "variant": variant,
+    "source": source_url,
+    "sha512": sha512,
     "parameters": {
         "variant": variant,
         "elasticsearch_version": es_version,
         "esrally_version": rally_version,
-        "source": source_url,
-        "sha512": sha512,
         "nodes": 1,
         "heap": heap_size,
         "track": track,

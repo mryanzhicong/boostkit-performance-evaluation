@@ -30,10 +30,13 @@ run_single_rally_round() {
     local round="$1"
     local race_id="boostkit-$(sanitize_identifier "${PERF_RUN_ID}")-r${round}"
     local round_log="${RESULTS_DIR}/esrally_race_round_${round}.log"
+    local detail_log="${RESULTS_DIR}/rally_detail_round_${round}.log"
+    local rally_log="${ES_RALLY_HOME}/logs/rally.log"
     local round_csv="${RESULTS_DIR}/esrally_report_round_${round}.csv"
     local round_race_json="${RESULTS_DIR}/race_round_${round}.json"
     local src_race_json="${ES_RALLY_HOME}/benchmarks/races/${race_id}/race.json"
-    local track_params="number_of_shards:${ES_RALLY_SHARDS},number_of_replicas:${ES_RALLY_REPLICAS},bulk_indexing_clients:${ES_RALLY_BULK_CLIENTS},bulk_size:${ES_RALLY_BULK_SIZE}"
+    local track_params
+    track_params="$(es_rally_track_params)"
     local -a rally_cmd=(
         "${ES_RALLY_VENV}/bin/esrally" race
         "--track-path=${ES_RALLY_TRACK_PATH}"
@@ -53,15 +56,28 @@ run_single_rally_round() {
         rally_cmd+=("--test-mode")
     fi
 
+    local log_size progress_pid round_pid="${BASHPID}"
+    log_size="$(wc -c < "${rally_log}")" || return 40
     log_message "starting ESRally round ${round}/${ES_ROUNDS}: track=${ES_RALLY_TRACK}, challenge=${ES_RALLY_CHALLENGE}, race_id=${race_id}"
-    local rc=0
-    set +e
+    tail --bytes="+$((log_size + 1))" --follow --pid="${round_pid}" "${rally_log}" > >(
+        awk '/esrally\.driver\.driver INFO (Worker\[[0-9]+\] (executing tasks:|finished executing tasks)|All workers completed their tasks until join point)/ {
+            print
+            fflush()
+        }'
+    ) &
+    progress_pid=$!
+    local -a status
     container_exec env -u http_proxy -u https_proxy -u HTTP_PROXY -u HTTPS_PROXY \
-        "${rally_cmd[@]}" 2>&1 | tee "${round_log}"
-    rc="${PIPESTATUS[0]}"
-    set -e
-    if [[ "${rc}" -ne 0 ]]; then
-        log_message "ERROR: ESRally round ${round} exited with code ${rc}"
+        "${rally_cmd[@]}" 2>&1 | tee "${round_log}" || status=("${PIPESTATUS[@]}")
+    kill "${progress_pid}" 2>/dev/null || true
+    wait "${progress_pid}" 2>/dev/null || true
+    tail --bytes="+$((log_size + 1))" "${rally_log}" > "${detail_log}" || return 40
+    if (( ${status[0]:-0} != 0 )); then
+        log_message "ERROR: ESRally round ${round} exited with code ${status[0]}; see ${detail_log}"
+        return 40
+    fi
+    if (( ${status[1]:-0} != 0 )); then
+        log_message "ERROR: failed to save ESRally round ${round} console output to ${round_log}"
         return 40
     fi
     if [[ ! -s "${src_race_json}" ]]; then
@@ -88,7 +104,7 @@ run_elasticsearch_benchmarks() {
     check_elasticsearch_container || return $?
     check_cluster_healthy || return $?
 
-    local -a race_args=() count_args=()
+    local -a race_args=() count_args=() rally_log_args=()
     local round
     : > "${RESULTS_DIR}/esrally_race.log" || return 40
 
@@ -101,6 +117,7 @@ run_elasticsearch_benchmarks() {
         } >> "${RESULTS_DIR}/esrally_race.log" || return 40
         race_args+=(--race "${RESULTS_DIR}/race_round_${round}.json")
         count_args+=(--count "${RESULTS_DIR}/index_count_round_${round}.json")
+        rally_log_args+=(--rally-log "${RESULTS_DIR}/rally_detail_round_${round}.log")
     done
 
     cp "${RESULTS_DIR}/race_round_${ES_ROUNDS}.json" "${RESULTS_DIR}/race.json" || return 40
@@ -113,6 +130,7 @@ run_elasticsearch_benchmarks() {
     python3 "${SCRIPT_DIR}/scripts/results/parse_esrally.py" \
         "${race_args[@]}" \
         "${count_args[@]}" \
+        "${rally_log_args[@]}" \
         --track "${ES_RALLY_TRACK}" \
         --challenge "${ES_RALLY_CHALLENGE}" \
         --es-version "${SOFTWARE_VERSION}" \

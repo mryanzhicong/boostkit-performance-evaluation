@@ -301,6 +301,17 @@ stage_rally_cache() {
         log_message "ERROR: failed to load ESRally track ${ES_RALLY_TRACK_PATH}; see ${track_check_log}"
         return 30
     }
+    local rendered_track="${RESULTS_DIR}/rally_track_rendered.json" track_params
+    track_params="$(es_rally_track_params)"
+    if ! container_exec "${ES_RALLY_VENV}/bin/esrally" render-track \
+        "--track-path=${ES_RALLY_TRACK_PATH}" "--track-params=${track_params}" \
+        --build-flavor=default --offline "--output-path=${rendered_track}" 2>&1 | tee -a "${track_check_log}"; then
+        log_message "ERROR: failed to render ESRally track; see ${track_check_log}"
+        return 30
+    fi
+    python3 "${SCRIPT_DIR}/scripts/results/check_track.py" "${rendered_track}" "${ES_RALLY_CHALLENGE}" \
+        "${ES_GEONAMES_DOCUMENT_COUNT}" "${ES_GEONAMES_CORPUS_BYTES}" "${ES_GEONAMES_CORPUS_UNCOMPRESSED_BYTES}" \
+        2>&1 | tee -a "${track_check_log}" || return 30
     log_message "staged and verified ESRally offline track cache (${ES_RALLY_TRACK}, branch ${ES_RALLY_TRACK_BRANCH})"
 }
 
