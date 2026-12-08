@@ -331,6 +331,27 @@ class Runtime:
                     "container_network": "private bridge" if self.extension.cfg else "bridge",
                     "container_resource_limits": "none", "hadoop_user": self.user})
 
+    def resource_manager_nodes(self) -> list[dict]:
+        """Read the YARN node list from the ResourceManager REST API.
+
+        `yarn node -list` starts a JVM and occasionally blocks behind the
+        Application History proxy; the REST document is fast and carries the
+        same RUNNING state.
+        """
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        try:
+            with opener.open("http://server1:8088/ws/v1/cluster/nodes", timeout=10) as response:
+                nodes = (json.load(response).get("nodes") or {}).get("node") or []
+        except (OSError, ValueError):
+            return []
+        return [{"node_id": node.get("nodeHostName"), "state": node.get("state"),
+                 "http_address": node.get("nodeHTTPAddress"),
+                 "running_containers": node.get("numContainers"),
+                 "used_memory_mb": node.get("usedMemoryMB"),
+                 "available_memory_mb": node.get("availMemoryMB"),
+                 "available_vcores": node.get("availVirtualCores")}
+                for node in nodes]
+
     def dump_service_logs(self, service: str) -> None:
         """Print the daemon log tail and filesystem state when a start fails."""
         print(f"[spark] {service} failed to start; collecting diagnostics", flush=True)
@@ -364,8 +385,9 @@ class Runtime:
         self.wait_port(8088)
         deadline = time.monotonic() + 600
         while True:
-            text = self.run(["yarn", "node", "-list"], "yarn-nodes.log", timeout=30)
-            if re.search(r"Total Nodes:\s*[1-9]", text):
+            nodes = self.resource_manager_nodes()
+            write_json(self.results / "yarn-nodes.json", nodes)
+            if any(node.get("state") == "RUNNING" for node in nodes):
                 break
             if time.monotonic() >= deadline:
                 raise RuntimeError("YARN NodeManager did not register")
@@ -440,7 +462,7 @@ class Runtime:
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
-        self.run(["yarn", "node", "-list", "-all"], "yarn-ready.log")
+        write_json(self.results / "yarn-ready.json", self.resource_manager_nodes())
         self.extension.prepare_dataset()
         self.extension.verify_engine()
         print(f"[{self.extension.name}] SF{self.extension.scale} stack and 24 tables ready", flush=True)
