@@ -48,9 +48,15 @@ PY
 }
 
 write_node_configuration() {
-    mkdir -p "${ES_NODE_DIR}/config/jvm.options.d" "${ES_NODE_DIR}/data" "${ES_NODE_DIR}/logs" || return 40
+    local config_dir="${ES_NODE_DIR}/config"
+    mkdir -p "${ES_NODE_DIR}/data" "${ES_NODE_DIR}/logs" || return 40
+    cp -R "${ES_HOME}/config" "${config_dir}" || {
+        log_message "ERROR: failed to copy Elasticsearch default configuration to ${config_dir}"
+        return 40
+    }
+    mkdir -p "${config_dir}/jvm.options.d" || return 40
 
-    cat > "${ES_NODE_DIR}/config/elasticsearch.yml" <<YML
+    cat > "${config_dir}/elasticsearch.yml" <<YML || return 40
 cluster.name: ${ES_CLUSTER_NAME}
 node.name: ${ES_NODE_NAME}
 path.data: ${ES_NODE_DIR}/data
@@ -66,7 +72,7 @@ http.cors.enabled: false
 YML
 
     printf -- '-Xms%s\n-Xmx%s\n' "${ES_HEAP_SIZE}" "${ES_HEAP_SIZE}" \
-        > "${ES_NODE_DIR}/config/jvm.options.d/heap.options" || return 40
+        > "${config_dir}/jvm.options.d/heap.options" || return 40
 
     if [[ "$(id -u)" -eq 0 ]]; then
         container_exec_root chown -R elastic:elastic "${ES_RUNTIME_DIR}" || return 40

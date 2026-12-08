@@ -88,6 +88,7 @@ ES_RALLY_TRACK_PATH="${ES_RALLY_HOME}/benchmarks/tracks/default/geonames"
 
 `start` 阶段复用 `build` 创建的同一容器，先只读读取 `/proc/sys/vm/max_map_count` 与主机 CPU 核数记录到 `${RESULTS_DIR}/runtime-context.json`（不写入跨架构比对的 `parameters`），随后在 `${PERF_WORK_DIR}/runtime/node-1/` 下生成单节点配置：
 
+- 使用 `cp -R "${ES_HOME}/config" "${ES_NODE_DIR}/config"` 复制发行包的完整默认配置，保留 `jvm.options` 和 `log4j2.properties`；
 - 端口按 `PERF_RUN_ID` 哈希从非特权端口段（`20000` 起步）确定性分配 `ES_HTTP_PORT` 与 `ES_TRANSPORT_PORT = ES_HTTP_PORT + 1`；
 - `elasticsearch.yml` 固定写入 `cluster.name: es-perf`、`node.name: node-1`、`network.host: 127.0.0.1`、`discovery.type: single-node`、`bootstrap.memory_lock: false`、`xpack.security.enabled: false`、`xpack.ml.enabled: false`；
 - `config/jvm.options.d/heap.options` 固定写入 `-Xms31g` / `-Xmx31g`（由 `ES_HEAP_SIZE` 控制）。
