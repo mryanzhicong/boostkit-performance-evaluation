@@ -175,6 +175,43 @@ def write_tpcds_plan_check(bench: Path, output: Path, constraints: str) -> None:
     output.write_text("\n".join(statements) + "\n", encoding="utf-8")
 
 
+def tez_am_launch_cmd_opts(tez_container_mb: int) -> str:
+    """Scale Tez AM JVM heap to ~80% of container memory instead of Tez's -Xmx1024m default."""
+    heap_mb = max(1024, int(tez_container_mb * 0.8))
+    return f"-Xmx{heap_mb}m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+
+
+def configure_capacity_scheduler(path: Path, max_am_percent: str = "0.5") -> None:
+    """Raise YARN CapacityScheduler AM resource cap so transitioning AMs do not queue new queries."""
+    if not path.is_file():
+        return
+    tree = ET.parse(path)
+    root = tree.getroot()
+    updated = False
+    for prop in root.findall("property"):
+        name_el = prop.find("name")
+        if name_el is not None and (name_el.text or "").strip() == "yarn.scheduler.capacity.maximum-am-resource-percent":
+            val_el = prop.find("value")
+            if val_el is None:
+                val_el = ET.SubElement(prop, "value")
+            val_el.text = max_am_percent
+            updated = True
+    if not updated:
+        prop = ET.SubElement(root, "property")
+        ET.SubElement(prop, "name").text = "yarn.scheduler.capacity.maximum-am-resource-percent"
+        ET.SubElement(prop, "value").text = max_am_percent
+    tree.write(path, encoding="utf-8", xml_declaration=True)
+
+
+def extract_yarn_app_ids(log_text: str) -> list[str]:
+    """Return unique YARN application IDs referenced in a Hive query log in order of appearance."""
+    seen: list[str] = []
+    for app_id in re.findall(r"\bapplication_\d+_\d+\b", log_text):
+        if app_id not in seen:
+            seen.append(app_id)
+    return seen
+
+
 def hive_server_tuning_properties() -> dict[str, str]:
     """Fixed Hive/Tez server-side properties from guide section 5.5."""
     return {
@@ -402,6 +439,96 @@ class HiveRuntime:
             for n in nodes
         ]
 
+    def yarn_active_apps(self) -> list[dict[str, Any]]:
+        opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+        url = "http://server1:8088/ws/v1/cluster/apps?states=NEW,NEW_SAVING,SUBMITTED,ACCEPTED,RUNNING"
+        try:
+            with opener.open(url, timeout=10) as resp:
+                apps = (json.load(resp).get("apps") or {}).get("app") or []
+        except (OSError, ValueError):
+            return []
+        return [
+            {
+                "id": a.get("id"),
+                "name": a.get("name"),
+                "state": a.get("state"),
+                "allocated_mb": a.get("allocatedMB"),
+            }
+            for a in apps
+        ]
+
+    def _wait_for_yarn_idle(self, timeout_s: int = 120) -> None:
+        deadline = time.monotonic() + timeout_s
+        while True:
+            active = self.yarn_active_apps()
+            if not active:
+                return
+            if time.monotonic() >= deadline:
+                ids = ", ".join(f"{a.get('id')}({a.get('state')})" for a in active)
+                print(f"[hive] WARNING: YARN still has active apps before queries: {ids}", flush=True)
+                return
+            time.sleep(2)
+
+    def _capture_failed_app_diagnostics(self, sqlname: str, app_id: str, *, timed_out: bool) -> None:
+        dest = self.results / "diagnostics" / "failed-apps" / f"{sqlname}-{app_id}"
+        dest.mkdir(parents=True, exist_ok=True)
+        yarn_log_dir = self.runtime_dir / "yarn/log" / app_id
+        if yarn_log_dir.is_dir():
+            try:
+                shutil.copytree(yarn_log_dir, dest / "container-logs", dirs_exist_ok=True)
+            except Exception:
+                pass
+        if timed_out:
+            jstack_bin = Path(self.paths.get("java", "")) / "bin/jstack"
+            if jstack_bin.is_file():
+                try:
+                    pids = subprocess.check_output(["pgrep", "-f", app_id], text=True, timeout=10).split()
+                except Exception:
+                    pids = []
+                dumps: list[str] = []
+                for pid in pids:
+                    try:
+                        dump = subprocess.check_output(
+                            self._cmd([str(jstack_bin), pid], as_user=True),
+                            env=self.env,
+                            text=True,
+                            stderr=subprocess.STDOUT,
+                            timeout=20,
+                        )
+                        dumps.append(f"=== jstack pid={pid} ===\n{dump}\n")
+                    except Exception as exc:
+                        dumps.append(f"=== jstack pid={pid} failed: {exc} ===\n")
+                if dumps:
+                    (dest / "am-jstack.txt").write_text("\n".join(dumps), encoding="utf-8")
+            subprocess.run(
+                self._cmd(["yarn", "application", "-kill", app_id], as_user=True),
+                env=self.env,
+                cwd=self.home,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=30,
+                check=False,
+            )
+            time.sleep(2)
+            if yarn_log_dir.is_dir():
+                try:
+                    shutil.copytree(yarn_log_dir, dest / "container-logs-after-kill", dirs_exist_ok=True)
+                except Exception:
+                    pass
+        else:
+            try:
+                out = subprocess.check_output(
+                    self._cmd(["yarn", "logs", "-applicationId", app_id], as_user=True),
+                    env=self.env,
+                    cwd=self.home,
+                    text=True,
+                    stderr=subprocess.STDOUT,
+                    timeout=60,
+                )
+            except Exception as exc:
+                out = f"yarn logs failed: {exc}\n"
+            (dest / "yarn-logs.txt").write_text(out[-2_000_000:], encoding="utf-8")
+
     def _ensure_bench_user(self) -> None:
         try:
             self.user = pwd.getpwuid(self.uid).pw_name
@@ -589,6 +716,7 @@ class HiveRuntime:
             "yarn.timeline-service.store-class": "org.apache.hadoop.yarn.server.timeline.MemoryTimelineStore",
         }
         write_xml_config(hconf / "yarn-site.xml", yarn_props)
+        configure_capacity_scheduler(hconf / "capacity-scheduler.xml", max_am_percent="0.5")
         (hconf / "workers").write_text("server1\n", encoding="utf-8")
 
         for env_script in ("hadoop-env.sh", "yarn-env.sh"):
@@ -607,12 +735,17 @@ class HiveRuntime:
                 )
 
         # 5. tez-site.xml (copied into both $TEZ_HOME/conf and $HIVE_HOME/conf)
+        # Explicitly scale Tez AM JVM heap with tez.am.resource.memory.mb because
+        # upstream Tez 0.10.0 defaults tez.am.launch.cmd-opts to "-Xmx1024m", which
+        # exhausts AM heap on large TPC-DS DAGs (e.g. query14 with 65 vertices).
         tez_props = {
             "tez.lib.uris": "${fs.defaultFS}/apps/tez/tez.tar.gz",
             "tez.use.cluster.hadoop-libs": "false",
             "tez.history.logging.service.class": "org.apache.tez.dag.history.logging.ats.ATSHistoryLoggingService",
             "tez.allow.disabled.timeline-domains": "true",
             "tez.tez-ui.history-url.base": "http://server1:8822/tez-ui",
+            "tez.am.resource.memory.mb": str(self.tez_container_mb),
+            "tez.am.launch.cmd-opts": tez_am_launch_cmd_opts(self.tez_container_mb),
         }
         write_xml_config(tez / "conf/tez-site.xml", tez_props)
         write_xml_config(hive / "conf/tez-site.xml", tez_props)
@@ -644,6 +777,10 @@ class HiveRuntime:
             "hive.server2.thrift.bind.host": "server1",
             "hive.server2.enable.doAs": "false",
             "hive.server2.support.dynamic.service.discovery": "false",
+            # Disable Hive 3.1.0 background materialized-view registry loader in CLI/HS2;
+            # otherwise each `hive` CLI invocation spawns a second SessionState on
+            # pool-7-thread-1 that leaks an idle Tez AM in YARN for 5 minutes.
+            "hive.server2.materializedviews.registry.impl": "DUMMY",
             **hive_server_tuning_properties(),
         }
         write_xml_config(hive / "conf/hive-site.xml", hive_props)
@@ -981,7 +1118,10 @@ class HiveRuntime:
 
     def _prepare_and_verify_dataset(self) -> dict[str, Any]:
         bench = Path(self.paths["tpcds"])
-        dbs = self.run(["hive", "-S", "-e", "show databases;"], "test-logs/show-databases.log")
+        dbs = self.run(
+            ["hive", "-S", "--hiveconf", "hive.execution.engine=mr", "-e", "show databases;"],
+            "test-logs/show-databases.log",
+        )
         gen_seconds = 0.0
         if self.db_name not in {line.strip() for line in dbs.splitlines()}:
             print(f"[hive] generating TPC-DS SF={self.scale} dataset via tpcds-setup.sh", flush=True)
@@ -997,26 +1137,79 @@ class HiveRuntime:
         elif not (self.results / "dataset.json").is_file():
             raise RuntimeError(f"TPC-DS database {self.db_name} exists without a completed dataset.json; start a new run")
 
-        tables_out = self.run(["hive", "-S", "--database", self.db_name, "-e", "show tables;"], "test-logs/show-tables.log")
+        tables_out = self.run(
+            ["hive", "-S", "--hiveconf", "hive.execution.engine=mr", "--database", self.db_name, "-e", "show tables;"],
+            "test-logs/show-tables.log",
+        )
         found = {line.strip() for line in tables_out.splitlines()} & set(TPCDS_TABLES)
         if found != set(TPCDS_TABLES):
             missing = sorted(set(TPCDS_TABLES) - found)
             raise RuntimeError(f"Incomplete TPC-DS dataset in {self.db_name}: missing {missing}")
 
-        row_counts: dict[str, int] = {}
+        ddl_script = self.work / "verify-ddl.sql"
+        ddl_lines: list[str] = []
         for table in TPCDS_TABLES:
-            ddl = self.run(["hive", "-S", "--database", self.db_name, "-e", f"show create table {table};"], f"ddl/{table}.sql")
+            ddl_lines.append(f"!echo ===DDL:{table}===;")
+            ddl_lines.append(f"show create table {table};")
+        ddl_script.write_text("\n".join(ddl_lines) + "\n", encoding="utf-8")
+        ddl_all = self.run(
+            [
+                "hive",
+                "-S",
+                "--hiveconf",
+                "hive.execution.engine=mr",
+                "--hiveconf",
+                "hive.cli.errors.ignore=false",
+                "--database",
+                self.db_name,
+                "-f",
+                str(ddl_script),
+            ],
+            "test-logs/verify-ddl.log",
+            timeout=600,
+        )
+        ddl_dir = self.results / "ddl"
+        ddl_dir.mkdir(parents=True, exist_ok=True)
+        ddl_sections = re.split(r"(?m)^===DDL:(\w+)===\s*$", ddl_all)
+        ddl_by_table = {ddl_sections[i]: ddl_sections[i + 1] for i in range(1, len(ddl_sections) - 1, 2)}
+        for table in TPCDS_TABLES:
+            ddl = ddl_by_table.get(table, "")
+            (ddl_dir / f"{table}.sql").write_text(ddl, encoding="utf-8")
             if not re.search(r"\bINPUTFORMAT\s+'org\.apache\.hadoop\.hive\.ql\.io\.orc\.OrcInputFormat'", ddl):
                 raise RuntimeError(f"Table {table} is not stored as ORC")
-            cnt_out = self.run(
-                ["hive", "-S", "--database", self.db_name, "-e", f"select count(*) from {table};"],
-                f"table-counts/{table}.log",
-                timeout=1800,
-            )
-            nums = re.findall(r"(?m)^([0-9]+)\s*$", cnt_out)
+
+        counts_script = self.work / "verify-table-counts.sql"
+        counts_script.write_text(
+            "\n".join(f"select '{table}', count(*) from {table};" for table in TPCDS_TABLES) + "\n",
+            encoding="utf-8",
+        )
+        counts_out = self.run(
+            [
+                "hive",
+                "-S",
+                "--hiveconf",
+                "hive.cli.tez.session.async=false",
+                "--hiveconf",
+                "hive.cli.errors.ignore=false",
+                "--hiveconf",
+                "hive.session.id=verify-table-counts",
+                "--database",
+                self.db_name,
+                "-f",
+                str(counts_script),
+            ],
+            "test-logs/table-counts.log",
+            timeout=1800,
+        )
+        counts_dir = self.results / "table-counts"
+        counts_dir.mkdir(parents=True, exist_ok=True)
+        row_counts: dict[str, int] = {}
+        for table in TPCDS_TABLES:
+            nums = re.findall(rf"(?m)^{re.escape(table)}\t([0-9]+)\s*$", counts_out)
             if not nums or int(nums[-1]) <= 0:
                 raise RuntimeError(f"Table {table} has zero or unparseable row count")
             row_counts[table] = int(nums[-1])
+            (counts_dir / f"{table}.log").write_text(f"{row_counts[table]}\n", encoding="utf-8")
 
         du_out = self.run(
             ["hdfs", "dfs", "-du", "-s", "-h", f"/user/hive/warehouse/{self.db_name}.db"],
@@ -1041,6 +1234,7 @@ class HiveRuntime:
 
         try:
             dataset = self._prepare_and_verify_dataset()
+            self._wait_for_yarn_idle()
             query_dir = Path(self.paths["tpcds"]) / "sample-queries-tpcds"
             sql_log_dir = self.results / "sql-logs"
             sql_log_dir.mkdir(parents=True, exist_ok=True)
@@ -1130,6 +1324,8 @@ class HiveRuntime:
                 if rc != 0:
                     if fatal is not None:
                         print(f"[hive] ERROR: {sqlname} matched fatal log pattern {fatal}", flush=True)
+                    for app_id in extract_yarn_app_ids(log_file.read_text(encoding="utf-8", errors="replace")):
+                        self._capture_failed_app_diagnostics(sqlname, app_id, timed_out=timed_out)
                     raise RuntimeError(f"{sqlname} failed (rc={rc}); see {log_file}")
         finally:
             self._chown_owned()
@@ -1155,12 +1351,29 @@ class HiveRuntime:
                     )
             if self.logs.is_dir():
                 shutil.copytree(self.logs, diag / "service-logs", dirs_exist_ok=True)
-            for fname, cmd in (
-                ("listening-ports.txt", ["ss", "-lnt"]),
-                ("processes.txt", ["ps", "-ef"]),
+            yarn_container_logs = self.runtime_dir / "yarn/log"
+            if yarn_container_logs.is_dir() and any(yarn_container_logs.iterdir()):
+                try:
+                    shutil.copytree(yarn_container_logs, diag / "yarn-container-logs", dirs_exist_ok=True)
+                except Exception:
+                    pass
+            for fname, cmd, use_env in (
+                ("listening-ports.txt", ["ss", "-lnt"], False),
+                ("processes.txt", ["ps", "-ef"], False),
+                (
+                    "yarn-applications.txt",
+                    self._cmd(["yarn", "application", "-list", "-appStates", "ALL"], as_user=True),
+                    True,
+                ),
             ):
                 try:
-                    out = subprocess.check_output(cmd, text=True, stderr=subprocess.STDOUT, timeout=15)
+                    out = subprocess.check_output(
+                        cmd,
+                        text=True,
+                        stderr=subprocess.STDOUT,
+                        timeout=20,
+                        env=self.env if use_env else None,
+                    )
                 except Exception as exc:
                     out = f"failed: {exc}\n"
                 (diag / fname).write_text(out, encoding="utf-8")

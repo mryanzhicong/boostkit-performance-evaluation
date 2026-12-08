@@ -386,3 +386,76 @@ def test_standalone_runtime_finalizes_104_metrics(tmp_path: Path) -> None:
     assert final_doc["status"] == "passed"
     assert len(final_doc["metrics"]) == 104
     assert (tmp_path / "report.md").is_file()
+
+
+def test_tez_am_heap_capacity_scheduler_and_mv_registry_config(tmp_path: Path) -> None:
+    import xml.etree.ElementTree as ET
+
+    rt = load_module("hive_runtime_tez_fix", RUNTIME)
+    assert rt.tez_am_launch_cmd_opts(7168) == "-Xmx5734m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+    assert rt.tez_am_launch_cmd_opts(1024) == "-Xmx1024m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+    assert rt.extract_yarn_app_ids(
+        "App id application_1796704899186_0208\nretry application_1796704899186_0208 and application_1796704899186_0209"
+    ) == ["application_1796704899186_0208", "application_1796704899186_0209"]
+
+    work = tmp_path / "work"
+    results = tmp_path / "results"
+    hadoop = work / "packages/hadoop"
+    hive = work / "packages/hive"
+    tez = work / "packages/tez"
+    zk = work / "packages/zookeeper"
+    java = work / "packages/java"
+    for d in (
+        hadoop / "etc/hadoop",
+        hive / "conf",
+        tez / "conf",
+        zk / "conf",
+        java,
+        results,
+    ):
+        d.mkdir(parents=True, exist_ok=True)
+
+    (hadoop / "etc/hadoop/hadoop-env.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (hadoop / "etc/hadoop/yarn-env.sh").write_text("#!/bin/bash\n", encoding="utf-8")
+    (hadoop / "etc/hadoop/capacity-scheduler.xml").write_text(
+        "<configuration><property><name>yarn.scheduler.capacity.maximum-am-resource-percent</name>"
+        "<value>0.1</value></property></configuration>\n",
+        encoding="utf-8",
+    )
+
+    obj = object.__new__(rt.HiveRuntime)
+    obj.work = work
+    obj.runtime_dir = work / "runtime"
+    obj.logs = obj.runtime_dir / "logs"
+    obj.results = results
+    obj.user = "bench"
+    obj.replication = 1
+    obj.yarn_memory_mb = 230000
+    obj.yarn_vcores = 64
+    obj.tez_container_mb = 7168
+    obj.paths = {
+        "hadoop": str(hadoop),
+        "hive": str(hive),
+        "tez": str(tez),
+        "zookeeper": str(zk),
+        "java": str(java),
+    }
+    obj._write_configs()
+
+    def read_xml_props(path: Path) -> dict[str, str]:
+        root = ET.parse(path).getroot()
+        return {
+            p.findtext("name", "").strip(): p.findtext("value", "").strip()
+            for p in root.findall("property")
+        }
+
+    for tez_xml in (tez / "conf/tez-site.xml", hive / "conf/tez-site.xml"):
+        tprops = read_xml_props(tez_xml)
+        assert tprops["tez.am.resource.memory.mb"] == "7168"
+        assert tprops["tez.am.launch.cmd-opts"] == "-Xmx5734m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError"
+
+    hprops = read_xml_props(hive / "conf/hive-site.xml")
+    assert hprops["hive.server2.materializedviews.registry.impl"] == "DUMMY"
+
+    csprops = read_xml_props(hadoop / "etc/hadoop/capacity-scheduler.xml")
+    assert csprops["yarn.scheduler.capacity.maximum-am-resource-percent"] == "0.5"

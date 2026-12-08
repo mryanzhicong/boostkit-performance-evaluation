@@ -83,7 +83,7 @@ cp "${TEZ_HOME}"/tez-*.jar "${TEZ_HOME}"/lib/tez-*.jar "${HIVE_HOME}/lib/"
 java -version && hadoop version && hive --version && mariadb --version
 ```
 
-配置写入时完整覆盖参考手册 §4.5–§4.7、§5.4（`dfs.datanode.max.transfer.threads=16384` 与 `replace-datanode-on-failure`）和 §5.5 的全部 29 项 Hive/Tez 服务端参数（包括 `hive.auto.convert.join.noconditionaltask.size=5798205849`、`hive.tez.auto.reducer.parallelism=true`、`hive.tez.cartesian-product.enabled=true`、`hive.optimize.index.filter=true`、`hive.tez.java.opts` G1GC+UseNUMA 等）；YARN 资源配额固定为 64 vCore / 230000 MB（`HIVE_YARN_MEMORY_MB` 可覆盖），Timeline Server 使用 `MemoryTimelineStore` 规避 aarch64 缺失 `leveldbjni`。
+配置写入时完整覆盖参考手册 §4.5–§4.7、§5.4（`dfs.datanode.max.transfer.threads=16384` 与 `replace-datanode-on-failure`）和 §5.5 的全部 29 项 Hive/Tez 服务端参数（包括 `hive.auto.convert.join.noconditionaltask.size=5798205849`、`hive.tez.auto.reducer.parallelism=true`、`hive.tez.cartesian-product.enabled=true`、`hive.optimize.index.filter=true`、`hive.tez.java.opts` G1GC+UseNUMA 等）；YARN 资源配额固定为 64 vCore / 230000 MB（`HIVE_YARN_MEMORY_MB` 可覆盖），`capacity-scheduler.xml` 将 `yarn.scheduler.capacity.maximum-am-resource-percent` 调整为 `0.5`，Timeline Server 使用 `MemoryTimelineStore` 规避 aarch64 缺失 `leveldbjni`。`tez-site.xml` 同步写入 `tez.am.resource.memory.mb` 与按容器 80% 计算的 `tez.am.launch.cmd-opts`（7168 MB 对应 `-Xmx5734m -XX:+UseG1GC -XX:+ExitOnOutOfMemoryError`），避免上游 Tez 0.10.0 默认 `-Xmx1024m` 导致复杂 DAG（如 `query14`）AM 堆耗尽；`hive-site.xml` 设置 `hive.server2.materializedviews.registry.impl=DUMMY`，防止每次 `hive` CLI 启动时后台物化视图注册线程额外泄漏一个空闲 Tez AM。
 
 `start` 阶段复用同一个容器执行 `scripts/runtime.py start`，依次拉起并逐项等待真实就绪：ZooKeeper（`2181`）→ HDFS NameNode 格式化与 NameNode/DataNode 启动（`9000` + `hdfs dfsadmin -safemode wait`）→ YARN ResourceManager/NodeManager/TimelineServer（`8088` + REST API 确认存在 `RUNNING` 节点）→ MariaDB（`3306`，UTF-8、`max_connections=1000` 并创建 `hive` 库与容器内专用账号）→ `schematool -dbType mysql -initSchema` → Hive Metastore（`9083`）→ HiveServer2（`10000`）。随后解包 `$TEZ_HOME/share/tez.tar.gz`，移除旧版 `snappy-java-1.0.*.jar`，放入跨架构 `snappy-java-1.1.10.5.jar`，重打包上传至 HDFS `/apps/tez/tez.tar.gz`，创建并赋权 `/tmp`（`1777`）与 `/user/hive/warehouse`（`777`）。
 
@@ -162,7 +162,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
 
 解析器严格校验 `summary.csv` 表头、`query1` … `query99` 全部 99 条齐全且无重复、耗时为正有限值，**要求 99 条 SQL 全部 `return_code == 0` 且对应日志无 `FAILED:`、`OutOfMemoryError`、`SemanticException`、`ParseException`、`Execution Error` 等致命错误**；任一不满足即非零退出，不会把不完整结果标成成功。
 
-ARM Runner 已完成容器构建、服务启动、SF=100 造数和 24 张表校验。正式查询在 `query1` 编译阶段失败。约束写入顺序和启动阶段的查询计划检查待下一次 CI 验证。
+ARM Runner 已完成容器构建、服务启动、99 条 SQL 计划预检、SF=100 造数、24 张表校验以及 `query1`–`query13` 执行。上一轮中 `query1` 因后台物化视图线程泄漏空闲 Tez AM 堵塞 YARN 队列耗时偏高，`query14` 因 Tez AM 默认 `-Xmx1024m` 堆不足超时；Tez AM 堆配额、禁用 CLI 后台物化视图注册线程以及超时 AM 诊断收集待下一次 CI 验证。
 
 ## 独立执行
 
