@@ -2,6 +2,16 @@
 
 本适配参考 `大数据单机环境部署+tpcds+bolt.docx`，原文 SHA-256 见 profile.json，组件章节摘录见 reference/document-excerpt.txt。当前交付仅代码和 PR：**未运行 Action、未在服务器执行，未获得性能指标**。
 
+## Bolt 源码编译（本轮新增验证）
+
+本轮把 Bolt 的获取方式从"只解压预编译包"扩展为"从上游源码编译"：
+
+- 构建阶段在任务容器内执行 [scripts/build_native.sh](scripts/build_native.sh)：安装 Clang 22（LLVM 22.1.8 ARM64 官方二进制）、Conan 2、cmake/ninja，克隆 `https://github.com/bytedance/bolt.git`（上游默认分支是 `main`，仓库没有 `master`；可在 profile.json 的 `source.ref` 调整），再执行 `make conan_build BUILD_TYPE=Release CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False"`。
+- 关闭 JIT 是为了不额外拉取 llvm-core 依赖；Spark 兼容模式保持打开。
+- 产物与证据写入 `bolt-source-build.json`（仓库、commit、Clang/Conan 版本、起止时间、原生库列表）。
+- 本轮 TPC-DS 仍使用 assets.json 固定的 Gluten 包：Spark 需要 Gluten jar + libgluten.so，只换 Bolt 原生库无法被 Spark 加载；把 TPC-DS 切到源码产物（bolt master + apache/gluten main）是后续步骤。
+- 首次构建会从源码编译 Folly/Arrow 等依赖，耗时可达数小时；失败时保留 `bolt-source-build.log` 供定位。
+
 ## 固定负载及版本
 
 - openEuler 24.03 LTS-SP4；基础栈沿用 [Spark 手册](../spark/README.md)：OpenJDK 8u252-b09、ZooKeeper 3.4.6、Hadoop 3.2.0、Tez 0.10.0、Hive 3.1.0、MySQL JDBC 5.1.49；MariaDB 记录发行源实际版本。

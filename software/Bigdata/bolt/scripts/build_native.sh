@@ -1,0 +1,135 @@
+#!/usr/bin/env bash
+# Compile Bolt from the upstream source tree inside the task container.
+#
+# This is the "source acquisition" milestone: it clones bytedance/bolt, installs
+# the Clang 22 toolchain and Conan, and builds Bolt in Spark-compatible mode with
+# JIT disabled (the JIT pulls an LLVM dependency that is not needed to prove the
+# build). The TPC-DS workload still runs on the pinned Gluten bundle; replacing
+# that bundle is a later step, see README.md.
+set -euo pipefail
+
+WORK="${PERF_WORK_DIR:?PERF_WORK_DIR is required}"
+RESULTS="${RESULTS_DIR:?RESULTS_DIR is required}"
+ADAPTER="${PERF_ADAPTER_DIR:?PERF_ADAPTER_DIR is required}"
+
+REPO_URL="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"]["repository"])' "$ADAPTER/profile.json")"
+REPO_REF="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"]["ref"])' "$ADAPTER/profile.json")"
+LLVM_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"]["llvm_version"])' "$ADAPTER/profile.json")"
+
+LLVM_PREFIX="/opt/clang-${LLVM_VERSION}"
+SRC="${WORK}/bolt-source"
+DOWNLOADS="${WORK}/downloads"
+CONAN_HOME_DIR="${WORK}/conan-home"
+export CONAN_HOME="${CONAN_HOME_DIR}"
+export PATH="${LLVM_PREFIX}/bin:${PATH}"
+
+say() { printf '[bolt-source] %s\n' "$*"; }
+fail() { printf '[bolt-source] ERROR: %s\n' "$*" >&2; exit 1; }
+
+mkdir -p "$DOWNLOADS" "$CONAN_HOME_DIR" "$RESULTS"
+
+# 1. Build prerequisites that are not part of the Spark runtime install.
+say "installing build toolchain packages"
+if ! dnf install -y git cmake ninja-build python3-pip autoconf automake libtool \
+        bison flex perl-IPC-Cmd patch wget xz zlib-devel libcurl-devel \
+        openssl-devel lz4-devel libzstd-devel libatomic; then
+    say "dnf install returned non-zero; continuing with version checks"
+fi
+command -v cmake >/dev/null || fail "cmake is missing"
+command -v ninja >/dev/null || fail "ninja is missing"
+command -v git >/dev/null || fail "git is missing"
+say "cmake $(cmake --version | head -1) / ninja $(ninja --version)"
+
+# 2. Clang 22 binary toolchain (upstream requires Clang 22; openEuler ships older).
+if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
+    tarball="${DOWNLOADS}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+    url="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+    say "downloading ${url}"
+    curl -fSL --retry 3 --connect-timeout 20 --max-time 3600 -o "$tarball" "$url" \
+        || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    mkdir -p "$LLVM_PREFIX"
+    tar -xJf "$tarball" -C "$LLVM_PREFIX" --strip-components=1 \
+        || fail "cannot extract the LLVM toolchain"
+fi
+clang --version | head -1
+clang --version | head -1 | grep -q "version 22" || fail "unexpected clang version"
+
+# 3. Conan 2 (the repository's package manager).
+say "installing Conan"
+python3 -m pip install --no-cache-dir --disable-pip-version-check "conan>=2.33,<3" \
+    || python3 -m pip install --break-system-packages --no-cache-dir "conan>=2.33,<3" \
+    || fail "cannot install conan"
+conan --version
+
+# 4. Upstream source checkout (default branch in this repository is "main").
+if [[ ! -d "${SRC}/.git" ]]; then
+    say "cloning ${REPO_URL} (${REPO_REF})"
+    git clone --depth 1 --branch "$REPO_REF" "$REPO_URL" "$SRC" \
+        || fail "cannot clone ${REPO_URL}"
+fi
+BOLT_SHA="$(git -C "$SRC" rev-parse HEAD)"
+say "bolt source commit ${BOLT_SHA}"
+
+# 5. Bolt's patched Conan recipe index (provided by the repository itself).
+say "installing the Bolt Conan recipe index"
+"${SRC}/scripts/install-bolt-deps.sh" || fail "cannot configure the Bolt Conan recipe index"
+
+# 6. Conan profiles. Prefer the repository's own configurator; fall back to a
+# minimal Clang 22 profile when it cannot run in this container.
+conan profile detect --force >/dev/null
+if ! python3 "${SRC}/scripts/configure-conan-profile.py" --compiler clang-22; then
+    say "automatic profile configuration failed; writing a minimal Clang 22 profile"
+    write_profile() {
+        cat > "$1" <<PROFILE
+[settings]
+arch=armv8
+build_type=Release
+compiler=clang
+compiler.cppstd=gnu23
+compiler.libcxx=libc++
+compiler.version=22
+os=Linux
+[conf]
+tools.build:compiler_executables={"c": "${LLVM_PREFIX}/bin/clang", "cpp": "${LLVM_PREFIX}/bin/clang++"}
+PROFILE
+    }
+    write_profile "${CONAN_HOME}/profiles/host-profile"
+    write_profile "${CONAN_HOME}/profiles/build-profile"
+fi
+conan profile show -pr:h host-profile > "${RESULTS}/bolt-source-conan-profile.log" 2>&1 || true
+
+# 7. Build. JIT is disabled to keep the build bounded; Spark compatibility is on.
+say "building Bolt (release, spark compatible, no JIT)"
+started="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+cd "$SRC"
+NUM_THREADS="$(nproc)" make conan_build BUILD_TYPE=Release \
+    CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False" \
+    || fail "bolt build failed"
+finished="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
+
+# 8. Prove the build produced the native artifacts and record the evidence.
+mapfile -t artifacts < <(find "${SRC}/_build/Release" -maxdepth 3 \
+    \( -name 'libbolt*.so*' -o -name 'libbolt*.a' -o -name 'bolt_engine' \) -type f | sort)
+[[ ${#artifacts[@]} -gt 0 ]] || fail "bolt build produced no native artifacts"
+
+python3 - "$RESULTS" "$REPO_URL" "$REPO_REF" "$BOLT_SHA" "$started" "$finished" \
+    "$(clang --version | head -1)" "$(conan --version)" "${artifacts[@]}" <<'PY'
+import json, sys
+from pathlib import Path
+
+results, repo, ref, sha, started, finished, clang, conan, *artifacts = sys.argv[1:]
+Path(results, "bolt-source-build.json").write_text(json.dumps({
+    "repository": repo,
+    "ref": ref,
+    "commit": sha,
+    "clang": clang,
+    "conan": conan,
+    "started": started,
+    "finished": finished,
+    "spark_compatible": True,
+    "enable_jit": False,
+    "artifacts": [Path(a).name for a in artifacts],
+    "artifact_paths": artifacts,
+}, indent=2) + "\n")
+PY
+say "compiled $(printf '%s ' "${artifacts[@]##*/}")"

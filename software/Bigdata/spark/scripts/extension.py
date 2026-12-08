@@ -173,6 +173,9 @@ class Extension:
         jars = Path(r.paths["spark"]) / "jars"
         self.native.mkdir(exist_ok=True)
         if self.kind == "bolt":
+            if self.cfg.get("source"):
+                r.run(["bash", str(self.root / "scripts/build_native.sh")],
+                      "bolt-source-build.log", as_user=False, timeout=8 * 3600)
             target = r.packages / "bolt"
             target.mkdir()
             with zipfile.ZipFile(self.asset("bundle")) as z:
