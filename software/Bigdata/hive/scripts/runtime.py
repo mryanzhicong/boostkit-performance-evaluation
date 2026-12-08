@@ -94,6 +94,31 @@ def read_text_safe(path: Path) -> str:
         return "unavailable"
 
 
+def configure_tpcds_setup(script: Path) -> None:
+    setup = script.read_text(encoding="utf-8")
+    # Keep the expected probes in conditional tests when running with bash -e.
+    for probe, count in (("which hive > /dev/null 2>&1", 1), ("hdfs dfs -ls ${DIR}/${SCALE} > /dev/null", 2)):
+        original = f"{probe}\nif [ $? -ne 0 ]; then"
+        if setup.count(original) != count:
+            raise RuntimeError(f"Unexpected Hive testbench probe in {script}: {probe}")
+        setup = setup.replace(original, f"if ! {probe}; then")
+    setup, databases = re.subn(
+        r"(?m)^DATABASE=tpcds_bin_partitioned_(?:decimal|varchar)_\$\{FORMAT\}_\$\{SCALE\}$",
+        'DATABASE="${HIVE_DB_NAME:?missing target database}"',
+        setup,
+    )
+    setup, constraints = re.subn(
+        r'(?m)^#?echo "Loading constraints"\n'
+        r'#?runcommand "\$HIVE -f ddl-tpcds/bin_partitioned/add_constraints\.sql --hivevar DB=\$\{DATABASE\}"$',
+        'echo "Loading constraints"\n'
+        'runcommand "$HIVE --database ${DATABASE} -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB=${DATABASE}"',
+        setup,
+    )
+    if databases != 1 or constraints != 1:
+        raise RuntimeError(f"Unexpected Hive testbench database or constraint setup in {script}")
+    script.write_text(setup, encoding="utf-8")
+
+
 def hive_server_tuning_properties() -> dict[str, str]:
     """Fixed Hive/Tez server-side properties from guide section 5.5."""
     return {
@@ -545,6 +570,8 @@ class HiveRuntime:
             "javax.jdo.option.ConnectionDriverName": "com.mysql.jdbc.Driver",
             "javax.jdo.option.ConnectionUserName": "hive",
             "javax.jdo.option.ConnectionPassword": MARIADB_LOCAL_PASSWORD,
+            # schematool creates SEQUENCE_TABLE before Metastore starts.
+            "datanucleus.rdbms.omitDatabaseMetaDataGetColumns": "true",
             "hive.metastore.uris": "thrift://server1:9083",
             "hive.metastore.warehouse.dir": "/user/hive/warehouse",
             "hive.execution.engine": "tez",
@@ -636,6 +663,7 @@ class HiveRuntime:
                     else:
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         dest.write_bytes(zf.read(name))
+            configure_tpcds_setup(bench / "tpcds-setup.sh")
 
             # Validate 99 Hive TPC-DS queries are present and record their SHA-256 manifest.
             query_dir = bench / "sample-queries-tpcds"
@@ -869,13 +897,15 @@ class HiveRuntime:
             print(f"[hive] generating TPC-DS SF={self.scale} dataset via tpcds-setup.sh", flush=True)
             t0 = time.monotonic()
             self.run(
-                ["bash", "tpcds-setup.sh", str(self.scale)],
+                ["bash", "-e", "tpcds-setup.sh", str(self.scale)],
                 "test-logs/data-generation.log",
                 cwd=bench,
                 timeout=self.datagen_timeout,
-                extra_env={"DEBUG_SCRIPT": "1"},
+                extra_env={"DEBUG_SCRIPT": "1", "HIVE_DB_NAME": self.db_name},
             )
             gen_seconds = round(time.monotonic() - t0, 3)
+        elif not (self.results / "dataset.json").is_file():
+            raise RuntimeError(f"TPC-DS database {self.db_name} exists without a completed dataset.json; start a new run")
 
         tables_out = self.run(["hive", "-S", "--database", self.db_name, "-e", "show tables;"], "test-logs/show-tables.log")
         found = {line.strip() for line in tables_out.splitlines()} & set(TPCDS_TABLES)

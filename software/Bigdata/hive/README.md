@@ -91,13 +91,15 @@ java -version && hadoop version && hive --version && mariadb --version
 
 ## 数据准备与测试
 
-`test` 阶段复用同一容器执行 `scripts/runtime.py test`。首先检查数据库 `${HIVE_DB_NAME}`（默认 `tpcds_bin_partitioned_decimal_orc_100`）；若不存在，在 `${PERF_WORK_DIR}/hive-testbench` 内以 `DEBUG_SCRIPT=1` 执行：
+`test` 阶段复用同一容器执行 `scripts/runtime.py test`。若 `${HIVE_DB_NAME}` 指定的数据库不存在，则在 `${PERF_WORK_DIR}/hive-testbench` 内执行：
 
 ```bash
-bash tpcds-setup.sh 100
+HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100 DEBUG_SCRIPT=1 bash -e tpcds-setup.sh 100
 ```
 
-数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 确认为 ORC 存储且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。
+构建阶段将两个架构的造数脚本接到同一个 `HIVE_DB_NAME`，并用 `hive --database "${HIVE_DB_NAME}" -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB="${HIVE_DB_NAME}"` 在目标库应用约束。造数、装载或应用约束失败时，`test` 立即退出，详细输出保存在 `${RESULTS_DIR}/test-logs/data-generation.log`。Metastore 使用 `datanucleus.rdbms.omitDatabaseMetaDataGetColumns=true`，直接使用 `schematool` 已创建的 `SEQUENCE_TABLE`。
+
+数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 确认为 ORC 存储且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。再次执行时，已有目标库需具备本次任务的 `dataset.json`，并重新通过逐表校验。
 
 正式测试按单轮、不清宿主机页缓存（热缓存口径）执行 `sample-queries-tpcds/query1.sql` … `query99.sql` 共 99 条 SQL，单条超时默认 1800 秒（超时按进程组终止）。每条 SQL 的实际命令与参考手册 §5.6 / §7.3 一致：
 
@@ -137,7 +139,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
 | 宿主机调优 | 手册要求改 BIOS、SELinux、swapoff、`sysctl`、`limits.conf`、firewalld；本用例全部不做，仅将宿主机现状只读记录到 `kernel-state.txt`。 |
 | 容器 NUMA 绑核 | 手册要求 64U/256G 单 NUMA；实测 x86_64 Runner（EPYC 9654）每 NUMA 节点仅 48 核/192 GiB 无法容纳，改为 aarch64 绑 1 个 NUMA 节点（`mems=0`）、x86_64 绑 2 个 NUMA 节点（`mems=0-1`），各自在最小 NUMA 集合内绑定 64 核。 |
 | HDFS 副本数 | 手册为 4 块 NVMe 配 3 副本；单机单盘目录下 3 副本无容灾意义且增加 2/3 空间与写入耗时，默认改为 `HIVE_REPLICATION=1`（支持环境变量覆盖）。 |
-| 数据库名与 Schema | 手册示例写作 `tpcds_bin_partitioned_varchar_orc_100`；公开 `hive-testbench-hdp3` 的 `tpcds-setup.sh` 实际建库为 `tpcds_bin_partitioned_decimal_orc_100`，本用例使用真实库名与 schema。 |
+| 数据库名与 Schema | 手册与 x86_64 压缩包默认使用 `tpcds_bin_partitioned_varchar_orc_100`，aarch64 压缩包默认使用 `tpcds_bin_partitioned_decimal_orc_100`；两包的表定义及查询相同，本用例在两个架构上统一使用 `tpcds_bin_partitioned_decimal_orc_100`。 |
 | 缓存与轮次 | 手册建议每轮前清宿主机 `drop_caches`；本用例不操作宿主机缓存，采用单轮热缓存口径，结果不可与冷缓存测试直接混比。 |
 | Tez 与原生库 | 手册依赖内网 ARM 定制包及 `snappy-java-1.0.5`、`leveldbjni-1.8`；本用例使用官方 Apache Tez 0.10.0 重打 `share/tez.tar.gz` 替换跨架构 `snappy-java-1.1.10.5.jar`，Timeline Server 使用 `MemoryTimelineStore`，并容器内重编 `dsdgen` 修复长路径 201 字节缓冲段错误。 |
 | MariaDB 与调优特性 | 手册写作 MariaDB 8.0.35（不存在），本用例改用 openEuler 24.03 源自带 MariaDB；手册中的 OmniOperator 与 AppCDS 属于调优项，本次 `base` 不启用。 |
