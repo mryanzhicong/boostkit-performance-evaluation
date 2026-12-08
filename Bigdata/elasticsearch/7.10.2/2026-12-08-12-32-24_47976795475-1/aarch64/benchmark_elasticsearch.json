@@ -1,0 +1,814 @@
+{
+  "parameters": {
+    "bulk_indexing_clients": 8,
+    "bulk_size": 5000,
+    "challenge": "append-no-conflicts",
+    "elasticsearch_version": "7.10.2",
+    "esrally_version": "2.13.0",
+    "expected_documents": 11396503,
+    "heap": "31g",
+    "nodes": 1,
+    "number_of_replicas": 0,
+    "number_of_shards": 5,
+    "rounds": 1,
+    "test_mode": false,
+    "track": "geonames",
+    "uncompressed_bytes": 3547613828
+  },
+  "results": {
+    "asc_sort_geonameid/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 4.411
+    },
+    "asc_sort_geonameid/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 4.397
+    },
+    "asc_sort_geonameid/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 4.805
+    },
+    "asc_sort_geonameid/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 4.945
+    },
+    "asc_sort_geonameid/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 6.02
+    },
+    "asc_sort_population/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 54.42
+    },
+    "asc_sort_population/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 54.239
+    },
+    "asc_sort_population/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 55.846
+    },
+    "asc_sort_population/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 57.742
+    },
+    "asc_sort_population/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 1.51
+    },
+    "asc_sort_with_after_geonameid/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 73.416
+    },
+    "asc_sort_with_after_geonameid/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 72.892
+    },
+    "asc_sort_with_after_geonameid/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 74.752
+    },
+    "asc_sort_with_after_geonameid/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 79.85
+    },
+    "asc_sort_with_after_geonameid/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 6.01
+    },
+    "asc_sort_with_after_population/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 80.082
+    },
+    "asc_sort_with_after_population/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 79.588
+    },
+    "asc_sort_with_after_population/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 81.996
+    },
+    "asc_sort_with_after_population/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 84.864
+    },
+    "asc_sort_with_after_population/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 1.5
+    },
+    "country_agg_cached/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 2.068
+    },
+    "country_agg_cached/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 2.006
+    },
+    "country_agg_cached/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 2.873
+    },
+    "country_agg_cached/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 3.117
+    },
+    "country_agg_cached/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_agg",
+      "unit": "ops/s",
+      "value": 98.99
+    },
+    "country_agg_uncached/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 161.591
+    },
+    "country_agg_uncached/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 161.018
+    },
+    "country_agg_uncached/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 164.315
+    },
+    "country_agg_uncached/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 173.489
+    },
+    "country_agg_uncached/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_agg",
+      "unit": "ops/s",
+      "value": 3.0
+    },
+    "decay_geo_gauss_function_score/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 343.007
+    },
+    "decay_geo_gauss_function_score/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 342.684
+    },
+    "decay_geo_gauss_function_score/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 345.508
+    },
+    "decay_geo_gauss_function_score/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 348.994
+    },
+    "decay_geo_gauss_function_score/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.0
+    },
+    "decay_geo_gauss_script_score/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 341.28
+    },
+    "decay_geo_gauss_script_score/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 340.213
+    },
+    "decay_geo_gauss_script_score/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 345.195
+    },
+    "decay_geo_gauss_script_score/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 348.73
+    },
+    "decay_geo_gauss_script_score/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.0
+    },
+    "default/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 3.066
+    },
+    "default/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 3.032
+    },
+    "default/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 3.924
+    },
+    "default/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 4.364
+    },
+    "default/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_query",
+      "unit": "ops/s",
+      "value": 49.91
+    },
+    "desc_sort_geonameid/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 5.067
+    },
+    "desc_sort_geonameid/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 5.134
+    },
+    "desc_sort_geonameid/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 5.473
+    },
+    "desc_sort_geonameid/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 5.767
+    },
+    "desc_sort_geonameid/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 6.02
+    },
+    "desc_sort_population/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 52.495
+    },
+    "desc_sort_population/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 52.352
+    },
+    "desc_sort_population/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 53.193
+    },
+    "desc_sort_population/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 55.009
+    },
+    "desc_sort_population/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 1.51
+    },
+    "desc_sort_with_after_geonameid/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 78.243
+    },
+    "desc_sort_with_after_geonameid/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 77.326
+    },
+    "desc_sort_with_after_geonameid/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 79.614
+    },
+    "desc_sort_with_after_geonameid/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_sort",
+      "unit": "ms",
+      "value": 102.147
+    },
+    "desc_sort_with_after_geonameid/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_sort",
+      "unit": "ops/s",
+      "value": 6.01
+    },
+    "expression/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 257.827
+    },
+    "expression/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 256.992
+    },
+    "expression/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 262.23
+    },
+    "expression/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 274.239
+    },
+    "expression/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.5
+    },
+    "field_value_function_score/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 104.834
+    },
+    "field_value_function_score/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 103.754
+    },
+    "field_value_function_score/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 108.093
+    },
+    "field_value_function_score/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 123.066
+    },
+    "field_value_function_score/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.5
+    },
+    "field_value_script_score/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 156.263
+    },
+    "field_value_script_score/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 155.653
+    },
+    "field_value_script_score/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 158.611
+    },
+    "field_value_script_score/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 163.848
+    },
+    "field_value_script_score/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.5
+    },
+    "index-stats/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 1.955
+    },
+    "index-stats/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 1.901
+    },
+    "index-stats/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 2.76
+    },
+    "index-stats/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 3.052
+    },
+    "index-stats/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "cluster_stats",
+      "unit": "ops/s",
+      "value": 90.05
+    },
+    "large_filtered_terms/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 356.708
+    },
+    "large_filtered_terms/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 356.182
+    },
+    "large_filtered_terms/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 359.151
+    },
+    "large_filtered_terms/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 364.23
+    },
+    "large_filtered_terms/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_agg",
+      "unit": "ops/s",
+      "value": 1.1
+    },
+    "large_prohibited_terms/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 342.642
+    },
+    "large_prohibited_terms/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 341.935
+    },
+    "large_prohibited_terms/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 345.818
+    },
+    "large_prohibited_terms/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 349.613
+    },
+    "large_prohibited_terms/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_agg",
+      "unit": "ops/s",
+      "value": 1.1
+    },
+    "large_terms/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 352.596
+    },
+    "large_terms/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 352.223
+    },
+    "large_terms/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 354.956
+    },
+    "large_terms/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_agg",
+      "unit": "ms",
+      "value": 358.523
+    },
+    "large_terms/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_agg",
+      "unit": "ops/s",
+      "value": 1.1
+    },
+    "node-stats/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 2.323
+    },
+    "node-stats/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 2.281
+    },
+    "node-stats/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 3.094
+    },
+    "node-stats/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "cluster_stats",
+      "unit": "ms",
+      "value": 5.835
+    },
+    "node-stats/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "cluster_stats",
+      "unit": "ops/s",
+      "value": 89.99
+    },
+    "painless_dynamic/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 325.595
+    },
+    "painless_dynamic/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 324.482
+    },
+    "painless_dynamic/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 330.8
+    },
+    "painless_dynamic/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 339.944
+    },
+    "painless_dynamic/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.4
+    },
+    "painless_static/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 322.961
+    },
+    "painless_static/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 322.248
+    },
+    "painless_static/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 326.765
+    },
+    "painless_static/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_script",
+      "unit": "ms",
+      "value": 338.676
+    },
+    "painless_static/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_script",
+      "unit": "ops/s",
+      "value": 1.4
+    },
+    "phrase/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 1.911
+    },
+    "phrase/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 1.919
+    },
+    "phrase/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 2.32
+    },
+    "phrase/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 2.549
+    },
+    "phrase/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_query",
+      "unit": "ops/s",
+      "value": 109.88
+    },
+    "scroll/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 255.008
+    },
+    "scroll/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 253.381
+    },
+    "scroll/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 260.082
+    },
+    "scroll/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 282.39
+    },
+    "scroll/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_query",
+      "unit": "ops/s",
+      "value": 20.06
+    },
+    "term/latency_mean_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 2.467
+    },
+    "term/latency_p50_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 2.203
+    },
+    "term/latency_p90_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 3.541
+    },
+    "term/latency_p99_ms": {
+      "direction": "lower_is_better",
+      "group": "search_query",
+      "unit": "ms",
+      "value": 3.841
+    },
+    "term/throughput_ops_s": {
+      "direction": "higher_is_better",
+      "group": "search_query",
+      "unit": "ops/s",
+      "value": 99.94
+    },
+    "write/force_merge_duration_s": {
+      "direction": "lower_is_better",
+      "group": "write",
+      "unit": "s",
+      "value": 0.913
+    },
+    "write/index_append_docs_per_sec": {
+      "direction": "higher_is_better",
+      "group": "write",
+      "unit": "docs/s",
+      "value": 162695.9
+    },
+    "write/index_append_duration_s": {
+      "direction": "lower_is_better",
+      "group": "write",
+      "unit": "s",
+      "value": 70.048
+    },
+    "write/index_append_mb_per_sec": {
+      "direction": "higher_is_better",
+      "group": "write",
+      "unit": "MB/s",
+      "value": 48.3
+    }
+  },
+  "summary": {
+    "aggregation": "single_round",
+    "rounds": [
+      {
+        "document_count": 11396503,
+        "index_append_steady_throughput": {
+          "mean": null,
+          "median": null,
+          "unit": "docs/s"
+        },
+        "merge_time_ms": 218366,
+        "old_gc_time_ms": 0,
+        "race_id": "boostkit-47976795475-1-r1",
+        "rally_version": "2.13.0",
+        "store_size_bytes": 3289412628,
+        "total_indexing_time_ms": 1721049,
+        "young_gc_time_ms": 1096
+      }
+    ]
+  }
+}
