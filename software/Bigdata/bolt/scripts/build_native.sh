@@ -201,7 +201,10 @@ if [[ -d "$GCC_LIBDIR" && -f "${GCC_LIBDIR}/crtbeginS.o" ]]; then
     for profile in host-profile build-profile; do
         file="${CONAN_HOME}/profiles/${profile}"
         [[ -f "$file" ]] || continue
-        sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}']|" "$file"
+        # Pin the baseline ISA: on SVE-capable hosts Bolt's mixed NEON/SVE batch
+        # code fails to compile, while the NEON path is what upstream CI covers.
+        sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}','-march=armv8-a']|" "$file"
+        sed -i "s|^tools\.build:cflags=.*|tools.build:cflags=['-march=armv8-a']|" "$file"
     done
     say "gcc runtime libraries: ${GCC_LIBDIR}"
 fi
