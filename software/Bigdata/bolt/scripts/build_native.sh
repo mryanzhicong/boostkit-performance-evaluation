@@ -80,9 +80,17 @@ if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
     done
     [[ -n "$best" ]] || fail "no LLVM mirror is reachable"
     say "downloading ${name} from ${best} (${best_speed} B/s)"
-    curl -fSL --http1.1 --retry 5 --retry-delay 5 --connect-timeout 20 --max-time 7200 \
-        --continue-at - -o "$tarball" "$best" \
-        || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    downloaded=0
+    for attempt in 1 2 3 4 5 6; do
+        if curl -fSL --http1.1 --connect-timeout 20 --max-time 3600 \
+                --continue-at - -o "$tarball" "$best"; then
+            downloaded=1
+            break
+        fi
+        say "download interrupted (attempt ${attempt}); resuming"
+        sleep 5
+    done
+    [[ "$downloaded" -eq 1 ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
     echo "${LLVM_SHA256}  ${tarball}" | sha256sum -c - \
         || fail "LLVM ${LLVM_VERSION} checksum mismatch"
     mkdir -p "$LLVM_PREFIX"
