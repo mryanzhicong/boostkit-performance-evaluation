@@ -1,0 +1,927 @@
+Picked up JAVA_TOOL_OPTIONS: -Xmx8G -Duser.language=en -Duser.country=US -Duser.timezone=UTC -Djava.io.tmpdir=/home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/tmp -Xloggc:/home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Database/neo4j/4.4.24/aarch64/47999446886-1/rounds/16C64G-x4-r2/driver-gc.log -XX:+PrintGCDetails -XX:+PrintGCDateStamps
+ExecuteWorkloadMode  Driver Configuration
+ExecuteWorkloadMode  Workload Start Time:	2026-12-08 - 10:06:01.470
+Parameters:
+	Mode:                           execute_benchmark
+	Name:                           16C64G-x4-r2
+	DB:                             org.ldbcouncil.snb.impls.workloads.cypher.interactive.CypherInteractiveDb
+	Workload:                       org.ldbcouncil.snb.driver.workloads.interactive.LdbcSnbInteractiveWorkload
+	Operation Count:                30,994
+	Warmup Count:                   6,000
+	Skip Count:                     0
+	Worker Threads:                 16
+	Status Display Interval:        00:01.000 (m:s.ms)
+	Time Unit:                      MICROSECONDS
+	Results Directory:              /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/results
+	Time Compression Ratio:         0.1400000
+	Validation Parameter Size:      0
+	Validation Serialization Check: true
+	Validation Database File:       null
+	Spinner Sleep Duration:         00:00.001 (m:s.ms) / 1 (ms)
+	Print Help:                     false
+	Ignore Scheduled Start Times:   false
+	User-defined parameters:
+		endpoint = bolt://neo4j-db:39687
+		flush_log = false
+		ldbc.snb.interactive.LdbcQuery10_enable = true
+		ldbc.snb.interactive.LdbcQuery10_freq = 35
+		ldbc.snb.interactive.LdbcQuery11_enable = true
+		ldbc.snb.interactive.LdbcQuery11_freq = 19
+		ldbc.snb.interactive.LdbcQuery12_enable = true
+		ldbc.snb.interactive.LdbcQuery12_freq = 44
+		ldbc.snb.interactive.LdbcQuery13_enable = true
+		ldbc.snb.interactive.LdbcQuery13_freq = 19
+		ldbc.snb.interactive.LdbcQuery14_enable = true
+		ldbc.snb.interactive.LdbcQuery14_freq = 49
+		ldbc.snb.interactive.LdbcQuery1_enable = true
+		ldbc.snb.interactive.LdbcQuery1_freq = 26
+		ldbc.snb.interactive.LdbcQuery2_enable = true
+		ldbc.snb.interactive.LdbcQuery2_freq = 37
+		ldbc.snb.interactive.LdbcQuery3_enable = true
+		ldbc.snb.interactive.LdbcQuery3_freq = 92
+		ldbc.snb.interactive.LdbcQuery4_enable = true
+		ldbc.snb.interactive.LdbcQuery4_freq = 36
+		ldbc.snb.interactive.LdbcQuery5_enable = true
+		ldbc.snb.interactive.LdbcQuery5_freq = 66
+		ldbc.snb.interactive.LdbcQuery6_enable = true
+		ldbc.snb.interactive.LdbcQuery6_freq = 236
+		ldbc.snb.interactive.LdbcQuery7_enable = true
+		ldbc.snb.interactive.LdbcQuery7_freq = 54
+		ldbc.snb.interactive.LdbcQuery8_enable = true
+		ldbc.snb.interactive.LdbcQuery8_freq = 15
+		ldbc.snb.interactive.LdbcQuery9_enable = true
+		ldbc.snb.interactive.LdbcQuery9_freq = 287
+		ldbc.snb.interactive.LdbcShortQuery1PersonProfile_enable = true
+		ldbc.snb.interactive.LdbcShortQuery2PersonPosts_enable = true
+		ldbc.snb.interactive.LdbcShortQuery3PersonFriends_enable = true
+		ldbc.snb.interactive.LdbcShortQuery4MessageContent_enable = true
+		ldbc.snb.interactive.LdbcShortQuery5MessageCreator_enable = true
+		ldbc.snb.interactive.LdbcShortQuery6MessageForum_enable = true
+		ldbc.snb.interactive.LdbcShortQuery7MessageReplies_enable = true
+		ldbc.snb.interactive.LdbcUpdate1AddPerson_enable = true
+		ldbc.snb.interactive.LdbcUpdate2AddPostLike_enable = true
+		ldbc.snb.interactive.LdbcUpdate3AddCommentLike_enable = true
+		ldbc.snb.interactive.LdbcUpdate4AddForum_enable = true
+		ldbc.snb.interactive.LdbcUpdate5AddForumMembership_enable = true
+		ldbc.snb.interactive.LdbcUpdate6AddPost_enable = true
+		ldbc.snb.interactive.LdbcUpdate7AddComment_enable = true
+		ldbc.snb.interactive.LdbcUpdate8AddFriendship_enable = true
+		ldbc.snb.interactive.parameters_dir = /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/parameters/substitution_parameters-sf10
+		ldbc.snb.interactive.scale_factor = 10
+		ldbc.snb.interactive.short_read_dissipation = 0.2
+		ldbc.snb.interactive.update_interleave = 466
+		ldbc.snb.interactive.update_parser = CHAR_SEEKER
+		ldbc.snb.interactive.updates_dir = /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/updates/social_network-sf10-numpart-1
+		log_delayed = true
+		password = [REDACTED]
+		peer_identifiers = 
+		printQueryNames = false
+		printQueryResults = false
+		printQueryStrings = false
+		queryDir = /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries
+		results_log = true
+		user = neo4j
+		workload_statistics = false
+
+ExecuteWorkloadMode  
+ --------------------
+ --- Warmup Phase ---
+ --------------------
+ExecuteWorkloadMode  Scanning workload streams to calculate their limits...
+WorkloadStreams  Scanned 0 of 0 - OFFSET
+WorkloadStreams  Scanned 6,010 of 6,000 - RUN
+ExecuteWorkloadMode  Loaded workload: org.ldbcouncil.snb.driver.workloads.interactive.LdbcSnbInteractiveWorkload
+ExecuteWorkloadMode  Retrieving workload stream: LdbcSnbInteractiveWorkload
+Unable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-3-duration-as-function.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-4-duration-as-function.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-7-with-second.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-companies.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-emails.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-languages.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-universities.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-4-add-forum.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-4-add-forum-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-7-add-comment.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-7-add-comment-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-content.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-imagefile.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-3-duration-as-function.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-4-duration-as-function.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-complex-7-with-second.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-companies.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-emails.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-languages.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-1-add-person-universities.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-4-add-forum.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-4-add-forum-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-7-add-comment.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-7-add-comment-tags.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-content.cypherUnable to load query from file: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/impls/cypher/queries/interactive-update-6-add-post-imagefile.cypherExecuteWorkloadMode  Loaded DB: org.ldbcouncil.snb.impls.workloads.cypher.interactive.CypherInteractiveDb
+ExecuteWorkloadMode  Instantiating WorkloadRunner
+WorkloadStatusThread  2026/12/08 10:05:56 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:05:57 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:05:59 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:06:00 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:06:01 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:06:02 +0000 Runtime [00:00.614 (m:s.ms)], Operations [4], Last [00:00.078 (m:s.ms)], Throughput (Total) [6.51] (Last 0s) [6.51]
+WorkloadStatusThread  2026/12/08 10:06:03 +0000 Runtime [00:01.714 (m:s.ms)], Operations [41], Last [00:00.071 (m:s.ms)], Throughput (Total) [23.92] (Last 1s) [23.92]
+WorkloadStatusThread  2026/12/08 10:06:04 +0000 Runtime [00:02.815 (m:s.ms)], Operations [134], Last [00:00.026 (m:s.ms)], Throughput (Total) [47.60] (Last 2s) [47.60]
+WorkloadStatusThread  2026/12/08 10:06:05 +0000 Runtime [00:03.915 (m:s.ms)], Operations [222], Last [00:00.031 (m:s.ms)], Throughput (Total) [56.70] (Last 3s) [66.04]
+WorkloadStatusThread  2026/12/08 10:06:06 +0000 Runtime [00:05.016 (m:s.ms)], Operations [299], Last [00:00.016 (m:s.ms)], Throughput (Total) [59.61] (Last 3s) [78.13]
+WorkloadStatusThread  2026/12/08 10:06:07 +0000 Runtime [00:06.116 (m:s.ms)], Operations [353], Last [00:00.035 (m:s.ms)], Throughput (Total) [57.72] (Last 3s) [66.34]
+WorkloadStatusThread  2026/12/08 10:06:08 +0000 Runtime [00:07.216 (m:s.ms)], Operations [437], Last [00:00.092 (m:s.ms)], Throughput (Total) [60.56] (Last 3s) [65.13]
+WorkloadStatusThread  2026/12/08 10:06:10 +0000 Runtime [00:08.316 (m:s.ms)], Operations [513], Last [00:00.023 (m:s.ms)], Throughput (Total) [61.69] (Last 3s) [64.85]
+WorkloadStatusThread  2026/12/08 10:06:11 +0000 Runtime [00:09.417 (m:s.ms)], Operations [599], Last [00:00.030 (m:s.ms)], Throughput (Total) [63.61] (Last 3s) [74.52]
+WorkloadStatusThread  2026/12/08 10:06:12 +0000 Runtime [00:10.517 (m:s.ms)], Operations [661], Last [00:00.031 (m:s.ms)], Throughput (Total) [62.85] (Last 3s) [67.86]
+WorkloadStatusThread  2026/12/08 10:06:13 +0000 Runtime [00:11.617 (m:s.ms)], Operations [703], Last [00:00.057 (m:s.ms)], Throughput (Total) [60.51] (Last 3s) [57.56]
+WorkloadStatusThread  2026/12/08 10:06:14 +0000 Runtime [00:12.718 (m:s.ms)], Operations [791], Last [00:00.038 (m:s.ms)], Throughput (Total) [62.20] (Last 3s) [58.16]
+WorkloadStatusThread  2026/12/08 10:06:15 +0000 Runtime [00:13.818 (m:s.ms)], Operations [857], Last [00:00.109 (m:s.ms)], Throughput (Total) [62.02] (Last 3s) [59.38]
+WorkloadStatusThread  2026/12/08 10:06:16 +0000 Runtime [00:14.918 (m:s.ms)], Operations [979], Last [00:00.001 (m:s.ms)], Throughput (Total) [65.63] (Last 3s) [83.61]
+WorkloadStatusThread  2026/12/08 10:06:17 +0000 Runtime [00:16.018 (m:s.ms)], Operations [1,028], Last [00:00.005 (m:s.ms)], Throughput (Total) [64.18] (Last 3s) [71.82]
+WorkloadStatusThread  2026/12/08 10:06:18 +0000 Runtime [00:17.119 (m:s.ms)], Operations [1,117], Last [00:00.039 (m:s.ms)], Throughput (Total) [65.25] (Last 3s) [78.76]
+WorkloadStatusThread  2026/12/08 10:06:19 +0000 Runtime [00:18.219 (m:s.ms)], Operations [1,222], Last [00:00.053 (m:s.ms)], Throughput (Total) [67.07] (Last 3s) [73.61]
+WorkloadStatusThread  2026/12/08 10:06:21 +0000 Runtime [00:19.319 (m:s.ms)], Operations [1,346], Last [00:00.042 (m:s.ms)], Throughput (Total) [69.67] (Last 3s) [96.33]
+WorkloadStatusThread  2026/12/08 10:06:22 +0000 Runtime [00:20.419 (m:s.ms)], Operations [1,432], Last [00:00.035 (m:s.ms)], Throughput (Total) [70.13] (Last 3s) [95.45]
+WorkloadStatusThread  2026/12/08 10:06:23 +0000 Runtime [00:21.520 (m:s.ms)], Operations [1,524], Last [00:00.125 (m:s.ms)], Throughput (Total) [70.82] (Last 3s) [91.49]
+WorkloadStatusThread  2026/12/08 10:06:24 +0000 Runtime [00:22.620 (m:s.ms)], Operations [1,620], Last [00:00.004 (m:s.ms)], Throughput (Total) [71.62] (Last 3s) [83.01]
+WorkloadStatusThread  2026/12/08 10:06:25 +0000 Runtime [00:23.720 (m:s.ms)], Operations [1,715], Last [00:00.022 (m:s.ms)], Throughput (Total) [72.30] (Last 3s) [85.73]
+WorkloadStatusThread  2026/12/08 10:06:26 +0000 Runtime [00:24.820 (m:s.ms)], Operations [1,787], Last [00:00.020 (m:s.ms)], Throughput (Total) [72.00] (Last 3s) [79.70]
+WorkloadStatusThread  2026/12/08 10:06:27 +0000 Runtime [00:25.921 (m:s.ms)], Operations [1,847], Last [00:00.028 (m:s.ms)], Throughput (Total) [71.25] (Last 3s) [68.77]
+WorkloadStatusThread  2026/12/08 10:06:28 +0000 Runtime [00:27.021 (m:s.ms)], Operations [1,941], Last [00:00.016 (m:s.ms)], Throughput (Total) [71.83] (Last 3s) [68.46]
+WorkloadStatusThread  2026/12/08 10:06:29 +0000 Runtime [00:28.121 (m:s.ms)], Operations [2,018], Last [00:00.016 (m:s.ms)], Throughput (Total) [71.76] (Last 3s) [69.98]
+WorkloadStatusThread  2026/12/08 10:06:30 +0000 Runtime [00:29.222 (m:s.ms)], Operations [2,081], Last [00:00.016 (m:s.ms)], Throughput (Total) [71.21] (Last 3s) [70.89]
+WorkloadStatusThread  2026/12/08 10:06:32 +0000 Runtime [00:30.322 (m:s.ms)], Operations [2,139], Last [00:00.005 (m:s.ms)], Throughput (Total) [70.54] (Last 3s) [59.98]
+WorkloadStatusThread  2026/12/08 10:06:33 +0000 Runtime [00:31.422 (m:s.ms)], Operations [2,248], Last [00:00.030 (m:s.ms)], Throughput (Total) [71.54] (Last 3s) [69.68]
+WorkloadStatusThread  2026/12/08 10:06:34 +0000 Runtime [00:32.522 (m:s.ms)], Operations [2,322], Last [00:00.129 (m:s.ms)], Throughput (Total) [71.40] (Last 3s) [73.03]
+WorkloadStatusThread  2026/12/08 10:06:35 +0000 Runtime [00:33.623 (m:s.ms)], Operations [2,391], Last [00:00.106 (m:s.ms)], Throughput (Total) [71.11] (Last 3s) [76.34]
+WorkloadStatusThread  2026/12/08 10:06:36 +0000 Runtime [00:34.723 (m:s.ms)], Operations [2,444], Last [00:00.006 (m:s.ms)], Throughput (Total) [70.39] (Last 3s) [59.38]
+WorkloadStatusThread  2026/12/08 10:06:37 +0000 Runtime [00:35.823 (m:s.ms)], Operations [2,559], Last [00:00.064 (m:s.ms)], Throughput (Total) [71.43] (Last 3s) [71.80]
+WorkloadStatusThread  2026/12/08 10:06:38 +0000 Runtime [00:36.923 (m:s.ms)], Operations [2,630], Last [00:00.058 (m:s.ms)], Throughput (Total) [71.23] (Last 3s) [72.42]
+WorkloadStatusThread  2026/12/08 10:06:39 +0000 Runtime [00:38.024 (m:s.ms)], Operations [2,735], Last [00:00.087 (m:s.ms)], Throughput (Total) [71.93] (Last 3s) [88.16]
+WorkloadStatusThread  2026/12/08 10:06:40 +0000 Runtime [00:39.124 (m:s.ms)], Operations [2,793], Last [00:00.034 (m:s.ms)], Throughput (Total) [71.39] (Last 3s) [70.89]
+WorkloadStatusThread  2026/12/08 10:06:41 +0000 Runtime [00:40.224 (m:s.ms)], Operations [2,902], Last [00:00.055 (m:s.ms)], Throughput (Total) [72.15] (Last 3s) [82.40]
+WorkloadStatusThread  2026/12/08 10:06:43 +0000 Runtime [00:41.325 (m:s.ms)], Operations [2,988], Last [00:00.065 (m:s.ms)], Throughput (Total) [72.30] (Last 3s) [76.64]
+WorkloadStatusThread  2026/12/08 10:06:44 +0000 Runtime [00:42.425 (m:s.ms)], Operations [3,080], Last [00:00.002 (m:s.ms)], Throughput (Total) [72.60] (Last 3s) [86.94]
+WorkloadStatusThread  2026/12/08 10:06:45 +0000 Runtime [00:43.525 (m:s.ms)], Operations [3,178], Last [00:00.012 (m:s.ms)], Throughput (Total) [73.02] (Last 3s) [83.61]
+WorkloadStatusThread  2026/12/08 10:06:46 +0000 Runtime [00:44.625 (m:s.ms)], Operations [3,253], Last [00:00.006 (m:s.ms)], Throughput (Total) [72.90] (Last 3s) [80.30]
+WorkloadStatusThread  2026/12/08 10:06:47 +0000 Runtime [00:45.726 (m:s.ms)], Operations [3,324], Last [00:00.177 (m:s.ms)], Throughput (Total) [72.69] (Last 3s) [73.92]
+WorkloadStatusThread  2026/12/08 10:06:48 +0000 Runtime [00:46.826 (m:s.ms)], Operations [3,409], Last [00:00.008 (m:s.ms)], Throughput (Total) [72.80] (Last 3s) [69.98]
+WorkloadStatusThread  2026/12/08 10:06:49 +0000 Runtime [00:47.926 (m:s.ms)], Operations [3,479], Last [00:00.088 (m:s.ms)], Throughput (Total) [72.59] (Last 3s) [68.46]
+WorkloadStatusThread  2026/12/08 10:06:50 +0000 Runtime [00:49.026 (m:s.ms)], Operations [3,571], Last [00:00.026 (m:s.ms)], Throughput (Total) [72.84] (Last 3s) [74.85]
+WorkloadStatusThread  2026/12/08 10:06:51 +0000 Runtime [00:50.126 (m:s.ms)], Operations [3,660], Last [00:00.061 (m:s.ms)], Throughput (Total) [73.02] (Last 3s) [76.06]
+WorkloadStatusThread  2026/12/08 10:06:52 +0000 Runtime [00:51.227 (m:s.ms)], Operations [3,759], Last [00:00.112 (m:s.ms)], Throughput (Total) [73.38] (Last 3s) [84.82]
+WorkloadStatusThread  2026/12/08 10:06:54 +0000 Runtime [00:52.327 (m:s.ms)], Operations [3,858], Last [00:00.000 (m:s.ms)], Throughput (Total) [73.73] (Last 3s) [86.94]
+WorkloadStatusThread  2026/12/08 10:06:55 +0000 Runtime [00:53.427 (m:s.ms)], Operations [3,955], Last [00:00.069 (m:s.ms)], Throughput (Total) [74.03] (Last 3s) [89.37]
+WorkloadStatusThread  2026/12/08 10:06:56 +0000 Runtime [00:54.527 (m:s.ms)], Operations [4,006], Last [00:00.146 (m:s.ms)], Throughput (Total) [73.47] (Last 3s) [74.85]
+WorkloadStatusThread  2026/12/08 10:06:57 +0000 Runtime [00:55.628 (m:s.ms)], Operations [4,093], Last [00:00.048 (m:s.ms)], Throughput (Total) [73.58] (Last 3s) [71.19]
+WorkloadStatusThread  2026/12/08 10:06:58 +0000 Runtime [00:56.728 (m:s.ms)], Operations [4,171], Last [00:00.024 (m:s.ms)], Throughput (Total) [73.53] (Last 3s) [65.43]
+WorkloadStatusThread  2026/12/08 10:06:59 +0000 Runtime [00:57.828 (m:s.ms)], Operations [4,285], Last [00:00.024 (m:s.ms)], Throughput (Total) [74.10] (Last 3s) [84.52]
+WorkloadStatusThread  2026/12/08 10:07:00 +0000 Runtime [00:58.928 (m:s.ms)], Operations [4,346], Last [00:00.002 (m:s.ms)], Throughput (Total) [73.75] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:07:01 +0000 Runtime [01:00.029 (m:s.ms)], Operations [4,403], Last [00:00.134 (m:s.ms)], Throughput (Total) [73.35] (Last 3s) [70.28]
+WorkloadStatusThread  2026/12/08 10:07:02 +0000 Runtime [01:01.129 (m:s.ms)], Operations [4,477], Last [00:00.050 (m:s.ms)], Throughput (Total) [73.24] (Last 3s) [58.16]
+WorkloadStatusThread  2026/12/08 10:07:04 +0000 Runtime [01:02.229 (m:s.ms)], Operations [4,551], Last [00:00.040 (m:s.ms)], Throughput (Total) [73.13] (Last 3s) [62.10]
+WorkloadStatusThread  2026/12/08 10:07:05 +0000 Runtime [01:03.329 (m:s.ms)], Operations [4,643], Last [00:00.073 (m:s.ms)], Throughput (Total) [73.32] (Last 3s) [72.73]
+WorkloadStatusThread  2026/12/08 10:07:06 +0000 Runtime [01:04.429 (m:s.ms)], Operations [4,721], Last [00:00.226 (m:s.ms)], Throughput (Total) [73.27] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:07:07 +0000 Runtime [01:05.530 (m:s.ms)], Operations [4,805], Last [00:00.014 (m:s.ms)], Throughput (Total) [73.33] (Last 3s) [76.95]
+WorkloadStatusThread  2026/12/08 10:07:08 +0000 Runtime [01:06.630 (m:s.ms)], Operations [4,900], Last [00:00.015 (m:s.ms)], Throughput (Total) [73.54] (Last 3s) [77.86]
+WorkloadStatusThread  2026/12/08 10:07:09 +0000 Runtime [01:07.730 (m:s.ms)], Operations [4,990], Last [00:00.039 (m:s.ms)], Throughput (Total) [73.67] (Last 3s) [81.49]
+WorkloadStatusThread  2026/12/08 10:07:10 +0000 Runtime [01:08.830 (m:s.ms)], Operations [5,052], Last [00:00.033 (m:s.ms)], Throughput (Total) [73.40] (Last 3s) [74.85]
+WorkloadStatusThread  2026/12/08 10:07:11 +0000 Runtime [01:09.931 (m:s.ms)], Operations [5,126], Last [00:00.001 (m:s.ms)], Throughput (Total) [73.30] (Last 3s) [68.46]
+WorkloadStatusThread  2026/12/08 10:07:12 +0000 Runtime [01:11.031 (m:s.ms)], Operations [5,244], Last [00:00.011 (m:s.ms)], Throughput (Total) [73.83] (Last 3s) [76.95]
+WorkloadStatusThread  2026/12/08 10:07:13 +0000 Runtime [01:12.131 (m:s.ms)], Operations [5,340], Last [00:00.050 (m:s.ms)], Throughput (Total) [74.03] (Last 3s) [87.25]
+WorkloadStatusThread  2026/12/08 10:07:15 +0000 Runtime [01:13.231 (m:s.ms)], Operations [5,413], Last [00:00.006 (m:s.ms)], Throughput (Total) [73.92] (Last 3s) [86.97]
+WorkloadStatusThread  2026/12/08 10:07:16 +0000 Runtime [01:14.331 (m:s.ms)], Operations [5,490], Last [00:00.038 (m:s.ms)], Throughput (Total) [73.86] (Last 3s) [74.55]
+WorkloadStatusThread  2026/12/08 10:07:17 +0000 Runtime [01:15.432 (m:s.ms)], Operations [5,573], Last [00:00.034 (m:s.ms)], Throughput (Total) [73.88] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:07:18 +0000 Runtime [01:16.532 (m:s.ms)], Operations [5,627], Last [00:00.006 (m:s.ms)], Throughput (Total) [73.52] (Last 3s) [64.83]
+WorkloadStatusThread  2026/12/08 10:07:19 +0000 Runtime [01:17.632 (m:s.ms)], Operations [5,706], Last [00:00.069 (m:s.ms)], Throughput (Total) [73.50] (Last 3s) [65.43]
+WorkloadStatusThread  2026/12/08 10:07:20 +0000 Runtime [01:18.733 (m:s.ms)], Operations [5,787], Last [00:00.012 (m:s.ms)], Throughput (Total) [73.50] (Last 3s) [64.83]
+WorkloadStatusThread  2026/12/08 10:07:21 +0000 Runtime [01:19.833 (m:s.ms)], Operations [5,877], Last [00:00.042 (m:s.ms)], Throughput (Total) [73.62] (Last 3s) [75.73]
+WorkloadStatusThread  2026/12/08 10:07:22 +0000 Runtime [01:20.933 (m:s.ms)], Operations [5,960], Last [00:00.083 (m:s.ms)], Throughput (Total) [73.64] (Last 3s) [76.95]
+WorkloadStatusThread  2026/12/08 10:07:23 +0000 Runtime [01:22.033 (m:s.ms)], Operations [6,060], Last [00:00.122 (m:s.ms)], Throughput (Total) [73.87] (Last 3s) [82.73]
+WorkloadStatusThread  2026/12/08 10:07:24 +0000 Runtime [01:23.133 (m:s.ms)], Operations [6,157], Last [00:00.025 (m:s.ms)], Throughput (Total) [74.06] (Last 3s) [84.85]
+Shutting down status thread...
+ExecuteWorkloadMode  Shutting down workload...
+ExecuteWorkloadMode  Shutting down completion time service...
+ExecuteWorkloadMode  Shutting down metrics collection service...
+ExecuteWorkloadMode  
+------------------------------------------------------------------------------
+Operation Count:                        6,180
+Duration:                               01:23.679.000 (m:s.ms.us)
+Throughput:                             73.85 (op/s)
+------------------------------------------------------------------------------
+    LdbcQuery1                     Count: 48    Mean: 457,373.06 us
+    LdbcQuery10                    Count: 36    Mean: 769,978.44 us
+    LdbcQuery11                    Count: 67    Mean: 55,047.10 us
+    LdbcQuery12                    Count: 28    Mean: 319,418.57 us
+    LdbcQuery13                    Count: 67    Mean: 4,427.45 us
+    LdbcQuery14                    Count: 25    Mean: 3,058,949.36 us
+    LdbcQuery2                     Count: 34    Mean: 73,150.18 us
+    LdbcQuery3                     Count: 13    Mean: 1,547,815.38 us
+    LdbcQuery4                     Count: 35    Mean: 58,082.94 us
+    LdbcQuery5                     Count: 19    Mean: 843,810.53 us
+    LdbcQuery6                     Count: 5     Mean: 4,430,297.60 us
+    LdbcQuery7                     Count: 23    Mean: 7,372.61 us
+    LdbcQuery8                     Count: 84    Mean: 2,713.81 us
+    LdbcQuery9                     Count: 4     Mean: 6,243,456.00 us
+    LdbcShortQuery1PersonProfile   Count: 618   Mean: 881.36 us
+    LdbcShortQuery2PersonPosts     Count: 618   Mean: 2,907.09 us
+    LdbcShortQuery3PersonFriends   Count: 618   Mean: 1,732.39 us
+    LdbcShortQuery4MessageContent  Count: 616   Mean: 828.04 us
+    LdbcShortQuery5MessageCreator  Count: 616   Mean: 702.72 us
+    LdbcShortQuery6MessageForum    Count: 616   Mean: 1,013.10 us
+    LdbcShortQuery7MessageReplies  Count: 616   Mean: 1,110.00 us
+    LdbcUpdate2AddPostLike         Count: 209   Mean: 1,909.94 us
+    LdbcUpdate3AddCommentLike      Count: 257   Mean: 3,709.78 us
+    LdbcUpdate4AddForum            Count: 1     Mean: 28,047.00 us
+    LdbcUpdate5AddForumMembership  Count: 648   Mean: 1,937.12 us
+    LdbcUpdate6AddPost             Count: 19    Mean: 4,729.74 us
+    LdbcUpdate7AddComment          Count: 212   Mean: 3,608.56 us
+    LdbcUpdate8AddFriendship       Count: 28    Mean: 3,142.82 us
+------------------------------------------------------------------------------
+
+ExecuteWorkloadMode  Exporting workload metrics to /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/results/16C64G-x4-r2-WARMUP--results.json...
+ExecuteWorkloadMode  Validating workload results...
+ExecuteWorkloadMode  Exporting workload results validation to: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/results/16C64G-x4-r2-WARMUP--validation.json
+ExecuteWorkloadMode  PASSED SCHEDULE AUDIT -- workload operations executed to schedule
+ExecuteWorkloadMode  
+ -----------------
+ --- Run Phase ---
+ -----------------
+ExecuteWorkloadMode  Scanning workload streams to calculate their limits...
+WorkloadStreams  Scanned 6,010 of 6,000 - OFFSET
+WorkloadStreams  Scanned 31,007 of 30,994 - RUN
+ExecuteWorkloadMode  Loaded workload: org.ldbcouncil.snb.driver.workloads.interactive.LdbcSnbInteractiveWorkload
+ExecuteWorkloadMode  Retrieving workload stream: LdbcSnbInteractiveWorkload
+ExecuteWorkloadMode  Instantiating WorkloadRunner
+ExecuteWorkloadMode  CT: 2012-09-13 - 09:45:54.190 / 1347529554190
+WorkloadStatusThread  2026/12/08 10:07:31 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:07:32 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:07:33 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:07:34 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:07:35 +0000 Runtime [00:00.000 (m:s.ms)], Operations [0], Last [00:00.000 (m:s.ms)], Throughput (Total) [0.00] (Last 0s) [0.00]
+WorkloadStatusThread  2026/12/08 10:07:36 +0000 Runtime [00:00.506 (m:s.ms)], Operations [33], Last [00:00.006 (m:s.ms)], Throughput (Total) [65.22] (Last 0s) [65.22]
+WorkloadStatusThread  2026/12/08 10:07:37 +0000 Runtime [00:01.606 (m:s.ms)], Operations [89], Last [00:00.087 (m:s.ms)], Throughput (Total) [55.42] (Last 1s) [55.42]
+WorkloadStatusThread  2026/12/08 10:07:38 +0000 Runtime [00:02.706 (m:s.ms)], Operations [153], Last [00:00.046 (m:s.ms)], Throughput (Total) [56.54] (Last 2s) [56.54]
+WorkloadStatusThread  2026/12/08 10:07:40 +0000 Runtime [00:03.806 (m:s.ms)], Operations [239], Last [00:00.027 (m:s.ms)], Throughput (Total) [62.80] (Last 3s) [62.42]
+WorkloadStatusThread  2026/12/08 10:07:41 +0000 Runtime [00:04.907 (m:s.ms)], Operations [300], Last [00:00.006 (m:s.ms)], Throughput (Total) [61.14] (Last 3s) [63.92]
+WorkloadStatusThread  2026/12/08 10:07:42 +0000 Runtime [00:06.007 (m:s.ms)], Operations [382], Last [00:00.015 (m:s.ms)], Throughput (Total) [63.59] (Last 3s) [69.37]
+WorkloadStatusThread  2026/12/08 10:07:43 +0000 Runtime [00:07.107 (m:s.ms)], Operations [463], Last [00:00.086 (m:s.ms)], Throughput (Total) [65.15] (Last 3s) [67.86]
+WorkloadStatusThread  2026/12/08 10:07:44 +0000 Runtime [00:08.207 (m:s.ms)], Operations [529], Last [00:00.039 (m:s.ms)], Throughput (Total) [64.46] (Last 3s) [69.39]
+WorkloadStatusThread  2026/12/08 10:07:45 +0000 Runtime [00:09.307 (m:s.ms)], Operations [608], Last [00:00.216 (m:s.ms)], Throughput (Total) [65.33] (Last 3s) [68.48]
+WorkloadStatusThread  2026/12/08 10:07:46 +0000 Runtime [00:10.407 (m:s.ms)], Operations [647], Last [00:00.060 (m:s.ms)], Throughput (Total) [62.17] (Last 3s) [55.76]
+WorkloadStatusThread  2026/12/08 10:07:47 +0000 Runtime [00:11.508 (m:s.ms)], Operations [718], Last [00:00.009 (m:s.ms)], Throughput (Total) [62.39] (Last 3s) [57.26]
+WorkloadStatusThread  2026/12/08 10:07:48 +0000 Runtime [00:12.608 (m:s.ms)], Operations [813], Last [00:00.045 (m:s.ms)], Throughput (Total) [64.48] (Last 3s) [62.10]
+WorkloadStatusThread  2026/12/08 10:07:49 +0000 Runtime [00:13.708 (m:s.ms)], Operations [884], Last [00:00.023 (m:s.ms)], Throughput (Total) [64.49] (Last 3s) [71.80]
+WorkloadStatusThread  2026/12/08 10:07:51 +0000 Runtime [00:14.808 (m:s.ms)], Operations [979], Last [00:00.012 (m:s.ms)], Throughput (Total) [66.11] (Last 3s) [79.09]
+WorkloadStatusThread  2026/12/08 10:07:52 +0000 Runtime [00:15.908 (m:s.ms)], Operations [1,070], Last [00:00.008 (m:s.ms)], Throughput (Total) [67.26] (Last 3s) [77.88]
+WorkloadStatusThread  2026/12/08 10:07:53 +0000 Runtime [00:17.009 (m:s.ms)], Operations [1,117], Last [00:00.093 (m:s.ms)], Throughput (Total) [65.67] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:07:54 +0000 Runtime [00:18.109 (m:s.ms)], Operations [1,210], Last [00:00.075 (m:s.ms)], Throughput (Total) [66.82] (Last 3s) [69.98]
+WorkloadStatusThread  2026/12/08 10:07:55 +0000 Runtime [00:19.209 (m:s.ms)], Operations [1,279], Last [00:00.037 (m:s.ms)], Throughput (Total) [66.58] (Last 3s) [63.31]
+WorkloadStatusThread  2026/12/08 10:07:56 +0000 Runtime [00:20.309 (m:s.ms)], Operations [1,335], Last [00:00.027 (m:s.ms)], Throughput (Total) [65.73] (Last 3s) [66.06]
+WorkloadStatusThread  2026/12/08 10:07:57 +0000 Runtime [00:21.410 (m:s.ms)], Operations [1,445], Last [00:00.082 (m:s.ms)], Throughput (Total) [67.49] (Last 3s) [71.19]
+WorkloadStatusThread  2026/12/08 10:07:58 +0000 Runtime [00:22.510 (m:s.ms)], Operations [1,496], Last [00:00.201 (m:s.ms)], Throughput (Total) [66.46] (Last 3s) [65.74]
+WorkloadStatusThread  2026/12/08 10:07:59 +0000 Runtime [00:23.610 (m:s.ms)], Operations [1,602], Last [00:00.018 (m:s.ms)], Throughput (Total) [67.85] (Last 3s) [80.88]
+WorkloadStatusThread  2026/12/08 10:08:00 +0000 Runtime [00:24.710 (m:s.ms)], Operations [1,670], Last [00:00.039 (m:s.ms)], Throughput (Total) [67.58] (Last 3s) [68.18]
+WorkloadStatusThread  2026/12/08 10:08:02 +0000 Runtime [00:25.810 (m:s.ms)], Operations [1,755], Last [00:00.146 (m:s.ms)], Throughput (Total) [68.00] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:08:03 +0000 Runtime [00:26.910 (m:s.ms)], Operations [1,847], Last [00:00.186 (m:s.ms)], Throughput (Total) [68.64] (Last 3s) [74.24]
+WorkloadStatusThread  2026/12/08 10:08:04 +0000 Runtime [00:28.011 (m:s.ms)], Operations [1,937], Last [00:00.025 (m:s.ms)], Throughput (Total) [69.15] (Last 3s) [80.88]
+WorkloadStatusThread  2026/12/08 10:08:05 +0000 Runtime [00:29.111 (m:s.ms)], Operations [1,975], Last [00:00.146 (m:s.ms)], Throughput (Total) [67.84] (Last 3s) [66.65]
+WorkloadStatusThread  2026/12/08 10:08:06 +0000 Runtime [00:30.211 (m:s.ms)], Operations [2,087], Last [00:00.108 (m:s.ms)], Throughput (Total) [69.08] (Last 3s) [72.71]
+WorkloadStatusThread  2026/12/08 10:08:07 +0000 Runtime [00:31.311 (m:s.ms)], Operations [2,165], Last [00:00.013 (m:s.ms)], Throughput (Total) [69.15] (Last 3s) [69.09]
+WorkloadStatusThread  2026/12/08 10:08:08 +0000 Runtime [00:32.411 (m:s.ms)], Operations [2,265], Last [00:00.042 (m:s.ms)], Throughput (Total) [69.88] (Last 3s) [87.88]
+WorkloadStatusThread  2026/12/08 10:08:09 +0000 Runtime [00:33.512 (m:s.ms)], Operations [2,350], Last [00:00.016 (m:s.ms)], Throughput (Total) [70.12] (Last 3s) [79.67]
+WorkloadStatusThread  2026/12/08 10:08:10 +0000 Runtime [00:34.612 (m:s.ms)], Operations [2,420], Last [00:00.047 (m:s.ms)], Throughput (Total) [69.92] (Last 3s) [77.25]
+WorkloadStatusThread  2026/12/08 10:08:11 +0000 Runtime [00:35.712 (m:s.ms)], Operations [2,479], Last [00:00.013 (m:s.ms)], Throughput (Total) [69.42] (Last 3s) [64.83]
+WorkloadStatusThread  2026/12/08 10:08:13 +0000 Runtime [00:36.812 (m:s.ms)], Operations [2,566], Last [00:00.009 (m:s.ms)], Throughput (Total) [69.71] (Last 3s) [65.45]
+WorkloadStatusThread  2026/12/08 10:08:14 +0000 Runtime [00:37.912 (m:s.ms)], Operations [2,648], Last [00:00.065 (m:s.ms)], Throughput (Total) [69.85] (Last 3s) [69.09]
+WorkloadStatusThread  2026/12/08 10:08:15 +0000 Runtime [00:39.013 (m:s.ms)], Operations [2,742], Last [00:00.073 (m:s.ms)], Throughput (Total) [70.28] (Last 3s) [79.67]
+WorkloadStatusThread  2026/12/08 10:08:16 +0000 Runtime [00:40.113 (m:s.ms)], Operations [2,805], Last [00:00.065 (m:s.ms)], Throughput (Total) [69.93] (Last 3s) [72.40]
+WorkloadStatusThread  2026/12/08 10:08:17 +0000 Runtime [00:41.213 (m:s.ms)], Operations [2,921], Last [00:00.002 (m:s.ms)], Throughput (Total) [70.88] (Last 3s) [82.70]
+WorkloadStatusThread  2026/12/08 10:08:18 +0000 Runtime [00:42.313 (m:s.ms)], Operations [2,969], Last [00:00.052 (m:s.ms)], Throughput (Total) [70.17] (Last 3s) [68.79]
+WorkloadStatusThread  2026/12/08 10:08:19 +0000 Runtime [00:43.413 (m:s.ms)], Operations [3,078], Last [00:00.019 (m:s.ms)], Throughput (Total) [70.90] (Last 3s) [82.73]
+WorkloadStatusThread  2026/12/08 10:08:20 +0000 Runtime [00:44.513 (m:s.ms)], Operations [3,170], Last [00:00.002 (m:s.ms)], Throughput (Total) [71.22] (Last 3s) [75.45]
+WorkloadStatusThread  2026/12/08 10:08:21 +0000 Runtime [00:45.614 (m:s.ms)], Operations [3,253], Last [00:00.003 (m:s.ms)], Throughput (Total) [71.32] (Last 3s) [86.03]
+WorkloadStatusThread  2026/12/08 10:08:22 +0000 Runtime [00:46.714 (m:s.ms)], Operations [3,329], Last [00:00.027 (m:s.ms)], Throughput (Total) [71.26] (Last 3s) [76.04]
+WorkloadStatusThread  2026/12/08 10:08:24 +0000 Runtime [00:47.815 (m:s.ms)], Operations [3,434], Last [00:00.025 (m:s.ms)], Throughput (Total) [71.82] (Last 3s) [79.95]
+WorkloadStatusThread  2026/12/08 10:08:25 +0000 Runtime [00:48.915 (m:s.ms)], Operations [3,514], Last [00:00.007 (m:s.ms)], Throughput (Total) [71.84] (Last 3s) [79.07]
+WorkloadStatusThread  2026/12/08 10:08:26 +0000 Runtime [00:50.015 (m:s.ms)], Operations [3,594], Last [00:00.016 (m:s.ms)], Throughput (Total) [71.86] (Last 3s) [80.28]
+WorkloadStatusThread  2026/12/08 10:08:27 +0000 Runtime [00:51.115 (m:s.ms)], Operations [3,689], Last [00:00.012 (m:s.ms)], Throughput (Total) [72.17] (Last 3s) [77.27]
+WorkloadStatusThread  2026/12/08 10:08:28 +0000 Runtime [00:52.215 (m:s.ms)], Operations [3,810], Last [00:00.089 (m:s.ms)], Throughput (Total) [72.97] (Last 3s) [89.70]
+WorkloadStatusThread  2026/12/08 10:08:29 +0000 Runtime [00:53.315 (m:s.ms)], Operations [3,885], Last [00:00.003 (m:s.ms)], Throughput (Total) [72.87] (Last 3s) [88.18]
+WorkloadStatusThread  2026/12/08 10:08:30 +0000 Runtime [00:54.416 (m:s.ms)], Operations [3,924], Last [00:00.012 (m:s.ms)], Throughput (Total) [72.11] (Last 3s) [71.19]
+WorkloadStatusThread  2026/12/08 10:08:31 +0000 Runtime [00:55.516 (m:s.ms)], Operations [4,021], Last [00:00.004 (m:s.ms)], Throughput (Total) [72.43] (Last 3s) [63.92]
+WorkloadStatusThread  2026/12/08 10:08:32 +0000 Runtime [00:56.616 (m:s.ms)], Operations [4,092], Last [00:00.062 (m:s.ms)], Throughput (Total) [72.28] (Last 3s) [62.71]
+WorkloadStatusThread  2026/12/08 10:08:33 +0000 Runtime [00:57.716 (m:s.ms)], Operations [4,155], Last [00:00.124 (m:s.ms)], Throughput (Total) [71.99] (Last 3s) [70.00]
+WorkloadStatusThread  2026/12/08 10:08:35 +0000 Runtime [00:58.816 (m:s.ms)], Operations [4,256], Last [00:00.026 (m:s.ms)], Throughput (Total) [72.36] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:08:36 +0000 Runtime [00:59.917 (m:s.ms)], Operations [4,323], Last [00:00.001 (m:s.ms)], Throughput (Total) [72.15] (Last 3s) [69.98]
+WorkloadStatusThread  2026/12/08 10:08:37 +0000 Runtime [01:01.017 (m:s.ms)], Operations [4,415], Last [00:00.022 (m:s.ms)], Throughput (Total) [72.36] (Last 3s) [78.76]
+WorkloadStatusThread  2026/12/08 10:08:38 +0000 Runtime [01:02.117 (m:s.ms)], Operations [4,499], Last [00:00.078 (m:s.ms)], Throughput (Total) [72.43] (Last 3s) [73.61]
+WorkloadStatusThread  2026/12/08 10:08:39 +0000 Runtime [01:03.217 (m:s.ms)], Operations [4,566], Last [00:00.010 (m:s.ms)], Throughput (Total) [72.23] (Last 3s) [73.64]
+WorkloadStatusThread  2026/12/08 10:08:40 +0000 Runtime [01:04.317 (m:s.ms)], Operations [4,641], Last [00:00.061 (m:s.ms)], Throughput (Total) [72.16] (Last 3s) [68.48]
+WorkloadStatusThread  2026/12/08 10:08:41 +0000 Runtime [01:05.417 (m:s.ms)], Operations [4,752], Last [00:00.058 (m:s.ms)], Throughput (Total) [72.64] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:08:42 +0000 Runtime [01:06.518 (m:s.ms)], Operations [4,818], Last [00:00.030 (m:s.ms)], Throughput (Total) [72.43] (Last 3s) [76.34]
+WorkloadStatusThread  2026/12/08 10:08:43 +0000 Runtime [01:07.618 (m:s.ms)], Operations [4,916], Last [00:00.012 (m:s.ms)], Throughput (Total) [72.70] (Last 3s) [83.31]
+WorkloadStatusThread  2026/12/08 10:08:44 +0000 Runtime [01:08.718 (m:s.ms)], Operations [5,017], Last [00:00.080 (m:s.ms)], Throughput (Total) [73.01] (Last 3s) [80.28]
+WorkloadStatusThread  2026/12/08 10:08:46 +0000 Runtime [01:09.818 (m:s.ms)], Operations [5,100], Last [00:00.009 (m:s.ms)], Throughput (Total) [73.05] (Last 3s) [85.45]
+WorkloadStatusThread  2026/12/08 10:08:47 +0000 Runtime [01:10.918 (m:s.ms)], Operations [5,167], Last [00:00.034 (m:s.ms)], Throughput (Total) [72.86] (Last 3s) [76.06]
+WorkloadStatusThread  2026/12/08 10:08:48 +0000 Runtime [01:12.018 (m:s.ms)], Operations [5,263], Last [00:00.058 (m:s.ms)], Throughput (Total) [73.08] (Last 3s) [74.55]
+WorkloadStatusThread  2026/12/08 10:08:49 +0000 Runtime [01:13.119 (m:s.ms)], Operations [5,325], Last [00:00.046 (m:s.ms)], Throughput (Total) [72.83] (Last 3s) [68.16]
+WorkloadStatusThread  2026/12/08 10:08:50 +0000 Runtime [01:14.219 (m:s.ms)], Operations [5,374], Last [00:00.008 (m:s.ms)], Throughput (Total) [72.41] (Last 3s) [62.71]
+WorkloadStatusThread  2026/12/08 10:08:51 +0000 Runtime [01:15.319 (m:s.ms)], Operations [5,487], Last [00:00.045 (m:s.ms)], Throughput (Total) [72.85] (Last 3s) [67.86]
+WorkloadStatusThread  2026/12/08 10:08:52 +0000 Runtime [01:16.419 (m:s.ms)], Operations [5,546], Last [00:00.017 (m:s.ms)], Throughput (Total) [72.57] (Last 3s) [66.97]
+WorkloadStatusThread  2026/12/08 10:08:53 +0000 Runtime [01:17.519 (m:s.ms)], Operations [5,660], Last [00:00.032 (m:s.ms)], Throughput (Total) [73.01] (Last 3s) [86.67]
+WorkloadStatusThread  2026/12/08 10:08:54 +0000 Runtime [01:18.619 (m:s.ms)], Operations [5,781], Last [00:00.039 (m:s.ms)], Throughput (Total) [73.53] (Last 3s) [89.09]
+WorkloadStatusThread  2026/12/08 10:08:55 +0000 Runtime [01:19.720 (m:s.ms)], Operations [5,848], Last [00:00.007 (m:s.ms)], Throughput (Total) [73.36] (Last 3s) [91.49]
+WorkloadStatusThread  2026/12/08 10:08:57 +0000 Runtime [01:20.820 (m:s.ms)], Operations [5,927], Last [00:00.063 (m:s.ms)], Throughput (Total) [73.34] (Last 3s) [80.88]
+WorkloadStatusThread  2026/12/08 10:08:58 +0000 Runtime [01:21.920 (m:s.ms)], Operations [6,031], Last [00:00.003 (m:s.ms)], Throughput (Total) [73.62] (Last 3s) [75.73]
+WorkloadStatusThread  2026/12/08 10:08:59 +0000 Runtime [01:23.020 (m:s.ms)], Operations [6,095], Last [00:00.030 (m:s.ms)], Throughput (Total) [73.42] (Last 3s) [74.85]
+WorkloadStatusThread  2026/12/08 10:09:00 +0000 Runtime [01:24.120 (m:s.ms)], Operations [6,177], Last [00:00.009 (m:s.ms)], Throughput (Total) [73.43] (Last 3s) [75.76]
+WorkloadStatusThread  2026/12/08 10:09:01 +0000 Runtime [01:25.220 (m:s.ms)], Operations [6,230], Last [00:00.012 (m:s.ms)], Throughput (Total) [73.10] (Last 3s) [60.30]
+WorkloadStatusThread  2026/12/08 10:09:02 +0000 Runtime [01:26.321 (m:s.ms)], Operations [6,364], Last [00:00.002 (m:s.ms)], Throughput (Total) [73.72] (Last 3s) [81.49]
+WorkloadStatusThread  2026/12/08 10:09:03 +0000 Runtime [01:27.421 (m:s.ms)], Operations [6,445], Last [00:00.023 (m:s.ms)], Throughput (Total) [73.72] (Last 3s) [81.19]
+WorkloadStatusThread  2026/12/08 10:09:04 +0000 Runtime [01:28.521 (m:s.ms)], Operations [6,530], Last [00:00.005 (m:s.ms)], Throughput (Total) [73.77] (Last 3s) [90.88]
+WorkloadStatusThread  2026/12/08 10:09:05 +0000 Runtime [01:29.621 (m:s.ms)], Operations [6,613], Last [00:00.013 (m:s.ms)], Throughput (Total) [73.79] (Last 3s) [75.45]
+WorkloadStatusThread  2026/12/08 10:09:06 +0000 Runtime [01:30.721 (m:s.ms)], Operations [6,693], Last [00:00.007 (m:s.ms)], Throughput (Total) [73.78] (Last 3s) [75.15]
+WorkloadStatusThread  2026/12/08 10:09:08 +0000 Runtime [01:31.821 (m:s.ms)], Operations [6,794], Last [00:00.048 (m:s.ms)], Throughput (Total) [73.99] (Last 3s) [80.00]
+WorkloadStatusThread  2026/12/08 10:09:09 +0000 Runtime [01:32.922 (m:s.ms)], Operations [6,872], Last [00:00.015 (m:s.ms)], Throughput (Total) [73.95] (Last 3s) [78.46]
+WorkloadStatusThread  2026/12/08 10:09:10 +0000 Runtime [01:34.022 (m:s.ms)], Operations [6,992], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [90.58]
+WorkloadStatusThread  2026/12/08 10:09:11 +0000 Runtime [01:35.122 (m:s.ms)], Operations [7,025], Last [00:00.062 (m:s.ms)], Throughput (Total) [73.85] (Last 3s) [69.98]
+WorkloadStatusThread  2026/12/08 10:09:12 +0000 Runtime [01:36.222 (m:s.ms)], Operations [7,116], Last [00:00.065 (m:s.ms)], Throughput (Total) [73.95] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:09:13 +0000 Runtime [01:37.322 (m:s.ms)], Operations [7,212], Last [00:00.047 (m:s.ms)], Throughput (Total) [74.10] (Last 3s) [66.67]
+WorkloadStatusThread  2026/12/08 10:09:14 +0000 Runtime [01:38.422 (m:s.ms)], Operations [7,328], Last [00:00.033 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [91.82]
+WorkloadStatusThread  2026/12/08 10:09:15 +0000 Runtime [01:39.523 (m:s.ms)], Operations [7,403], Last [00:00.038 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [86.94]
+WorkloadStatusThread  2026/12/08 10:09:16 +0000 Runtime [01:40.623 (m:s.ms)], Operations [7,478], Last [00:00.042 (m:s.ms)], Throughput (Total) [74.32] (Last 3s) [80.58]
+WorkloadStatusThread  2026/12/08 10:09:17 +0000 Runtime [01:41.723 (m:s.ms)], Operations [7,547], Last [00:00.098 (m:s.ms)], Throughput (Total) [74.19] (Last 3s) [66.34]
+WorkloadStatusThread  2026/12/08 10:09:19 +0000 Runtime [01:42.823 (m:s.ms)], Operations [7,640], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.30] (Last 3s) [71.82]
+WorkloadStatusThread  2026/12/08 10:09:20 +0000 Runtime [01:43.923 (m:s.ms)], Operations [7,699], Last [00:00.000 (m:s.ms)], Throughput (Total) [74.08] (Last 3s) [66.97]
+WorkloadStatusThread  2026/12/08 10:09:21 +0000 Runtime [01:45.023 (m:s.ms)], Operations [7,767], Last [00:00.002 (m:s.ms)], Throughput (Total) [73.96] (Last 3s) [66.67]
+WorkloadStatusThread  2026/12/08 10:09:22 +0000 Runtime [01:46.124 (m:s.ms)], Operations [7,837], Last [00:00.099 (m:s.ms)], Throughput (Total) [73.85] (Last 3s) [59.68]
+WorkloadStatusThread  2026/12/08 10:09:23 +0000 Runtime [01:47.224 (m:s.ms)], Operations [7,927], Last [00:00.018 (m:s.ms)], Throughput (Total) [73.93] (Last 3s) [69.07]
+WorkloadStatusThread  2026/12/08 10:09:24 +0000 Runtime [01:48.324 (m:s.ms)], Operations [7,988], Last [00:00.099 (m:s.ms)], Throughput (Total) [73.74] (Last 3s) [66.95]
+WorkloadStatusThread  2026/12/08 10:09:25 +0000 Runtime [01:49.424 (m:s.ms)], Operations [8,054], Last [00:00.020 (m:s.ms)], Throughput (Total) [73.60] (Last 3s) [65.76]
+WorkloadStatusThread  2026/12/08 10:09:26 +0000 Runtime [01:50.524 (m:s.ms)], Operations [8,137], Last [00:00.030 (m:s.ms)], Throughput (Total) [73.62] (Last 3s) [63.64]
+WorkloadStatusThread  2026/12/08 10:09:27 +0000 Runtime [01:51.624 (m:s.ms)], Operations [8,242], Last [00:00.050 (m:s.ms)], Throughput (Total) [73.84] (Last 3s) [76.97]
+WorkloadStatusThread  2026/12/08 10:09:28 +0000 Runtime [01:52.725 (m:s.ms)], Operations [8,332], Last [00:00.009 (m:s.ms)], Throughput (Total) [73.91] (Last 3s) [84.22]
+WorkloadStatusThread  2026/12/08 10:09:30 +0000 Runtime [01:53.825 (m:s.ms)], Operations [8,395], Last [00:00.006 (m:s.ms)], Throughput (Total) [73.75] (Last 3s) [78.16]
+WorkloadStatusThread  2026/12/08 10:09:31 +0000 Runtime [01:54.925 (m:s.ms)], Operations [8,481], Last [00:00.007 (m:s.ms)], Throughput (Total) [73.80] (Last 3s) [72.40]
+WorkloadStatusThread  2026/12/08 10:09:32 +0000 Runtime [01:56.025 (m:s.ms)], Operations [8,567], Last [00:00.058 (m:s.ms)], Throughput (Total) [73.84] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:09:33 +0000 Runtime [01:57.125 (m:s.ms)], Operations [8,647], Last [00:00.017 (m:s.ms)], Throughput (Total) [73.83] (Last 3s) [76.36]
+WorkloadStatusThread  2026/12/08 10:09:34 +0000 Runtime [01:58.225 (m:s.ms)], Operations [8,740], Last [00:00.008 (m:s.ms)], Throughput (Total) [73.93] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:09:35 +0000 Runtime [01:59.326 (m:s.ms)], Operations [8,814], Last [00:00.098 (m:s.ms)], Throughput (Total) [73.86] (Last 3s) [74.83]
+WorkloadStatusThread  2026/12/08 10:09:36 +0000 Runtime [02:00.426 (m:s.ms)], Operations [8,909], Last [00:00.134 (m:s.ms)], Throughput (Total) [73.98] (Last 3s) [79.37]
+WorkloadStatusThread  2026/12/08 10:09:37 +0000 Runtime [02:01.526 (m:s.ms)], Operations [9,059], Last [00:00.049 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [96.64]
+WorkloadStatusThread  2026/12/08 10:09:38 +0000 Runtime [02:02.626 (m:s.ms)], Operations [9,125], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [94.24]
+WorkloadStatusThread  2026/12/08 10:09:39 +0000 Runtime [02:03.726 (m:s.ms)], Operations [9,190], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.28] (Last 3s) [85.15]
+WorkloadStatusThread  2026/12/08 10:09:41 +0000 Runtime [02:04.826 (m:s.ms)], Operations [9,308], Last [00:00.002 (m:s.ms)], Throughput (Total) [74.57] (Last 3s) [75.45]
+WorkloadStatusThread  2026/12/08 10:09:42 +0000 Runtime [02:05.927 (m:s.ms)], Operations [9,359], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.32] (Last 3s) [70.89]
+WorkloadStatusThread  2026/12/08 10:09:43 +0000 Runtime [02:07.027 (m:s.ms)], Operations [9,441], Last [00:00.018 (m:s.ms)], Throughput (Total) [74.32] (Last 3s) [76.04]
+WorkloadStatusThread  2026/12/08 10:09:44 +0000 Runtime [02:08.127 (m:s.ms)], Operations [9,528], Last [00:00.023 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [66.65]
+WorkloadStatusThread  2026/12/08 10:09:45 +0000 Runtime [02:09.227 (m:s.ms)], Operations [9,634], Last [00:00.081 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [83.33]
+WorkloadStatusThread  2026/12/08 10:09:46 +0000 Runtime [02:10.327 (m:s.ms)], Operations [9,720], Last [00:00.083 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [84.55]
+WorkloadStatusThread  2026/12/08 10:09:47 +0000 Runtime [02:11.427 (m:s.ms)], Operations [9,781], Last [00:00.044 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:09:48 +0000 Runtime [02:12.528 (m:s.ms)], Operations [9,867], Last [00:00.012 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:09:49 +0000 Runtime [02:13.628 (m:s.ms)], Operations [9,934], Last [00:00.011 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [64.83]
+WorkloadStatusThread  2026/12/08 10:09:50 +0000 Runtime [02:14.728 (m:s.ms)], Operations [10,028], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.43] (Last 3s) [74.83]
+WorkloadStatusThread  2026/12/08 10:09:52 +0000 Runtime [02:15.828 (m:s.ms)], Operations [10,102], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:09:53 +0000 Runtime [02:16.928 (m:s.ms)], Operations [10,171], Last [00:00.074 (m:s.ms)], Throughput (Total) [74.28] (Last 3s) [71.82]
+WorkloadStatusThread  2026/12/08 10:09:54 +0000 Runtime [02:18.028 (m:s.ms)], Operations [10,264], Last [00:00.053 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [71.52]
+WorkloadStatusThread  2026/12/08 10:09:55 +0000 Runtime [02:19.129 (m:s.ms)], Operations [10,359], Last [00:00.014 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [77.86]
+WorkloadStatusThread  2026/12/08 10:09:56 +0000 Runtime [02:20.229 (m:s.ms)], Operations [10,465], Last [00:00.011 (m:s.ms)], Throughput (Total) [74.63] (Last 3s) [89.06]
+WorkloadStatusThread  2026/12/08 10:09:57 +0000 Runtime [02:21.329 (m:s.ms)], Operations [10,548], Last [00:00.026 (m:s.ms)], Throughput (Total) [74.63] (Last 3s) [86.03]
+WorkloadStatusThread  2026/12/08 10:09:58 +0000 Runtime [02:22.429 (m:s.ms)], Operations [10,626], Last [00:00.017 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [80.91]
+WorkloadStatusThread  2026/12/08 10:09:59 +0000 Runtime [02:23.529 (m:s.ms)], Operations [10,703], Last [00:00.020 (m:s.ms)], Throughput (Total) [74.57] (Last 3s) [72.12]
+WorkloadStatusThread  2026/12/08 10:10:00 +0000 Runtime [02:24.629 (m:s.ms)], Operations [10,764], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [65.45]
+WorkloadStatusThread  2026/12/08 10:10:01 +0000 Runtime [02:25.730 (m:s.ms)], Operations [10,835], Last [00:00.012 (m:s.ms)], Throughput (Total) [74.35] (Last 3s) [63.31]
+WorkloadStatusThread  2026/12/08 10:10:03 +0000 Runtime [02:26.830 (m:s.ms)], Operations [10,948], Last [00:00.030 (m:s.ms)], Throughput (Total) [74.56] (Last 3s) [74.22]
+WorkloadStatusThread  2026/12/08 10:10:04 +0000 Runtime [02:27.930 (m:s.ms)], Operations [11,034], Last [00:00.050 (m:s.ms)], Throughput (Total) [74.59] (Last 3s) [81.79]
+WorkloadStatusThread  2026/12/08 10:10:05 +0000 Runtime [02:29.030 (m:s.ms)], Operations [11,109], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [83.03]
+WorkloadStatusThread  2026/12/08 10:10:06 +0000 Runtime [02:30.130 (m:s.ms)], Operations [11,192], Last [00:00.156 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:10:07 +0000 Runtime [02:31.230 (m:s.ms)], Operations [11,259], Last [00:00.020 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [68.18]
+WorkloadStatusThread  2026/12/08 10:10:08 +0000 Runtime [02:32.331 (m:s.ms)], Operations [11,330], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [66.95]
+WorkloadStatusThread  2026/12/08 10:10:09 +0000 Runtime [02:33.431 (m:s.ms)], Operations [11,444], Last [00:00.092 (m:s.ms)], Throughput (Total) [74.59] (Last 3s) [76.34]
+WorkloadStatusThread  2026/12/08 10:10:10 +0000 Runtime [02:34.531 (m:s.ms)], Operations [11,499], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [72.71]
+WorkloadStatusThread  2026/12/08 10:10:11 +0000 Runtime [02:35.631 (m:s.ms)], Operations [11,589], Last [00:00.141 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:10:12 +0000 Runtime [02:36.731 (m:s.ms)], Operations [11,693], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [75.45]
+WorkloadStatusThread  2026/12/08 10:10:14 +0000 Runtime [02:37.831 (m:s.ms)], Operations [11,734], Last [00:00.060 (m:s.ms)], Throughput (Total) [74.35] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:10:15 +0000 Runtime [02:38.932 (m:s.ms)], Operations [11,819], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [69.68]
+WorkloadStatusThread  2026/12/08 10:10:16 +0000 Runtime [02:40.032 (m:s.ms)], Operations [11,892], Last [00:00.046 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [60.28]
+WorkloadStatusThread  2026/12/08 10:10:17 +0000 Runtime [02:41.132 (m:s.ms)], Operations [11,943], Last [00:00.016 (m:s.ms)], Throughput (Total) [74.12] (Last 3s) [63.31]
+WorkloadStatusThread  2026/12/08 10:10:18 +0000 Runtime [02:42.232 (m:s.ms)], Operations [12,014], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.05] (Last 3s) [59.09]
+WorkloadStatusThread  2026/12/08 10:10:19 +0000 Runtime [02:43.332 (m:s.ms)], Operations [12,093], Last [00:00.047 (m:s.ms)], Throughput (Total) [74.04] (Last 3s) [60.91]
+WorkloadStatusThread  2026/12/08 10:10:20 +0000 Runtime [02:44.432 (m:s.ms)], Operations [12,203], Last [00:00.055 (m:s.ms)], Throughput (Total) [74.21] (Last 3s) [78.79]
+WorkloadStatusThread  2026/12/08 10:10:21 +0000 Runtime [02:45.533 (m:s.ms)], Operations [12,292], Last [00:00.006 (m:s.ms)], Throughput (Total) [74.26] (Last 3s) [84.22]
+WorkloadStatusThread  2026/12/08 10:10:22 +0000 Runtime [02:46.633 (m:s.ms)], Operations [12,377], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.28] (Last 3s) [86.03]
+WorkloadStatusThread  2026/12/08 10:10:23 +0000 Runtime [02:47.733 (m:s.ms)], Operations [12,505], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [91.49]
+WorkloadStatusThread  2026/12/08 10:10:25 +0000 Runtime [02:48.833 (m:s.ms)], Operations [12,570], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [84.24]
+WorkloadStatusThread  2026/12/08 10:10:26 +0000 Runtime [02:49.933 (m:s.ms)], Operations [12,658], Last [00:00.009 (m:s.ms)], Throughput (Total) [74.49] (Last 3s) [85.15]
+WorkloadStatusThread  2026/12/08 10:10:27 +0000 Runtime [02:51.033 (m:s.ms)], Operations [12,746], Last [00:00.000 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [73.03]
+WorkloadStatusThread  2026/12/08 10:10:28 +0000 Runtime [02:52.133 (m:s.ms)], Operations [12,792], Last [00:00.213 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [67.27]
+WorkloadStatusThread  2026/12/08 10:10:29 +0000 Runtime [02:53.234 (m:s.ms)], Operations [12,879], Last [00:00.121 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [66.95]
+WorkloadStatusThread  2026/12/08 10:10:30 +0000 Runtime [02:54.334 (m:s.ms)], Operations [12,979], Last [00:00.033 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:10:31 +0000 Runtime [02:55.434 (m:s.ms)], Operations [13,063], Last [00:00.075 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [82.10]
+WorkloadStatusThread  2026/12/08 10:10:32 +0000 Runtime [02:56.534 (m:s.ms)], Operations [13,162], Last [00:00.021 (m:s.ms)], Throughput (Total) [74.56] (Last 3s) [85.76]
+WorkloadStatusThread  2026/12/08 10:10:33 +0000 Runtime [02:57.634 (m:s.ms)], Operations [13,253], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [83.03]
+WorkloadStatusThread  2026/12/08 10:10:35 +0000 Runtime [02:58.734 (m:s.ms)], Operations [13,340], Last [00:00.136 (m:s.ms)], Throughput (Total) [74.64] (Last 3s) [83.94]
+WorkloadStatusThread  2026/12/08 10:10:36 +0000 Runtime [02:59.835 (m:s.ms)], Operations [13,406], Last [00:00.096 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [73.92]
+WorkloadStatusThread  2026/12/08 10:10:37 +0000 Runtime [03:00.935 (m:s.ms)], Operations [13,500], Last [00:00.018 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [74.83]
+WorkloadStatusThread  2026/12/08 10:10:38 +0000 Runtime [03:02.035 (m:s.ms)], Operations [13,553], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [64.53]
+WorkloadStatusThread  2026/12/08 10:10:39 +0000 Runtime [03:03.135 (m:s.ms)], Operations [13,696], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.79] (Last 3s) [87.88]
+WorkloadStatusThread  2026/12/08 10:10:40 +0000 Runtime [03:04.235 (m:s.ms)], Operations [13,754], Last [00:00.000 (m:s.ms)], Throughput (Total) [74.65] (Last 3s) [76.97]
+WorkloadStatusThread  2026/12/08 10:10:41 +0000 Runtime [03:05.335 (m:s.ms)], Operations [13,857], Last [00:00.002 (m:s.ms)], Throughput (Total) [74.77] (Last 3s) [92.12]
+WorkloadStatusThread  2026/12/08 10:10:42 +0000 Runtime [03:06.436 (m:s.ms)], Operations [13,922], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.67] (Last 3s) [68.46]
+WorkloadStatusThread  2026/12/08 10:10:43 +0000 Runtime [03:07.536 (m:s.ms)], Operations [14,013], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.72] (Last 3s) [78.46]
+WorkloadStatusThread  2026/12/08 10:10:44 +0000 Runtime [03:08.636 (m:s.ms)], Operations [14,079], Last [00:00.153 (m:s.ms)], Throughput (Total) [74.64] (Last 3s) [67.25]
+WorkloadStatusThread  2026/12/08 10:10:46 +0000 Runtime [03:09.736 (m:s.ms)], Operations [14,181], Last [00:00.022 (m:s.ms)], Throughput (Total) [74.74] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:10:47 +0000 Runtime [03:10.836 (m:s.ms)], Operations [14,253], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.69] (Last 3s) [72.73]
+WorkloadStatusThread  2026/12/08 10:10:48 +0000 Runtime [03:11.936 (m:s.ms)], Operations [14,348], Last [00:00.005 (m:s.ms)], Throughput (Total) [74.75] (Last 3s) [81.52]
+WorkloadStatusThread  2026/12/08 10:10:49 +0000 Runtime [03:13.037 (m:s.ms)], Operations [14,420], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.70] (Last 3s) [72.40]
+WorkloadStatusThread  2026/12/08 10:10:50 +0000 Runtime [03:14.137 (m:s.ms)], Operations [14,507], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.73] (Last 3s) [76.95]
+WorkloadStatusThread  2026/12/08 10:10:51 +0000 Runtime [03:15.237 (m:s.ms)], Operations [14,586], Last [00:00.030 (m:s.ms)], Throughput (Total) [74.71] (Last 3s) [72.10]
+WorkloadStatusThread  2026/12/08 10:10:52 +0000 Runtime [03:16.337 (m:s.ms)], Operations [14,656], Last [00:00.074 (m:s.ms)], Throughput (Total) [74.65] (Last 3s) [71.52]
+WorkloadStatusThread  2026/12/08 10:10:53 +0000 Runtime [03:17.437 (m:s.ms)], Operations [14,740], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.66] (Last 3s) [70.61]
+WorkloadStatusThread  2026/12/08 10:10:54 +0000 Runtime [03:18.537 (m:s.ms)], Operations [14,818], Last [00:00.047 (m:s.ms)], Throughput (Total) [74.64] (Last 3s) [70.30]
+WorkloadStatusThread  2026/12/08 10:10:55 +0000 Runtime [03:19.637 (m:s.ms)], Operations [14,922], Last [00:00.103 (m:s.ms)], Throughput (Total) [74.75] (Last 3s) [80.61]
+WorkloadStatusThread  2026/12/08 10:10:57 +0000 Runtime [03:20.738 (m:s.ms)], Operations [15,000], Last [00:00.045 (m:s.ms)], Throughput (Total) [74.72] (Last 3s) [78.76]
+WorkloadStatusThread  2026/12/08 10:10:58 +0000 Runtime [03:21.838 (m:s.ms)], Operations [15,077], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.70] (Last 3s) [78.46]
+WorkloadStatusThread  2026/12/08 10:10:59 +0000 Runtime [03:22.938 (m:s.ms)], Operations [15,142], Last [00:00.066 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [66.65]
+WorkloadStatusThread  2026/12/08 10:11:00 +0000 Runtime [03:24.038 (m:s.ms)], Operations [15,226], Last [00:00.028 (m:s.ms)], Throughput (Total) [74.62] (Last 3s) [68.48]
+WorkloadStatusThread  2026/12/08 10:11:01 +0000 Runtime [03:25.138 (m:s.ms)], Operations [15,312], Last [00:00.020 (m:s.ms)], Throughput (Total) [74.64] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:11:02 +0000 Runtime [03:26.238 (m:s.ms)], Operations [15,401], Last [00:00.049 (m:s.ms)], Throughput (Total) [74.68] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:11:03 +0000 Runtime [03:27.338 (m:s.ms)], Operations [15,497], Last [00:00.015 (m:s.ms)], Throughput (Total) [74.74] (Last 3s) [82.12]
+WorkloadStatusThread  2026/12/08 10:11:04 +0000 Runtime [03:28.439 (m:s.ms)], Operations [15,574], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.72] (Last 3s) [79.37]
+WorkloadStatusThread  2026/12/08 10:11:05 +0000 Runtime [03:29.539 (m:s.ms)], Operations [15,657], Last [00:00.049 (m:s.ms)], Throughput (Total) [74.72] (Last 3s) [77.55]
+WorkloadStatusThread  2026/12/08 10:11:06 +0000 Runtime [03:30.639 (m:s.ms)], Operations [15,733], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.69] (Last 3s) [71.49]
+WorkloadStatusThread  2026/12/08 10:11:08 +0000 Runtime [03:31.739 (m:s.ms)], Operations [15,809], Last [00:00.076 (m:s.ms)], Throughput (Total) [74.66] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:11:09 +0000 Runtime [03:32.839 (m:s.ms)], Operations [15,892], Last [00:00.011 (m:s.ms)], Throughput (Total) [74.67] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:11:10 +0000 Runtime [03:33.939 (m:s.ms)], Operations [15,971], Last [00:00.072 (m:s.ms)], Throughput (Total) [74.65] (Last 3s) [72.12]
+WorkloadStatusThread  2026/12/08 10:11:11 +0000 Runtime [03:35.039 (m:s.ms)], Operations [16,044], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [71.21]
+WorkloadStatusThread  2026/12/08 10:11:12 +0000 Runtime [03:36.140 (m:s.ms)], Operations [16,114], Last [00:00.141 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [67.25]
+WorkloadStatusThread  2026/12/08 10:11:13 +0000 Runtime [03:37.240 (m:s.ms)], Operations [16,194], Last [00:00.014 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [67.56]
+WorkloadStatusThread  2026/12/08 10:11:14 +0000 Runtime [03:38.340 (m:s.ms)], Operations [16,259], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.47] (Last 3s) [65.13]
+WorkloadStatusThread  2026/12/08 10:11:15 +0000 Runtime [03:39.440 (m:s.ms)], Operations [16,355], Last [00:00.033 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [73.03]
+WorkloadStatusThread  2026/12/08 10:11:16 +0000 Runtime [03:40.540 (m:s.ms)], Operations [16,409], Last [00:00.053 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [65.15]
+WorkloadStatusThread  2026/12/08 10:11:17 +0000 Runtime [03:41.640 (m:s.ms)], Operations [16,489], Last [00:00.158 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [69.70]
+WorkloadStatusThread  2026/12/08 10:11:19 +0000 Runtime [03:42.740 (m:s.ms)], Operations [16,570], Last [00:00.030 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [65.15]
+WorkloadStatusThread  2026/12/08 10:11:20 +0000 Runtime [03:43.841 (m:s.ms)], Operations [16,639], Last [00:00.088 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [69.68]
+WorkloadStatusThread  2026/12/08 10:11:21 +0000 Runtime [03:44.941 (m:s.ms)], Operations [16,719], Last [00:00.087 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [69.68]
+WorkloadStatusThread  2026/12/08 10:11:22 +0000 Runtime [03:46.041 (m:s.ms)], Operations [16,803], Last [00:00.061 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:11:23 +0000 Runtime [03:47.141 (m:s.ms)], Operations [16,883], Last [00:00.036 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:11:24 +0000 Runtime [03:48.241 (m:s.ms)], Operations [16,971], Last [00:00.002 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [76.36]
+WorkloadStatusThread  2026/12/08 10:11:25 +0000 Runtime [03:49.341 (m:s.ms)], Operations [17,041], Last [00:00.028 (m:s.ms)], Throughput (Total) [74.30] (Last 3s) [72.12]
+WorkloadStatusThread  2026/12/08 10:11:26 +0000 Runtime [03:50.442 (m:s.ms)], Operations [17,124], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [73.01]
+WorkloadStatusThread  2026/12/08 10:11:27 +0000 Runtime [03:51.542 (m:s.ms)], Operations [17,181], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.20] (Last 3s) [63.62]
+WorkloadStatusThread  2026/12/08 10:11:28 +0000 Runtime [03:52.642 (m:s.ms)], Operations [17,286], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.30] (Last 3s) [74.22]
+WorkloadStatusThread  2026/12/08 10:11:30 +0000 Runtime [03:53.742 (m:s.ms)], Operations [17,368], Last [00:00.047 (m:s.ms)], Throughput (Total) [74.30] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:11:31 +0000 Runtime [03:54.842 (m:s.ms)], Operations [17,433], Last [00:00.011 (m:s.ms)], Throughput (Total) [74.23] (Last 3s) [76.36]
+WorkloadStatusThread  2026/12/08 10:11:32 +0000 Runtime [03:55.942 (m:s.ms)], Operations [17,509], Last [00:00.000 (m:s.ms)], Throughput (Total) [74.21] (Last 3s) [67.58]
+WorkloadStatusThread  2026/12/08 10:11:33 +0000 Runtime [03:57.042 (m:s.ms)], Operations [17,600], Last [00:00.000 (m:s.ms)], Throughput (Total) [74.25] (Last 3s) [70.30]
+WorkloadStatusThread  2026/12/08 10:11:34 +0000 Runtime [03:58.143 (m:s.ms)], Operations [17,668], Last [00:00.112 (m:s.ms)], Throughput (Total) [74.19] (Last 3s) [71.19]
+WorkloadStatusThread  2026/12/08 10:11:35 +0000 Runtime [03:59.243 (m:s.ms)], Operations [17,738], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.14] (Last 3s) [69.37]
+WorkloadStatusThread  2026/12/08 10:11:36 +0000 Runtime [04:00.343 (m:s.ms)], Operations [17,786], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.00] (Last 3s) [56.35]
+WorkloadStatusThread  2026/12/08 10:11:37 +0000 Runtime [04:01.443 (m:s.ms)], Operations [17,888], Last [00:00.006 (m:s.ms)], Throughput (Total) [74.09] (Last 3s) [66.67]
+WorkloadStatusThread  2026/12/08 10:11:38 +0000 Runtime [04:02.543 (m:s.ms)], Operations [17,955], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.03] (Last 3s) [65.76]
+WorkloadStatusThread  2026/12/08 10:11:39 +0000 Runtime [04:03.643 (m:s.ms)], Operations [18,009], Last [00:00.077 (m:s.ms)], Throughput (Total) [73.92] (Last 3s) [67.58]
+WorkloadStatusThread  2026/12/08 10:11:41 +0000 Runtime [04:04.743 (m:s.ms)], Operations [18,112], Last [00:00.024 (m:s.ms)], Throughput (Total) [74.00] (Last 3s) [67.88]
+WorkloadStatusThread  2026/12/08 10:11:42 +0000 Runtime [04:05.844 (m:s.ms)], Operations [18,227], Last [00:00.082 (m:s.ms)], Throughput (Total) [74.14] (Last 3s) [82.40]
+WorkloadStatusThread  2026/12/08 10:11:43 +0000 Runtime [04:06.944 (m:s.ms)], Operations [18,307], Last [00:00.074 (m:s.ms)], Throughput (Total) [74.13] (Last 3s) [90.28]
+WorkloadStatusThread  2026/12/08 10:11:44 +0000 Runtime [04:08.044 (m:s.ms)], Operations [18,379], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.10] (Last 3s) [80.88]
+WorkloadStatusThread  2026/12/08 10:11:45 +0000 Runtime [04:09.144 (m:s.ms)], Operations [18,472], Last [00:00.013 (m:s.ms)], Throughput (Total) [74.14] (Last 3s) [74.24]
+WorkloadStatusThread  2026/12/08 10:11:46 +0000 Runtime [04:10.244 (m:s.ms)], Operations [18,540], Last [00:00.035 (m:s.ms)], Throughput (Total) [74.09] (Last 3s) [70.61]
+WorkloadStatusThread  2026/12/08 10:11:47 +0000 Runtime [04:11.344 (m:s.ms)], Operations [18,616], Last [00:00.053 (m:s.ms)], Throughput (Total) [74.07] (Last 3s) [71.82]
+WorkloadStatusThread  2026/12/08 10:11:48 +0000 Runtime [04:12.444 (m:s.ms)], Operations [18,684], Last [00:00.090 (m:s.ms)], Throughput (Total) [74.01] (Last 3s) [64.24]
+WorkloadStatusThread  2026/12/08 10:11:49 +0000 Runtime [04:13.545 (m:s.ms)], Operations [18,808], Last [00:00.014 (m:s.ms)], Throughput (Total) [74.18] (Last 3s) [81.19]
+WorkloadStatusThread  2026/12/08 10:11:50 +0000 Runtime [04:14.645 (m:s.ms)], Operations [18,897], Last [00:00.069 (m:s.ms)], Throughput (Total) [74.21] (Last 3s) [85.13]
+WorkloadStatusThread  2026/12/08 10:11:52 +0000 Runtime [04:15.745 (m:s.ms)], Operations [18,984], Last [00:00.048 (m:s.ms)], Throughput (Total) [74.23] (Last 3s) [90.88]
+WorkloadStatusThread  2026/12/08 10:11:53 +0000 Runtime [04:16.845 (m:s.ms)], Operations [19,070], Last [00:00.038 (m:s.ms)], Throughput (Total) [74.25] (Last 3s) [79.39]
+WorkloadStatusThread  2026/12/08 10:11:54 +0000 Runtime [04:17.945 (m:s.ms)], Operations [19,142], Last [00:00.107 (m:s.ms)], Throughput (Total) [74.21] (Last 3s) [74.24]
+WorkloadStatusThread  2026/12/08 10:11:55 +0000 Runtime [04:19.045 (m:s.ms)], Operations [19,239], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.27] (Last 3s) [77.27]
+WorkloadStatusThread  2026/12/08 10:11:56 +0000 Runtime [04:20.146 (m:s.ms)], Operations [19,314], Last [00:00.041 (m:s.ms)], Throughput (Total) [74.24] (Last 3s) [73.92]
+WorkloadStatusThread  2026/12/08 10:11:57 +0000 Runtime [04:21.246 (m:s.ms)], Operations [19,392], Last [00:00.016 (m:s.ms)], Throughput (Total) [74.23] (Last 3s) [75.73]
+WorkloadStatusThread  2026/12/08 10:11:58 +0000 Runtime [04:22.346 (m:s.ms)], Operations [19,518], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [84.52]
+WorkloadStatusThread  2026/12/08 10:11:59 +0000 Runtime [04:23.446 (m:s.ms)], Operations [19,567], Last [00:00.073 (m:s.ms)], Throughput (Total) [74.27] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:12:00 +0000 Runtime [04:24.546 (m:s.ms)], Operations [19,651], Last [00:00.009 (m:s.ms)], Throughput (Total) [74.28] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:12:01 +0000 Runtime [04:25.646 (m:s.ms)], Operations [19,722], Last [00:00.016 (m:s.ms)], Throughput (Total) [74.24] (Last 3s) [61.82]
+WorkloadStatusThread  2026/12/08 10:12:03 +0000 Runtime [04:26.746 (m:s.ms)], Operations [19,786], Last [00:00.080 (m:s.ms)], Throughput (Total) [74.18] (Last 3s) [66.36]
+WorkloadStatusThread  2026/12/08 10:12:04 +0000 Runtime [04:27.847 (m:s.ms)], Operations [19,875], Last [00:00.006 (m:s.ms)], Throughput (Total) [74.20] (Last 3s) [67.86]
+WorkloadStatusThread  2026/12/08 10:12:05 +0000 Runtime [04:28.947 (m:s.ms)], Operations [19,943], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.15] (Last 3s) [66.95]
+WorkloadStatusThread  2026/12/08 10:12:06 +0000 Runtime [04:30.047 (m:s.ms)], Operations [20,023], Last [00:00.072 (m:s.ms)], Throughput (Total) [74.15] (Last 3s) [71.80]
+WorkloadStatusThread  2026/12/08 10:12:07 +0000 Runtime [04:31.147 (m:s.ms)], Operations [20,115], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.18] (Last 3s) [72.73]
+WorkloadStatusThread  2026/12/08 10:12:08 +0000 Runtime [04:32.247 (m:s.ms)], Operations [20,196], Last [00:00.130 (m:s.ms)], Throughput (Total) [74.18] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:12:09 +0000 Runtime [04:33.348 (m:s.ms)], Operations [20,277], Last [00:00.098 (m:s.ms)], Throughput (Total) [74.18] (Last 3s) [76.95]
+WorkloadStatusThread  2026/12/08 10:12:10 +0000 Runtime [04:34.448 (m:s.ms)], Operations [20,371], Last [00:00.099 (m:s.ms)], Throughput (Total) [74.23] (Last 3s) [77.55]
+WorkloadStatusThread  2026/12/08 10:12:11 +0000 Runtime [04:35.548 (m:s.ms)], Operations [20,442], Last [00:00.066 (m:s.ms)], Throughput (Total) [74.19] (Last 3s) [74.52]
+WorkloadStatusThread  2026/12/08 10:12:12 +0000 Runtime [04:36.648 (m:s.ms)], Operations [20,581], Last [00:00.037 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [92.12]
+WorkloadStatusThread  2026/12/08 10:12:14 +0000 Runtime [04:37.748 (m:s.ms)], Operations [20,640], Last [00:00.110 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [81.52]
+WorkloadStatusThread  2026/12/08 10:12:15 +0000 Runtime [04:38.848 (m:s.ms)], Operations [20,747], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [92.42]
+WorkloadStatusThread  2026/12/08 10:12:16 +0000 Runtime [04:39.948 (m:s.ms)], Operations [20,864], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [85.76]
+WorkloadStatusThread  2026/12/08 10:12:17 +0000 Runtime [04:41.049 (m:s.ms)], Operations [20,944], Last [00:00.028 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [92.09]
+WorkloadStatusThread  2026/12/08 10:12:18 +0000 Runtime [04:42.149 (m:s.ms)], Operations [21,028], Last [00:00.242 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [85.13]
+WorkloadStatusThread  2026/12/08 10:12:19 +0000 Runtime [04:43.249 (m:s.ms)], Operations [21,084], Last [00:00.002 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [66.65]
+WorkloadStatusThread  2026/12/08 10:12:20 +0000 Runtime [04:44.349 (m:s.ms)], Operations [21,196], Last [00:00.055 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [76.36]
+WorkloadStatusThread  2026/12/08 10:12:21 +0000 Runtime [04:45.449 (m:s.ms)], Operations [21,278], Last [00:00.131 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [75.76]
+WorkloadStatusThread  2026/12/08 10:12:22 +0000 Runtime [04:46.549 (m:s.ms)], Operations [21,351], Last [00:00.228 (m:s.ms)], Throughput (Total) [74.51] (Last 3s) [80.91]
+WorkloadStatusThread  2026/12/08 10:12:23 +0000 Runtime [04:47.649 (m:s.ms)], Operations [21,424], Last [00:00.016 (m:s.ms)], Throughput (Total) [74.48] (Last 3s) [69.09]
+WorkloadStatusThread  2026/12/08 10:12:25 +0000 Runtime [04:48.749 (m:s.ms)], Operations [21,488], Last [00:00.070 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [63.64]
+WorkloadStatusThread  2026/12/08 10:12:26 +0000 Runtime [04:49.850 (m:s.ms)], Operations [21,583], Last [00:00.028 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [70.28]
+WorkloadStatusThread  2026/12/08 10:12:27 +0000 Runtime [04:50.950 (m:s.ms)], Operations [21,687], Last [00:00.080 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [79.67]
+WorkloadStatusThread  2026/12/08 10:12:28 +0000 Runtime [04:52.050 (m:s.ms)], Operations [21,765], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [83.91]
+WorkloadStatusThread  2026/12/08 10:12:29 +0000 Runtime [04:53.150 (m:s.ms)], Operations [21,850], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [80.91]
+WorkloadStatusThread  2026/12/08 10:12:30 +0000 Runtime [04:54.250 (m:s.ms)], Operations [21,937], Last [00:00.023 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [75.76]
+WorkloadStatusThread  2026/12/08 10:12:31 +0000 Runtime [04:55.350 (m:s.ms)], Operations [22,017], Last [00:00.018 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [76.36]
+WorkloadStatusThread  2026/12/08 10:12:32 +0000 Runtime [04:56.450 (m:s.ms)], Operations [22,109], Last [00:00.015 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [78.48]
+WorkloadStatusThread  2026/12/08 10:12:33 +0000 Runtime [04:57.551 (m:s.ms)], Operations [22,208], Last [00:00.013 (m:s.ms)], Throughput (Total) [74.64] (Last 3s) [82.10]
+WorkloadStatusThread  2026/12/08 10:12:34 +0000 Runtime [04:58.651 (m:s.ms)], Operations [22,263], Last [00:00.044 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [74.52]
+WorkloadStatusThread  2026/12/08 10:12:36 +0000 Runtime [04:59.751 (m:s.ms)], Operations [22,319], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [63.62]
+WorkloadStatusThread  2026/12/08 10:12:37 +0000 Runtime [05:00.851 (m:s.ms)], Operations [22,411], Last [00:00.042 (m:s.ms)], Throughput (Total) [74.49] (Last 3s) [61.52]
+WorkloadStatusThread  2026/12/08 10:12:38 +0000 Runtime [05:01.951 (m:s.ms)], Operations [22,482], Last [00:00.027 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [66.36]
+WorkloadStatusThread  2026/12/08 10:12:39 +0000 Runtime [05:03.052 (m:s.ms)], Operations [22,542], Last [00:00.118 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [67.56]
+WorkloadStatusThread  2026/12/08 10:12:40 +0000 Runtime [05:04.152 (m:s.ms)], Operations [22,627], Last [00:00.022 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [65.43]
+WorkloadStatusThread  2026/12/08 10:12:41 +0000 Runtime [05:05.252 (m:s.ms)], Operations [22,698], Last [00:00.130 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [65.43]
+WorkloadStatusThread  2026/12/08 10:12:42 +0000 Runtime [05:06.352 (m:s.ms)], Operations [22,795], Last [00:00.068 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:12:43 +0000 Runtime [05:07.452 (m:s.ms)], Operations [22,856], Last [00:00.069 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [69.39]
+WorkloadStatusThread  2026/12/08 10:12:44 +0000 Runtime [05:08.552 (m:s.ms)], Operations [22,959], Last [00:00.022 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [79.09]
+WorkloadStatusThread  2026/12/08 10:12:45 +0000 Runtime [05:09.652 (m:s.ms)], Operations [23,039], Last [00:00.020 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [73.94]
+WorkloadStatusThread  2026/12/08 10:12:47 +0000 Runtime [05:10.753 (m:s.ms)], Operations [23,109], Last [00:00.023 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [76.64]
+WorkloadStatusThread  2026/12/08 10:12:48 +0000 Runtime [05:11.853 (m:s.ms)], Operations [23,198], Last [00:00.061 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [72.40]
+WorkloadStatusThread  2026/12/08 10:12:49 +0000 Runtime [05:12.953 (m:s.ms)], Operations [23,285], Last [00:00.037 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [74.52]
+WorkloadStatusThread  2026/12/08 10:12:50 +0000 Runtime [05:14.053 (m:s.ms)], Operations [23,362], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:12:51 +0000 Runtime [05:15.153 (m:s.ms)], Operations [23,455], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [77.88]
+WorkloadStatusThread  2026/12/08 10:12:52 +0000 Runtime [05:16.253 (m:s.ms)], Operations [23,556], Last [00:00.017 (m:s.ms)], Throughput (Total) [74.48] (Last 3s) [82.12]
+WorkloadStatusThread  2026/12/08 10:12:53 +0000 Runtime [05:17.353 (m:s.ms)], Operations [23,622], Last [00:00.053 (m:s.ms)], Throughput (Total) [74.43] (Last 3s) [78.79]
+WorkloadStatusThread  2026/12/08 10:12:54 +0000 Runtime [05:18.453 (m:s.ms)], Operations [23,675], Last [00:00.073 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [66.67]
+WorkloadStatusThread  2026/12/08 10:12:55 +0000 Runtime [05:19.554 (m:s.ms)], Operations [23,766], Last [00:00.112 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [63.62]
+WorkloadStatusThread  2026/12/08 10:12:56 +0000 Runtime [05:20.654 (m:s.ms)], Operations [23,855], Last [00:00.093 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:12:58 +0000 Runtime [05:21.754 (m:s.ms)], Operations [23,961], Last [00:00.073 (m:s.ms)], Throughput (Total) [74.47] (Last 3s) [86.64]
+WorkloadStatusThread  2026/12/08 10:12:59 +0000 Runtime [05:22.854 (m:s.ms)], Operations [24,070], Last [00:00.079 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [92.12]
+WorkloadStatusThread  2026/12/08 10:13:00 +0000 Runtime [05:23.954 (m:s.ms)], Operations [24,133], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.50] (Last 3s) [84.24]
+WorkloadStatusThread  2026/12/08 10:13:01 +0000 Runtime [05:25.054 (m:s.ms)], Operations [24,227], Last [00:00.037 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [80.61]
+WorkloadStatusThread  2026/12/08 10:13:02 +0000 Runtime [05:26.155 (m:s.ms)], Operations [24,313], Last [00:00.033 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [73.61]
+WorkloadStatusThread  2026/12/08 10:13:03 +0000 Runtime [05:27.255 (m:s.ms)], Operations [24,391], Last [00:00.057 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [78.16]
+WorkloadStatusThread  2026/12/08 10:13:04 +0000 Runtime [05:28.355 (m:s.ms)], Operations [24,454], Last [00:00.077 (m:s.ms)], Throughput (Total) [74.47] (Last 3s) [68.77]
+WorkloadStatusThread  2026/12/08 10:13:05 +0000 Runtime [05:29.455 (m:s.ms)], Operations [24,507], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [58.79]
+WorkloadStatusThread  2026/12/08 10:13:06 +0000 Runtime [05:30.555 (m:s.ms)], Operations [24,592], Last [00:00.049 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [60.91]
+WorkloadStatusThread  2026/12/08 10:13:07 +0000 Runtime [05:31.655 (m:s.ms)], Operations [24,680], Last [00:00.150 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [68.48]
+WorkloadStatusThread  2026/12/08 10:13:09 +0000 Runtime [05:32.756 (m:s.ms)], Operations [24,795], Last [00:00.015 (m:s.ms)], Throughput (Total) [74.51] (Last 3s) [87.25]
+WorkloadStatusThread  2026/12/08 10:13:10 +0000 Runtime [05:33.856 (m:s.ms)], Operations [24,878], Last [00:00.085 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [86.64]
+WorkloadStatusThread  2026/12/08 10:13:11 +0000 Runtime [05:34.956 (m:s.ms)], Operations [24,929], Last [00:00.208 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [75.43]
+WorkloadStatusThread  2026/12/08 10:13:12 +0000 Runtime [05:36.056 (m:s.ms)], Operations [25,049], Last [00:00.040 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [76.97]
+WorkloadStatusThread  2026/12/08 10:13:13 +0000 Runtime [05:37.156 (m:s.ms)], Operations [25,177], Last [00:00.013 (m:s.ms)], Throughput (Total) [74.67] (Last 3s) [90.61]
+WorkloadStatusThread  2026/12/08 10:13:14 +0000 Runtime [05:38.256 (m:s.ms)], Operations [25,234], Last [00:00.043 (m:s.ms)], Throughput (Total) [74.60] (Last 3s) [92.42]
+WorkloadStatusThread  2026/12/08 10:13:15 +0000 Runtime [05:39.356 (m:s.ms)], Operations [25,310], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [79.09]
+WorkloadStatusThread  2026/12/08 10:13:16 +0000 Runtime [05:40.457 (m:s.ms)], Operations [25,400], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.61] (Last 3s) [67.56]
+WorkloadStatusThread  2026/12/08 10:13:17 +0000 Runtime [05:41.557 (m:s.ms)], Operations [25,453], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [66.34]
+WorkloadStatusThread  2026/12/08 10:13:18 +0000 Runtime [05:42.657 (m:s.ms)], Operations [25,532], Last [00:00.033 (m:s.ms)], Throughput (Total) [74.51] (Last 3s) [67.25]
+WorkloadStatusThread  2026/12/08 10:13:20 +0000 Runtime [05:43.757 (m:s.ms)], Operations [25,589], Last [00:00.052 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [57.27]
+WorkloadStatusThread  2026/12/08 10:13:21 +0000 Runtime [05:44.857 (m:s.ms)], Operations [25,703], Last [00:00.016 (m:s.ms)], Throughput (Total) [74.53] (Last 3s) [75.76]
+WorkloadStatusThread  2026/12/08 10:13:22 +0000 Runtime [05:45.957 (m:s.ms)], Operations [25,790], Last [00:00.137 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [78.18]
+WorkloadStatusThread  2026/12/08 10:13:23 +0000 Runtime [05:47.057 (m:s.ms)], Operations [25,884], Last [00:00.008 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [89.39]
+WorkloadStatusThread  2026/12/08 10:13:24 +0000 Runtime [05:48.158 (m:s.ms)], Operations [25,955], Last [00:00.060 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [76.34]
+WorkloadStatusThread  2026/12/08 10:13:25 +0000 Runtime [05:49.258 (m:s.ms)], Operations [26,046], Last [00:00.011 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [77.55]
+WorkloadStatusThread  2026/12/08 10:13:26 +0000 Runtime [05:50.358 (m:s.ms)], Operations [26,137], Last [00:00.048 (m:s.ms)], Throughput (Total) [74.60] (Last 3s) [76.64]
+WorkloadStatusThread  2026/12/08 10:13:27 +0000 Runtime [05:51.458 (m:s.ms)], Operations [26,235], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.65] (Last 3s) [84.85]
+WorkloadStatusThread  2026/12/08 10:13:28 +0000 Runtime [05:52.558 (m:s.ms)], Operations [26,286], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.56] (Last 3s) [72.73]
+WorkloadStatusThread  2026/12/08 10:13:29 +0000 Runtime [05:53.658 (m:s.ms)], Operations [26,366], Last [00:00.141 (m:s.ms)], Throughput (Total) [74.55] (Last 3s) [69.39]
+WorkloadStatusThread  2026/12/08 10:13:31 +0000 Runtime [05:54.758 (m:s.ms)], Operations [26,451], Last [00:00.103 (m:s.ms)], Throughput (Total) [74.56] (Last 3s) [65.45]
+WorkloadStatusThread  2026/12/08 10:13:32 +0000 Runtime [05:55.859 (m:s.ms)], Operations [26,494], Last [00:00.061 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [63.01]
+WorkloadStatusThread  2026/12/08 10:13:33 +0000 Runtime [05:56.959 (m:s.ms)], Operations [26,601], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.52] (Last 3s) [71.19]
+WorkloadStatusThread  2026/12/08 10:13:34 +0000 Runtime [05:58.059 (m:s.ms)], Operations [26,645], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [58.77]
+WorkloadStatusThread  2026/12/08 10:13:35 +0000 Runtime [05:59.159 (m:s.ms)], Operations [26,736], Last [00:00.043 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [73.33]
+WorkloadStatusThread  2026/12/08 10:13:36 +0000 Runtime [06:00.259 (m:s.ms)], Operations [26,811], Last [00:00.034 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [63.64]
+WorkloadStatusThread  2026/12/08 10:13:37 +0000 Runtime [06:01.359 (m:s.ms)], Operations [26,891], Last [00:00.035 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [74.55]
+WorkloadStatusThread  2026/12/08 10:13:38 +0000 Runtime [06:02.459 (m:s.ms)], Operations [26,956], Last [00:00.023 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [66.67]
+WorkloadStatusThread  2026/12/08 10:13:39 +0000 Runtime [06:03.560 (m:s.ms)], Operations [27,025], Last [00:00.024 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [64.83]
+WorkloadStatusThread  2026/12/08 10:13:40 +0000 Runtime [06:04.660 (m:s.ms)], Operations [27,076], Last [00:00.120 (m:s.ms)], Throughput (Total) [74.25] (Last 3s) [56.04]
+WorkloadStatusThread  2026/12/08 10:13:42 +0000 Runtime [06:05.760 (m:s.ms)], Operations [27,169], Last [00:00.036 (m:s.ms)], Throughput (Total) [74.28] (Last 3s) [64.53]
+WorkloadStatusThread  2026/12/08 10:13:43 +0000 Runtime [06:06.860 (m:s.ms)], Operations [27,229], Last [00:00.014 (m:s.ms)], Throughput (Total) [74.22] (Last 3s) [61.82]
+WorkloadStatusThread  2026/12/08 10:13:44 +0000 Runtime [06:07.960 (m:s.ms)], Operations [27,325], Last [00:00.051 (m:s.ms)], Throughput (Total) [74.26] (Last 3s) [75.45]
+WorkloadStatusThread  2026/12/08 10:13:45 +0000 Runtime [06:09.060 (m:s.ms)], Operations [27,401], Last [00:00.058 (m:s.ms)], Throughput (Total) [74.25] (Last 3s) [70.30]
+WorkloadStatusThread  2026/12/08 10:13:46 +0000 Runtime [06:10.160 (m:s.ms)], Operations [27,482], Last [00:00.088 (m:s.ms)], Throughput (Total) [74.24] (Last 3s) [76.67]
+WorkloadStatusThread  2026/12/08 10:13:47 +0000 Runtime [06:11.261 (m:s.ms)], Operations [27,558], Last [00:00.049 (m:s.ms)], Throughput (Total) [74.23] (Last 3s) [70.58]
+WorkloadStatusThread  2026/12/08 10:13:48 +0000 Runtime [06:12.361 (m:s.ms)], Operations [27,633], Last [00:00.118 (m:s.ms)], Throughput (Total) [74.21] (Last 3s) [70.28]
+WorkloadStatusThread  2026/12/08 10:13:49 +0000 Runtime [06:13.461 (m:s.ms)], Operations [27,719], Last [00:00.040 (m:s.ms)], Throughput (Total) [74.22] (Last 3s) [71.80]
+WorkloadStatusThread  2026/12/08 10:13:50 +0000 Runtime [06:14.561 (m:s.ms)], Operations [27,809], Last [00:00.004 (m:s.ms)], Throughput (Total) [74.24] (Last 3s) [76.06]
+WorkloadStatusThread  2026/12/08 10:13:51 +0000 Runtime [06:15.661 (m:s.ms)], Operations [27,944], Last [00:00.010 (m:s.ms)], Throughput (Total) [74.39] (Last 3s) [94.24]
+WorkloadStatusThread  2026/12/08 10:13:53 +0000 Runtime [06:16.761 (m:s.ms)], Operations [27,979], Last [00:00.067 (m:s.ms)], Throughput (Total) [74.26] (Last 3s) [78.79]
+WorkloadStatusThread  2026/12/08 10:13:54 +0000 Runtime [06:17.861 (m:s.ms)], Operations [28,065], Last [00:00.015 (m:s.ms)], Throughput (Total) [74.27] (Last 3s) [77.58]
+WorkloadStatusThread  2026/12/08 10:13:55 +0000 Runtime [06:18.962 (m:s.ms)], Operations [28,162], Last [00:00.037 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [66.04]
+WorkloadStatusThread  2026/12/08 10:13:56 +0000 Runtime [06:20.062 (m:s.ms)], Operations [28,278], Last [00:00.039 (m:s.ms)], Throughput (Total) [74.40] (Last 3s) [90.58]
+WorkloadStatusThread  2026/12/08 10:13:57 +0000 Runtime [06:21.162 (m:s.ms)], Operations [28,352], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [86.94]
+WorkloadStatusThread  2026/12/08 10:13:58 +0000 Runtime [06:22.262 (m:s.ms)], Operations [28,447], Last [00:00.066 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [86.36]
+WorkloadStatusThread  2026/12/08 10:13:59 +0000 Runtime [06:23.362 (m:s.ms)], Operations [28,499], Last [00:00.027 (m:s.ms)], Throughput (Total) [74.34] (Last 3s) [66.97]
+WorkloadStatusThread  2026/12/08 10:14:00 +0000 Runtime [06:24.462 (m:s.ms)], Operations [28,578], Last [00:00.146 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [68.48]
+WorkloadStatusThread  2026/12/08 10:14:01 +0000 Runtime [06:25.562 (m:s.ms)], Operations [28,657], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.33] (Last 3s) [63.64]
+WorkloadStatusThread  2026/12/08 10:14:02 +0000 Runtime [06:26.663 (m:s.ms)], Operations [28,733], Last [00:00.024 (m:s.ms)], Throughput (Total) [74.31] (Last 3s) [70.89]
+WorkloadStatusThread  2026/12/08 10:14:04 +0000 Runtime [06:27.763 (m:s.ms)], Operations [28,858], Last [00:00.026 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [84.82]
+WorkloadStatusThread  2026/12/08 10:14:05 +0000 Runtime [06:28.863 (m:s.ms)], Operations [28,918], Last [00:00.062 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [79.07]
+WorkloadStatusThread  2026/12/08 10:14:06 +0000 Runtime [06:29.963 (m:s.ms)], Operations [28,998], Last [00:00.007 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [80.30]
+WorkloadStatusThread  2026/12/08 10:14:07 +0000 Runtime [06:31.063 (m:s.ms)], Operations [29,087], Last [00:00.126 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [69.39]
+WorkloadStatusThread  2026/12/08 10:14:08 +0000 Runtime [06:32.163 (m:s.ms)], Operations [29,184], Last [00:00.035 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [80.61]
+WorkloadStatusThread  2026/12/08 10:14:09 +0000 Runtime [06:33.263 (m:s.ms)], Operations [29,282], Last [00:00.066 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [86.06]
+WorkloadStatusThread  2026/12/08 10:14:10 +0000 Runtime [06:34.364 (m:s.ms)], Operations [29,364], Last [00:00.032 (m:s.ms)], Throughput (Total) [74.46] (Last 3s) [83.91]
+WorkloadStatusThread  2026/12/08 10:14:11 +0000 Runtime [06:35.464 (m:s.ms)], Operations [29,433], Last [00:00.035 (m:s.ms)], Throughput (Total) [74.43] (Last 3s) [75.43]
+WorkloadStatusThread  2026/12/08 10:14:12 +0000 Runtime [06:36.564 (m:s.ms)], Operations [29,498], Last [00:00.052 (m:s.ms)], Throughput (Total) [74.38] (Last 3s) [65.43]
+WorkloadStatusThread  2026/12/08 10:14:13 +0000 Runtime [06:37.664 (m:s.ms)], Operations [29,593], Last [00:00.075 (m:s.ms)], Throughput (Total) [74.42] (Last 3s) [69.39]
+WorkloadStatusThread  2026/12/08 10:14:15 +0000 Runtime [06:38.764 (m:s.ms)], Operations [29,671], Last [00:00.043 (m:s.ms)], Throughput (Total) [74.41] (Last 3s) [72.12]
+WorkloadStatusThread  2026/12/08 10:14:16 +0000 Runtime [06:39.864 (m:s.ms)], Operations [29,795], Last [00:00.141 (m:s.ms)], Throughput (Total) [74.51] (Last 3s) [90.00]
+WorkloadStatusThread  2026/12/08 10:14:17 +0000 Runtime [06:40.965 (m:s.ms)], Operations [29,848], Last [00:00.062 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [77.25]
+WorkloadStatusThread  2026/12/08 10:14:18 +0000 Runtime [06:42.065 (m:s.ms)], Operations [29,896], Last [00:00.116 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [68.16]
+WorkloadStatusThread  2026/12/08 10:14:19 +0000 Runtime [06:43.165 (m:s.ms)], Operations [29,980], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.36] (Last 3s) [56.04]
+WorkloadStatusThread  2026/12/08 10:14:20 +0000 Runtime [06:44.265 (m:s.ms)], Operations [30,065], Last [00:00.003 (m:s.ms)], Throughput (Total) [74.37] (Last 3s) [65.76]
+WorkloadStatusThread  2026/12/08 10:14:21 +0000 Runtime [06:45.365 (m:s.ms)], Operations [30,174], Last [00:00.014 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [84.24]
+WorkloadStatusThread  2026/12/08 10:14:22 +0000 Runtime [06:46.465 (m:s.ms)], Operations [30,260], Last [00:00.039 (m:s.ms)], Throughput (Total) [74.45] (Last 3s) [84.85]
+WorkloadStatusThread  2026/12/08 10:14:23 +0000 Runtime [06:47.565 (m:s.ms)], Operations [30,339], Last [00:00.015 (m:s.ms)], Throughput (Total) [74.44] (Last 3s) [83.03]
+WorkloadStatusThread  2026/12/08 10:14:24 +0000 Runtime [06:48.665 (m:s.ms)], Operations [30,461], Last [00:00.019 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [86.97]
+WorkloadStatusThread  2026/12/08 10:14:26 +0000 Runtime [06:49.766 (m:s.ms)], Operations [30,533], Last [00:00.001 (m:s.ms)], Throughput (Total) [74.51] (Last 3s) [82.70]
+WorkloadStatusThread  2026/12/08 10:14:27 +0000 Runtime [06:50.866 (m:s.ms)], Operations [30,644], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.58] (Last 3s) [92.40]
+WorkloadStatusThread  2026/12/08 10:14:28 +0000 Runtime [06:51.966 (m:s.ms)], Operations [30,742], Last [00:00.024 (m:s.ms)], Throughput (Total) [74.62] (Last 3s) [85.13]
+WorkloadStatusThread  2026/12/08 10:14:29 +0000 Runtime [06:53.066 (m:s.ms)], Operations [30,854], Last [00:00.018 (m:s.ms)], Throughput (Total) [74.70] (Last 3s) [97.27]
+WorkloadStatusThread  2026/12/08 10:14:30 +0000 Runtime [06:54.166 (m:s.ms)], Operations [30,952], Last [00:00.031 (m:s.ms)], Throughput (Total) [74.73] (Last 3s) [93.33]
+WorkloadStatusThread  2026/12/08 10:14:31 +0000 Runtime [06:55.266 (m:s.ms)], Operations [31,015], Last [00:00.046 (m:s.ms)], Throughput (Total) [74.69] (Last 3s) [82.73]
+Shutting down status thread...
+WorkloadStatusThread  2026/12/08 10:14:32 +0000 Runtime [06:56.367 (m:s.ms)], Operations [31,034], Last [00:00.061 (m:s.ms)], Throughput (Total) [74.54] (Last 3s) [54.53]
+ExecuteWorkloadMode  Shutting down workload...
+ExecuteWorkloadMode  Shutting down completion time service...
+ExecuteWorkloadMode  Shutting down metrics collection service...
+ExecuteWorkloadMode  
+------------------------------------------------------------------------------
+Operation Count:                        31,034
+Duration:                               06:56.306.000 (m:s.ms.us)
+Throughput:                             74.55 (op/s)
+Start Time (Coordinated Universal Time):2026-12-08 - 10:07:36.166
+Finish Time (Coordinated Universal Time):2026-12-08 - 10:14:32.472
+------------------------------------------------------------------------------
+    LdbcQuery1
+        Units:              MICROSECONDS
+        Count:              245
+        Min:                759
+        Max:                886,080
+        Mean:               436,241.02
+        50th Percentile:    492,656
+        90th Percentile:    598,368
+        95th Percentile:    624,448
+        99th Percentile:    699,584
+    LdbcQuery10
+        Units:              MICROSECONDS
+        Count:              182
+        Min:                66,420
+        Max:                1,113,664
+        Mean:               730,422.47
+        50th Percentile:    711,232
+        90th Percentile:    930,528
+        95th Percentile:    987,296
+        99th Percentile:    1,097,472
+    LdbcQuery11
+        Units:              MICROSECONDS
+        Count:              335
+        Min:                5,912
+        Max:                77,848
+        Mean:               35,631.96
+        50th Percentile:    35,148
+        90th Percentile:    49,704
+        95th Percentile:    52,816
+        99th Percentile:    63,032
+    LdbcQuery12
+        Units:              MICROSECONDS
+        Count:              145
+        Min:                149,168
+        Max:                522,384
+        Mean:               311,236.28
+        50th Percentile:    304,320
+        90th Percentile:    366,256
+        95th Percentile:    384,736
+        99th Percentile:    419,552
+    LdbcQuery13
+        Units:              MICROSECONDS
+        Count:              335
+        Min:                376
+        Max:                2,116
+        Mean:               1,134.66
+        50th Percentile:    1,134
+        90th Percentile:    1,441
+        95th Percentile:    1,566
+        99th Percentile:    1,838
+    LdbcQuery14
+        Units:              MICROSECONDS
+        Count:              130
+        Min:                568
+        Max:                42,790,912
+        Mean:               5,012,184.74
+        50th Percentile:    2,663,168
+        90th Percentile:    12,449,280
+        95th Percentile:    18,053,120
+        99th Percentile:    32,887,808
+    LdbcQuery2
+        Units:              MICROSECONDS
+        Count:              172
+        Min:                10,930
+        Max:                90,540
+        Mean:               56,892.71
+        50th Percentile:    57,158
+        90th Percentile:    64,430
+        95th Percentile:    66,288
+        99th Percentile:    73,904
+    LdbcQuery3
+        Units:              MICROSECONDS
+        Count:              70
+        Min:                772
+        Max:                1,668,416
+        Mean:               1,312,036.86
+        50th Percentile:    1,317,184
+        90th Percentile:    1,566,656
+        95th Percentile:    1,598,336
+        99th Percentile:    1,619,584
+    LdbcQuery4
+        Units:              MICROSECONDS
+        Count:              177
+        Min:                28,992
+        Max:                87,524
+        Mean:               51,107.34
+        50th Percentile:    50,108
+        90th Percentile:    60,132
+        95th Percentile:    65,832
+        99th Percentile:    83,900
+    LdbcQuery5
+        Units:              MICROSECONDS
+        Count:              96
+        Min:                669
+        Max:                1,672,768
+        Mean:               1,005,086.72
+        50th Percentile:    1,085,440
+        90th Percentile:    1,498,048
+        95th Percentile:    1,529,728
+        99th Percentile:    1,636,800
+    LdbcQuery6
+        Units:              MICROSECONDS
+        Count:              27
+        Min:                2,782,976
+        Max:                4,998,144
+        Mean:               4,257,979.26
+        50th Percentile:    4,348,416
+        90th Percentile:    4,644,352
+        95th Percentile:    4,736,256
+        99th Percentile:    4,998,144
+    LdbcQuery7
+        Units:              MICROSECONDS
+        Count:              118
+        Min:                348
+        Max:                4,100
+        Mean:               901.47
+        50th Percentile:    690
+        90th Percentile:    1,329
+        95th Percentile:    2,330
+        99th Percentile:    3,912
+    LdbcQuery8
+        Units:              MICROSECONDS
+        Count:              425
+        Min:                370
+        Max:                3,448
+        Mean:               667.03
+        50th Percentile:    627
+        90th Percentile:    849
+        95th Percentile:    988
+        99th Percentile:    1,344
+    LdbcQuery9
+        Units:              MICROSECONDS
+        Count:              22
+        Min:                5,661,952
+        Max:                6,696,192
+        Mean:               6,350,184.73
+        50th Percentile:    6,475,264
+        90th Percentile:    6,613,248
+        95th Percentile:    6,633,984
+        99th Percentile:    6,696,192
+    LdbcShortQuery1PersonProfile
+        Units:              MICROSECONDS
+        Count:              3,074
+        Min:                218
+        Max:                1,034
+        Mean:               319.33
+        50th Percentile:    293
+        90th Percentile:    423
+        95th Percentile:    468
+        99th Percentile:    646
+    LdbcShortQuery2PersonPosts
+        Units:              MICROSECONDS
+        Count:              3,074
+        Min:                222
+        Max:                20,200
+        Mean:               1,821.50
+        50th Percentile:    1,128
+        90th Percentile:    3,272
+        95th Percentile:    5,395
+        99th Percentile:    12,910
+    LdbcShortQuery3PersonFriends
+        Units:              MICROSECONDS
+        Count:              3,074
+        Min:                231
+        Max:                9,796
+        Mean:               982.82
+        50th Percentile:    648
+        90th Percentile:    1,651
+        95th Percentile:    3,352
+        99th Percentile:    5,906
+    LdbcShortQuery4MessageContent
+        Units:              MICROSECONDS
+        Count:              3,082
+        Min:                214
+        Max:                4,243
+        Mean:               322.61
+        50th Percentile:    298
+        90th Percentile:    422
+        95th Percentile:    468
+        99th Percentile:    653
+    LdbcShortQuery5MessageCreator
+        Units:              MICROSECONDS
+        Count:              3,082
+        Min:                214
+        Max:                916
+        Mean:               284.82
+        50th Percentile:    272
+        90th Percentile:    339
+        95th Percentile:    368
+        99th Percentile:    550
+    LdbcShortQuery6MessageForum
+        Units:              MICROSECONDS
+        Count:              3,082
+        Min:                224
+        Max:                1,124
+        Mean:               294.56
+        50th Percentile:    283
+        90th Percentile:    344
+        95th Percentile:    372
+        99th Percentile:    525
+    LdbcShortQuery7MessageReplies
+        Units:              MICROSECONDS
+        Count:              3,082
+        Min:                223
+        Max:                2,130
+        Mean:               384.40
+        50th Percentile:    331
+        90th Percentile:    578
+        95th Percentile:    658
+        99th Percentile:    870
+    LdbcUpdate1AddPerson
+        Units:              MICROSECONDS
+        Count:              2
+        Min:                2,675
+        Max:                70,884
+        Mean:               36,780.50
+        50th Percentile:    2,675
+        90th Percentile:    70,884
+        95th Percentile:    70,884
+        99th Percentile:    70,884
+    LdbcUpdate2AddPostLike
+        Units:              MICROSECONDS
+        Count:              1,008
+        Min:                396
+        Max:                4,157
+        Mean:               757.95
+        50th Percentile:    714
+        90th Percentile:    968
+        95th Percentile:    1,083
+        99th Percentile:    1,477
+    LdbcUpdate3AddCommentLike
+        Units:              MICROSECONDS
+        Count:              1,241
+        Min:                415
+        Max:                2,261
+        Mean:               738.22
+        50th Percentile:    707
+        90th Percentile:    951
+        95th Percentile:    1,031
+        99th Percentile:    1,295
+    LdbcUpdate4AddForum
+        Units:              MICROSECONDS
+        Count:              34
+        Min:                740
+        Max:                4,614
+        Mean:               1,262.71
+        50th Percentile:    1,153
+        90th Percentile:    1,855
+        95th Percentile:    1,892
+        99th Percentile:    4,614
+    LdbcUpdate5AddForumMembership
+        Units:              MICROSECONDS
+        Count:              3,145
+        Min:                384
+        Max:                7,291
+        Mean:               730.84
+        50th Percentile:    697
+        90th Percentile:    940
+        95th Percentile:    1,029
+        99th Percentile:    1,350
+    LdbcUpdate6AddPost
+        Units:              MICROSECONDS
+        Count:              431
+        Min:                600
+        Max:                8,460
+        Mean:               1,049.77
+        50th Percentile:    972
+        90th Percentile:    1,328
+        95th Percentile:    1,512
+        99th Percentile:    2,055
+    LdbcUpdate7AddComment
+        Units:              MICROSECONDS
+        Count:              1,016
+        Min:                545
+        Max:                7,391
+        Mean:               1,112.40
+        50th Percentile:    1,053
+        90th Percentile:    1,429
+        95th Percentile:    1,548
+        99th Percentile:    1,824
+    LdbcUpdate8AddFriendship
+        Units:              MICROSECONDS
+        Count:              128
+        Min:                392
+        Max:                1,510
+        Mean:               729.73
+        50th Percentile:    715
+        90th Percentile:    945
+        95th Percentile:    1,033
+        99th Percentile:    1,291
+------------------------------------------------------------------------------
+
+ExecuteWorkloadMode  Exporting workload metrics to /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/results/16C64G-x4-r2-results.json...
+ExecuteWorkloadMode  Validating workload results...
+ExecuteWorkloadMode  Exporting workload results validation to: /home/runner/boostkit-perf/neo4j/4.4.24/aarch64/47999446886-1/runs/16C64G-x4-r2/results/16C64G-x4-r2-validation.json
+ExecuteWorkloadMode  PASSED SCHEDULE AUDIT -- workload operations executed to schedule
+ExecuteWorkloadMode  Shutting down database connector...
+ExecuteWorkloadMode  Database connector shutdown successfully in: PT0.219S
+ExecuteWorkloadMode  Workload completed successfully
