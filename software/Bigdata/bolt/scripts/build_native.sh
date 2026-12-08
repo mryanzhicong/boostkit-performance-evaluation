@@ -30,11 +30,17 @@ mkdir -p "$DOWNLOADS" "$CONAN_HOME_DIR" "$RESULTS"
 
 # 1. Build prerequisites that are not part of the Spark runtime install.
 say "installing build toolchain packages"
+# Domestic mirrors must not go through the flaky evaluation proxy.
+export no_proxy="${no_proxy:-localhost,127.0.0.1,::1},gh-proxy.test.osinfra.cn,mirrors.huaweicloud.com,repo.huaweicloud.com,gitcode.com"
+export NO_PROXY="$no_proxy"
 if ! dnf install -y git cmake ninja-build python3-pip autoconf automake libtool \
         bison flex perl-IPC-Cmd patch wget xz zlib-devel libcurl-devel \
-        openssl-devel lz4-devel libzstd-devel libatomic; then
-    say "dnf install returned non-zero; continuing with version checks"
+        openssl-devel lz4-devel libzstd-devel libatomic libstdc++-static; then
+    say "dnf install returned non-zero; falling back to Python wheels"
 fi
+# Wheels cover images whose package names differ from the openEuler defaults.
+command -v cmake >/dev/null || python3 -m pip install --no-cache-dir cmake || true
+command -v ninja >/dev/null || python3 -m pip install --no-cache-dir ninja || true
 command -v cmake >/dev/null || fail "cmake is missing"
 command -v ninja >/dev/null || fail "ninja is missing"
 command -v git >/dev/null || fail "git is missing"
@@ -43,10 +49,17 @@ say "cmake $(cmake --version | head -1) / ninja $(ninja --version)"
 # 2. Clang 22 binary toolchain (upstream requires Clang 22; openEuler ships older).
 if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
     tarball="${DOWNLOADS}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
-    url="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
-    say "downloading ${url}"
-    curl -fSL --retry 3 --connect-timeout 20 --max-time 3600 -o "$tarball" "$url" \
-        || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    release="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+    # The lab GitHub mirror is much faster than the release CDN; fall back to the
+    # upstream URL when the mirror is not reachable.
+    for url in "https://gh-proxy.test.osinfra.cn/${release}" "$release"; do
+        say "downloading ${url}"
+        if curl -fSL --retry 2 --connect-timeout 20 --max-time 3600 -o "$tarball" "$url"; then
+            break
+        fi
+        say "download failed, trying the next mirror"
+    done
+    [[ -s "$tarball" ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
     mkdir -p "$LLVM_PREFIX"
     tar -xJf "$tarball" -C "$LLVM_PREFIX" --strip-components=1 \
         || fail "cannot extract the LLVM toolchain"
@@ -56,12 +69,26 @@ clang --version | head -1 | grep -q "version 22" || fail "unexpected clang versi
 
 # 3. Conan 2 (the repository's package manager).
 say "installing Conan"
-python3 -m pip install --no-cache-dir --disable-pip-version-check "conan>=2.33,<3" \
-    || python3 -m pip install --break-system-packages --no-cache-dir "conan>=2.33,<3" \
-    || fail "cannot install conan"
+pip_flags=(--no-cache-dir --disable-pip-version-check)
+installed=""
+for index in https://mirrors.huaweicloud.com/repository/pypi/simple https://pypi.org/simple; do
+    if python3 -m pip install "${pip_flags[@]}" -i "$index" "conan>=2.33,<3" pyyaml; then
+        installed=1
+        break
+    fi
+    if python3 -m pip install "${pip_flags[@]}" --break-system-packages -i "$index" "conan>=2.33,<3" pyyaml pyyaml; then
+        installed=1
+        break
+    fi
+done
+[[ -n "$installed" ]] || fail "cannot install conan"
 conan --version
 
 # 4. Upstream source checkout (default branch in this repository is "main").
+# Lab mirror for GitHub; harmless when the runner already rewrites GitHub URLs.
+if ! git config --global --get-regexp 'url\..*insteadOf' >/dev/null 2>&1; then
+    git config --global url."https://gh-proxy.test.osinfra.cn/https://github.com/".insteadOf "https://github.com/"
+fi
 if [[ ! -d "${SRC}/.git" ]]; then
     say "cloning ${REPO_URL} (${REPO_REF})"
     git clone --depth 1 --branch "$REPO_REF" "$REPO_URL" "$SRC" \
@@ -73,6 +100,28 @@ say "bolt source commit ${BOLT_SHA}"
 # 5. Bolt's patched Conan recipe index (provided by the repository itself).
 say "installing the Bolt Conan recipe index"
 "${SRC}/scripts/install-bolt-deps.sh" || fail "cannot configure the Bolt Conan recipe index"
+
+# libiberty comes from the GCC tarball and relies on headers that GCC includes
+# implicitly; Clang 22 rejects those sources without the explicit includes.
+python3 - "${CONAN_HOME}/conan-center-index/recipes/libiberty/all/conanfile.py" <<'PY' || say "libiberty patch not applied"
+import sys
+from pathlib import Path
+path = Path(sys.argv[1])
+if not path.is_file():
+    raise SystemExit(0)
+text = path.read_text()
+if "BOLT_HEADER_FIX" in text:
+    raise SystemExit(0)
+anchor = "        tc = AutotoolsToolchain(self)\n"
+addition = (
+    "        tc = AutotoolsToolchain(self)\n"
+    "        # BOLT_HEADER_FIX: headers GCC includes implicitly.\n"
+    "        tc.extra_cflags.extend([\"-include\", \"limits.h\", \"-include\", \"fcntl.h\", \"-include\", \"unistd.h\"])\n"
+)
+if anchor not in text:
+    raise SystemExit(1)
+path.write_text(text.replace(anchor, addition, 1))
+PY
 
 # 6. Conan profiles. Prefer the repository's own configurator; fall back to a
 # minimal Clang 22 profile when it cannot run in this container.
@@ -98,7 +147,43 @@ PROFILE
 fi
 conan profile show -pr:h host-profile > "${RESULTS}/bolt-source-conan-profile.log" 2>&1 || true
 
+# Tool requirements (cmake, ninja, autoconf, m4, ...) are plain C/C++ programs.
+# Build them with the distribution GCC; Clang 22 is only needed for Bolt itself.
+cat > "${CONAN_HOME}/profiles/build-profile" <<PROFILE
+[settings]
+arch=armv8
+build_type=Release
+compiler=gcc
+compiler.cppstd=gnu17
+compiler.libcxx=libstdc++11
+compiler.version=12
+os=Linux
+[conf]
+tools.build:compiler_executables={"c": "/usr/bin/gcc", "cpp": "/usr/bin/g++"}
+PROFILE
+
+# openEuler keeps the GCC runtime objects (crtbeginS.o, libgcc_s, libstdc++) outside
+# Clang's default search path, and old C sources (libiberty) rely on headers that
+# GCC includes implicitly. Point the driver at the GCC installation and add the
+# headers explicitly.
+GCC_LIBDIR="$(dirname "$(gcc -print-file-name=libgcc_s.so 2>/dev/null)")"
+if [[ -d "$GCC_LIBDIR" && -f "${GCC_LIBDIR}/crtbeginS.o" ]]; then
+    export LIBRARY_PATH="${GCC_LIBDIR}${LIBRARY_PATH:+:${LIBRARY_PATH}}"
+    export CCC_OVERRIDE_OPTIONS="+--gcc-install-dir=${GCC_LIBDIR}"
+    for profile in host-profile build-profile; do
+        file="${CONAN_HOME}/profiles/${profile}"
+        [[ -f "$file" ]] || continue
+        sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}']|" "$file"
+    done
+    say "gcc runtime libraries: ${GCC_LIBDIR}"
+fi
+
 # 7. Build. JIT is disabled to keep the build bounded; Spark compatibility is on.
+say "prewarming Conan sources from the fastest mirror"
+python3 "${ADAPTER}/scripts/prewarm_sources.py" "$SRC" "$CONAN_HOME" || say "source prewarm failed; conan will download sources itself"
+# A stale in-flight marker makes Conan discard a complete source backup.
+rm -f "${CONAN_HOME}"/source-backup/s/*.dirty
+
 say "building Bolt (release, spark compatible, no JIT)"
 started="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 cd "$SRC"
