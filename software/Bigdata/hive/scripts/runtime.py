@@ -119,6 +119,62 @@ def configure_tpcds_setup(script: Path) -> None:
     script.write_text(setup, encoding="utf-8")
 
 
+def configure_tpcds_constraints(path: Path) -> str:
+    sql = path.read_text(encoding="utf-8")
+    # Change VARCHAR to STRING before key constraints bind to the column descriptors.
+    changes = re.findall(
+        r"(?m)^(alter table \w+ change column (\w+) \2 string) "
+        r"constraint \$\{DB\}_\w+ not null disable novalidate rely;",
+        sql,
+    )
+    sql, unique = re.subn(
+        r"(?m)^alter table customer change column c_customer_id c_customer_id string "
+        r"constraint (\$\{DB\}_cid_uq) unique disable novalidate rely;",
+        r"alter table customer add constraint \1 unique (c_customer_id) disable novalidate rely;",
+        sql,
+    )
+    if len(changes) != 14 or unique != 1:
+        raise RuntimeError(f"Unexpected Hive testbench column constraints in {path}")
+    sql = "\n".join(f"{statement};" for statement, _ in changes) + "\n\n" + sql
+    path.write_text(sql, encoding="utf-8")
+    return sql
+
+
+def write_tpcds_plan_check(bench: Path, output: Path, constraints: str) -> None:
+    ddl_dir = bench / "ddl-tpcds"
+    source_ddl = (ddl_dir / "text/alltables.sql").read_text(encoding="utf-8")
+    tables = re.findall(
+        r"(?ims)^create external table if not exists (\w+)\s*\((.*?)\)\s*row format",
+        source_ddl,
+    )
+    if sorted(name for name, _ in tables) != sorted(TPCDS_TABLES):
+        raise RuntimeError("Invalid TPC-DS table definitions for the query plan check")
+    statements = ["create database boostkit_tpcds_plan_check;", "use boostkit_tpcds_plan_check;"]
+    for name, columns in tables:
+        layout = (ddl_dir / "bin_partitioned" / f"{name}.sql").read_text(encoding="utf-8")
+        partition = re.search(r"(?im)^partitioned by\s*\((\w+)\s+(\w+)\)", layout)
+        if partition:
+            column, column_type = partition.groups()
+            columns, removed = re.subn(rf"(?im)^\s*,?\s*{column}\s+{column_type}\s*$", "", columns)
+            if removed != 1:
+                raise RuntimeError(f"Cannot resolve the partition column for {name}")
+        columns = columns.strip().removeprefix(",").strip()
+        partition_clause = f" partitioned by ({partition[1]} {partition[2]})" if partition else ""
+        statements.append(f"create table {name} ({columns}){partition_clause} stored as orc;")
+    statements.append(constraints)
+
+    for name in EXPECTED_QUERY_NAMES:
+        path = bench / "sample-queries-tpcds" / f"{name}.sql"
+        sql = re.sub(r"(?m)^\s*--[^\n]*", "", path.read_text(encoding="utf-8"))
+        queries = [part.strip() for part in sql.split(";") if part.strip()]
+        if not queries or any(not re.match(r"(?i)^(?:select|with)\b", part) for part in queries):
+            raise RuntimeError(f"Unexpected SQL in {path}")
+        statements.append(f"!echo '[hive] compiling {name}';")
+        statements.extend(f"explain {query};" for query in queries)
+    statements.extend(("use default;", "drop database boostkit_tpcds_plan_check cascade;"))
+    output.write_text("\n".join(statements) + "\n", encoding="utf-8")
+
+
 def hive_server_tuning_properties() -> dict[str, str]:
     """Fixed Hive/Tez server-side properties from guide section 5.5."""
     return {
@@ -662,6 +718,7 @@ class HiveRuntime:
                         dest.parent.mkdir(parents=True, exist_ok=True)
                         dest.write_bytes(zf.read(name))
             configure_tpcds_setup(bench / "tpcds-setup.sh")
+            constraints = configure_tpcds_constraints(bench / "ddl-tpcds/bin_partitioned/add_constraints.sql")
 
             # Validate 99 Hive TPC-DS queries are present and record their SHA-256 manifest.
             query_dir = bench / "sample-queries-tpcds"
@@ -672,6 +729,7 @@ class HiveRuntime:
                     raise RuntimeError(f"Missing expected Hive TPC-DS query: {qfile}")
                 query_manifest[qname] = hashlib.sha256(qfile.read_bytes()).hexdigest()
             write_json(self.results / "queries-manifest.json", query_manifest)
+            write_tpcds_plan_check(bench, self.work / "tpcds-plan-check.sql", constraints)
 
             # Validate native generator ELF arch before rebuilding dsdgen.
             expected_machine = 183 if self.arch == "aarch64" else 62
@@ -895,6 +953,24 @@ class HiveRuntime:
             }
             if not expected_smoke_lines.issubset(smoke_out.splitlines()) or re.search(r"Error:|FAILED:", smoke_out):
                 raise RuntimeError("Hive-on-Tez partition and constraint probe failed; see start-logs/hive-tez-smoke.log")
+
+            planner_log = self.logs / "hive/hive.log"
+            planner_log_offset = planner_log.stat().st_size
+            print("[hive] compiling all 99 TPC-DS SQL files before data generation", flush=True)
+            self.run(
+                [
+                    "hive", *session_hiveconf_args(self.tez_container_mb, self.reducers_max, "tpcds-plan-check"),
+                    "--hiveconf", "hive.cli.errors.ignore=false", "--hivevar", "DB=boostkit_tpcds_plan_check",
+                    "-v", "-f", str(self.work / "tpcds-plan-check.sql"),
+                ],
+                "start-logs/tpcds-plan-check.log",
+                timeout=600,
+            )
+            with planner_log.open("rb") as handle:
+                handle.seek(planner_log_offset)
+                planner_output = handle.read().decode("utf-8", errors="replace")
+            if re.search(r"Column for [^\n]+ definition[^\n]*not found", planner_output):
+                raise RuntimeError("Hive CBO could not resolve a constraint column; see diagnostics/service-logs/hive/hive.log")
 
             self.run(["hadoop", "checknative", "-a"], "start-logs/native-libraries.log", check=False)
             self.run(["hdfs", "dfsadmin", "-report"], "start-logs/hdfs-report.log")

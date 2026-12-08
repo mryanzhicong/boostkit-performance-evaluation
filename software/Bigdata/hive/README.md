@@ -89,6 +89,8 @@ java -version && hadoop version && hive --version && mariadb --version
 
 Metastore 的 JDBC URL 设置 `useInformationSchema=true`，让 Connector/J 通过 MariaDB 的 `INFORMATION_SCHEMA.TABLES` 查找 `schematool` 已创建的 `SEQUENCE_TABLE`。服务就绪检查通过 `beeline` 在 `boostkit_hive_smoke` 库用三行数据执行 `INSERT OVERWRITE` 动态分区写入，校验两个普通分区、一个 NULL 默认分区和三行查询结果，再添加一组主键、外键并删除探测库。失败时在 `start` 阶段退出，日志写入 `${RESULTS_DIR}/start-logs/hive-tez-smoke.log`。
 
+随后，`start` 在临时 `boostkit_tpcds_plan_check` 库创建 24 张空 ORC 表，应用正式造数使用的约束，并以正式查询的 Hive/Tez 会话参数对 99 个 SQL 文件中的 103 条语句执行 `EXPLAIN`。这一步只编译计划。SQL 编译或 CBO 约束列解析失败时，任务会在生成 SF=100 数据前退出。检查脚本为 `${PERF_WORK_DIR}/tpcds-plan-check.sql`，计划输出保存在 `${RESULTS_DIR}/start-logs/tpcds-plan-check.log`。探测成功后删除临时库。
+
 执行结束后，`stop` 阶段先在容器内运行 `scripts/runtime.py collect` 保存脱敏后的有效配置、各组件日志、`ss -lnt` 和 `ps -ef` 到 `${RESULTS_DIR}/diagnostics/`，再核对 `boostkit.hive.run-id` 标签后执行 `docker stop --time 120` 与 `docker rm`。宿主机挂载的工作目录与结果目录不随容器删除。
 
 ## 数据准备与测试
@@ -99,7 +101,7 @@ Metastore 的 JDBC URL 设置 `useInformationSchema=true`，让 Connector/J 通�
 HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100 DEBUG_SCRIPT=1 bash -e tpcds-setup.sh 100
 ```
 
-构建阶段将两个架构的造数脚本接到同一个 `HIVE_DB_NAME`，并用 `hive --database "${HIVE_DB_NAME}" -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB="${HIVE_DB_NAME}"` 在目标库应用约束。造数、装载或应用约束失败时，`test` 立即退出，详细输出保存在 `${RESULTS_DIR}/test-logs/data-generation.log`。
+构建阶段将两个架构的造数脚本接到同一个 `HIVE_DB_NAME`，并用 `hive --database "${HIVE_DB_NAME}" -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB="${HIVE_DB_NAME}"` 在目标库应用约束。约束脚本先完成 14 项列类型变更，再添加原有的 145 项约束，防止键引用旧的列描述符。客户 ID 的唯一约束使用 `ADD CONSTRAINT … UNIQUE`，避免再次变更列定义。造数、装载或应用约束失败时，`test` 立即退出，详细输出保存在 `${RESULTS_DIR}/test-logs/data-generation.log`。
 
 数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 的输入格式是 `org.apache.hadoop.hive.ql.io.orc.OrcInputFormat` 且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。再次执行时，已有目标库需具备本次任务的 `dataset.json`，并重新通过逐表校验。
 
@@ -160,7 +162,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
 
 解析器严格校验 `summary.csv` 表头、`query1` … `query99` 全部 99 条齐全且无重复、耗时为正有限值，**要求 99 条 SQL 全部 `return_code == 0` 且对应日志无 `FAILED:`、`OutOfMemoryError`、`SemanticException`、`ParseException`、`Execution Error` 等致命错误**；任一不满足即非零退出，不会把不完整结果标成成功。
 
-ARM Runner 已完成容器构建和服务启动。上一轮在 SF=100 的 `store_sales` 动态分区装载失败，99 条查询尚未开始。JDBC 元数据配置和启动阶段的分区探测待下一次 CI 验证。
+ARM Runner 已完成容器构建、服务启动、SF=100 造数和 24 张表校验。正式查询在 `query1` 编译阶段失败。约束写入顺序和启动阶段的查询计划检查待下一次 CI 验证。
 
 ## 独立执行
 
