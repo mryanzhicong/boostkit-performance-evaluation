@@ -48,7 +48,23 @@ jobs:
       PERF_PROXY: ${{ secrets.PERF_PROXY }}
       PERF_GITHUB_DOWNLOAD_PROXY: ""
     steps:
-      - uses: actions/checkout@v4
+      # PERF_PROXY is only needed for foreign downloads and has been unreachable in
+      # short bursts, which failed the whole run at checkout. The repository mirror is
+      # reachable directly, so check out without the proxy and keep it as a fallback.
+      - name: Checkout repository directly
+        id: checkout_direct
+        uses: actions/checkout@v4
+        continue-on-error: true
+        env:
+          http_proxy: ""
+          https_proxy: ""
+          no_proxy: localhost,127.0.0.1,::1,gh-proxy.test.osinfra.cn,github.com
+          GIT_CONFIG_COUNT: "1"
+          GIT_CONFIG_KEY_0: "http.proxy"
+          GIT_CONFIG_VALUE_0: ""
+      - name: Retry checkout through the evaluation proxy
+        if: steps.checkout_direct.outcome == 'failure'
+        uses: actions/checkout@v4
         env:
           http_proxy: ${{ secrets.PERF_PROXY }}
           https_proxy: ${{ secrets.PERF_PROXY }}
