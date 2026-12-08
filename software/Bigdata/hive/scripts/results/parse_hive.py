@@ -73,6 +73,11 @@ def read_summary(path: Path) -> list[tuple[int, str, float, int]]:
     return entries
 
 
+def find_fatal_sql_error(log_path: Path) -> str | None:
+    text = log_path.read_text(encoding="utf-8", errors="replace")
+    return next((pattern.pattern for pattern in FATAL_LOG_PATTERNS if pattern.search(text)), None)
+
+
 def check_sql_logs(sql_log_dir: Path, entries: list[tuple[int, str, float, int]]) -> None:
     if not sql_log_dir.is_dir():
         raise ParseError(f"sql log directory does not exist: {sql_log_dir}")
@@ -81,11 +86,9 @@ def check_sql_logs(sql_log_dir: Path, entries: list[tuple[int, str, float, int]]
         log_path = sql_log_dir / f"{name}.log"
         if not log_path.is_file():
             raise ParseError(f"missing SQL log file: {log_path}")
-        text = log_path.read_text(encoding="utf-8", errors="replace")
-        for pat in FATAL_LOG_PATTERNS:
-            if pat.search(text):
-                bad_logs.append(f"{name} ({pat.pattern})")
-                break
+        fatal = find_fatal_sql_error(log_path)
+        if fatal is not None:
+            bad_logs.append(f"{name} ({fatal})")
     if bad_logs:
         raise ParseError(f"fatal errors detected in SQL logs: {', '.join(bad_logs[:10])}")
 

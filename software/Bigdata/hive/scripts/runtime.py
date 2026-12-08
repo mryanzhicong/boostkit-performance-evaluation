@@ -565,13 +565,11 @@ class HiveRuntime:
         hive_props = {
             "javax.jdo.option.ConnectionURL": (
                 "jdbc:mysql://server1:3306/hive?createDatabaseIfNotExist=true"
-                "&useUnicode=true&characterEncoding=UTF-8&useSSL=false"
+                "&useUnicode=true&characterEncoding=UTF-8&useSSL=false&useInformationSchema=true"
             ),
             "javax.jdo.option.ConnectionDriverName": "com.mysql.jdbc.Driver",
             "javax.jdo.option.ConnectionUserName": "hive",
             "javax.jdo.option.ConnectionPassword": MARIADB_LOCAL_PASSWORD,
-            # schematool creates SEQUENCE_TABLE before Metastore starts.
-            "datanucleus.rdbms.omitDatabaseMetaDataGetColumns": "true",
             "hive.metastore.uris": "thrift://server1:9083",
             "hive.metastore.warehouse.dir": "/user/hive/warehouse",
             "hive.execution.engine": "tez",
@@ -862,14 +860,26 @@ class HiveRuntime:
             self.run(["hdfs", "dfs", "-put", "-f", str(tez_archive), "/apps/tez/tez.tar.gz"], "start-logs/tez-upload.log")
             self.run(["hdfs", "dfs", "-ls", "/apps/tez/tez.tar.gz"], "start-logs/tez-ls.log")
 
-            # 7. Hive-on-Tez functional smoke check
+            # 7. Exercise the Metastore add_partition path before generating TPC-DS data.
             smoke_sql = (
                 "set hive.execution.engine=tez;"
-                "drop table if exists student_smoke;"
+                "set hive.exec.dynamic.partition.mode=nonstrict;"
+                "create database boostkit_hive_smoke;"
+                "use boostkit_hive_smoke;"
                 "create table student_smoke(id int, name string);"
-                "insert into student_smoke values (1, 'zhangsan'), (2, 'lisi');"
-                "select id, name from student_smoke order by id;"
-                "drop table student_smoke;"
+                "insert into student_smoke values (1, 'zhangsan'), (2, 'lisi'), (3, 'null_partition');"
+                "create table student_partition_smoke(id int, name string) "
+                "partitioned by (day_id int) stored as orc;"
+                "insert overwrite table student_partition_smoke partition(day_id) "
+                "select id, name, case when id = 3 then cast(null as int) else id end from student_smoke;"
+                "show partitions student_partition_smoke;"
+                "select id, name from student_partition_smoke order by id;"
+                "alter table student_smoke add constraint boostkit_hive_smoke_pk "
+                "primary key (id) disable novalidate rely;"
+                "alter table student_partition_smoke add constraint boostkit_hive_smoke_fk "
+                "foreign key (id) references student_smoke(id) disable novalidate rely;"
+                "use default;"
+                "drop database boostkit_hive_smoke cascade;"
             )
             smoke_out = self.run(
                 [
@@ -879,8 +889,12 @@ class HiveRuntime:
                 "start-logs/hive-tez-smoke.log",
                 timeout=1200,
             )
-            if "zhangsan" not in smoke_out or "lisi" not in smoke_out or re.search(r"Error:|FAILED:", smoke_out):
-                raise RuntimeError("Hive-on-Tez functional smoke test failed")
+            expected_smoke_lines = {
+                "day_id=1", "day_id=2", "day_id=__HIVE_DEFAULT_PARTITION__",
+                "1\tzhangsan", "2\tlisi", "3\tnull_partition",
+            }
+            if not expected_smoke_lines.issubset(smoke_out.splitlines()) or re.search(r"Error:|FAILED:", smoke_out):
+                raise RuntimeError("Hive-on-Tez partition and constraint probe failed; see start-logs/hive-tez-smoke.log")
 
             self.run(["hadoop", "checknative", "-a"], "start-logs/native-libraries.log", check=False)
             self.run(["hdfs", "dfsadmin", "-report"], "start-logs/hdfs-report.log")
@@ -916,7 +930,7 @@ class HiveRuntime:
         row_counts: dict[str, int] = {}
         for table in TPCDS_TABLES:
             ddl = self.run(["hive", "-S", "--database", self.db_name, "-e", f"show create table {table};"], f"ddl/{table}.sql")
-            if "ORC" not in ddl.upper():
+            if not re.search(r"\bINPUTFORMAT\s+'org\.apache\.hadoop\.hive\.ql\.io\.orc\.OrcInputFormat'", ddl):
                 raise RuntimeError(f"Table {table} is not stored as ORC")
             cnt_out = self.run(
                 ["hive", "-S", "--database", self.db_name, "-e", f"select count(*) from {table};"],
@@ -947,6 +961,8 @@ class HiveRuntime:
         return dataset
 
     def test(self) -> None:
+        from results.parse_hive import find_fatal_sql_error
+
         try:
             dataset = self._prepare_and_verify_dataset()
             query_dir = Path(self.paths["tpcds"]) / "sample-queries-tpcds"
@@ -1016,6 +1032,9 @@ class HiveRuntime:
                         rc = 124
                         err_handle.write(f"\n[hive] ERROR: query timed out after {self.query_timeout}s\n")
                 elapsed_ms = max(1, int(round((time.monotonic() - start_t) * 1000)))
+                fatal = find_fatal_sql_error(log_file) if rc == 0 else None
+                if fatal is not None:
+                    rc = 1
                 with summary_path.open("a", encoding="utf-8") as sh:
                     sh.write(f"{sqlname},{elapsed_ms},{rc}\n")
                 rec = {
@@ -1032,6 +1051,10 @@ class HiveRuntime:
                 with raw_log.open("a", encoding="utf-8") as rh:
                     rh.write(f"[{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}\n")
                 print(f"[hive] [{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}", flush=True)
+                if rc != 0:
+                    if fatal is not None:
+                        print(f"[hive] ERROR: {sqlname} matched fatal log pattern {fatal}", flush=True)
+                    raise RuntimeError(f"{sqlname} failed (rc={rc}); see {log_file}")
         finally:
             self._chown_owned()
 

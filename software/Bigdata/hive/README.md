@@ -85,7 +85,9 @@ java -version && hadoop version && hive --version && mariadb --version
 
 配置写入时完整覆盖参考手册 §4.5–§4.7、§5.4（`dfs.datanode.max.transfer.threads=16384` 与 `replace-datanode-on-failure`）和 §5.5 的全部 29 项 Hive/Tez 服务端参数（包括 `hive.auto.convert.join.noconditionaltask.size=5798205849`、`hive.tez.auto.reducer.parallelism=true`、`hive.tez.cartesian-product.enabled=true`、`hive.optimize.index.filter=true`、`hive.tez.java.opts` G1GC+UseNUMA 等）；YARN 资源配额固定为 64 vCore / 230000 MB（`HIVE_YARN_MEMORY_MB` 可覆盖），Timeline Server 使用 `MemoryTimelineStore` 规避 aarch64 缺失 `leveldbjni`。
 
-`start` 阶段复用同一个容器执行 `scripts/runtime.py start`，依次拉起并逐项等待真实就绪：ZooKeeper（`2181`）→ HDFS NameNode 格式化与 NameNode/DataNode 启动（`9000` + `hdfs dfsadmin -safemode wait`）→ YARN ResourceManager/NodeManager/TimelineServer（`8088` + REST API 确认存在 `RUNNING` 节点）→ MariaDB（`3306`，UTF-8、`max_connections=1000` 并创建 `hive` 库与容器内专用账号）→ `schematool -dbType mysql -initSchema` → Hive Metastore（`9083`）→ HiveServer2（`10000`）。随后解包 `$TEZ_HOME/share/tez.tar.gz`，移除旧版 `snappy-java-1.0.*.jar`，放入跨架构 `snappy-java-1.1.10.5.jar`，重打包上传至 HDFS `/apps/tez/tez.tar.gz`，创建并赋权 `/tmp`（`1777`）与 `/user/hive/warehouse`（`777`），最后用 `beeline` 执行建表、插入两行、查询并删表的 Hive-on-Tez 功能冒烟。
+`start` 阶段复用同一个容器执行 `scripts/runtime.py start`，依次拉起并逐项等待真实就绪：ZooKeeper（`2181`）→ HDFS NameNode 格式化与 NameNode/DataNode 启动（`9000` + `hdfs dfsadmin -safemode wait`）→ YARN ResourceManager/NodeManager/TimelineServer（`8088` + REST API 确认存在 `RUNNING` 节点）→ MariaDB（`3306`，UTF-8、`max_connections=1000` 并创建 `hive` 库与容器内专用账号）→ `schematool -dbType mysql -initSchema` → Hive Metastore（`9083`）→ HiveServer2（`10000`）。随后解包 `$TEZ_HOME/share/tez.tar.gz`，移除旧版 `snappy-java-1.0.*.jar`，放入跨架构 `snappy-java-1.1.10.5.jar`，重打包上传至 HDFS `/apps/tez/tez.tar.gz`，创建并赋权 `/tmp`（`1777`）与 `/user/hive/warehouse`（`777`）。
+
+Metastore 的 JDBC URL 设置 `useInformationSchema=true`，让 Connector/J 通过 MariaDB 的 `INFORMATION_SCHEMA.TABLES` 查找 `schematool` 已创建的 `SEQUENCE_TABLE`。服务就绪检查通过 `beeline` 在 `boostkit_hive_smoke` 库用三行数据执行 `INSERT OVERWRITE` 动态分区写入，校验两个普通分区、一个 NULL 默认分区和三行查询结果，再添加一组主键、外键并删除探测库。失败时在 `start` 阶段退出，日志写入 `${RESULTS_DIR}/start-logs/hive-tez-smoke.log`。
 
 执行结束后，`stop` 阶段先在容器内运行 `scripts/runtime.py collect` 保存脱敏后的有效配置、各组件日志、`ss -lnt` 和 `ps -ef` 到 `${RESULTS_DIR}/diagnostics/`，再核对 `boostkit.hive.run-id` 标签后执行 `docker stop --time 120` 与 `docker rm`。宿主机挂载的工作目录与结果目录不随容器删除。
 
@@ -97,9 +99,9 @@ java -version && hadoop version && hive --version && mariadb --version
 HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100 DEBUG_SCRIPT=1 bash -e tpcds-setup.sh 100
 ```
 
-构建阶段将两个架构的造数脚本接到同一个 `HIVE_DB_NAME`，并用 `hive --database "${HIVE_DB_NAME}" -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB="${HIVE_DB_NAME}"` 在目标库应用约束。造数、装载或应用约束失败时，`test` 立即退出，详细输出保存在 `${RESULTS_DIR}/test-logs/data-generation.log`。Metastore 使用 `datanucleus.rdbms.omitDatabaseMetaDataGetColumns=true`，直接使用 `schematool` 已创建的 `SEQUENCE_TABLE`。
+构建阶段将两个架构的造数脚本接到同一个 `HIVE_DB_NAME`，并用 `hive --database "${HIVE_DB_NAME}" -f ddl-tpcds/bin_partitioned/add_constraints.sql --hivevar DB="${HIVE_DB_NAME}"` 在目标库应用约束。造数、装载或应用约束失败时，`test` 立即退出，详细输出保存在 `${RESULTS_DIR}/test-logs/data-generation.log`。
 
-数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 确认为 ORC 存储且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。再次执行时，已有目标库需具备本次任务的 `dataset.json`，并重新通过逐表校验。
+数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 的输入格式是 `org.apache.hadoop.hive.ql.io.orc.OrcInputFormat` 且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。再次执行时，已有目标库需具备本次任务的 `dataset.json`，并重新通过逐表校验。
 
 正式测试按单轮、不清宿主机页缓存（热缓存口径）执行 `sample-queries-tpcds/query1.sql` … `query99.sql` 共 99 条 SQL，单条超时默认 1800 秒（超时按进程组终止）。每条 SQL 的实际命令与参考手册 §5.6 / §7.3 一致：
 
@@ -126,7 +128,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
   -f "${PERF_WORK_DIR}/hive-testbench/sample-queries-tpcds/${sqlname}.sql"
 ```
 
-每条查询以客户端墙钟耗时（`time.monotonic()` 毫秒精度）记录到 `summary.csv`，输出行数记入 `timings.jsonl`，完整 stderr 保存到 `sql-logs/${sqlname}.log`。单条失败不提前中断循环，以便保留 99 条完整诊断信息；全部跑完后由解析器严格判定是否通过。
+每条查询以客户端墙钟耗时（`time.monotonic()` 毫秒精度）记录到 `summary.csv`，输出行数记入 `timings.jsonl`，完整 stderr 保存到 `sql-logs/${sqlname}.log`。查询返回非零、超时或日志出现致命错误时，脚本保存该条记录并立即退出。成功运行仍须由解析器校验全部 99 条查询。
 
 ### 与参考手册的差异
 
@@ -158,7 +160,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
 
 解析器严格校验 `summary.csv` 表头、`query1` … `query99` 全部 99 条齐全且无重复、耗时为正有限值，**要求 99 条 SQL 全部 `return_code == 0` 且对应日志无 `FAILED:`、`OutOfMemoryError`、`SemanticException`、`ParseException`、`Execution Error` 等致命错误**；任一不满足即非零退出，不会把不完整结果标成成功。
 
-当前仅在本地完成了静态接线检查、`framework/catalog.py validate` 与离线单元测试（32 passed）；尚未在真实 64U/256G Runner 上运行完整的容器构建、SF=100 造数与 99 条 SQL 正式流水线，正式性能数字以 Blue Actions 实测为准。
+ARM Runner 已完成容器构建和服务启动。上一轮在 SF=100 的 `store_sales` 动态分区装载失败，99 条查询尚未开始。JDBC 元数据配置和启动阶段的分区探测待下一次 CI 验证。
 
 ## 独立执行
 
