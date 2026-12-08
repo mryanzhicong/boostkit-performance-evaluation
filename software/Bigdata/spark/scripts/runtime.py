@@ -96,7 +96,9 @@ class Runtime:
         self.env["HADOOP_CONF_DIR"] = str(Path(self.paths["hadoop"]) / "etc/hadoop")
         self.env["HIVE_CONF_DIR"] = str(Path(self.paths["hive"]) / "conf")
         self.env["TEZ_CONF_DIR"] = str(Path(self.paths["tez"]) / "conf")
-        self.env["HADOOP_CLASSPATH"] = self.env["TEZ_CONF_DIR"] + ":" + self.paths["tez"] + "/*:" + self.paths["tez"] + "/lib/*"
+        # HADOOP_CLASSPATH stays unset: Hive's launchers build their own classpath
+        # from it, and overriding it hides hive-cli/hive-jdbc. The Tez client jars
+        # are copied into $HIVE_HOME/lib instead.
         for name in ("HADOOP_LOG_DIR", "YARN_LOG_DIR"):
             self.env[name] = str(self.logs / "hadoop")
         self.env["YARN_PID_DIR"] = str(self.work / "pids")
@@ -186,13 +188,28 @@ class Runtime:
         jdbc = Path(self.sources["jdbc"]["path"])
         for folder in (hive / "lib", spark / "jars"):
             shutil.copy2(jdbc, folder / jdbc.name)
-        # Hive 3.1.0 ships Guava 19, incompatible with Hadoop 3.2's Preconditions calls.
-        guavas = list((hadoop / "share/hadoop/common/lib").glob("guava-*.jar"))
-        if len(guavas) != 1:
-            raise RuntimeError("Ambiguous Hadoop Guava dependency")
-        for old in (hive / "lib").glob("guava-*.jar"):
-            old.unlink()
-        shutil.copy2(guavas[0], hive / "lib" / guavas[0].name)
+        # Hive-on-Tez needs the Tez client jars on the Hive classpath. Only
+        # tez-*.jar is copied: the third-party Tez dependencies travel in the
+        # tez.tar.gz read from HDFS and would shadow Hive's own versions here.
+        tez_home = Path(self.paths["tez"])
+        for jar in [*tez_home.glob("tez-*.jar"), *(tez_home / "lib").glob("tez-*.jar")]:
+            shutil.copy2(jar, hive / "lib" / jar.name)
+        # hive-exec bundles Guava 19 classes; the Tez AM sees them ahead of the
+        # Guava 27 shipped in the Tez archive and aborts with NoSuchMethodError.
+        # Strip the bundled copy so each side resolves its own Guava.
+        hive_exec = next((hive / "lib").glob("hive-exec-*.jar"))
+        repacked = hive_exec.with_name(hive_exec.name + ".new")
+        dropped = 0
+        with zipfile.ZipFile(hive_exec) as source, \
+                zipfile.ZipFile(repacked, "w", zipfile.ZIP_DEFLATED) as target:
+            for item in source.infolist():
+                if item.filename.startswith("com/google/common/"):
+                    dropped += 1
+                    continue
+                target.writestr(item, source.read(item.filename))
+        if not dropped:
+            raise RuntimeError("hive-exec does not bundle a Guava copy")
+        os.replace(repacked, hive_exec)
         write_json(self.state, self.paths)
         self.extension.install()
         self.configure()
@@ -210,7 +227,7 @@ class Runtime:
                 raise RuntimeError(f"Unexpected installed {name} version")
             versions[name] = text
         versions.update({"zookeeper": "3.4.6", "tez": "0.10.0", "jdbc": "5.1.49",
-                         "guava_compatibility": guavas[0].name})
+                         "hive_exec_guava_stripped": "true"})
         versions.update(self.extension.versions())
         write_json(self.results / "versions.json", versions)
         self.run(["rpm", "-qa"], "rpm-packages.txt")
@@ -236,6 +253,7 @@ class Runtime:
                 fixed["dfs.journalnode.edits.dir"] = str(self.work / "hdfs/journal")
             if component == "yarn-site":
                 fixed["yarn.nodemanager.env-whitelist"] = "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME,PATH,LANG,TZ"
+                fixed["yarn.timeline-service.store-class"] = "org.apache.hadoop.yarn.server.timeline.MemoryTimelineStore"
             xml_config(hconf / f"{component}.xml", fixed)
         for name in ("hadoop", "yarn"):
             with (hconf / f"{name}-env.sh").open("a") as f:
@@ -282,10 +300,11 @@ class Runtime:
         for p in (self.work / "tmp", self.work / "pids", self.logs / "hadoop",
                   self.work / "hive-tmp", self.work / "hive-resources", self.logs / "hive"):
             p.mkdir(parents=True, exist_ok=True)
+        os.chmod(self.work / "tmp", 0o1777)
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         # Pass the documented shell settings into MapReduce task environments.
         env_lines = "\n".join(f"export {k}='{v}'" for k, v in self.env.items()
-                              if k in ("JAVA_HOME", "TEZ_CONF_DIR", "HADOOP_CLASSPATH", "HADOOP_MAPRED_HOME"))
+                              if k in ("JAVA_HOME", "TEZ_CONF_DIR", "HADOOP_MAPRED_HOME"))
         with (hconf / "hadoop-env.sh").open("a") as f:
             f.write("\n" + env_lines + "\n")
         conf = SPARK_CONF | {
@@ -312,6 +331,19 @@ class Runtime:
                     "container_network": "private bridge" if self.extension.cfg else "bridge",
                     "container_resource_limits": "none", "hadoop_user": self.user})
 
+    def dump_service_logs(self, service: str) -> None:
+        """Print the daemon log tail and filesystem state when a start fails."""
+        print(f"[spark] {service} failed to start; collecting diagnostics", flush=True)
+        for directory in (self.logs / "hadoop", self.logs):
+            for log in sorted(directory.glob(f"*{service}*")):
+                if log.is_file():
+                    print(f"--- {log} ---", flush=True)
+                    print(log.read_text(errors="replace")[-8000:], flush=True)
+        subprocess.run(["df", "-h", str(self.work), str(self.results)], check=False)
+        for name in ("tmp", "hdfs", "logs"):
+            path = self.work / name
+            subprocess.run(["ls", "-ld", str(path)], check=False)
+
     def start(self):
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         self.env["JMXDISABLE"] = "true"
@@ -324,7 +356,11 @@ class Runtime:
         self.wait_port(9000)
         self.run(["hdfs", "dfsadmin", "-safemode", "wait"], "hdfs-ready.log", timeout=600)
         for n in ("resourcemanager", "nodemanager", "timelineserver"):
-            self.run(["yarn", "--daemon", "start", n], f"start-{n}.log")
+            try:
+                self.run(["yarn", "--daemon", "start", n], f"start-{n}.log")
+            except RuntimeError:
+                self.dump_service_logs(n)
+                raise
         self.wait_port(8088)
         deadline = time.monotonic() + 600
         while True:
@@ -352,10 +388,19 @@ class Runtime:
         self.wait_port(9083)
         self.background(["hive", "--service", "hiveserver2"], "hive/hiveserver2.log")
         self.wait_port(10000)
+        # Tez's own share/tez.tar.gz is the artifact tez.lib.uris expects; the
+        # distribution also ships snappy-java-1.0.5 with no aarch64 natives, so
+        # Spark's snappy-java is placed ahead of lib/ in the archive.
+        tez_pack = self.work / "tez-pack"
+        shutil.rmtree(tez_pack, ignore_errors=True)
+        with tarfile.open(Path(self.paths["tez"]) / "share/tez.tar.gz") as archive:
+            archive.extractall(tez_pack)
+        snappy = next((Path(self.paths["spark"]) / "jars").glob("snappy-java-*.jar"))
+        shutil.copy2(snappy, tez_pack / snappy.name)
         tez = self.work / "tez.tar.gz"
-        with tarfile.open(tez, "w:gz") as tar:
-            for p in Path(self.paths["tez"]).iterdir():
-                tar.add(p, arcname=p.name)
+        with tarfile.open(tez, "w:gz") as archive:
+            for entry in sorted(tez_pack.iterdir()):
+                archive.add(entry, arcname=entry.name)
         self.run(["hdfs", "dfs", "-mkdir", "-p", "/apps/tez", "/tmp", "/user/hive/warehouse", "/spark2-history"],
                  "hdfs-directories.log")
         self.run(["hdfs", "dfs", "-chmod", "1777", "/tmp"], "hdfs-permissions.log")

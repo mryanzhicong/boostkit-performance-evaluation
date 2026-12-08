@@ -46,6 +46,7 @@ build_spark_base() {
     fi
     docker run --detach --name "$SPARK_CONTAINER" --hostname server1 --network "$network" \
         --label "boostkit.spark.run-id=$PERF_RUN_ID" \
+        --ulimit "nofile=1048576:1048576" \
         --mount "type=bind,source=$PERF_WORK_DIR,target=$PERF_WORK_DIR" \
         --mount "type=bind,source=$RESULTS_DIR,target=$RESULTS_DIR" \
         --mount "type=bind,source=$(dirname "$SCRIPT_DIR"),target=$(dirname "$SCRIPT_DIR"),readonly" \
