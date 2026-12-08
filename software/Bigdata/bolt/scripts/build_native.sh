@@ -33,10 +33,14 @@ say "installing build toolchain packages"
 # Domestic mirrors must not go through the flaky evaluation proxy.
 export no_proxy="${no_proxy:-localhost,127.0.0.1,::1},gh-proxy.test.osinfra.cn,mirrors.huaweicloud.com,repo.huaweicloud.com,gitcode.com"
 export NO_PROXY="$no_proxy"
-if ! dnf install -y git cmake ninja-build python3-pip autoconf automake libtool \
-        bison flex perl-IPC-Cmd patch wget xz zlib-devel libcurl-devel \
-        openssl-devel lz4-devel libzstd-devel libatomic libstdc++-static; then
-    say "dnf install returned non-zero; falling back to Python wheels"
+packages=(git cmake ninja-build python3-pip autoconf automake libtool \
+    bison flex perl-IPC-Cmd patch wget xz zlib-devel libcurl-devel \
+    openssl-devel lz4-devel zstd-devel libatomic libstdc++-static)
+if ! dnf install -y "${packages[@]}"; then
+    say "bulk package install failed; retrying package by package"
+    for package in "${packages[@]}"; do
+        dnf install -y "$package" || say "package ${package} is unavailable"
+    done
 fi
 # Wheels cover images whose package names differ from the openEuler defaults.
 command -v cmake >/dev/null || python3 -m pip install --no-cache-dir cmake || true
