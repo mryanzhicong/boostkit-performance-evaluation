@@ -36,9 +36,13 @@ build_spark_base() {
         docker network create --label "boostkit.spark.run-id=$PERF_RUN_ID" "$network" >/dev/null || return 30
     fi
     local -a proxy=() mounts=()
-    if [[ -n "${PERF_PROXY:-}" ]]; then
+    # The proxy needs the runner's CA anchors; without them skip the proxy instead
+    # of failing the whole run on a missing bind mount.
+    if [[ -n "${PERF_PROXY:-}" && -d /home/runner/software/anchors ]]; then
         proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
         mounts=(--mount type=bind,source=/home/runner/software/anchors,target=/etc/pki/ca-trust/source/anchors,readonly)
+    elif [[ -n "${PERF_PROXY:-}" ]]; then
+        echo 'PERF_PROXY is set but /home/runner/software/anchors is missing; continuing without the proxy' >&2
     fi
     docker run --detach --name "$SPARK_CONTAINER" --hostname server1 --network "$network" \
         --label "boostkit.spark.run-id=$PERF_RUN_ID" \
@@ -46,7 +50,7 @@ build_spark_base() {
         --mount "type=bind,source=$RESULTS_DIR,target=$RESULTS_DIR" \
         --mount "type=bind,source=$(dirname "$SCRIPT_DIR"),target=$(dirname "$SCRIPT_DIR"),readonly" \
         "${mounts[@]}" "${proxy[@]}" "$image" sleep infinity >/dev/null || return 30
-    if [[ -n "${PERF_PROXY:-}" ]]; then
+    if [[ ${#mounts[@]} -gt 0 ]]; then
         docker exec "$SPARK_CONTAINER" update-ca-trust extract || return 30
     fi
     docker exec "$SPARK_CONTAINER" sed -i \
