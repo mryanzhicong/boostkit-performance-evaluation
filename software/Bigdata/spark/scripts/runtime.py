@@ -144,6 +144,54 @@ class Runtime:
                 time.sleep(2)
         raise RuntimeError(f"Service on port {port} did not become ready")
 
+    def rebuild_dsdgen(self, bench: Path):
+        """Rebuild the TPC-DS generator with container-length command lines.
+
+        Upstream keeps the reconstructed command line in a 201-byte buffer and
+        reports QERR_CMDLINE_TOO_LONG as soon as the arguments pass 200 bytes;
+        its reporter then dereferences the NULL current file and dies with
+        SIGSEGV. YARN task directories under the container work root are long
+        enough to trip both, which showed up as exit code 139 in every map task.
+        The buffer is enlarged, the reporter is made NULL-safe, and the
+        dsdgen.jar that GenTable ships to the tasks is regenerated.
+        """
+        tools = bench / "tpcds-gen/target/tools"
+        driver = tools / "driver.c"
+        text = driver.read_text()
+        text = text.replace("char g_szCommandLine[201];", "char g_szCommandLine[4096];")
+        text = text.replace("if ((nCommandLineLength + nArgLength) >= 200)",
+                            "if ((nCommandLineLength + nArgLength) >= (int)sizeof(g_szCommandLine))")
+        if "sizeof(g_szCommandLine)" not in text:
+            raise RuntimeError("Unexpected dsdgen command-line limit")
+        driver.write_text(text)
+        errors = tools / "error_msg.c"
+        text = errors.read_text()
+        text = text.replace(
+            "   char e_msg[128];",
+            '   char e_msg[128];\n'
+            '   char *pFileName = (pCurrentFile == NULL) ? "command line" : pCurrentFile->name;\n'
+            '   int nLineNumber = (pCurrentFile == NULL) ? 0 : pCurrentFile->line_number;', 1)
+        text = text.replace("pCurrentFile->line_number, pCurrentFile->name", "nLineNumber, pFileName")
+        if "nLineNumber, pFileName" not in text:
+            raise RuntimeError("Unexpected dsdgen error reporter")
+        errors.write_text(text)
+        self.run(["make", "-f", "makefile", "clean"], "dsdgen-clean.log", cwd=tools,
+                 as_user=False, check=False)
+        self.run(["make", "-f", "makefile", "dsdgen", "CC=gcc",
+                  "CFLAGS=-D_FILE_OFFSET_BITS=64 -D_LARGEFILE_SOURCE -DYYDEBUG -DLINUX -fcommon -O2"],
+                 "dsdgen-build.log", cwd=tools, as_user=False, timeout=3600)
+        self.run(["jar", "cf", "lib/dsdgen.jar", "tools"], "dsdgen-jar.log",
+                 cwd=bench / "tpcds-gen/target", as_user=False)
+        probe = (self.work / "dsdgen-probe/hdfs/yarn/local/usercache/bench/appcache"
+                 / "application_0_0001/container_0_0001_01_000001")
+        probe.mkdir(parents=True)
+        self.run(["./dsdgen", "-dir", str(probe), "-table", "call_center", "-force", "Y",
+                  "-scale", "100", "-parallel", "100", "-child", "1"],
+                 "dsdgen-probe.log", cwd=tools, as_user=False, timeout=600)
+        if not list(probe.glob("call_center_*.dat")):
+            raise RuntimeError("Rebuilt dsdgen produced no rows")
+        shutil.rmtree(self.work / "dsdgen-probe")
+
     def install(self):
         self.home.mkdir(parents=True, exist_ok=True)
         self.logs.mkdir(exist_ok=True)
@@ -184,6 +232,7 @@ class Runtime:
                     raise RuntimeError(f"Wrong native generator architecture: {binary}")
         verify_queries(bench / "spark-queries-tpcds", json.loads((REFERENCE / "queries.sha256.json").read_text()))
         self.environment()
+        self.rebuild_dsdgen(bench)
         hive, hadoop, spark = (Path(self.paths[n]) for n in ("hive", "hadoop", "spark"))
         jdbc = Path(self.sources["jdbc"]["path"])
         for folder in (hive / "lib", spark / "jars"):
@@ -454,6 +503,10 @@ class Runtime:
                               f"table-counts/{t}.log", timeout=1800)
             numbers = re.findall(r"(?m)^([0-9]+)\s*$", counts)
             if not numbers or int(numbers[-1]) <= 0:
+                print(f"--- table-counts/{t}.log tail ---", flush=True)
+                print(counts[-4000:], flush=True)
+                print("--- data-generation.log tail ---", flush=True)
+                print((self.results / "data-generation.log").read_text(errors="replace")[-6000:], flush=True)
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
