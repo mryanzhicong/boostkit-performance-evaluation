@@ -86,6 +86,9 @@ for index in https://mirrors.huaweicloud.com/repository/pypi/simple https://pypi
     fi
 done
 [[ -n "$installed" ]] || fail "cannot install conan"
+# pip installs console scripts into /usr/local/bin, which is not on the container PATH.
+export PATH="/usr/local/bin:${HOME}/.local/bin:${PATH}"
+command -v conan >/dev/null || fail "conan was installed but is not on PATH"
 conan --version
 
 # 4. Upstream source checkout (default branch in this repository is "main").
