@@ -51,19 +51,40 @@ command -v git >/dev/null || fail "git is missing"
 say "cmake $(cmake --version | head -1) / ninja $(ninja --version)"
 
 # 2. Clang 22 binary toolchain (upstream requires Clang 22; openEuler ships older).
+LLVM_SHA256="805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34"
 if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
-    tarball="${DOWNLOADS}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
-    release="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
-    # The lab GitHub mirror is much faster than the release CDN; fall back to the
-    # upstream URL when the mirror is not reachable.
-    for url in "https://gh-proxy.test.osinfra.cn/${release}" "$release"; do
-        say "downloading ${url}"
-        if curl -fSL --retry 2 --connect-timeout 20 --max-time 3600 -o "$tarball" "$url"; then
-            break
+    name="LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+    tarball="${DOWNLOADS}/${name}"
+    release="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/${name}"
+    # Probe every mirror first: the lab mirror is fast, the release CDN is not,
+    # and a slow mirror must not silently consume the whole build budget.
+    candidates=(
+        "https://gh-proxy.test.osinfra.cn/${release}"
+        "https://gh-proxy.com/${release}"
+        "${release}"
+    )
+    best=""
+    best_speed=0
+    for url in "${candidates[@]}"; do
+        probe="$(curl -sSL --http1.1 -m 10 -r 0-2097151 -o /dev/null \
+            -w '%{http_code} %{speed_download}' "$url" 2>/dev/null || true)"
+        code="${probe%% *}"
+        speed="${probe##* }"
+        say "mirror probe ${url}: ${code:-failed} ${speed:-0} B/s"
+        if [[ "${code}" == "200" || "${code}" == "206" ]]; then
+            if awk "BEGIN{exit !(${speed:-0} > ${best_speed})}"; then
+                best="$url"
+                best_speed="$speed"
+            fi
         fi
-        say "download failed, trying the next mirror"
     done
-    [[ -s "$tarball" ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    [[ -n "$best" ]] || fail "no LLVM mirror is reachable"
+    say "downloading ${name} from ${best} (${best_speed} B/s)"
+    curl -fSL --http1.1 --retry 5 --retry-delay 5 --connect-timeout 20 --max-time 7200 \
+        --continue-at - -o "$tarball" "$best" \
+        || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    echo "${LLVM_SHA256}  ${tarball}" | sha256sum -c - \
+        || fail "LLVM ${LLVM_VERSION} checksum mismatch"
     mkdir -p "$LLVM_PREFIX"
     tar -xJf "$tarball" -C "$LLVM_PREFIX" --strip-components=1 \
         || fail "cannot extract the LLVM toolchain"
@@ -80,7 +101,7 @@ for index in https://mirrors.huaweicloud.com/repository/pypi/simple https://pypi
         installed=1
         break
     fi
-    if python3 -m pip install "${pip_flags[@]}" --break-system-packages -i "$index" "conan>=2.33,<3" pyyaml pyyaml; then
+    if python3 -m pip install "${pip_flags[@]}" --break-system-packages -i "$index" "conan>=2.33,<3" pyyaml; then
         installed=1
         break
     fi
