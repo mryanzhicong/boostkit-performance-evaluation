@@ -1,13 +1,19 @@
-# GCC 12.5.0、14.4.0 性能测试
+# GCC 12.5.0、14.4.0、12.3.1 性能测试
 
 本用例在 `x86_64`、`aarch64` Runner 上分别从官方源码构建 GCC，再用各自构建的 GCC
 运行 SPEC CPU2017 1.0.5 `intrate`。两侧均运行 384 副本、1 次迭代，报告比较
 `SPECrate2017_int_base` 套件总分。独立运行默认使用 GCC 14.4.0。
 
+基础版支持上游发布版本 `12.5.0`、`14.4.0`；调优版除这两个版本（上游源码 + Kunpeng 920
+目标默认值）外，还支持 `12.3.1`——它对应 openEuler 社区 GCC（`openeuler/gcc` 的 `master`，
+`BASE-VER` 为 12.3.1，即上游 12.3.0 加社区补丁），只以 `optimized` 变体提供。
+
 入口为 `gcc_test.sh`。Framework 通过 `case.yaml` 分别调用构建、启动、测试和停止阶段；
-直接执行入口脚本也使用这些阶段。基础版构建位于 `scripts/builders/base.sh`，
-公共路径在 `scripts/common.sh`，结果解析在 `scripts/results/`。工作流可选择 `base`
-或 `optimized`，默认 `base`。`optimized` 构建尚未实现，选择后会明确失败。
+直接执行入口脚本也使用这些阶段。基础版构建位于 `scripts/builders/base.sh`，公共路径在
+`scripts/common.sh`，结果解析在 `scripts/results/`。工作流可选择 `base` 或 `optimized`，
+默认 `base`。
+
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 
 ## 软件与测试工具
 

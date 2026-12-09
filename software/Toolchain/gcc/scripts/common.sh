@@ -14,6 +14,11 @@ GCC_OFFLINE_DIR="${GCC_OFFLINE_DIR:-/home/runner/software/gcc}"
 GCC_BENCHMARK_DATA_ROOT="${GCC_BENCHMARK_DATA_ROOT:-}"
 SPEC_CPU2017_ISO="${SPEC_CPU2017_ISO:-/home/runner/software/gcc/cpu2017-1.0.5.iso}"
 SPEC_COPIES=384
+# The openEuler community compiler is the only compiler in this case that knows
+# the Kunpeng 950 core, so the tuned aarch64 leg compiles SPEC with -mcpu=hip12
+# and requires the runner to be that core (CPU part 0xd06).
+GCC_AARCH64_TUNED_CORE="hip12"
+GCC_AARCH64_TUNED_PART="0xd06"
 
 SRC_DIR=""
 BUILD_DIR=""
@@ -53,6 +58,20 @@ validate_variant() {
         base|optimized) ;;
         *) log_message "ERROR: invalid build variant: ${PERF_VARIANT}"; return 10 ;;
     esac
+}
+
+# SPEC CPU2017 target flags contributed by the optimized variant.  The tuned
+# aarch64 leg is not produced by baking a target default into the compiler: the
+# SPEC config itself compiles the benchmarks with the community-only Kunpeng 950
+# core name, so the measured binaries are what carry the tuning.  The base
+# variant, the x86_64 leg and the 14.4.0/12.5.0 legs return nothing and keep the
+# stock -O3 line.
+gcc_optimized_spec_cfg_flags() {
+    if [[ "${PERF_VARIANT}" == "optimized" && \
+          "${SOFTWARE_VERSION}" == "12.3.1" && \
+          "${EXPECTED_ARCH}" == "aarch64" ]]; then
+        printf '%s' "-mcpu=${GCC_AARCH64_TUNED_CORE}"
+    fi
 }
 
 configure_runtime_paths() {
