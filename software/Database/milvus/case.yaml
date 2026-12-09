@@ -1,0 +1,55 @@
+name: milvus
+category: Database
+enabled: true
+versions:
+  - "2.5.4"
+test_tools:
+  milvus:
+    version: "2.5.4"
+  ann_benchmarks_dataset:
+    version: "sift-128-euclidean"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_milvus
+    start:
+      script: scripts/stages/start.sh
+      function: start_milvus_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_milvus_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_milvus_runtime
+  timeout_minutes: 300
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  container_image:
+    path: container-image.txt
+    stage: build
+    format: text
+    required: true
+  benchmark_raw:
+    path: milvus_benchmark_raw.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_milvus.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
