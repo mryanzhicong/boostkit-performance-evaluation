@@ -58,11 +58,66 @@ protobuf_optimized_cpu_field() {
     ' "${PROTOBUF_OPTIMIZED_CPUINFO}"
 }
 
+protobuf_optimized_is_aarch64() {
+    [[ "$(normalized_architecture "${EXPECTED_ARCH:-$(uname -m)}")" == "aarch64" ]]
+}
+
+# The Kunpeng protobuf tree carries SVE2 kernels and `-march=armv8.5-a+...`
+# flags that only exist on aarch64.  Failing on every other architecture would
+# make the optimized pipeline unbuildable there, so the tuning is isolated to
+# aarch64: x86_64 builds the *upstream stock* protobuf through the base path and
+# records in build_variant.json that the tuning did not take effect.
+protobuf_optimized_stock_fallback() {
+    local architecture
+    architecture="$(normalized_architecture "${EXPECTED_ARCH:-$(uname -m)}")"
+    log_message "NOTICE: the Kunpeng protobuf sources and SVE2 flags are aarch64-only; building the upstream stock protobuf ${SOFTWARE_VERSION} for ${architecture}"
+    build_protobuf_base || return $?
+    protobuf_optimized_write_stock_variant || return $?
+}
+
+protobuf_optimized_write_stock_variant() {
+    export SOFTWARE_VERSION EXPECTED_ARCH PERF_RUN_ID PROTOBUF_SOURCE_URL
+    python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 40
+import json
+import os
+import sys
+
+version = os.environ["SOFTWARE_VERSION"]
+tag = version if version.startswith("v") else "v" + version
+payload = {
+    "variant": "optimized",
+    "software": "protobuf",
+    "version": version,
+    "architecture": os.environ["EXPECTED_ARCH"],
+    "run_id": os.environ["PERF_RUN_ID"],
+    "source": {
+        "mode": "upstream-stock",
+        "repository": os.environ["PROTOBUF_SOURCE_URL"],
+        "tag": tag,
+        "patch_applied": False,
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the Kunpeng protobuf tree and its SVE2 kernels are aarch64-only; x86_64 builds the upstream stock source",
+    },
+    "parameters": {"variant": "optimized"},
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log_message "protobuf ${SOFTWARE_VERSION} upstream stock benchmark is ready (tuning not in effect on ${EXPECTED_ARCH})"
+}
+
 protobuf_optimized_check_platform() {
     local architecture implementer part features
     architecture="$(normalized_architecture "$(uname -m)")"
     if [[ "${architecture}" != "aarch64" ]]; then
-        log_message "ERROR: the optimized protobuf build requires aarch64 Kunpeng 950 (0x48/${PROTOBUF_OPTIMIZED_CPU_PART}); this host is ${architecture}"
+        log_message "ERROR: the Kunpeng 950 tuning requires the aarch64 build path; this host is ${architecture}"
         return 30
     fi
     if [[ ! -r "${PROTOBUF_OPTIMIZED_CPUINFO}" ]]; then
@@ -344,6 +399,10 @@ protobuf_optimized_verify_tuning() {
 }
 
 build_protobuf_optimized() {
+    if ! protobuf_optimized_is_aarch64; then
+        protobuf_optimized_stock_fallback || return $?
+        return 0
+    fi
     protobuf_optimized_check_platform || return $?
     initialize_runtime || return $?
     require_build_commands || return $?
