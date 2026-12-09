@@ -8,7 +8,9 @@ the strict parser or the case registration fails in a plain ``pytest`` run.
 from __future__ import annotations
 
 import json
+import hashlib
 import importlib.util
+import os
 import re
 import subprocess
 import sys
@@ -152,22 +154,124 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
+def test_optimized_variant_builds_the_upstream_stock_source_off_aarch64(tmp_path: Path) -> None:
+    """A non-aarch64 target builds stock and marks the tuning as not effective."""
+    # arm64 spellings stay on the tuned route; everything else takes the stock leg.
+    mapping = subprocess.run(
+        [
+            "bash", "--noprofile", "--norc", "-c",
+            'source "$1"; source "$2"; for arch in aarch64 arm64 x86_64 amd64; do '
+            'EXPECTED_ARCH="${arch}" libavif_optimized_is_aarch64 && echo "${arch}=tuned" '
+            '|| echo "${arch}=stock"; done',
+            "bash", str(COMMON), str(OPTIMIZED),
+        ],
+        env={**os.environ, "LIBAVIF_BUILD_JOBS": "8"},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert mapping.returncode == 0, mapping.stdout + mapping.stderr
+    assert mapping.stdout.strip().splitlines() == [
+        "aarch64=tuned", "arm64=tuned", "x86_64=stock", "amd64=stock",
+    ]
+
     environment = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
         "PERF_RUN_ID": "test-run",
+        "EXPECTED_ARCH": "x86_64",
+        # nproc is Linux-only; pin the job count so the test does not depend on it.
+        "LIBAVIF_BUILD_JOBS": "8",
     }
+    # The stock leg reuses the base builder, so stubbing it keeps this test
+    # offline while still exercising the notice and the provenance document.
+    script = (
+        f"source {DISPATCH}; "
+        "build_libavif_base() { log_message 'stub: upstream stock build'; return 0; }; "
+        "PERF_VARIANT=optimized; build_libavif"
+    )
     result = subprocess.run(
-        ["bash", "--noprofile", "--norc", "-c", f"source {DISPATCH}; PERF_VARIANT=optimized; build_libavif"],
+        ["bash", "--noprofile", "--norc", "-c", script],
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 10
-    assert "not implemented" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NOTICE:" in result.stdout
+    assert "aarch64-only" in result.stdout
+    assert "stub: upstream stock build" in result.stdout
+
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "libavif"
+    assert document["version"] == "0.9.3"
+    assert document["architecture"] == "x86_64"
+    assert document["run_id"] == "test-run"
+    assert document["source"]["mode"] == "upstream-stock"
+    assert document["optimization"]["kind"] == "none-on-this-architecture"
+    assert document["optimization"]["tuned_paths_effective"] is False
+    assert "aarch64-only" in document["optimization"]["reason"]
+    assert [patch["applied"] for patch in document["optimization"]["patches"]] == [False, False]
+    assert document["parameters"]["variant"] == "optimized"
+
+
+def test_optimized_patches_are_vendored_with_pinned_provenance() -> None:
+    text = COMMON.read_text(encoding="utf-8")
+    for name in (
+        "libavif-0.9.3-aarch64-rgb8-yuv420-png-fast-read.patch",
+        "aom-3.2.0-aarch64-lifecycle-deblock.patch",
+    ):
+        patch = CASE_DIR / "patches" / name
+        assert patch.is_file(), patch
+        digest = hashlib.sha256(patch.read_bytes()).hexdigest()
+        assert f'"{digest}"' in text, f"{name} sha256 is not pinned in common.sh"
+        assert f'"{patch.stat().st_size}"' in text, f"{name} size is not pinned in common.sh"
+
+
+def test_optimized_builder_proves_the_patched_code_reached_the_binaries() -> None:
+    """Source greps are not enough: the builder also checks generated artefacts."""
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    for marker in (
+        'sed "s/\\r$//" "$2" | patch -p1 --forward --fuzz=0',
+        'grep -q "DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_4)"',
+        'grep -q "aom_lpf_${direction}_${taps}_dual_neon"',
+        'grep -qE "[Tt] ${symbol}$"',
+        'grep -qE "[[:space:]]ld3[[:space:]]"',
+        "probe_encoded_sha256",
+        "source_mode",
+    ):
+        assert marker in text, marker
+
+
+def test_variant_results_and_work_directories_are_separate(tmp_path: Path) -> None:
+    for variant, suffix, results_suffix in (
+        ("base", "", "/0.9.3/unit-test"),
+        ("optimized", "-arm-opt", "/0.9.3/optimized/unit-test"),
+    ):
+        result = subprocess.run(
+            [
+                "bash", "--noprofile", "--norc", "-c",
+                'source "$1"; configure_runtime_paths; printf "%s\\n%s\\n" "$RESULTS_DIR" "$LIBAVIF_SRC_DIR"',
+                "bash", str(COMMON),
+            ],
+            env={
+                **os.environ,
+                "PERF_VARIANT": variant,
+                "PERF_RUN_ID": "unit-test",
+                "PERF_WORK_DIR": str(tmp_path),
+                "RESULTS_DIR": "",
+                "LIBAVIF_BUILD_JOBS": "8",
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 0, result.stderr
+        results_dir, source_dir = result.stdout.strip().splitlines()
+        assert results_dir.endswith(results_suffix), results_dir
+        assert source_dir.endswith(f"libavif-0.9.3{suffix}"), source_dir
 
 
 # ---------------------------------------------------------------------------
@@ -325,7 +429,13 @@ def write_inputs(tmp_path: Path, evidence: dict, csv_value: str | None = None) -
     return csv_path, evidence_path
 
 
-def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int = SAMPLES):
+def run_parser(
+    tmp_path: Path,
+    csv_path: Path,
+    evidence_path: Path,
+    samples: int = SAMPLES,
+    source_mode: str = "unpatched",
+):
     output = tmp_path / "benchmark_libavif.json"
     result = subprocess.run(
         [
@@ -340,12 +450,24 @@ def run_parser(tmp_path: Path, csv_path: Path, evidence_path: Path, samples: int
             "--version", "0.9.3",
             "--architecture", "aarch64",
             "--variant", "base",
+            "--source-mode", source_mode,
         ],
         capture_output=True,
         text=True,
         check=False,
     )
     return result, output
+
+
+def test_parser_records_the_patched_source_mode(tmp_path: Path) -> None:
+    manifest = manifest_document()
+    evidence = good_evidence(manifest, [150.0, 152.0, 148.0, 151.0, 149.0])
+    evidence["source_mode"] = "aarch64-patched"
+    csv_path, evidence_path = write_inputs(tmp_path, evidence)
+    result, output = run_parser(tmp_path, csv_path, evidence_path, source_mode="aarch64-patched")
+    assert result.returncode == 0, result.stderr
+    document = json.loads(output.read_text(encoding="utf-8"))
+    assert document["parameters"]["source_mode"] == "aarch64-patched"
 
 
 def test_parser_accepts_a_contract_conforming_run(tmp_path: Path) -> None:
@@ -379,6 +501,7 @@ def test_parser_accepts_a_contract_conforming_run(tmp_path: Path) -> None:
         (lambda item: item.update(memory_pinning="localalloc"), "pinning"),
         (lambda item: item.update(affinity="cpuset"), "affinity"),
         (lambda item: item.update(statistic="p50"), "statistic"),
+        (lambda item: item.update(source_mode="aarch64-patched"), "source_mode"),
         (lambda item: item.update(warmups=0), "warm-ups"),
         (lambda item: item.update(native_threads="8"), "thread count"),
         (lambda item: item["cases"]["Film2012_qp20_c8"].update(samples_ms=[1.0]), "expected 5"),

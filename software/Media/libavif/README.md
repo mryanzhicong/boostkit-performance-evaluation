@@ -7,11 +7,16 @@
 **不绑核、不绑 NUMA、1 次预热 + N 次计时后上报均值**，预热摘要仅记录不逐轮比对，
 也不观测/断言编码线程数。
 
+本文档只描述 `base`（默认）变体：独立入口 `libavif_test.sh` 用 `--variant base|optimized` 选择变体，Framework 流水线经 `PERF_VARIANT` 环境变量传入同一个值；两个变体共用同一套素材、编码参数、场景、预热/采样与解析器，差异只在构建，调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)，其结果写入版本目录下的 `optimized/`，只与同变体结果比较。
+
+`base` 在 `x86_64` 与 `aarch64` 上都可构建运行，默认结果目录为
+`results/0.9.3/<run-id>`（`results/` 在组件目录下，运行时创建）。
+
 ## 与参考材料的关系
 
 | 项目 | 参考材料（上游当前版本） | 本用例 |
 | --- | --- | --- |
-| 源码 | libavif 0.9.3（sha256 `bcd9a1f5…`）+ AOM 3.2.0（sha256 `34132ae8…`），禁止打补丁 | 相同，构建阶段强校验并断言补丁标记不存在 |
+| 源码 | libavif 0.9.3（sha256 `bcd9a1f5…`）+ AOM 3.2.0（sha256 `34132ae8…`），禁止修改源码 | 相同，构建阶段强校验源码包并断言源码为原始未修改的上游版本 |
 | 编译 | AOM `-Ofast -ffp-contract=off -fPIC`（aom / aom_static / aom_pc 三个 target），libavif `-O3 -ffp-contract=off`，共享库，仅 AOM 后端 | 相同 |
 | 输入 | 3 段 1080p 视频首帧 → PNG；只校验文件大小 ≥ 1920×1080×3/2 | 相同，尺寸校验；**不再校验素材与 PNG 的 sha256** |
 | 编码 | `avifenc --codec aom --yuv 420 --speed 8 --jobs 8 --min QP --max QP --tilerowslog2 0 --tilecolslog2 2`，QP 20/32 | 相同（原生 8 线程，仅声明不观测） |
@@ -46,7 +51,8 @@ libavif_test.sh                    独立运行入口（四个阶段一次跑完
 case.yaml                          Framework 用例描述（阶段、超时、产物、指标）
 fixtures/media.json                测试素材与 6 个场景清单（文件名/别名/字节数/编码参数）
 scripts/common.sh                  公共配置 + 生成式容器运行时块
-scripts/builders/{dispatch,base,optimized}.sh   构建阶段（base 为唯一实现）
+scripts/builders/dispatch.sh       构建阶段入口：按变体分发到具体构建实现
+scripts/builders/base.sh           本文档描述的开源版构建
 scripts/stages/{start,test,stop}.sh             运行/测试/清理阶段
 scripts/harness/bench_encode.py    编码场景计时器（容器内执行）
 scripts/results/parse_benchmark.py 严格结果校验与 benchmark_libavif.json 生成
@@ -121,5 +127,5 @@ harness 按 `filename` → `alternate_filenames` 顺序解析，全部缺失时�
 
 - 单分支单提交，PR 不合并；
 - 全流程禁止 `taskset`、`numactl`、`sched_setaffinity`、`membind` 等绑核绑内存手段；
-- 只用开源版源码与默认构建参数，不做任何补丁或调优；
-- `optimized` 变体未实现，显式失败，避免把 baseline 数据挂在优化版本名下。
+- 只用开源版源码与默认构建参数，构建阶段断言源码为原始未修改的上游版本，不修改源码；
+- `base` 变体在 `x86_64` 与 `aarch64` 上都按同一份源码与同一套 cmake 参数构建。

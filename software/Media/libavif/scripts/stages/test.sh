@@ -18,7 +18,8 @@ run_libavif_benchmarks() {
         --runs-dir "${LIBAVIF_RUNS_DIR}" \
         --manifest "${LIBAVIF_MEDIA_JSON}" \
         --warmups "${LIBAVIF_WARMUPS}" \
-        --samples "${LIBAVIF_SAMPLES}" 2>&1 | tee "${LIBAVIF_LOG}"
+        --samples "${LIBAVIF_SAMPLES}" \
+        --source-mode "${LIBAVIF_SOURCE_MODE}" 2>&1 | tee "${LIBAVIF_LOG}"
     local harness_status=${PIPESTATUS[0]}
     if [[ "${harness_status}" -ne 0 ]]; then
         log_message "ERROR: the encode harness exited with ${harness_status}"
@@ -40,6 +41,7 @@ run_libavif_benchmarks() {
         --version "${SOFTWARE_VERSION}" \
         --architecture "$(normalize_architecture "${EXPECTED_ARCH}")" \
         --variant "${PERF_VARIANT}" \
+        --source-mode "${LIBAVIF_SOURCE_MODE}" \
         --output "${RESULTS_DIR}/benchmark_libavif.json" || return 50
     log_message "benchmark result written: ${RESULTS_DIR}/benchmark_libavif.json"
 }
