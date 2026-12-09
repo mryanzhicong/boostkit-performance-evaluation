@@ -227,7 +227,7 @@ say "building Bolt (release, spark compatible, no JIT)"
 started="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 cd "$SRC"
 NUM_THREADS="$(nproc)" make conan_build BUILD_TYPE=Release \
-    CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False" \
+    CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False -o bolt/*:enable_paimon=False" \
     || fail "bolt build failed"
 finished="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 
