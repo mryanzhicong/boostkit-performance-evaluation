@@ -56,6 +56,8 @@ Gluten 版本来自文档指定快照 JAR，并非声称 Bolt 内核有独立 1.
 
 ## 故障排查与验证边界
 
+YARN staging 时间戳：`spark.yarn.stagingDir` 固定为 `hdfs://server1:9000/tmp/.sparkStaging`（`/tmp` 在启动阶段已被 chmod 1777）。Spark 客户端按文档使用随包 JDK 17，而 YARN NodeManager 使用文档固定的 OpenJDK 8u252，后者 `java.io.File.lastModified()` 只有秒级精度；staging 留在本地 `file://` 时 `FSDownload.verifyAndCopy` 会因毫秒/秒差异报 `Resource ... changed on src filesystem`，AM 以 -1000 退出。staging 放到 HDFS 后时间戳由 NameNode 统一给出，与客户端和 NM 的 JDK 精度无关。
+
 校验失败：按清单重新取得**同一构建**，不要改摘要绕过。native architecture/ldd 失败：核对 ARM 原生依赖与容器 ABI，不换成旧包或静默关闭插件。Hive 客户端冲突：检查 Spark 显式 Hive 3.1.0 隔离依赖。迁移行数或格式不符：查看逐表 DDL/计数，不继续查询。缺原生计划或 Celeborn 证据：视为失败，不能把原生 Spark 结果记为组件成绩。
 
 本地检查：Shell/Python 静态检查、框架目录与矩阵、资源配置、校验失败、迁移缺表/行数变化、结果缺计时/样本不足和容器所有权清理测试。macOS 不执行 Linux Docker 服务链路；完整 ARM 安装、ABI、数据生成与 412 次查询仍待以后授权验证。
