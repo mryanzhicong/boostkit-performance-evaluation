@@ -24,15 +24,53 @@ SONIC_CPP_SVE2_INSTRUCTIONS="0"
 
 # 补丁改写 arch 派发、只在 __ARM_FEATURE_SVE2 + 256 bit 时启用 sve2-256 内核，
 # 因此只在 aarch64 上有意义；x86_64 打开同一开关不会产生任何 SVE2 代码。
-sonic_cpp_optimized_require_arch() {
-    local actual expected
-    actual="$(normalize_architecture "$(uname -m)")"
-    expected="$(normalize_architecture "${EXPECTED_ARCH}")"
-    if [[ "${actual}" != aarch64 || "${expected}" != aarch64 ]]; then
-        log_message "ERROR: ${SONIC_CPP_PATCH_NAME} is a Kunpeng 950 aarch64 patch;" \
-            "requested ${expected} on a ${actual} runner"
-        return 30
-    fi
+# 优化逻辑隔离：非 aarch64 不失败，而是按基础版构建上游原版并声明调优未生效。
+sonic_cpp_optimized_is_aarch64() {
+    [[ "$(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")" == "aarch64" ]]
+}
+
+sonic_cpp_optimized_stock_fallback() {
+    local architecture
+    architecture="$(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")"
+    log_message "NOTICE: ${SONIC_CPP_PATCH_NAME} is a Kunpeng 950 aarch64 patch;" \
+        "building the upstream stock sonic-cpp for ${architecture} instead"
+    build_sonic_cpp_base || return $?
+    sonic_cpp_optimized_write_stock_variant || return $?
+}
+
+sonic_cpp_optimized_write_stock_variant() {
+    export SOFTWARE_VERSION EXPECTED_ARCH PERF_RUN_ID
+    python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 40
+import json
+import os
+import sys
+
+payload = {
+    "variant": "optimized",
+    "software": "sonic-cpp",
+    "version": os.environ["SOFTWARE_VERSION"],
+    "architecture": os.environ["EXPECTED_ARCH"],
+    "run_id": os.environ["PERF_RUN_ID"],
+    "source": {
+        "mode": "upstream-stock",
+        "commit": "69deb02",
+        "patch_applied": False,
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the 950-sve2-256 patch is a Kunpeng 950 aarch64 patch; x86_64 builds the upstream stock source",
+    },
+    "parameters": {"variant": "optimized"},
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log_message "sonic-cpp ${SOFTWARE_VERSION} upstream stock benchmark is ready (tuning not in effect on ${EXPECTED_ARCH})"
 }
 
 # 补丁校验要用 sha256sum，SVE2 生效检查要用 objdump；基础依赖已由 base.sh 准备，
@@ -294,7 +332,10 @@ PY
 
 build_sonic_cpp_optimized() {
     initialize_runtime || return $?
-    sonic_cpp_optimized_require_arch || return $?
+    if ! sonic_cpp_optimized_is_aarch64; then
+        sonic_cpp_optimized_stock_fallback || return $?
+        return 0
+    fi
     check_architecture || return $?
     require_sonic_cpp_tools || return $?
     sonic_cpp_optimized_require_tools || return $?

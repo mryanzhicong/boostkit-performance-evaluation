@@ -78,36 +78,46 @@ def test_normalizes_official_sonic_scenarios_with_verbatim_names(tmp_path):
     assert result["runtime_context"]["num_cpus"] == 8
 
 
-def test_optimized_build_rejects_non_aarch64_without_building(tmp_path):
-    """调优版只对鲲鹏 950 的 SVE2-256 有效，其他架构必须直接失败且不回退基础版。"""
-    work_dir = tmp_path / "work"
+def test_optimized_build_isolates_the_aarch64_tuning():
+    """调优只对鲲鹏 950 的 SVE2-256 有效，x86_64 走 stock 回退而不是构建失败。"""
+    source = (CASE_DIR / "scripts" / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "sonic_cpp_optimized_is_aarch64" in source
+    assert "sonic_cpp_optimized_stock_fallback" in source
+    assert "build_sonic_cpp_base" in source
+    assert "sonic_cpp_optimized_require_arch" not in source
+
+
+def test_optimized_stock_fallback_records_an_untuned_variant(tmp_path):
     results_dir = tmp_path / "results"
+    results_dir.mkdir()
     completed = subprocess.run(
         [
             "bash",
             "-c",
-            'source "$1"; build_sonic_cpp',
+            'source "$1"; '
+            "if sonic_cpp_optimized_is_aarch64; then echo arch-aarch64; else echo arch-other; fi; "
+            "sonic_cpp_optimized_write_stock_variant",
             "bash",
-            str(CASE_DIR / "scripts" / "builders" / "dispatch.sh"),
+            str(CASE_DIR / "scripts" / "builders" / "optimized.sh"),
         ],
         env={
             **os.environ,
-            "PERF_VARIANT": "optimized",
             "EXPECTED_ARCH": "x86_64",
             "PERF_RUN_ID": "test-non-aarch64",
-            "PERF_WORK_DIR": str(work_dir),
+            "PERF_WORK_DIR": str(tmp_path / "work"),
             "RESULTS_DIR": str(results_dir),
         },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 30
-    assert "950-sve2-256.patch is a Kunpeng 950 aarch64 patch" in completed.stdout
-    # 失败必须早于克隆与构建：既不产出源码树，也不写“成功”的变体标记。
-    assert not (work_dir / "sonic-cpp-source").exists()
-    assert not (work_dir / "build").exists()
-    assert not (results_dir / "build_variant.json").exists()
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "arch-other" in completed.stdout
+    payload = json.loads((results_dir / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
 
 
 def test_standalone_variant_option_rejects_unknown_values():

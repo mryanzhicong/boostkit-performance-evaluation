@@ -25,7 +25,7 @@
 | 基线源码 | 上游 `69deb02`（与基础版同一提交），`https://github.com/bytedance/sonic-cpp.git` |
 | 打补丁后的源码树 | `473b2e1a25113793873218c41c83f70928ad171f`（等于 BoostKit `dev_sve2-256` 分支的源码树，已逐文件比对一致） |
 | 构建选项 | 在基础版的基础上追加 `-DENABLE_SVE2_256=ON` |
-| 适用架构 | 仅 aarch64，且需要支持 256 位 SVE2 的鲲鹏 950 |
+| 适用架构 | 调优仅 aarch64（且需要支持 256 位 SVE2 的鲲鹏 950）生效；`x86_64` 构建上游 stock 并标记 `tuned_paths_effective=false` |
 | 生效隔离 | 补丁只作用于本次任务的私有克隆；基础版源码树保持上游原样 |
 
 补丁内容（按补丁文件逐条核对）：在 `include/sonic/internal/arch/` 下新增 `sve2-256/` 内核
@@ -40,7 +40,9 @@
 ## 构建（Runner 上的实际命令）
 
 ```bash
-# 0) 前置：架构必须是 aarch64；缺失的基础命令用 dnf 安装（root 直接执行，否则 sudo -n）
+# 0) 优化逻辑隔离：非 aarch64 直接回退到基础版构建上游原版，并写出带
+#    tuned_paths_effective=false 的 build_variant.json（不再返回 30）；
+#    缺失的基础命令用 dnf 安装（root 直接执行，否则 sudo -n）
 #    git/python3/cmake/make/c++/tee；校验另需 sha256sum(coreutils) 与 objdump(binutils)
 #    PERF_PROXY 非空时作为 dnf 代理
 
@@ -73,14 +75,15 @@ cmake --build "${BUILD_DIR}" --target bench -j      # 输出 tee 到 ${RESULTS_D
 `-march=armv8-a+sve+crc+sve2 -msve-vector-bits=256`（见
 `${BUILD_DIR}/benchmark/CMakeFiles/bench.dir/flags.make`）。
 
-任一检查或构建失败都返回非零、不回退基础版，也不会写出“成功”的 `build_variant.json`
-（该文件只在全部生效检查通过后才写入）。实际返回码与脚本一致：
+aarch64 调优路径上任一检查或构建失败都返回非零，也不会写出“成功”的调优 `build_variant.json`
+（该文件只在全部生效检查通过后才写入）；非 aarch64 走 stock 回退，返回 0 并写入显式标记。
+实际返回码与脚本一致：
 
 | 失败点 | 返回码 |
 |---|---|
 | `PERF_VARIANT` 不是 `base`/`optimized`（`validate_variant`） | 10 |
 | 请求版本不是 `69deb02` | 10 |
-| 期望架构或 Runner 不是 aarch64（`sonic_cpp_optimized_require_arch`） | 30 |
+| 期望架构或 Runner 不是 aarch64（`sonic_cpp_optimized_is_aarch64` 为假） | 0（构建上游 stock，写 `tuned_paths_effective=false`） |
 | `EXPECTED_ARCH` 与 Runner 实际架构不一致（`check_architecture`） | 20 |
 | 基础命令或 `sha256sum`/`objdump` 缺失且无法安装 | 30 |
 | `SOURCE_DIR`/`BUILD_DIR` 已存在（工作目录不干净） | 20 |
@@ -136,8 +139,7 @@ gh workflow run performance-test-blue.yml --ref <分支> \
   -f architecture=aarch64 -f variant=optimized -f update_baseline=false
 ```
 
-`architecture` 必须选 `aarch64`（选 `all` 时 x86_64 那一路会在构建阶段被拒绝），`update_baseline`
-保持 `false`。
+`architecture` 可选 `all`：x86_64 一路构建上游 stock、aarch64 一路构建 SVE2-256 调优产物，两者分别落在各自架构目录；`update_baseline` 保持 `false`。
 
 独立运行：
 
@@ -165,9 +167,9 @@ bash software/HPC/sonic-cpp/sonic_cpp_test.sh \
   `benchmark_sonic_cpp.json` 都是必需产物。
 - 调优版结果与基础版结果分组保存，路径上带 `optimized/`，不覆盖基础版结果，也不生成同架构
   base→optimized 前后对照。
-- 由于 `optimized` 只能在 aarch64 鲲鹏 950 上构建（x86_64 会在构建阶段返回 30），没有
-  x86_64 optimized ↔ aarch64 optimized 的配对结果可用。要评估调优效果，需在同一台鲲鹏 950 上
-  分别运行 `base` 与 `optimized` 两个变体后对比。
+- `x86_64` 的 optimized 运行是上游 stock（`tuned_paths_effective=false`），不能与 aarch64 的
+  SVE2-256 结果配对比较调优收益。要评估调优效果，需在同一台鲲鹏 950 上分别运行 `base` 与
+  `optimized` 两个变体后对比。
 
 ## 与基础版的差异 / 不变项
 
@@ -178,7 +180,8 @@ bash software/HPC/sonic-cpp/sonic_cpp_test.sh \
 - 源码状态：私有克隆上多应用一次 `950-sve2-256.patch`，`git write-tree` 变为 `473b2e1a…`。
 - 构建选项：多一个 `-DENABLE_SVE2_256=ON`，`bench` 的编译参数变为
   `-march=armv8-a+sve+crc+sve2 -msve-vector-bits=256`。
-- 架构门槛：仅 aarch64；其他架构构建返回 30。
+- 架构隔离：调优仅 aarch64；其他架构由 optimized 入口回退到上游 stock，并在 `build_variant.json`
+  标记 `tuned_paths_effective=false`。
 - 构建阶段的附加校验：补丁字节数/SHA-256、反向应用检查、源码树、`flags.make`、`objdump`、
   运行探针；基础版没有这些步骤。
 - 产物元数据：`build_variant.json` 由 builder 写全量溯源信息；基础版由 `dispatch.sh` 补一份最小
@@ -194,8 +197,8 @@ bash software/HPC/sonic-cpp/sonic_cpp_test.sh \
 - **仅 aarch64 且需鲲鹏 950**：补丁通过
   `-march=armv8-a+sve+crc+sve2 -msve-vector-bits=256` 在编译期静态选用 SVE2-256 内核，不是运行时
   派发，因此只在支持 256 位 SVE2 的处理器上可用；不支持时会 SIGILL，不会退化成基础版。
-  `EXPECTED_ARCH` 或 Runner 不是 aarch64 时构建返回 30；aarch64 但硬件不支持 256 位 SVE2 时，
-  构建阶段的功能探针失败（返回 40）。
+  `EXPECTED_ARCH` 或 Runner 不是 aarch64 时不再报错，而是构建上游 stock（优化未生效）；
+  aarch64 但硬件不支持 256 位 SVE2 时，构建阶段的功能探针失败（返回 40）。
 - **测试口径不变**：仍为 `--benchmark_filter=Sonic --benchmark_min_time=3s`、不绑核、不改变数据
   与场景集合，因此两个变体的差异只来自构建产物。
 - **不提供同架构前后对照**：本用例不生成 base→optimized 对比报告；要看调优效果需分别运行两个
