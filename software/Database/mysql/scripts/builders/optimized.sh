@@ -170,7 +170,7 @@ mysql_afot_fetch_percona() {
     local source_parent
     source_parent="$(dirname "${MYSQL_AFOT_SOURCE_DIR}")"
 
-    if [[ -d "${MYSQL_AFOT_SOURCE_DIR}/.git" || -f "${MYSQL_AFOT_SOURCE_DIR}/VERSION" ]]; then
+    if [[ -d "${MYSQL_AFOT_SOURCE_DIR}/.git" || -f "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" ]]; then
         log_message "reusing the Percona source tree at ${MYSQL_AFOT_SOURCE_DIR}"
     else
         mysql_afot_download "${MYSQL_OPTIMIZED_SOURCE_URL}" "${archive}" || return $?
@@ -187,9 +187,15 @@ mysql_afot_fetch_percona() {
         mv -- "${extracted}" "${MYSQL_AFOT_SOURCE_DIR}" || return 30
     fi
 
-    if [[ ! -f "${MYSQL_AFOT_SOURCE_DIR}/VERSION" ]] || \
-       ! grep -q '^MYSQL_VERSION_PATCH=43$' "${MYSQL_AFOT_SOURCE_DIR}/VERSION"; then
-        log_message "ERROR: ${MYSQL_AFOT_SOURCE_DIR}/VERSION is not MySQL 8.0.43"
+    # MySQL 8.0 carries its version in MYSQL_VERSION (not VERSION), and Percona
+    # keeps its release number in MYSQL_VERSION_EXTRA.
+    if [[ ! -f "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" ]] || \
+       ! grep -qx 'MYSQL_VERSION_MAJOR=8' "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" || \
+       ! grep -qx 'MYSQL_VERSION_MINOR=0' "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" || \
+       ! grep -qx 'MYSQL_VERSION_PATCH=43' "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" || \
+       ! grep -qx 'MYSQL_VERSION_EXTRA=-34' "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION"; then
+        log_message "ERROR: ${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION is not Percona Server 8.0.43-34:"
+        head -n 10 "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" 2>/dev/null || true
         return 30
     fi
     log_message "Percona source is ready: ${MYSQL_OPTIMIZED_SOURCE_TAG}"
