@@ -1,0 +1,56 @@
+{
+  "architecture": "aarch64",
+  "artifact": {
+    "install": "a-fot-autocfgo",
+    "kind": "source-build",
+    "name": "percona-server-8.0.43-34.aarch64",
+    "percona_tag": "Percona-Server-8.0.43-34",
+    "sha256": "cf2ee71f4b004a811b4cad4da6fbd74e900b37f5a4e62c8531b1f54e3e6d3521",
+    "source_url": "https://github.com/percona/percona-server/archive/refs/tags/Percona-Server-8.0.43-34.tar.gz"
+  },
+  "mysqld": {
+    "banner": "/home/runner/boostkit-perf/mysql/8.0.43/aarch64/48333229845-1/mysql/bin/mysqld  Ver 8.0.43-34 for Linux on aarch64 (Source distribution)",
+    "sha256": "39367e882f31b8647c9c3b23d202195e26b6be6208463cf438bfe0dd78d4845d"
+  },
+  "optimization": {
+    "kind": "a-fot-autocfgo",
+    "profiled_workload": "sysbench oltp read_only/read_write/write_only",
+    "stages": [
+      "01-build-raw",
+      "02-run-raw",
+      "03-build-cfgo-pgo",
+      "04-run-cfgo-pgo",
+      "05-build-cfgo-cspgo",
+      "06-run-cfgo-cspgo",
+      "07-bolt-instrument",
+      "08-run-bolt",
+      "09-bolt-optimize"
+    ],
+    "tuned_paths_effective": true
+  },
+  "parameters": {
+    "a_fot_commit": "d8e6a75abcf159c156baa88959f6f69f489cc1e8",
+    "artifact_kind": "source-build",
+    "compiler": "gcc-12.3.1-2025.06-aarch64-linux.tar.gz",
+    "feedback_compilation": "a-fot-autocfgo",
+    "percona_tag": "Percona-Server-8.0.43-34",
+    "variant": "optimized"
+  },
+  "release": "8.0.43-34",
+  "run_id": "48333229845-1",
+  "software": "mysql",
+  "source": {
+    "a_fot": {
+      "commit": "d8e6a75abcf159c156baa88959f6f69f489cc1e8",
+      "repository": "openeuler/A-FOT"
+    },
+    "boost": "boost_1_77_0.tar.gz",
+    "boost_sha256": "5347464af5b14ac54bb945dc68f1dd7c56f0dad7262816b956138fc53bcc0131",
+    "compiler": "gcc-12.3.1-2025.06-aarch64-linux.tar.gz",
+    "compiler_sha256": "f68a7654fbe180a9a162328f1da48d4fc928c1f4c312b06c58c46afa16d22c71",
+    "repository": "percona/percona-server",
+    "tag": "Percona-Server-8.0.43-34"
+  },
+  "variant": "optimized",
+  "version": "8.0.43"
+}
