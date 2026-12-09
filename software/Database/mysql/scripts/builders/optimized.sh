@@ -137,54 +137,93 @@ mysql_afot_install_packages() {
     return 0
 }
 
-# Download URL -> path, with an optional fallback URL.  PERF_PROXY is honoured
+# Download URL -> path, with optional fallback URLs.  PERF_PROXY is honoured
 # because the non-blue workflow reaches the internet through the task proxy.
+# GitHub codeload in particular stalls or drops large transfers, so every
+# attempt resumes the previous partial file and aborts a stalled transfer
+# instead of waiting forever.
 mysql_afot_download() {
-    local url="$1" destination="$2" fallback="${3:-}"
-    local -a curl_options=(-fSL --retry 5 --retry-delay 5 --connect-timeout 30)
-    local -a urls=("${url}")
-    [[ -z "${fallback}" ]] || urls+=("${fallback}")
+    local destination="$1"
+    shift
+    local -a urls=("$@")
+    local -a base_options=(
+        -fSL --http1.1 --connect-timeout 30
+        --retry 10 --retry-delay 10 --retry-all-errors
+        --speed-limit 10240 --speed-time 180
+    )
+    local candidate part index=0
 
     if [[ -s "${destination}" ]]; then
         log_message "reusing cached archive ${destination}"
         return 0
     fi
-    [[ -z "${PERF_PROXY:-}" ]] || curl_options+=(--proxy "${PERF_PROXY}")
-    local candidate
+    [[ -z "${PERF_PROXY:-}" ]] || base_options+=(--proxy "${PERF_PROXY}")
     for candidate in "${urls[@]}"; do
+        [[ -n "${candidate}" ]] || continue
+        index=$((index + 1))
+        part="${destination}.part.${index}"
         log_message "downloading ${candidate}"
-        if curl "${curl_options[@]}" -o "${destination}.part" "${candidate}"; then
-            mv -f "${destination}.part" "${destination}"
+        if [[ -s "${part}" ]]; then
+            log_message "resuming ${part} ($(du -h "${part}" | cut -f1) already received)"
+            if curl "${base_options[@]}" -C - -o "${part}" "${candidate}"; then
+                mv -f "${part}" "${destination}"
+                log_message "downloaded $(basename "${destination}")"
+                return 0
+            fi
+        fi
+        if curl "${base_options[@]}" -o "${part}" "${candidate}"; then
+            mv -f "${part}" "${destination}"
             log_message "downloaded $(basename "${destination}")"
             return 0
         fi
-        rm -f -- "${destination}.part"
         log_message "download failed: ${candidate}"
     done
     log_message "ERROR: cannot download $(basename "${destination}")"
     return 30
 }
 
+mysql_afot_extract_percona_archive() {
+    local archive="$1" extracted
+    log_message "extracting $(basename "${archive}")"
+    if ! tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}"; then
+        rm -f -- "${archive}"
+        log_message "ERROR: $(basename "${archive}") is not a usable archive; dropping it"
+        return 30
+    fi
+    extracted="$(find "${MYSQL_AFOT_WORK_DIR}" -maxdepth 1 -type d -name 'percona-server*' | head -n 1)"
+    if [[ -z "${extracted}" ]]; then
+        log_message "ERROR: ${archive} did not unpack a percona-server tree"
+        return 30
+    fi
+    rm -rf -- "${MYSQL_AFOT_SOURCE_DIR}"
+    mv -- "${extracted}" "${MYSQL_AFOT_SOURCE_DIR}" || return 30
+}
+
+mysql_afot_clone_percona() {
+    log_message "cloning ${MYSQL_OPTIMIZED_SOURCE_REPO} at ${MYSQL_OPTIMIZED_SOURCE_TAG}"
+    rm -rf -- "${MYSQL_AFOT_SOURCE_DIR}"
+    git clone --quiet --depth 1 --branch "${MYSQL_OPTIMIZED_SOURCE_TAG}" \
+        "${MYSQL_OPTIMIZED_SOURCE_REPO}" "${MYSQL_AFOT_SOURCE_DIR}" || {
+        rm -rf -- "${MYSQL_AFOT_SOURCE_DIR}"
+        return 30
+    }
+}
+
 mysql_afot_fetch_percona() {
     local archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
-    local source_parent
-    source_parent="$(dirname "${MYSQL_AFOT_SOURCE_DIR}")"
 
     if [[ -d "${MYSQL_AFOT_SOURCE_DIR}/.git" || -f "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" ]]; then
         log_message "reusing the Percona source tree at ${MYSQL_AFOT_SOURCE_DIR}"
+    elif mysql_afot_download "${archive}" \
+        "${MYSQL_OPTIMIZED_SOURCE_URL}" "${MYSQL_OPTIMIZED_SOURCE_FALLBACK_URL}" && \
+        mysql_afot_extract_percona_archive "${archive}"; then
+        log_message "Percona source unpacked from ${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
     else
-        mysql_afot_download "${MYSQL_OPTIMIZED_SOURCE_URL}" "${archive}" || return $?
-        log_message "extracting $(basename "${archive}")"
-        tar -xzf "${archive}" -C "${source_parent}" || return 30
-        local extracted
-        extracted="$(find "${source_parent}" -maxdepth 1 -type d \
-            -name "percona-server-${MYSQL_OPTIMIZED_SOURCE_TAG}" | head -n 1)"
-        if [[ -z "${extracted}" ]]; then
-            log_message "ERROR: ${MYSQL_OPTIMIZED_SOURCE_ARCHIVE} did not unpack a percona-server tree"
+        log_message "NOTICE: the Percona archive is unavailable; falling back to a shallow git clone"
+        mysql_afot_clone_percona || {
+            log_message "ERROR: cannot obtain the Percona source for ${MYSQL_OPTIMIZED_SOURCE_TAG}"
             return 30
-        fi
-        rm -rf -- "${MYSQL_AFOT_SOURCE_DIR}"
-        mv -- "${extracted}" "${MYSQL_AFOT_SOURCE_DIR}" || return 30
+        }
     fi
 
     # MySQL 8.0 carries its version in MYSQL_VERSION (not VERSION), and Percona
@@ -208,7 +247,7 @@ mysql_afot_fetch_compiler() {
     if [[ -x "${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" ]]; then
         log_message "reusing the A-FOT compiler at ${MYSQL_AFOT_COMPILER_DIR}"
     else
-        mysql_afot_download "${MYSQL_OPTIMIZED_COMPILER_URL}" "${archive}" || return $?
+        mysql_afot_download "${archive}" "${MYSQL_OPTIMIZED_COMPILER_URL}" || return $?
         log_message "extracting $(basename "${archive}")"
         tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}" || return 30
         if [[ ! -x "${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" ]]; then
@@ -231,8 +270,8 @@ mysql_afot_fetch_boost() {
         log_message "reusing Boost at ${MYSQL_AFOT_BOOST_DIR}"
         return 0
     fi
-    mysql_afot_download "${MYSQL_OPTIMIZED_BOOST_URL}" "${archive}" \
-        "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}" || return $?
+    mysql_afot_download "${archive}" \
+        "${MYSQL_OPTIMIZED_BOOST_URL}" "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}" || return $?
     log_message "extracting $(basename "${archive}")"
     tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}" || return 30
     if [[ ! -f "${MYSQL_AFOT_BOOST_DIR}/boost/version.hpp" ]]; then
