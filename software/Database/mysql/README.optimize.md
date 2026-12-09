@@ -1,155 +1,219 @@
-# MySQL 8.0.43 调优版（optimized，aarch64 BoostDB；x86_64 上游原版）
+# MySQL 8.0.43 调优版（optimized，aarch64 A-FOT 反馈编译；x86_64 上游原版）
 
-调优版（`--variant optimized`）部署 BoostKit 发布的 BoostDB-Percona 8.0.43-34
-二进制包（发布版本 `26.2`，仅 aarch64），把 RPM 的 payload 解包到与基础版相同的
-`${MYSQL_BASE_DIR}`。它与基础版只在构建阶段不同：容器启动参数、挂载、数据目录、
-mysqld 服务器参数、Sysbench 命令、数据规模、场景顺序、线程矩阵、预热与采样、
-指标定义和结果解析器都与基础版一致，同架构下的测量口径不变。
-基础版的完整说明（容器、构建、数据、测试命令、指标、产物、独立运行）见
-[README.md](README.md)。
+调优版（`--variant optimized`）在 **aarch64** 上用
+[A-FOT](https://gitcode.com/openeuler/A-FOT) 的 AutoCFGO 流程从源码构建
+Percona Server 8.0.43-34：先做一次普通构建，用真实 Sysbench OLTP 负载采样，
+再用采样得到的 profile 生成 CFGO-PGO 构建和上下文敏感 CFGO 构建，最后用
+LLVM-BOLT 做二进制布局优化。安装结果位于与基础版相同的
+`${MYSQL_BASE_DIR}`（`${PERF_WORK_DIR}/mysql`）。
+
+此前的调优版直接解包 BoostKit 发布的 `BoostDB-Percona-8.0.43-34.aarch64.rpm`；
+该包对应的源码补丁已无法使能，因此改为按《Percona-Server-8.0.43-A-FOT-新手指南》
+在本流水线内完成反馈编译，并把来源、编译器和 profile 证据记录到构建产物中。
+
+调优版与基础版**只在构建阶段不同**：容器启动参数、挂载、数据目录、mysqld
+服务器参数、Sysbench 命令、数据规模、场景顺序、线程矩阵、预热与采样、指标定义
+和结果解析器都与基础版一致，同架构下的测量口径不变。基础版的完整说明（容器、
+构建、数据、测试命令、指标、产物、独立运行）见 [README.md](README.md)。
 
 ## 调优输入与来源
 
 | 项目 | 值 |
 |---|---|
-| 发布 | [BoostKit BoostDB-Percona 8.0.43-34](https://gitcode.com/boostkit/boostdb/releases/download/26.2/BoostDB-Percona-8.0.43-34.aarch64.rpm) |
-| 发布 tag | `26.2` |
-| 包名 | `BoostDB-Percona-8.0.43-34.aarch64.rpm` |
-| SHA-256 | `3ce5a3ca119b6237cdb9ee0628dab7ba41aa49feba847de14f84562415306faa` |
-| RPM 元数据 | `BoostDB-Percona 8.0.43 34 aarch64` |
-| 适用架构 | `aarch64` 使用 BoostDB 包；`x86_64` 走上游原版回退（见「x86_64 上的行为」） |
-| 安装体积 | 约 1.83 GiB（29435 个文件，payload 全部位于 `/usr/local/mysql` 下） |
-| 部署位置 | `${PERF_WORK_DIR}/mysql`（payload 前缀 `usr/local/mysql`） |
-| 取点形态 | 发布 tag `26.2` 下的固定包；厂商不发布 MySQL 源码，版本与补丁级以包名、tag 和包 SHA-256 固定 |
-| 离线目录 | `/home/runner/software/mysql/<包名>` 优先，其次 `${PERF_WORK_DIR}/<包名>` |
+| 被测源码 | [percona/percona-server](https://github.com/percona/percona-server) tag `Percona-Server-8.0.43-34` |
+| 源码归档 | `percona-server-Percona-Server-8.0.43-34.tar.gz`，构建时记录 sha256 |
+| 编译器 | `gcc-12.3.1-2025.06-aarch64-linux`，来自华为云 Kunpeng GCC 归档，构建时记录 sha256 |
+| Boost | `boost_1_77_0.tar.gz`（`archives.boost.io`，回退 SourceForge），构建时记录 sha256 |
+| 反馈编译工具 | [A-FOT](https://gitcode.com/openeuler/A-FOT) `master`，构建时记录实际 commit |
+| BOLT | 宿主机 `llvm-bolt`（`dnf install llvm-bolt`，openEuler 24.03 LTS SP4） |
+| 适用架构 | `aarch64` 走 A-FOT 源码构建；`x86_64` 回退上游原版（见「x86_64 上的行为」） |
+| 部署位置 | `${PERF_WORK_DIR}/mysql`（`make install` 的 `CMAKE_INSTALL_PREFIX`） |
+| 构建工作目录 | `${PERF_WORK_DIR}/afot/`：源码、GCC、Boost、A-FOT、脚本、profile 数据和 `work/` |
+| 取点形态 | Percona tag + 构建记录中的 A-FOT commit、编译器/Boost 归档 sha256、最终 mysqld sha256 |
 
-包身份在 `scripts/common.sh` 中定义。`MYSQL_OPTIMIZED_RELEASE`、
-`MYSQL_OPTIMIZED_SHA256`、`MYSQL_OPTIMIZED_URL` 可由同名环境变量覆盖
-（见 `mysql_test.sh --help`）；版本号、release 号、架构和包名是脚本内的固定常量：
+A-FOT 的实际 commit 在每次构建时从 clone 结果读取并写入
+`${PERF_WORK_DIR}/mysql-source.txt` 与 `build_variant.json`；Percona 用 tag 固定，
+GCC/Boost 归档没有对外的校验值，因此记录实际 sha256 并在 start/test 阶段复核
+mysqld 的 sha256。上游 tag 或 A-FOT 分支移动时，记录会随之变化，不会静默复用旧产物。
 
-```bash
-MYSQL_OPTIMIZED_RELEASE=26.2
-MYSQL_OPTIMIZED_VERSION=8.0.43
-MYSQL_OPTIMIZED_RELEASE_NUMBER=34
-MYSQL_OPTIMIZED_ARCH=aarch64
-MYSQL_OPTIMIZED_ARTIFACT="BoostDB-Percona-8.0.43-34.aarch64.rpm"
-MYSQL_OPTIMIZED_SHA256="3ce5a3ca119b6237cdb9ee0628dab7ba41aa49feba847de14f84562415306faa"
-MYSQL_OPTIMIZED_URL="https://gitcode.com/boostkit/boostdb/releases/download/26.2/BoostDB-Percona-8.0.43-34.aarch64.rpm"
-```
+## 与基础版的差异
 
-包名由版本号 `8.0.43`、release 号 `34` 和架构 `aarch64` 拼出，不能单独覆盖。
-只改发布版本而不改 SHA-256 会在构建阶段校验失败。
-
-来源核实分三层：包文件用 `sha256sum` 和 `rpm -qp` 的
-`NAME VERSION RELEASE ARCH` 双重校验；解包后的 `mysqld` 记录 banner 与
-SHA-256；start 与 test 阶段再按记录复核，产物被替换会直接失败。
+- 只在 `build` 阶段分流：`scripts/builders/dispatch.sh` 按 `PERF_VARIANT` 调
+  `build_mysql_optimized`，不触碰 `scripts/builders/base.sh`。
+- 构建在 Runner 宿主机、本任务私有目录内执行（与基础版解包官方 tar 的边界一致）；
+  正式测试仍在 8U32G 容器内运行，容器参数与基础版相同。
+- 仅 aarch64 生效；x86_64 的 `optimized` 按上游原版 tar 部署，并在
+  `build_variant.json` 的 `optimization.kind` 写明 `none-on-this-architecture`。
+- 测试命令、数据（64 张表 × 10,000,000 行）、场景、线程矩阵、预热、采样次数、
+  指标定义和解析器全部与基础版相同；`sysbench` 仍是同一个固定 commit 的客户端。
 
 ## 构建（实际命令）
 
-构建在宿主机执行：厂商只发布 RPM 二进制，不提供源码，容器只用于运行。
-下面的命令形态与 `scripts/builders/optimized.sh` 一致。
+构建分五步，全部由 `scripts/builders/optimized.sh` 执行，日志在
+`${RESULTS_DIR}/build/`。下面是与脚本一致的命令形态。
 
-先检查平台和版本门槛，不满足时返回 30，明确失败且不回退基础版：
-
-```bash
-[[ "${EXPECTED_ARCH}" == "aarch64" ]] || {
-  echo "no optimized MySQL package for ${EXPECTED_ARCH}" >&2; return 30; }
-[[ "${SOFTWARE_VERSION}" == "8.0.43" ]] || return 30
-```
-
-解包 RPM 需要宿主机工具 `rpm`、`rpm2cpio`、`cpio`、`xz`、`sha256sum`；
-缺失时脚本用 `dnf` 安装，普通 Runner 用户通过 `sudo -n dnf install -y <包>`，
-安装后逐项复查，仍缺失则返回 30。
-
-取包顺序是本地离线包、任务目录缓存、发布地址；下载先写 `.part`，成功后改名：
+### 1. 平台与工具
 
 ```bash
-if [[ -s "/home/runner/software/mysql/${MYSQL_OPTIMIZED_ARTIFACT}" ]]; then
-  artifact_path="/home/runner/software/mysql/${MYSQL_OPTIMIZED_ARTIFACT}"
-elif [[ -s "${PERF_WORK_DIR}/${MYSQL_OPTIMIZED_ARTIFACT}" ]]; then
-  artifact_path="${PERF_WORK_DIR}/${MYSQL_OPTIMIZED_ARTIFACT}"
-else
-  artifact_path="${PERF_WORK_DIR}/${MYSQL_OPTIMIZED_ARTIFACT}"
-  curl -fSL --retry 3 --connect-timeout 30 \
-    -o "${artifact_path}.part" "${MYSQL_OPTIMIZED_URL}"
-  mv -f "${artifact_path}.part" "${artifact_path}"
-fi
+[[ "${EXPECTED_ARCH}" == aarch64 ]] || { echo "A-FOT build is aarch64 only"; return 30; }
+[[ "${SOFTWARE_VERSION}" == 8.0.43 ]] || return 30
 ```
 
-校验包身份；SHA-256 不匹配时删除任务目录里的缓存副本，返回 30：
+宿主机需要 `cmake make gcc g++ bison perl python3 git curl tar xz patch
+llvm-bolt taskset timeout nproc` 以及 MySQL 编译所需开发包
+（`ncurses-devel openssl-devel libtirpc-devel rpcgen libaio-devel
+libcurl-devel readline-devel zlib-devel gmp-devel mpfr-devel libmpc-devel
+openldap-devel` 等）。缺失时用 `dnf install -y --setopt=install_weak_deps=False
+--skip-unavailable <包>` 安装，普通 Runner 用户通过 `sudo -n`；安装后逐项复查命令，
+仍缺失返回 30。已有工具链的 Runner 不会被重复安装。
+
+### 2. 获取源码与工具链
 
 ```bash
-sha256sum "${artifact_path}"   # 必须等于 3ce5a3ca...15306faa
-rpm -qp --qf '%{NAME} %{VERSION} %{RELEASE} %{ARCH}' "${artifact_path}"
-# 必须输出 "BoostDB-Percona 8.0.43 34 aarch64"
+curl -fSL --retry 5 -o percona-server-Percona-Server-8.0.43-34.tar.gz \
+  https://github.com/percona/percona-server/archive/refs/tags/Percona-Server-8.0.43-34.tar.gz
+tar -xzf percona-server-Percona-Server-8.0.43-34.tar.gz -C "${PERF_WORK_DIR}/afot"
+grep -q '^MYSQL_VERSION_PATCH=43$' "${PERF_WORK_DIR}/afot/percona-server/VERSION"
+
+curl -fSL --retry 5 -o gcc-12.3.1-2025.06-aarch64-linux.tar.gz \
+  https://mirrors.huaweicloud.com/kunpeng/archive/compiler/kunpeng_gcc/gcc-12.3.1-2025.06-aarch64-linux.tar.gz
+tar -xzf gcc-12.3.1-2025.06-aarch64-linux.tar.gz -C "${PERF_WORK_DIR}/afot"
+
+curl -fSL --retry 5 -o boost_1_77_0.tar.gz \
+  https://archives.boost.io/release/1.77.0/source/boost_1_77_0.tar.gz
+tar -xzf boost_1_77_0.tar.gz -C "${PERF_WORK_DIR}/afot"
+
+git clone --depth 1 --branch master https://gitcode.com/openeuler/A-FOT.git \
+  "${PERF_WORK_DIR}/afot/A-FOT"
+"${PERF_WORK_DIR}/afot/A-FOT/a-fot" --help   # 不能启动时在长构建前失败
 ```
 
-解包到私有暂存目录，再把 payload 整体移动到基础版使用的同一路径；
-暂存目录不残留，也不需要把 RPM 安装进系统：
+下载先写 `.part` 再改名，失败会尝试备用地址；`PERF_PROXY` 存在时所有下载和 git
+都走任务代理。
+
+### 3. 构建脚本
+
+`scripts/afot/build-percona.sh` 被复制到 `${PERF_WORK_DIR}/afot/`，由 A-FOT
+作为 `build_script` 反复调用；`MYSQL_WITH_LTO`、安装路径、Boost 路径和编译器
+库路径来自同目录的 `afot-env.sh`。实际 CMake 命令：
 
 ```bash
-stage_dir="${PERF_WORK_DIR}/mysql-optimized-stage"
-rm -rf "${stage_dir}" && mkdir -p "${stage_dir}"
-( cd "${stage_dir}" && rpm2cpio "${artifact_path}" | cpio -idm --quiet )
-
-rm -rf "${MYSQL_BASE_DIR}"
-mv "${stage_dir}/usr/local/mysql" "${MYSQL_BASE_DIR}"
-rm -rf "${stage_dir}"
+cd "${MYSQL_SOURCE_PATH}/gcc_build"
+cmake .. \
+  -DWITH_BOOST="${BOOST_PATH}" \
+  -DWITH_COREDUMPER=OFF -DWITH_EMBEDDED_SERVER=OFF -DWITH_UNIT_TESTS=OFF \
+  -DCMAKE_BUILD_TYPE=RelWithDebInfo \
+  -DCMAKE_INSTALL_PREFIX="${MYSQL_INSTALL_PATH}" \
+  -DCMAKE_INSTALL_RPATH="${MYSQL_COMPILER_LIB_DIR}" \
+  -DWITH_LTO=1 \
+  -DWITH_TOKUDB=OFF -DWITH_ROCKSDB=OFF -DWITH_AUTHENTICATION_LDAP=OFF \
+  -DENABLE_DOWNLOADS=1 -DWITH_COMPONENT_KEYRING_KMIP=OFF
+make -j"$(nproc)"
+make install -j"$(nproc)"
 ```
 
-最后核对解包结果并写来源记录：
+与 A-FOT 自带 `demo/mysql_scripts/build.sh` 的两处差异：
+
+| 原命令 | 实际命令 | 理由 |
+|---|---|---|
+| 沿用示例的 CMake 选项 | 增加 `-DWITH_TOKUDB=OFF -DWITH_ROCKSDB=OFF -DWITH_AUTHENTICATION_LDAP=OFF -DENABLE_DOWNLOADS=1 -DWITH_COMPONENT_KEYRING_KMIP=OFF` | 附件指南对 Percona 8.0.43 的构建要求 |
+| 无 rpath | 增加 `-DCMAKE_INSTALL_RPATH="${MYSQL_COMPILER_LIB_DIR}"` | gcc 12.3.1 的 libstdc++/libgcc 不在容器内，用安装树内的固定绝对路径在宿主机和容器里都能解析 |
+
+A-FOT 的 CFGO/BOLT 阶段通过 `CC`/`CXX`/`PATH` 注入编译器 wrapper，构建脚本因此
+不写死编译器。
+
+### 4. 采样脚本与数据
+
+`scripts/afot/run-percona.sh` 是 A-FOT 的 `run_script`，服务器参数与正式测试的
+benchmark 模式一致（`innodb_flush_log_at_trx_commit=1`、native AIO、binlog），
+并用 `taskset` 固定到正式测试容器实际分到的同一组 8 个 CPU：
 
 ```bash
-ldd "${MYSQLD_BIN}" | grep '=> not found'      # libaio 缺失时返回 40
-"${MYSQLD_BIN}" --version                       # 解析 Ver x.y.z，必须为 8.0.43
-sha256sum "${MYSQLD_BIN}"
+taskset -c "${MEASURE_CPUS}" "${MYSQL_INSTALL_PATH}/bin/mysqld" --no-defaults --daemonize \
+  --basedir=... --datadir=... --tmpdir=... --socket=... --pid-file=... \
+  --port=... --bind-address=127.0.0.1 --max-connections=2048 \
+  --max-prepared-stmt-count=1048576 --log-error=... \
+  --innodb-flush-log-at-trx-commit=1 --innodb-use-native-aio=ON \
+  --log-bin="${DATADIR}/mysql-bin"
 ```
 
-构建阶段写两份记录：`${PERF_WORK_DIR}/mysql-source.txt` 记录
-`variant`、`artifact`、`artifact_sha256`、`artifact_version`、
-`artifact_release`、`release`、`architecture`、`source_url`、`install`、
-`payload_prefix`、`mysqld_sha256`、`mysqld_banner`、`run_id`、`recorded_at`；
-`${RESULTS_DIR}/build_variant.json` 记录 `artifact.name`、
-`artifact.sha256`、`artifact.release`、`artifact.release_number`、
-`artifact.source_url`、`artifact.installed_from` 与 `mysqld.sha256`、
-`mysqld.banner`。`dispatch.sh` 只确认该文件存在，不存在时返回 40。
+采样数据是独立的 20 张表 × 1,000,000 行（不是正式测试的 64 × 10,000,000）。
+采样前先执行一次 `run-percona.sh --prepare`：用第 01 步产出的 mysqld 初始化数据
+目录、建 `sbtest`、`sysbench oltp_read_write prepare`，校验表数后停机，快照到
+`${PERF_WORK_DIR}/afot/sysbench-baseline`。每个采样窗口开始时恢复快照，避免上一轮
+写入影响下一轮。采样的 Sysbench 命令：
 
-构建的失败返回码：
+```bash
+taskset -c "${MEASURE_CPUS}" sysbench --db-driver=mysql \
+  --mysql-host=127.0.0.1 --mysql-port=... --mysql-user=root --mysql-password=... \
+  --mysql-db=sbtest --table_size=1000000 --tables=20 --threads=<64|256|512> \
+  --time=<300|180> --report-interval=10 <oltp_read_only|oltp_read_write|oltp_write_only>.lua run
+```
 
-| 返回码 | 触发条件 |
-|---|---|
-| 10 | 变体名不是 `base`/`optimized` |
-| 20 | 构建目录不干净（`${MYSQL_BASE_DIR}/bin/mysqld` 已存在），不覆盖 |
-| 30 | 架构或版本不匹配、下载失败、SHA-256 不符、RPM 元数据不符、工具安装失败 |
-| 40 | payload 缺 `usr/local/mysql`、二进制缺失、`mysqld --version` 或版本不符 |
+四轮共约 14 分钟：`read_only` 300s@64、`read_only` 180s@64、`read_write`
+180s@256、`write_only` 180s@512。
 
-任何一步失败都不会写成功的 `build_variant.json`，也不会回退到基础版。
+### 5. A-FOT 配置与执行
+
+`${PERF_WORK_DIR}/afot/percona-cfgo.ini` 的实际内容：
+
+```ini
+opt_mode=AutoCFGO
+work_path=${PERF_WORK_DIR}/afot/work
+run_script=${PERF_WORK_DIR}/afot/run-percona.sh
+compiler=gcc
+compiler_path=${PERF_WORK_DIR}/afot/gcc-12.3.1-2025.06-aarch64-linux
+application_name=mysqld
+bin_file=${PERF_WORK_DIR}/mysql/bin/mysqld
+stable_root=${PERF_WORK_DIR}/
+start_substage=02-run-raw
+build_script=${PERF_WORK_DIR}/afot/build-percona.sh
+max_waiting_time=1200
+perf_time=0
+check_success=1
+build_mode=Wrapper
+```
+
+第 `01-build-raw` 子阶段由构建脚本自己先执行一次（普通构建），这样数据集能在任何
+采样窗口打开之前准备好；A-FOT 从 `02-run-raw` 开始，依次完成 02~09：
+
+```bash
+cd "${PERF_WORK_DIR}/afot/A-FOT"
+./a-fot --config_file "${PERF_WORK_DIR}/afot/percona-cfgo.ini"
+```
+
+`perf_time=0` 表示采样持续到目标进程退出；`run_script` 在 Sysbench 结束后正常关闭
+mysqld，因此 profile 只覆盖基准负载。构建机器上每次 `a-fot` 共编译 4 次
+（03、05、07、09），加上第 01 步一共 5 次 Percona 构建，这是本用例
+`timeout_minutes: 1200` 的原因。
 
 ## 生效检查
 
-构建阶段返回 0 只说明包校验、解包和版本检查通过，不等于后续实测的仍是包内二进制；
-以下证据同时成立才算调优版生效：
+构建阶段返回 0 只说明 A-FOT 跑完，不等于后续实测的仍是反馈编译产物；以下证据
+同时成立才算调优版生效：
 
-- 构建记录：`mysql-source.txt` 的 `variant=optimized`，`artifact`、
-  `artifact_sha256`、`architecture`、`release` 与 `common.sh` 中的固定值一致；
-  `build_variant.json` 的 `mysqld.sha256` 与解包时记录一致。
-- 部署校验：start 与 test 阶段都执行 `mysql_verify_installed_artifact`，
-  重新计算 `${MYSQLD_BIN}` 的 SHA-256，必须等于来源记录里的 `mysqld_sha256`
-  （不一致返回 30），并复核 `--version` 的 `Ver` 为 `8.0.43`（不一致返回 40）。
-  启动时会打印 `measured server: BoostDB-Percona-8.0.43-34.aarch64.rpm (<banner>)`。
-- 容器内可运行：首次启动时若 `${MYSQLD_BIN} --version` 失败，脚本在容器内
-  `ldd` 找出 `=> not found` 的 soname，以 capability 形式（如
-  `libldap.so.2()(64bit)`）交给容器内 `dnf` 安装，再执行 `ldconfig` 并重试；
-  `ldd` 报告不到缺失 soname 但二进制仍不能运行时返回 40。
-- 测试记录：test 阶段把 `# measured artifact: <包名> sha256=<值> release=26.2`
-  追加到 `sysbench_raw.log` 与 `mysql-benchmark-config.log`，并把
-  `artifact.name`、`artifact.sha256`、`artifact.release`、`artifact.source_url`
-  写入 `results.json` 顶层的 `artifact` 字段。
+- `build_variant.json` 的 `artifact.kind=source-build`、`artifact.install=a-fot-autocfgo`、
+  `source.tag=Percona-Server-8.0.43-34`、`source.a_fot.commit` 非空、
+  `optimization.tuned_paths_effective=true`。
+- `mysql-source.txt` 记录 `variant=optimized`、`source=a-fot-autocfgo`、
+  `percona_tag`、`afot_commit`、`compiler`/`compiler_sha256`、`boost_sha256`、
+  `profile_workload`、`profile_cpus`、`mysqld_sha256`、`mysqld_banner`。
+- `RESULTS_DIR/build/` 保留 `raw-build.log`、`profile-dataset.log`、`afot.log`、
+  `opt.log` 和 `afot-evidence.txt`；证据文件列出命中的子阶段、profile 文件数和
+  BOLT 产物数，缺少 `opt.log`、profile 或 BOLT 记录都会返回 40。
+- 最终 `${MYSQL_BIN}` 的 `--version` 为 `8.0.43`，且 `ldd` 无未解析库；
+  start 与 test 阶段都调用 `mysql_verify_installed_artifact` 重新计算
+  `${MYSQLD_BIN}` 的 sha256，必须等于记录值（不一致返回 30）。
+- 测试阶段把 `# measured artifact: <name> (A-FOT AutoCFGO, percona tag ...,
+  a-fot <commit>) mysqld_sha256=... release=8.0.43-34` 追加到 `sysbench_raw.log`
+  和 `mysql-benchmark-config.log`，并把 `artifact.name`、`artifact.sha256`、
+  `artifact.release`、`artifact.source_url` 写入 `results.json` 顶层。
 
 ## 运行
 
 Framework 的构建阶段保存 `build_variant.json` 并标识 `optimized`；start、test、
-stop 与基础版共用同一组阶段脚本，没有任何调优版专属步骤。
+stop 与基础版共用同一组阶段脚本。stop 阶段还会清理宿主机上残留的采样 mysqld
+（只按本任务的 pid 文件、且命令行匹配本任务 `${MYSQLD_BIN}` 时才终止）。
 
 脱离 Workflow 的独立入口：
 
@@ -160,105 +224,21 @@ bash software/Database/mysql/mysql_test.sh \
   --results-dir /home/runner/mysql-results/8.0.43-optimized
 ```
 
-不指定 `--results-dir` 时，默认结果目录是
-`software/Database/mysql/results/8.0.43/optimized/<run-id>/`，与基础版的
-`results/8.0.43/<run-id>/` 分开。选择 `optimized` 不会更新基础版的
-`baseline.json`，两个变体的结果不能写入同一结果集。
-
-Sysbench 在 test 阶段按本次部署的服务器重新编译：调优版的客户端库是
-`libperconaserverclient.so.21`（基础版是 `libmysqlclient.so.21`），
-`prepare_sysbench.sh` 从 `mysql_config` 推导 `${MYSQL_BASE_DIR}/lib`，写入
-链接搜索路径和 `rpath`；`run_sysbench` 另外导出同一目录的 `LD_LIBRARY_PATH`
-作为兜底。Sysbench 版本、编译选项和运行参数与基础版相同。
-
-## 结果与比较口径
-
-- 指标定义与主 README 相同：每次正式运行取 TPS、QPS、P95 latency 三个字段，
-  共 12 次运行、36 个指标；预热结果不计入报告，解析器仍要求 12 次运行全部完成。
-- aarch64 侧是 BoostDB 调优包；x86_64 侧是同一版本的上游原版 tarball
-  （`optimization.tuned_paths_effective=false`）。两侧都标为 `optimized` 时仍可做
-  跨架构数值对照，但 x86_64 一侧不代表厂商调优收益；调优前后对照仍不生成。
-- 不生成同架构 base→optimized 的前后对照报告：两个变体的结果分别归档，
-  报告只呈现本变体的数字。基础版与调优版的数据规模、场景顺序、线程矩阵、
-  预热时长和 Sysbench 参数一致，需要并排时可人工按同一指标口径对照。
-- `results.json` 的 `parameters` 不记录包身份，包身份在顶层 `artifact` 字段，
-  报告据此指出被测包，而不是只看运行 ID。
-
-## x86_64（及其他非 aarch64）上的行为
-
-`build_mysql_optimized` 在 `initialize_runtime` 之后判断 `EXPECTED_ARCH`：不是
-`aarch64` 时打印一条 `NOTICE`，不下载、不解包 BoostDB RPM，直接调用基础版构建函数
-`build_mysql_base`，部署官方 MySQL 8.0.43 Linux Generic tarball，然后写入：
-
-```json
-{
-  "variant": "optimized",
-  "artifact": {"kind": "tarball", "install": "upstream-official-tarball"},
-  "source": {"mode": "upstream-stock"},
-  "optimization": {
-    "kind": "none-on-this-architecture",
-    "tuned_paths_effective": false,
-    "reason": "the BoostDB optimized MySQL package is published for aarch64 only; x86_64 deploys the official upstream tarball"
-  }
-}
-```
-
-`scripts/common.sh` 的 `mysql_load_expected_artifact` 与
-`mysql_verify_installed_artifact` 在非 aarch64 上按官方 tarball 校验，不再要求
-`mysql-source.txt` 或 BoostDB 包身份；`scripts/stages/test.sh` 记录
-`measured artifact: ... (upstream stock tarball)`。容器、mysqld 参数、Sysbench
-数据、场景、线程矩阵、预热/采样与解析器与基础版完全一致。
-
-## 与基础版的差异与不变项
-
-差异只在构建、产物身份和运行库准备：
-
-| 项目 | 基础版 | 调优版 |
-|---|---|---|
-| 被测二进制 | Oracle MySQL 8.0.43 Linux Generic 二进制包 | BoostKit BoostDB-Percona 8.0.43-34 RPM payload |
-| 构建脚本 | `scripts/builders/base.sh` | `scripts/builders/optimized.sh` |
-| 校验方式 | 官方包 MD5 | 包 SHA-256 + `rpm -qp` 的 NAME/VERSION/RELEASE/ARCH |
-| 部署方式 | `tar -xJf` 解压 | `rpm2cpio \| cpio` 解包到同一 `${MYSQL_BASE_DIR}` |
-| 客户端库 | `libmysqlclient.so.21` | `libperconaserverclient.so.21`（Sysbench 重新链接） |
-| 容器首次运行 | `dnf` 安装 `libaio`、`numactl-libs` | `ldd` 缺失 soname → `dnf` capability 安装 + `ldconfig` |
-| 来源记录 | 无 `mysql-source.txt` | `mysql-source.txt`、`build_variant.json` 的 `artifact`、`results.json` 的 `artifact` |
-| 运行阶段校验 | `mysqld --version` | `mysqld --version` + 部署二进制的 SHA-256 |
-
-不变项：8 CPU / 32 GiB 的 openEuler 24.03 LTS SP4 容器、NUMA node 3 的 CPU
-集合、宿主网络与按运行 ID 派生的端口、Runner UID/GID、挂载和目录结构；
-mysqld 的 `--no-defaults` 启动参数（`max-connections=2048`、
-`max-prepared-stmt-count=1048576` 以及两种启动模式的 InnoDB 选项）；
-Sysbench 1.0.20（`ebf1c90`）、LuaJIT v2.1（`c6ffc141...`）和 300 秒线程初始化
-超时；64 张表 × 10,000,000 行、三个场景、256/128/32/1 线程矩阵、300 秒预热、
-120 秒正式运行；解析器与指标；stop 阶段清理私有数据目录。
+`MYSQL_AFOT_BUILD_JOBS` 可覆盖 `make -j` 的并发度，`PERF_PROXY` 可指定下载与
+git 使用的代理。
 
 ## 已知限制
 
-- 厂商调优包只支持 aarch64：BoostKit 26.2 只发布 aarch64 RPM。x86_64 不再以
-  “no optimized MySQL package for x86_64” 失败，而是由优化构建器部署同一版本的
-  官方上游 tarball，并在 `build_variant.json` 标记 `tuned_paths_effective=false`；
-  x86_64 的 `optimized` 数字不能解读为 BoostDB 调优收益。
-- 取点无法固定源码 commit：厂商不发布 MySQL 源码，只能固定发布 tag、包名和
-  SHA-256；换用其它发布版本或重新发布的包时，必须同时设置
-  `MYSQL_OPTIMIZED_RELEASE` 与 `MYSQL_OPTIMIZED_SHA256`。
-- 未采用任何 OS/BIOS 调优：不写 `sysctl`、`/proc/sys`、`/sys`，不改 CPU
-  governor、THP、hugepage、tuned 或 MSR/BIOS；容器不使用 `--privileged`、
-  `--cap-add`，也不做 `taskset`、`numactl` 绑核。包内自带的 container aware
-  与线程池特性属于二进制本身的行为，随被测程序生效。
-- 构建需要访问 `gitcode.com`（或提前把 RPM 放到 `/home/runner/software/mysql/`），
-  否则构建阶段报下载失败；可用 `MYSQL_OPTIMIZED_URL` 指向内网镜像。
-- 包内 `mysqld` 的 `GLIBCXX` 需求为 3.4.30，openEuler 24.03 容器自带 gcc 12.3.1
-  满足要求；换用更旧的镜像时需要在容器内提供更新的 `libstdc++`。
-- 同一任务目录只能部署一个变体：`${MYSQL_BASE_DIR}/bin/mysqld` 已存在时构建
-  返回 20，不会覆盖；切换变体需要新的任务目录。
-- x86_64 侧是上游原版，不能与 aarch64 BoostDB 的数值直接归因于调优；两个变体的
-  结果仍不能混在同一结果集或同一基线里。
-- 容器首次运行可能需要通过 `dnf` 安装缺失运行库；离线环境需提前把这些库
-  预置到镜像或仓库中。
-
-## 参考
-
-- 基础版文档：[README.md](README.md)
-- BoostDB 发布包：[BoostDB-Percona-8.0.43-34.aarch64.rpm（tag 26.2）](https://gitcode.com/boostkit/boostdb/releases/download/26.2/BoostDB-Percona-8.0.43-34.aarch64.rpm)
-- 上游 Sysbench：[akopytov/sysbench](https://github.com/akopytov/sysbench) 1.0.20，提交 `ebf1c90`
-- LuaJIT：[LuaJIT/LuaJIT](https://github.com/LuaJIT/LuaJIT) v2.1，固定提交 `c6ffc141a8762b41703f9287d63d93622a13dd8f`
+- 仅 aarch64 有 A-FOT 构建；x86_64 的 `optimized` 是上游原版回退，结果中的
+  `optimization.kind` 为 `none-on-this-architecture`，不能当成调优结果比较。
+- 构建需要 Runner 能访问 GitHub、gitcode、华为云镜像和 Boost 下载站；任一不可达
+  都会在构建阶段明确失败，不会回退基础版。
+- A-FOT 的 BOLT 子阶段依赖 openEuler 提供的 `llvm-bolt` 及该 Runner 的 profile
+  采集权限；缺失或权限不足时在 07~09 子阶段失败并保留日志，不写成功的
+  `build_variant.json`。
+- 单次构建耗时以小时计（5 次 Percona 全量编译 + 4 轮采样），`timeout_minutes`
+  已调到 1200；仍超时会失败而不是降级。
+- 采样数据是 20 × 1,000,000 行，小于正式测试的 64 × 10,000,000 行，只为收集
+  代表性 profile；正式指标只来自与基础版相同的正式矩阵。
+- 调优版只与调优版比较（x86_64 optimized 对 aarch64 optimized）；不生成同架构
+  base→optimized 前后对照，也不更新基础版 `baseline.json`。

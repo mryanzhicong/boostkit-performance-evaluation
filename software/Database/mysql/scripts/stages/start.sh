@@ -3,7 +3,7 @@ source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
 start_mysql_instance() {
     local -a user_options=()
-    if MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
+    if MYSQL_PWD="${MYSQL_PASSWORD}" timeout 300 "${MYSQL_BIN}" \
         "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N -e "SELECT 1" \
         >/dev/null 2>&1; then
         log_message "ERROR: MySQL is already reachable on the task port ${MYSQL_HOST}:${MYSQL_PORT}"
@@ -36,7 +36,7 @@ start_mysql_instance() {
         return 40
     }
 
-    if ! MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
+    if ! MYSQL_PWD="${MYSQL_PASSWORD}" timeout 300 "${MYSQL_BIN}" \
         "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N -e "SELECT 1" \
         >/dev/null 2>&1; then
         log_message "ERROR: benchmark account is not reachable over TCP"

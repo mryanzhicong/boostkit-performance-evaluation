@@ -12,7 +12,7 @@ test_tools:
     revision: mysql-8.0.43-linux-glibc2.28
   mysql_optimized:
     version: "8.0.43-34"
-    revision: BoostDB-Percona-8.0.43-34.aarch64
+    revision: Percona-Server-8.0.43-34 + A-FOT AutoCFGO
 execution:
   type: shell-functions
   stages:
@@ -28,7 +28,10 @@ execution:
     stop:
       script: scripts/stages/stop.sh
       function: stop_mysql_service
-  timeout_minutes: 600
+  # The aarch64 optimized leg compiles Percona Server five times (raw build,
+  # two CFGO builds, BOLT instrument and BOLT optimize) and profiles each one,
+  # so the case needs a larger budget than the stock 10 hours.
+  timeout_minutes: 1200
 outputs:
   build_variant:
     path: build_variant.json
