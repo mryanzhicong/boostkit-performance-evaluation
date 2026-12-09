@@ -14,6 +14,10 @@ build_zstd() {
             ;;
     esac
     initialize_runtime || return $?
-    printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
-        "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    # The optimized builder writes its own provenance (patch identity, source
+    # commits, extra translation units); only fill in the base/default record.
+    if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then
+        printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
+            "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    fi
 }

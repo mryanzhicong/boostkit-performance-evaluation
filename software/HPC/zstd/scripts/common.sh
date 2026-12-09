@@ -12,6 +12,15 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 ZSTD_SOURCE_URL="${ZSTD_SOURCE_URL:-https://github.com/facebook/zstd.git}"
 LZBENCH_SOURCE_URL="${LZBENCH_SOURCE_URL:-https://github.com/inikep/lzbench.git}"
 LZBENCH_VERSION="v2.2"
+# Optimized variant: src-openeuler/zstd carries the BoostKit Kunpeng patch as
+# Patch9999 (atomgit PR #101).  The patch is vendored under fixtures/ so a build
+# never depends on a third-party mirror staying reachable, and it is pinned by
+# byte count and SHA-256 so an edited patch cannot ride along unnoticed.
+export ZSTD_KUNPENG_PATCH_FILE="zstd-1.5.7-kunpeng.patch"
+export ZSTD_KUNPENG_PATCH_SHA256="6ab2430a37aeb04238e7055563d3f7fb691890ec564f0fbc9a8c036af7aec9a0"
+export ZSTD_KUNPENG_PATCH_BYTES=265183
+export ZSTD_KUNPENG_PATCH_PROVENANCE="https://atomgit.com/src-openeuler/zstd/pull/101"
+export ZSTD_KUNPENG_PATCH_UPSTREAM="boostkit/zstd@f55ed4d44662557f457e8f02f6bd3872964772a3"
 SILESIA_LOCAL_PATH="${SILESIA_LOCAL_PATH:-/home/runner/software/zstd/silesia.tar}"
 SILESIA_URL="https://wanos.co/assets/silesia.tar"
 SILESIA_SHA256="ea122ed051dc7a6c58d2bb56bb05b34d9f1537c4dc9e71519142e2ca8cd6338d"
