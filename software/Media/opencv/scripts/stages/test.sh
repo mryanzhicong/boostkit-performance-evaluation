@@ -22,7 +22,8 @@ run_opencv_benchmarks() {
         --manifest "${OPENCV_MEDIA_JSON}" \
         --warmups "${OPENCV_WARMUPS}" \
         --samples "${OPENCV_SAMPLES}" \
-        --calls "${OPENCV_CALLS_PER_SAMPLE}" 2>&1 | tee "${OPENCV_LOG}"
+        --calls "${OPENCV_CALLS_PER_SAMPLE}" \
+        --variant "${PERF_VARIANT}" 2>&1 | tee "${OPENCV_LOG}"
     local harness_status=${PIPESTATUS[0]}
     if [[ "${harness_status}" -ne 0 ]]; then
         log_message "ERROR: the norm harness exited with ${harness_status}"
