@@ -114,3 +114,23 @@ def test_install_libhdfs_uses_staged_asset(monkeypatch, tmp_path):
     (cache / 'native/libhdfs.so.0.0.0').write_bytes(b'other')
     e.install_libhdfs(r)
     assert (native / 'libhdfs.so.0.0.0').read_bytes() == payload
+
+def test_verify_engine_disables_aqe_for_the_smoke_query(monkeypatch, tmp_path):
+    monkeypatch.setenv('PERF_ADAPTER_DIR', str(ROOT))
+    seen = {}
+
+    class Runner:
+        work = tmp_path
+        env = {}
+        paths = {'application_java': '/private/java17'}
+
+        def run(self, args, log, **kwargs):
+            seen['args'] = args
+            seen['log'] = log
+            return "(1) FileSourceScanExecTransformer orc\n(2) FlushableHashAggregateExecTransformer\n"
+
+    Extension(Runner()).verify_engine()
+    assert seen['log'] == 'engine-verification.log'
+    args = seen['args']
+    assert 'spark.sql.adaptive.enabled=false' in args
+    assert args[args.index('spark.sql.adaptive.enabled=false') - 1] == '--conf'

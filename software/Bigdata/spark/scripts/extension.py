@@ -381,8 +381,13 @@ class Extension:
         if self.kind not in ("bolt", "velox", "celeborn"):
             return
         # Force a shuffled aggregation and capture the executed SQL plan before collecting timings.
+        # Gluten inserts its columnar rules per adaptive stage, so an AQE plan keeps printing
+        # the vanilla plan in EXPLAIN even though execution is native. Disable AQE for this
+        # single smoke query so the printed plan itself proves the native path; the measured
+        # queries keep whatever spark.sql.adaptive.enabled the profile documents.
         r = self.r
-        text = r.run(self.sql_args() + ["--database", self.query_db, "-e",
+        text = r.run(self.sql_args() + ["--conf", "spark.sql.adaptive.enabled=false",
+                     "--database", self.query_db, "-e",
                      "EXPLAIN FORMATTED SELECT ss_store_sk, sum(ss_net_paid) FROM store_sales GROUP BY ss_store_sk; "
                      "SELECT ss_store_sk, sum(ss_net_paid) FROM store_sales GROUP BY ss_store_sk;"],
                      "engine-verification.log", timeout=1800, env=self.application_env())
