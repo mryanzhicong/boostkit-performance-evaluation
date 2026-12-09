@@ -5,8 +5,9 @@
 基础版（`base`）的容器、构建、素材、指标见主 [README.md](README.md)；
 两个变体共用同一套测试命令、数据、场景、预热/采样、指标定义与
 [parse_benchmark.py](scripts/results/parse_benchmark.py)，唯一差异是构建。
-补丁使用无保护的 NEON intrinsics，因此只支持 aarch64：其它架构在构建阶段以退出码 30
-显式失败，不回退基础版。
+补丁使用无保护的 NEON intrinsics，因此调优只能在 aarch64 上使能；其它架构（如 `x86_64`）
+按“优化逻辑隔离”构建上游 stock 源码，并在 `build_variant.json` 里标记
+`optimization.tuned_paths_effective=false`，保证优化流水线在两架构都能编译、跑完。
 
 调优版仍测 opencv `4.10.0`：同一份官方源码包 + 三个 BoostKit 补丁，度量
 `cv2.norm(gray, cv2.NORM_L1)`（1920x1080 gray8 首帧）的单次调用时延。
@@ -25,7 +26,7 @@ harness 强制 `KCV_NORM_T=1`；因此调优版衡量的是“单线程契约下
 | 源码字节数 | `94993429` |
 | 补丁来源仓库 | <https://gitcode.com/boostkit/opencv> |
 | 补丁固定提交 | `d67805242f5e3709f86afaf54dc9c9d0354f125f` |
-| 适用架构 | 仅 `aarch64` |
+| 适用架构 | 调优仅 `aarch64` 生效；`x86_64` 构建上游 stock 并标记调优未生效 |
 
 三个补丁已随仓库提交在 `fixtures/`，构建前逐个校验，不依赖运行机上的 gitcode 克隆：
 
@@ -53,8 +54,9 @@ harness 强制 `KCV_NORM_T=1`；因此调优版衡量的是“单线程契约下
 容器内装依赖 → 建私有源码树 → 打补丁与完整性检查 → 配置 → 编译安装 → 载荷与激活检查 → 写记录。
 
 ```bash
-# 0) 架构门禁：EXPECTED_ARCH 规范化后不是 aarch64 就返回 30，
-#    日志说明补丁只能在 aarch64 构建，明确不回退 stock。
+# 0) 优化逻辑隔离：EXPECTED_ARCH 规范化后不是 aarch64 时，走 stock 回退——
+#    以基础版构建上游原版并写入 build_variant.json（tuned_paths_effective=false），
+#    不再以 30 失败。
 
 # 1) 安装依赖（含 patch / binutils），失败返回 30
 dnf -y --setopt=install_weak_deps=False --setopt=tsflags=noscripts \
