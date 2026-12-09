@@ -93,3 +93,24 @@ def test_prewarm_seeds_verified_local_sources(tmp_path):
     (local / tampered).write_bytes(b'tampered')
     assert prewarm.seed_from_local(cache, local, {tampered: []}) == 0
     assert not (cache / tampered).exists()
+
+def test_install_libhdfs_uses_staged_asset(monkeypatch, tmp_path):
+    monkeypatch.setenv('PERF_ADAPTER_DIR', str(ROOT))
+    hadoop = tmp_path / 'hadoop'
+    (hadoop / 'lib/native').mkdir(parents=True)
+    cache = tmp_path / 'packages'
+    (cache / 'native').mkdir(parents=True)
+    payload = b'\x7fELF-libhdfs-placeholder'
+    (cache / 'native/libhdfs.so.0.0.0').write_bytes(payload)
+    monkeypatch.setenv('PERF_ASSET_DIR', str(cache))
+    r = SimpleNamespace(work=tmp_path, env={},
+                        paths={'hadoop': str(hadoop), 'application_java': '/private/java17'})
+    e = Extension(r)
+    e.install_libhdfs(r)
+    native = hadoop / 'lib/native'
+    assert (native / 'libhdfs.so.0.0.0').read_bytes() == payload
+    assert (native / 'libhdfs.so').is_symlink()
+    # A second call is a no-op and must not replace the installed library.
+    (cache / 'native/libhdfs.so.0.0.0').write_bytes(b'other')
+    e.install_libhdfs(r)
+    assert (native / 'libhdfs.so.0.0.0').read_bytes() == payload

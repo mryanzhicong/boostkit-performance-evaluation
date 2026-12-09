@@ -165,6 +165,35 @@ class Extension:
             env["TZ"] = "Asia/Shanghai"
         return env
 
+    def install_libhdfs(self, r) -> None:
+        """Provide the JNI HDFS client that Apache's Hadoop 3.2.0 tarball omits.
+
+        Bolt reads HDFS through libhdfs (there is no libhdfs3 fallback in
+        HdfsFileSystem), and the binary distribution only ships libhadoop and
+        libnativetask, so the native scan fails with "Unable to load libhdfs".
+        """
+        native = Path(r.paths["hadoop"]) / "lib/native"
+        target = native / "libhdfs.so.0.0.0"
+        if target.is_file():
+            return
+        cache = Path(os.environ.get("PERF_ASSET_DIR", f"/home/runner/software/{self.name}/packages"))
+        source = cache / "native" / target.name
+        if not source.is_file():
+            # openEuler packages the same client for aarch64; it was verified
+            # against this stack's NameNode (connect + read) before wiring in.
+            subprocess.run(["dnf", "install", "-y", "libhdfs"],
+                           capture_output=True, text=True, check=False)
+            source = Path("/usr/lib64") / target.name
+        if not source.is_file():
+            raise RuntimeError(
+                f"{target.name} is unavailable: stage it under {cache}/native/ "
+                "or install the openEuler libhdfs package")
+        native.mkdir(parents=True, exist_ok=True)
+        shutil.copy2(source, target)
+        link = native / "libhdfs.so"
+        link.unlink(missing_ok=True)
+        link.symlink_to(target.name)
+
     def install(self):
         if not self.cfg:
             return
@@ -172,6 +201,8 @@ class Extension:
         r = self.r
         jars = Path(r.paths["spark"]) / "jars"
         self.native.mkdir(exist_ok=True)
+        if self.kind in ("bolt", "velox"):
+            self.install_libhdfs(r)
         if self.kind == "bolt":
             if self.cfg.get("source"):
                 r.run(["bash", str(self.root / "scripts/build_native.sh")],

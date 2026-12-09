@@ -47,6 +47,9 @@ bash software/Bigdata/bolt/bolt_test.sh \
 
 - `llvm/LLVM-22.1.8-Linux-ARM64.tar.xz`：Clang 22 工具链；
 - `conan-sources/<sha256>`：Conan 依赖的源码归档，文件名就是 Conan 期望的源包 sha256。
+- `native/libhdfs.so.0.0.0`：Bolt 原生读 HDFS 用的 JNI 客户端。Apache Hadoop 3.2.0 二进制包
+  不带该库（只有 libhadoop/libnativetask），缺失时安装阶段会退回到 openEuler 的 `libhdfs` 包；
+  两者都在本栈的 HDFS（3.2.0）上验证过 connect + 读取。
   从一次成功构建的 conan 缓存导出：
   `bash software/Bigdata/bolt/scripts/export_conan_sources.sh <conan-home> <dest>`。
 
