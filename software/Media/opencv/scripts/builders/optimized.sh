@@ -5,9 +5,10 @@
 # the patched cv::norm is forced back to one thread with KCV_NORM_T=1 so the
 # single-threaded measurement contract still holds.
 #
-# The patches use unguarded NEON intrinsics, so this variant only builds on
-# aarch64.  Any other architecture fails with exit 30 instead of falling back to
-# the stock build.
+# The patches use unguarded NEON intrinsics, so the tuning can only be enabled
+# on aarch64.  Any other architecture builds the *upstream stock* OpenCV through
+# the base path and records in build_variant.json that the tuning did not take
+# effect, so the optimized pipeline still compiles and runs on x86_64.
 
 opencv_verify_optimized_patches() {
     local i path bytes actual
@@ -63,12 +64,64 @@ opencv_write_optimized_variant() {
     log_message "recorded optimized build provenance: ${RESULTS_DIR}/build_variant.json"
 }
 
+opencv_optimized_is_aarch64() {
+    [[ "$(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")" == "aarch64" ]]
+}
+
+# The three Kunpeng patches use unguarded NEON intrinsics, so they cannot be
+# compiled on x86_64.  Instead of failing the optimized pipeline there, build
+# the upstream stock OpenCV 4.10.0 through the base path and state in
+# build_variant.json that no tuning took effect; such a run must never be read
+# as a tuning gain.
+opencv_optimized_stock_fallback() {
+    log_message "NOTICE: the Kunpeng OpenCV patches use NEON intrinsics and are aarch64-only; building the upstream stock OpenCV ${SOFTWARE_VERSION} for $(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")"
+    build_opencv_base || return $?
+    opencv_optimized_write_stock_variant || return $?
+}
+
+opencv_optimized_write_stock_variant() {
+    export SOFTWARE_NAME SOFTWARE_VERSION EXPECTED_ARCH PERF_RUN_ID
+    export OPENCV_ARCHIVE_SHA256 OPENCV_CONTAINER_IMAGE
+    python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 40
+import json
+import os
+import sys
+
+payload = {
+    "variant": "optimized",
+    "software": os.environ["SOFTWARE_NAME"],
+    "version": os.environ["SOFTWARE_VERSION"],
+    "architecture": os.environ["EXPECTED_ARCH"],
+    "run_id": os.environ["PERF_RUN_ID"],
+    "archive_sha256": os.environ.get("OPENCV_ARCHIVE_SHA256", ""),
+    "container_image": os.environ.get("OPENCV_CONTAINER_IMAGE") or "unknown",
+    "parameters": {
+        "variant": "optimized",
+        "source_mode": "upstream-stock",
+        "tuned_paths_effective": False,
+    },
+    "source": {"mode": "upstream-stock", "patch_applied": False},
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the three Kunpeng OpenCV patches use NEON intrinsics and are aarch64-only; x86_64 builds the upstream stock source",
+    },
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log_message "OpenCV ${SOFTWARE_VERSION} upstream stock benchmark is ready (tuning not in effect on ${EXPECTED_ARCH})"
+}
+
 build_opencv_optimized() {
     initialize_runtime || return $?
-    if [[ "$(normalize_architecture "${EXPECTED_ARCH}")" != "aarch64" ]]; then
-        log_message "ERROR: the Kunpeng OpenCV patches use NEON intrinsics and only build on aarch64"
-        log_message "       got architecture $(normalize_architecture "${EXPECTED_ARCH}"); refusing to fall back to stock"
-        return 30
+    if ! opencv_optimized_is_aarch64; then
+        opencv_optimized_stock_fallback || return $?
+        return 0
     fi
     check_architecture || return $?
     opencv_resolve_media || return $?

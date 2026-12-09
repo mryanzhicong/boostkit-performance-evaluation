@@ -209,26 +209,44 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_rejects_non_aarch64(tmp_path: Path) -> None:
+def test_optimized_variant_isolates_the_aarch64_tuning() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    assert "opencv_optimized_is_aarch64" in text
+    assert "opencv_optimized_stock_fallback" in text
+    assert "build_opencv_base" in text
+    assert "refusing to fall back to stock" not in text
+
+
+def test_optimized_variant_falls_back_to_stock_on_x86_64(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    results.mkdir()
     environment = {
         "PATH": "/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
-        "RESULTS_DIR": str(tmp_path / "results"),
+        "RESULTS_DIR": str(results),
         "PERF_RUN_ID": "test-run",
         "EXPECTED_ARCH": "x86_64",
+        "SOFTWARE_NAME": "opencv",
+        "SOFTWARE_VERSION": "4.10.0",
         "OPENCV_BUILD_JOBS": "1",
     }
     result = subprocess.run(
-        ["bash", "--noprofile", "--norc", "-c", f"source {DISPATCH}; PERF_VARIANT=optimized; build_opencv"],
+        ["bash", "--noprofile", "--norc", "-c",
+         f"source {DISPATCH}; "
+         "if opencv_optimized_is_aarch64; then echo arch-aarch64; else echo arch-other; fi; "
+         "opencv_optimized_write_stock_variant"],
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 30
-    assert "aarch64" in result.stdout
-    assert "not implemented" not in result.stdout
-    assert not (tmp_path / "results" / "build_variant.json").exists()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "arch-other" in result.stdout
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
 
 
 # ---------------------------------------------------------------------------
