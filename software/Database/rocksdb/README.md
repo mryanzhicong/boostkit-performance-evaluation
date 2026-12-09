@@ -8,11 +8,11 @@ YCSB。RocksDB 是嵌入式库，不启动独立服务；YCSB 与 RocksDB 在同
 测试和停止脚本，独立入口也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 构建上游原版；调优版入口位于
-`scripts/builders/optimized.sh`，目前尚未实现，选择后会在构建阶段明确失败。
-启动、测试和停止阶段共用 `scripts/stages/` 下的脚本。私有路径和容器管理位于
-`scripts/common.sh`，Maven 私有配置由 `scripts/write_maven_settings.py` 生成，
-YCSB 执行与结果解析位于 `scripts/results/`。
+`scripts/builders/base.sh` 构建上游原版；调优版（`optimized`）的来源、构建与
+生效检查见 [README.optimize.md](README.optimize.md)。启动、测试和停止阶段共用
+`scripts/stages/` 下的脚本。私有路径和容器管理位于 `scripts/common.sh`，
+Maven 私有配置由 `scripts/write_maven_settings.py` 生成，YCSB 执行与结果解析
+位于 `scripts/results/`。
 
 ## 软件与测试工具
 
