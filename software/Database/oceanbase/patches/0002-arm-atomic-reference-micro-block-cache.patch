@@ -1,0 +1,1685 @@
+From 7db89219dd17d242aa146be1de8b7c980e1f9694 Mon Sep 17 00:00:00 2001
+From: qq_56384875 <648632983@qq.com>
+Date: Tue, 20 Oct 2026 15:00:50 +0800
+Subject: [PATCH] Perf(storage): optimize ARM atomic reference and micro-block
+ cache reuse
+
+---
+ .../src/lib/atomic/ob_atomic_reference.cpp    |  24 -
+ .../lib/atomic/test_atomic_reference.cpp      |  49 +-
+ src/share/cache/ob_kv_storecache.cpp          |  25 +
+ src/share/cache/ob_kv_storecache.h            |   7 +-
+ src/sql/parser/CMakeLists.txt                 |  15 +-
+ src/sql/parser/gen_type_name.sh               |  20 +-
+ src/storage/CMakeLists.txt                    |  28 +
+ .../access/ob_index_tree_prefetcher.cpp       |  21 +-
+ src/storage/access/ob_index_tree_prefetcher.h |   1 +
+ .../blocksstable/ob_micro_block_cache.h       |  33 +
+ src/storage/ob_micro_block_handle_mgr.cpp     | 269 ++++++-
+ src/storage/ob_micro_block_handle_mgr.h       |  65 ++
+ unittest/share/cache/test_kv_storecache.cpp   |  58 +-
+ unittest/storage/CMakeLists.txt               |   4 +
+ .../storage/test_micro_block_handle_mgr.cpp   | 696 ++++++++++++++++++
+ 15 files changed, 1261 insertions(+), 54 deletions(-)
+ create mode 100644 unittest/storage/test_micro_block_handle_mgr.cpp
+
+diff --git a/deps/oblib/src/lib/atomic/ob_atomic_reference.cpp b/deps/oblib/src/lib/atomic/ob_atomic_reference.cpp
+index 0683a6342..23c0c6bf3 100644
+--- a/deps/oblib/src/lib/atomic/ob_atomic_reference.cpp
++++ b/deps/oblib/src/lib/atomic/ob_atomic_reference.cpp
+@@ -47,11 +47,7 @@ int ObAtomicReference::inc_ref_cnt()
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+   while (OB_SUCC(ret)) {
+-#if defined(__aarch64__)
+-    atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+     atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+     atomic_new.atomic = atomic_old.atomic;
+ 
+     atomic_new.ref += 1;
+@@ -75,11 +71,7 @@ int ObAtomicReference::check_seq_num_and_inc_ref_cnt(const uint32_t seq_num)
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+   while (OB_SUCC(ret)) {
+-#if defined(__aarch64__)
+-    atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+     atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+     atomic_new.atomic = atomic_old.atomic;
+     atomic_new.ref += 1;
+ 
+@@ -104,11 +96,7 @@ int ObAtomicReference::check_and_inc_ref_cnt()
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+   while (OB_SUCC(ret)) {
+-#if defined(__aarch64__)
+-    atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+     atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+     atomic_new.atomic = atomic_old.atomic;
+     atomic_new.ref += 1;
+ 
+@@ -133,11 +121,7 @@ int ObAtomicReference::dec_ref_cnt_and_inc_seq_num(uint32_t &ref_cnt)
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+   while (OB_SUCC(ret)) {
+-#if defined(__aarch64__)
+-    atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+     atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+     atomic_new.atomic = atomic_old.atomic;
+ 
+     if (OB_UNLIKELY(0 == atomic_old.ref)) {
+@@ -169,11 +153,7 @@ bool ObAtomicReference::try_inc_seq_num()
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+ 
+-#if defined(__aarch64__)
+-  atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+   atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+   if (1 == atomic_old.ref) {
+     atomic_new.ref = 0;
+     atomic_new.seq = atomic_old.seq + 1;
+@@ -190,11 +170,7 @@ bool ObAtomicReference::try_check_and_inc_seq_num(const uint32_t seq_num)
+   AtomicInt64 atomic_old = { 0 };
+   AtomicInt64 atomic_new = { 0 };
+ 
+-#if defined(__aarch64__)
+-  atomic_old.atomic = ATOMIC_FAAx(&atomic_num_.atomic, 0, 0);
+-#else
+   atomic_old.atomic = ATOMIC_LOAD(&atomic_num_.atomic);
+-#endif
+   if (seq_num == atomic_old.seq && 2 == atomic_old.ref) {
+     atomic_new.ref = 0;
+     atomic_new.seq = atomic_old.seq + 1;
+diff --git a/deps/oblib/unittest/lib/atomic/test_atomic_reference.cpp b/deps/oblib/unittest/lib/atomic/test_atomic_reference.cpp
+index 42c00f70b..a1c7dbec3 100644
+--- a/deps/oblib/unittest/lib/atomic/test_atomic_reference.cpp
++++ b/deps/oblib/unittest/lib/atomic/test_atomic_reference.cpp
+@@ -11,6 +11,8 @@
+  */
+ 
+ #include <gtest/gtest.h>
++#include <atomic>
++#include <thread>
+ #define private public
+ #include "lib/atomic/ob_atomic_reference.h"
+ #include "lib/oblog/ob_log.h"
+@@ -47,9 +49,15 @@ TEST(ObAtomicReference, normal)
+   //test normal
+   ret = atomic_ref.inc_ref_cnt();
+   ASSERT_EQ(OB_SUCCESS, ret);
++  ASSERT_EQ(1U, atomic_ref.get_ref_cnt());
++  const uint32_t live_seq_num = atomic_ref.get_seq_num();
++  ret = atomic_ref.check_seq_num_and_inc_ref_cnt(live_seq_num + 1);
++  ASSERT_EQ(OB_EAGAIN, ret);
++  ASSERT_EQ(1U, atomic_ref.get_ref_cnt());
++  ASSERT_EQ(live_seq_num, atomic_ref.get_seq_num());
+   ret = atomic_ref.check_and_inc_ref_cnt();
+   ASSERT_EQ(OB_SUCCESS, ret);
+-  ret = atomic_ref.check_seq_num_and_inc_ref_cnt(0);
++  ret = atomic_ref.check_seq_num_and_inc_ref_cnt(live_seq_num);
+   ASSERT_EQ(OB_SUCCESS, ret);
+   ret = atomic_ref.dec_ref_cnt_and_inc_seq_num(ref_cnt);
+   ASSERT_EQ(OB_SUCCESS, ret);
+@@ -59,6 +67,45 @@ TEST(ObAtomicReference, normal)
+   ASSERT_EQ(OB_SUCCESS, ret);
+   ASSERT_EQ(1U, atomic_ref.get_seq_num());
+ }
++
++TEST(ObAtomicReference, concurrent_reference_balance)
++{
++  static const int64_t THREAD_COUNT = 8;
++  static const int64_t LOOP_COUNT = 10000;
++  ObAtomicReference atomic_ref;
++  std::atomic<int64_t> error_count(0);
++  std::thread threads[THREAD_COUNT];
++  uint32_t ref_cnt = 0;
++
++  // Keep one anchor reference so no worker can transition the reference to
++  // zero and change the sequence number while other workers are running.
++  ASSERT_EQ(OB_SUCCESS, atomic_ref.inc_ref_cnt());
++  const uint32_t seq_num = atomic_ref.get_seq_num();
++  for (int64_t i = 0; i < THREAD_COUNT; ++i) {
++    threads[i] = std::thread([&atomic_ref, &error_count, seq_num]() {
++      for (int64_t j = 0; j < LOOP_COUNT; ++j) {
++        if (OB_SUCCESS != atomic_ref.check_seq_num_and_inc_ref_cnt(seq_num)) {
++          error_count.fetch_add(1, std::memory_order_relaxed);
++        } else {
++          uint32_t worker_ref_cnt = 0;
++          if (OB_SUCCESS != atomic_ref.dec_ref_cnt_and_inc_seq_num(worker_ref_cnt)) {
++            error_count.fetch_add(1, std::memory_order_relaxed);
++          }
++        }
++      }
++    });
++  }
++  for (int64_t i = 0; i < THREAD_COUNT; ++i) {
++    threads[i].join();
++  }
++
++  ASSERT_EQ(0, error_count.load(std::memory_order_relaxed));
++  ASSERT_EQ(1U, atomic_ref.get_ref_cnt());
++  ASSERT_EQ(seq_num, atomic_ref.get_seq_num());
++  ASSERT_EQ(OB_SUCCESS, atomic_ref.dec_ref_cnt_and_inc_seq_num(ref_cnt));
++  ASSERT_EQ(0U, ref_cnt);
++  ASSERT_EQ(seq_num + 1, atomic_ref.get_seq_num());
++}
+ }
+ }
+ 
+diff --git a/src/share/cache/ob_kv_storecache.cpp b/src/share/cache/ob_kv_storecache.cpp
+index da1144181..a02734129 100644
+--- a/src/share/cache/ob_kv_storecache.cpp
++++ b/src/share/cache/ob_kv_storecache.cpp
+@@ -74,6 +74,31 @@ void ObKVCacheHandle::reset()
+   }
+ }
+ 
++bool ObKVCacheHandle::try_hold(ObKVMemBlockHandle *mb_handle, const uint32_t seq_num)
++{
++  bool bret = false;
++  if (NULL == mb_handle) {
++    reset();
++  } else if (mb_handle_ == mb_handle) {
++    // Already holding the same memblock; seq is stable while ref > 0.
++    bret = true;
++  } else {
++    int ret = OB_SUCCESS;
++    reset();
++    if (OB_FAIL(mb_handle->handle_ref_.check_seq_num_and_inc_ref_cnt(seq_num))) {
++      // Normal race: block was washed/recycled between tip snapshot and re-hold.
++      bret = false;
++    } else {
++      mb_handle_ = mb_handle;
++      bret = true;
++#ifdef ENABLE_DEBUG_LOG
++      ObKVCacheHandleRefChecker::get_instance().handle_ref_inc(*this);
++#endif
++    }
++  }
++  return bret;
++}
++
+ 
+ /*
+  * ----------------------------------------ObKVCacheMapIterator---------------------------------------------------------
+diff --git a/src/share/cache/ob_kv_storecache.h b/src/share/cache/ob_kv_storecache.h
+index a09521dc7..45453ee24 100644
+--- a/src/share/cache/ob_kv_storecache.h
++++ b/src/share/cache/ob_kv_storecache.h
+@@ -318,7 +318,12 @@ public:
+   ObKVCacheHandle(const ObKVCacheHandle &other);
+   ObKVCacheHandle &operator=(const ObKVCacheHandle &other);
+   void reset();
+-  inline bool is_valid() const { return NULL != mb_handle_; }
++  inline bool is_valid() const { return nullptr != mb_handle_; }
++  inline ObKVMemBlockHandle *get_mb_handle() const { return mb_handle_; }
++  // Try to hold mb_handle with a known seq without going through the cache map.
++  // On success this handle owns a new ref; on failure this handle is left empty.
++  // Used by micro-block weak tip to avoid a second long-lived ref.
++  bool try_hold(ObKVMemBlockHandle *mb_handle, const uint32_t seq_num);
+   // simulate move obj, use must pay attention
+   inline void move_from(ObKVCacheHandle &other) {
+     reset();
+diff --git a/src/sql/parser/CMakeLists.txt b/src/sql/parser/CMakeLists.txt
+index dce4cc651..44774ca79 100644
+--- a/src/sql/parser/CMakeLists.txt
++++ b/src/sql/parser/CMakeLists.txt
+@@ -41,6 +41,19 @@ target_include_directories(ob_sql_parser_base INTERFACE
+   ${CMAKE_SOURCE_DIR}/deps/oblib/src/lib/charset/
+   )
+ 
++set(ob_item_type_header
++  ${PROJECT_SOURCE_DIR}/src/objit/include/objit/common/ob_item_type.h)
++set(ob_type_name_source
++  ${CMAKE_CURRENT_BINARY_DIR}/type_name.c)
++add_custom_command(
++  OUTPUT ${ob_type_name_source}
++  COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/gen_type_name.sh
++          ${ob_item_type_header} ${ob_type_name_source}
++  DEPENDS
++    ${CMAKE_CURRENT_SOURCE_DIR}/gen_type_name.sh
++    ${ob_item_type_header}
++  VERBATIM)
++
+ # parser objects for proxy parser
+ if (OB_BUILD_ORACLE_PARSER)
+   set(ob_inner_sql_parser_object_list
+@@ -101,7 +114,7 @@ set(ob_inner_sql_parser_object_list
+   sql_parser_base.h
+   parser_utility.cpp
+   parser_utility.h
+-  type_name.c
++  ${ob_type_name_source}
+ )
+ 
+ # parser objects for server parser
+diff --git a/src/sql/parser/gen_type_name.sh b/src/sql/parser/gen_type_name.sh
+index 894d4cb3d..2c46e0c1a 100644
+--- a/src/sql/parser/gen_type_name.sh
++++ b/src/sql/parser/gen_type_name.sh
+@@ -1,6 +1,16 @@
+ #!/bin/bash
+-echo -e '#include "objit/common/ob_item_type.h"'
+-echo -e "const char* get_type_name(int type)\n{"
+-echo -e "\tswitch(type){"
+-sed -rn 's/\s*(T_[_A-Z1-9]+)[ =0-9]*,/\tcase \1 : return \"\1\";/p' $1
+-echo -e '\tdefault:return "Unknown";\n\t}\n}'
++
++generate_type_name()
++{
++  echo -e '#include "objit/common/ob_item_type.h"'
++  echo -e "const char* get_type_name(int type)\n{"
++  echo -e "\tswitch(type){"
++  sed -rn 's/\s*(T_[_A-Z1-9]+)[ =0-9]*,/\tcase \1 : return \"\1\";/p' "$1"
++  echo -e '\tdefault:return "Unknown";\n\t}\n}'
++}
++
++if [[ $# -eq 2 ]]; then
++  generate_type_name "$1" > "$2"
++else
++  generate_type_name "$1"
++fi
+diff --git a/src/storage/CMakeLists.txt b/src/storage/CMakeLists.txt
+index 8c3826d36..ebc074082 100644
+--- a/src/storage/CMakeLists.txt
++++ b/src/storage/CMakeLists.txt
+@@ -733,6 +733,34 @@ ob_set_subtarget(ob_storage lob
+ 
+ ob_add_new_object_target(ob_storage ob_storage)
+ 
++set(OB_STORAGE_USE_NEON_MICRO_TIP OFF CACHE INTERNAL
++  "Whether ob_storage uses the AArch64 CRC32C/NEON weak-tip policy" FORCE)
++string(TOLOWER "${CMAKE_SYSTEM_PROCESSOR}" OB_STORAGE_TARGET_PROCESSOR)
++if (OB_STORAGE_TARGET_PROCESSOR MATCHES "^(aarch64|arm64)$")
++  include(CheckCXXSourceCompiles)
++  set(OB_STORAGE_SAVED_REQUIRED_FLAGS "${CMAKE_REQUIRED_FLAGS}")
++  string(APPEND CMAKE_REQUIRED_FLAGS " ${MARCH_CFLAGS}")
++  check_cxx_source_compiles([[
++    #include <stdint.h>
++    #include <arm_acle.h>
++    #include <arm_neon.h>
++    #if !defined(__aarch64__) || !defined(__ARM_NEON) || !defined(__ARM_FEATURE_CRC32)
++    #error "AArch64 NEON and CRC32 are required"
++    #endif
++    int main()
++    {
++      uint32x4_t value = vdupq_n_u32(1U);
++      return static_cast<int>(vaddvq_u32(value) + __crc32cd(0U, 1ULL));
++    }
++  ]] OB_STORAGE_HAS_NEON_CRC32)
++  set(CMAKE_REQUIRED_FLAGS "${OB_STORAGE_SAVED_REQUIRED_FLAGS}")
++  if (OB_STORAGE_HAS_NEON_CRC32)
++    set(OB_STORAGE_USE_NEON_MICRO_TIP ON CACHE INTERNAL
++      "Whether ob_storage uses the AArch64 CRC32C/NEON weak-tip policy" FORCE)
++    target_compile_definitions(ob_storage PRIVATE OB_USE_NEON_MICRO_TIP=1)
++  endif()
++endif()
++
+ target_link_libraries(ob_storage PUBLIC ob_base)
+ 
+ add_library(ob_storage_static
+diff --git a/src/storage/access/ob_index_tree_prefetcher.cpp b/src/storage/access/ob_index_tree_prefetcher.cpp
+index 949f5e8f0..a50d7289c 100644
+--- a/src/storage/access/ob_index_tree_prefetcher.cpp
++++ b/src/storage/access/ob_index_tree_prefetcher.cpp
+@@ -26,6 +26,13 @@ using namespace blocksstable;
+ namespace storage
+ {
+ 
++void ObIndexTreePrefetcher::reset_micro_handles()
++{
++  for (int64_t i = 0; i < DEFAULT_GET_MICRO_DATA_HANDLE_CNT; ++i) {
++    micro_handles_[i].reset();
++  }
++}
++
+ void ObIndexTreePrefetcher::reset()
+ {
+   is_inited_ = false;
+@@ -40,9 +47,7 @@ void ObIndexTreePrefetcher::reset()
+   access_ctx_ = nullptr;
+   datum_utils_ = nullptr;
+   index_scanner_.reset();
+-  for (int64_t i = 0; i < DEFAULT_GET_MICRO_DATA_HANDLE_CNT; ++i) {
+-    micro_handles_[i].reset();
+-  }
++  reset_micro_handles();
+   micro_block_handle_mgr_.reset();
+ }
+ 
+@@ -107,13 +112,12 @@ int ObIndexTreePrefetcher::switch_context(
+     data_version_ = sstable_->get_data_version();
+     if (!is_rescan_) {
+       is_rescan_ = true;
+-      for (int64_t i = 0; i < DEFAULT_GET_MICRO_DATA_HANDLE_CNT; ++i) {
+-        micro_handles_[i].reset();
+-      }
++      reset_micro_handles();
+     } else {
+       rescan_cnt_++;
+       if (rescan_cnt_ >= MAX_RESCAN_HOLD_LIMIT) {
+         rescan_cnt_ = 0;
++        reset_micro_handles();
+         if (OB_FAIL(micro_block_handle_mgr_.reset_handle_cache())) {
+           STORAGE_LOG(WARN, "failed to reset handle cache", K(ret));
+         }
+@@ -505,7 +509,8 @@ int ObIndexTreeMultiPrefetcher::switch_context(
+     LOG_WARN("Invalid argument", K(ret), K(iter_type));
+   } else if (OB_FAIL(sstable.get_meta(sstable_meta_handle_))) {
+     LOG_WARN("failed to get sstable meta handle", K(ret));
+-  } else {
++  }
++  if (OB_SUCC(ret)) {
+     sstable_ = &sstable;
+     access_ctx_ = &access_ctx;
+     datum_utils_ = &datum_utils;
+@@ -726,7 +731,6 @@ void ObIndexTreeMultiPassPrefetcher<DATA_PREFETCH_DEPTH, INDEX_PREFETCH_DEPTH>::
+ template <int32_t DATA_PREFETCH_DEPTH, int32_t INDEX_PREFETCH_DEPTH>
+ void ObIndexTreeMultiPassPrefetcher<DATA_PREFETCH_DEPTH, INDEX_PREFETCH_DEPTH>::reuse()
+ {
+-  ObIndexTreePrefetcher::reuse();
+   clean_blockscan_check_info();
+   is_prefetch_end_ = false;
+   is_row_lock_checked_ = false;
+@@ -742,6 +746,7 @@ void ObIndexTreeMultiPassPrefetcher<DATA_PREFETCH_DEPTH, INDEX_PREFETCH_DEPTH>::
+   for (int64_t i = 0; i < tree_handles_.count(); i++) {
+     tree_handles_.at(i).reuse();
+   }
++  ObIndexTreePrefetcher::reuse();
+ }
+ 
+ template <int32_t DATA_PREFETCH_DEPTH, int32_t INDEX_PREFETCH_DEPTH>
+diff --git a/src/storage/access/ob_index_tree_prefetcher.h b/src/storage/access/ob_index_tree_prefetcher.h
+index e714374a2..354b0db75 100644
+--- a/src/storage/access/ob_index_tree_prefetcher.h
++++ b/src/storage/access/ob_index_tree_prefetcher.h
+@@ -161,6 +161,7 @@ protected:
+       ObMicroBlockDataHandle &micro_handle,
+       const bool is_data = true);
+   int lookup_in_cache(ObSSTableReadHandle &read_handle);
++  void reset_micro_handles();
+ private:
+   int lookup_in_index_tree(ObSSTableReadHandle &read_handle);
+   ObMicroBlockDataHandle &get_read_handle(const int64_t level)
+diff --git a/src/storage/blocksstable/ob_micro_block_cache.h b/src/storage/blocksstable/ob_micro_block_cache.h
+index df17ef22a..d3557d226 100644
+--- a/src/storage/blocksstable/ob_micro_block_cache.h
++++ b/src/storage/blocksstable/ob_micro_block_cache.h
+@@ -88,7 +88,40 @@ public:
+   void reset() { micro_block_ = NULL; handle_.reset(); }
+   inline const ObMicroBlockData* get_block_data() const
+   { return is_valid() ? &(micro_block_->get_block_data()) : NULL; }
++  inline const ObMicroBlockCacheValue *get_cache_value() const
++  { return is_valid() ? micro_block_ : NULL; }
+   inline bool is_valid() const { return NULL != micro_block_ && handle_.is_valid(); }
++  // Diagnostic/lifetime-management accessor. The returned pointer is only safe
++  // while this buffer handle keeps its owning reference.
++  inline common::ObKVMemBlockHandle *get_memblock_handle() const
++  {
++    return handle_.is_valid() ? handle_.get_mb_handle() : NULL;
++  }
++  // Snapshot an unguarded (mb, seq, value*) tip. Caller must hold a live ref
++  // (this handle) while calling so mb/seq are coherent. The tip itself does
++  // NOT hold a ref; use try_hold_tip() later to re-validate and take one.
++  inline void snapshot_tip(common::ObKVMemBlockHandle *&mb,
++                           uint32_t &seq,
++                           const ObMicroBlockCacheValue *&micro) const
++  {
++    mb = get_memblock_handle();
++    seq = (NULL != mb) ? mb->get_seq_num() : 0;
++    micro = micro_block_;
++  }
++  // Re-validate tip and take a new ref. On failure this handle is empty.
++  inline bool try_hold_tip(common::ObKVMemBlockHandle *mb,
++                           const uint32_t seq,
++                           const ObMicroBlockCacheValue *micro)
++  {
++    bool bret = false;
++    if (handle_.try_hold(mb, seq)) {
++      micro_block_ = micro;
++      bret = true;
++    } else {
++      micro_block_ = NULL;
++    }
++    return bret;
++  }
+   TO_STRING_KV(K_(handle), KP_(micro_block));
+ private:
+   friend class ObIMicroBlockCache;
+diff --git a/src/storage/ob_micro_block_handle_mgr.cpp b/src/storage/ob_micro_block_handle_mgr.cpp
+index 3ea3b10e6..21d19e3c7 100644
+--- a/src/storage/ob_micro_block_handle_mgr.cpp
++++ b/src/storage/ob_micro_block_handle_mgr.cpp
+@@ -15,12 +15,68 @@
+ #include "blocksstable/ob_storage_cache_suite.h"
+ #include "ob_micro_block_handle_mgr.h"
+ 
++#if defined(OB_USE_NEON_MICRO_TIP)
++#if !defined(__aarch64__) || !defined(__ARM_NEON) || !defined(__ARM_FEATURE_CRC32)
++#error "OB_USE_NEON_MICRO_TIP requires AArch64 NEON and CRC32 support"
++#endif
++#include <arm_acle.h>
++#include <arm_neon.h>
++#endif
++
+ 
+ using namespace oceanbase::common;
+ using namespace oceanbase::blocksstable;
+ 
+ namespace oceanbase {
+ namespace storage {
++
++namespace
++{
++#if defined(OB_USE_NEON_MICRO_TIP)
++alignas(16) static const uint32_t OB_MICRO_TIP_LANE_BITS[4] = {1U, 2U, 4U, 8U};
++
++OB_INLINE uint32_t calc_micro_tip_fingerprint_crc32c(
++    const uint64_t tenant_id,
++    const MacroBlockId &macro_id,
++    const int64_t offset,
++    const int64_t size,
++    const bool is_data_block)
++{
++  uint32_t fingerprint = 0;
++  fingerprint = __crc32cd(fingerprint, tenant_id);
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.first_id()));
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.second_id()));
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.third_id()));
++  const uint64_t micro_pos =
++      (static_cast<uint64_t>(static_cast<uint32_t>(offset)) << 32)
++      | static_cast<uint64_t>(static_cast<uint32_t>(size));
++  fingerprint = __crc32cd(fingerprint, micro_pos);
++  return __crc32cw(fingerprint, is_data_block ? 1U : 0U);
++}
++
++OB_INLINE uint32_t match_micro_tip_tags_neon(
++    const uint32_t *tags,
++    const uint32_t fingerprint)
++{
++  // Tags are only a candidate filter; ObWeakMicroBlockTip::match() still
++  // verifies every identity field before any cached pointer is consumed.
++  const uint32x4_t tag_vec = vld1q_u32(tags);
++  const uint32x4_t equal_vec = vceqq_u32(tag_vec, vdupq_n_u32(fingerprint));
++  const uint32x4_t lane_bits = vld1q_u32(OB_MICRO_TIP_LANE_BITS);
++  return vaddvq_u32(vandq_u32(equal_vec, lane_bits));
++}
++
++OB_INLINE bool is_expected_cache_block_type(
++    const bool is_data_block,
++    const ObMicroBlockBufferHandle &handle)
++{
++  const ObMicroBlockData *block_data = handle.get_block_data();
++  return OB_NOT_NULL(block_data)
++      && (is_data_block ? ObMicroBlockData::DATA_BLOCK == block_data->type_
++                        : block_data->is_index_block());
++}
++#endif
++}
+ /**
+  * --------------------------------------------------------------ObMicroBlockDataHandle-----------------------------------------------------------------
+  */
+@@ -199,14 +255,124 @@ void ObMicroBlockDataHandle::try_release_loaded_index_block()
+ /**
+  * -------------------------------------------------------------------ObMicroBlockHandleMgr----------------------------------------------------------------------
+  */
+-ObMicroBlockHandleMgr::ObMicroBlockHandleMgr() : allocator_() {}
++ObMicroBlockHandleMgr::ObMicroBlockHandleMgr()
++  : allocator_()
++{
++#if defined(OB_USE_NEON_MICRO_TIP)
++  clear_weak_tips_();
++#endif
++}
+ 
+ void ObMicroBlockHandleMgr::reset()
+ {
++#if defined(OB_USE_NEON_MICRO_TIP)
++  // Invalidate unguarded tips before releasing normal manager state.
++  clear_weak_tips_();
+   ObHandleMgr::reset();
++#else
++  ObHandleMgr::reset();
++#endif
+   allocator_.reset();
+ }
+ 
++#if defined(OB_USE_NEON_MICRO_TIP)
++void ObMicroBlockHandleMgr::clear_weak_tips_()
++{
++  for (int64_t i = 0; i < WEAK_TIP_SLOT_CNT; ++i) {
++    weak_tip_tags_[i] = 0;
++    weak_tips_[i].reset();
++  }
++  for (int64_t i = 0; i < WEAK_TIP_SET_CNT; ++i) {
++    weak_tip_victim_[i] = 0;
++  }
++}
++
++void ObMicroBlockHandleMgr::update_weak_tip_(
++    const ObMicroBlockDataHandle &handle,
++    const bool is_data_block)
++{
++  if (!handle.cache_handle_.is_valid()) {
++    return;
++  }
++  const uint32_t fingerprint = calc_micro_tip_fingerprint_crc32c(
++      handle.tenant_id_, handle.macro_block_id_,
++      handle.micro_info_.offset_, handle.micro_info_.size_, is_data_block);
++  const int64_t set_idx = static_cast<int64_t>(
++      fingerprint & static_cast<uint32_t>(WEAK_TIP_SET_CNT - 1));
++  const int64_t set_begin = set_idx * WEAK_TIP_WAY_CNT;
++  int64_t idx = -1;
++  for (int64_t way = 0; way < WEAK_TIP_WAY_CNT && idx < 0; ++way) {
++    const int64_t candidate_idx = set_begin + way;
++    if (weak_tips_[candidate_idx].match(
++        handle.tenant_id_, handle.macro_block_id_,
++        handle.micro_info_.offset_, handle.micro_info_.size_, is_data_block)) {
++      idx = candidate_idx;
++    }
++  }
++  for (int64_t way = 0; way < WEAK_TIP_WAY_CNT && idx < 0; ++way) {
++    const int64_t candidate_idx = set_begin + way;
++    if (!weak_tips_[candidate_idx].is_valid()) {
++      idx = candidate_idx;
++    }
++  }
++  if (idx < 0) {
++    uint8_t &victim = weak_tip_victim_[set_idx];
++    idx = set_begin + static_cast<int64_t>(victim);
++    victim = static_cast<uint8_t>((victim + 1) & (WEAK_TIP_WAY_CNT - 1));
++  }
++  ObWeakMicroBlockTip &slot = weak_tips_[idx];
++  slot.tenant_id_ = handle.tenant_id_;
++  slot.macro_block_id_ = handle.macro_block_id_;
++  slot.offset_ = handle.micro_info_.offset_;
++  slot.size_ = handle.micro_info_.size_;
++  slot.is_data_block_ = is_data_block;
++  handle.cache_handle_.snapshot_tip(slot.mb_handle_, slot.seq_, slot.micro_block_);
++  if (OB_ISNULL(slot.mb_handle_) || OB_ISNULL(slot.micro_block_)) {
++    slot.reset();
++    weak_tip_tags_[idx] = 0;
++  } else {
++    // Publish the filter tag only after the complete weak-tip snapshot exists.
++    weak_tip_tags_[idx] = fingerprint;
++  }
++}
++
++bool ObMicroBlockHandleMgr::try_hold_from_weak_tips_(
++    const uint64_t tenant_id,
++    const blocksstable::MacroBlockId &macro_id,
++    const int64_t offset,
++    const int64_t size,
++    const bool is_data_block,
++    ObMicroBlockDataHandle &out)
++{
++  const uint32_t fingerprint = calc_micro_tip_fingerprint_crc32c(
++      tenant_id, macro_id, offset, size, is_data_block);
++  const int64_t set_idx = static_cast<int64_t>(
++      fingerprint & static_cast<uint32_t>(WEAK_TIP_SET_CNT - 1));
++  const int64_t set_begin = set_idx * WEAK_TIP_WAY_CNT;
++  uint32_t candidate_mask = match_micro_tip_tags_neon(
++      weak_tip_tags_ + set_begin, fingerprint);
++  bool found = false;
++  while (0 != candidate_mask && !found) {
++    const uint32_t way = static_cast<uint32_t>(__builtin_ctz(candidate_mask));
++    candidate_mask &= candidate_mask - 1U;
++    const int64_t idx = set_begin + static_cast<int64_t>(way);
++    ObWeakMicroBlockTip &tip = weak_tips_[idx];
++    if (tip.match(tenant_id, macro_id, offset, size, is_data_block)) {
++      // A/B experiment policy: every weak-tip hit takes its own strong KV-cache
++      // reference. try_hold_tip validates the snapshotted memblock sequence
++      // before publishing the cached value pointer to the output handle.
++      if (out.cache_handle_.try_hold_tip(tip.mb_handle_, tip.seq_, tip.micro_block_)) {
++        found = true;
++      } else {
++        tip.reset();
++        weak_tip_tags_[idx] = 0;
++      }
++    }
++  }
++  return found;
++}
++#endif
++
+ int ObMicroBlockHandleMgr::init(
+     const bool is_multi,
+     const bool is_ordered,
+@@ -238,25 +404,87 @@ int ObMicroBlockHandleMgr::get_micro_block_handle(
+   const int64_t offset = index_block_info.get_block_offset();
+   const int64_t size = index_block_info.get_block_size();
+   const ObIndexBlockRowHeader *idx_header = index_block_info.row_header_;
+-  micro_block_handle.reset();
+-  micro_block_handle.allocator_ = &allocator_;
+   if (IS_NOT_INIT) {
++    micro_block_handle.reset();
++    micro_block_handle.allocator_ = &allocator_;
+     ret = OB_NOT_INIT;
+     LOG_WARN("Block handle manager is not inited", K(ret));
+   } else if (OB_ISNULL(idx_header)) {
++    micro_block_handle.reset();
++    micro_block_handle.allocator_ = &allocator_;
+     ret = OB_ERR_UNEXPECTED;
+     LOG_WARN("Unexpect null index header", K(ret));
++#if defined(OB_USE_NEON_MICRO_TIP)
++  } else if (ObSSTableMicroBlockState::IN_BLOCK_CACHE == micro_block_handle.block_state_
++      && tenant_id == micro_block_handle.tenant_id_
++      && macro_id == micro_block_handle.macro_block_id_
++      && offset == micro_block_handle.micro_info_.offset_
++      && size == micro_block_handle.micro_info_.size_
++      && is_expected_cache_block_type(is_data_block, micro_block_handle.cache_handle_)) {
++    // Fast path: the handle passed in is reused across rows by the prefetcher,
++    // and it already points at exactly the block we are about to request (same
++    // tenant/macro/offset/size/type, still in block cache, ref still held). The old
++    // code unconditionally reset() the handle here and then re-fetched the very
++    // same block from the global KV cache. Both reset() (revert ->
++    // dec_ref_cnt_and_inc_seq_num) and the re-fetch (get_cache_block ->
++    // check_seq_num_and_inc_ref_cnt) are atomic read-modify-writes on the same
++    // ObKVMemBlockHandle::handle_ref_ cache line. Under high concurrency on ARM,
++    // that line bounces between cores and shows up as an atomic hotspot in perf.
++    // Reusing the existing handle in place keeps the ref count untouched (it is
++    // only released when the handle actually switches to a different block),
++    // which removes the bouncing. Safety relies on the invariant that while this
++    // handle holds a valid cache_handle_ ref, the underlying mem block cannot be
++    // recycled, so the cached pointer stays valid without re-checking seq_num.
++    micro_block_handle.allocator_ = &allocator_;
++    found = true;
++#endif
+   } else {
+-    if (is_multi_) {
+-      if (is_ordered_) {
+-        if (tenant_id == last_handle_->tenant_id_
+-            && macro_id == last_handle_->macro_block_id_
+-            && offset == last_handle_->micro_info_.offset_
+-            && size == last_handle_->micro_info_.size_) {
+-          micro_block_handle = *last_handle_;
++#if defined(OB_USE_NEON_MICRO_TIP)
++    // Ordered multi path: try weak tip BEFORE reset so try_hold can no-op when
++    // the out handle already pins the same memblock (set-associative reuse of
++    // the same micro). On tip miss we reset then fall through to map get.
++    micro_block_handle.allocator_ = &allocator_;
++    if (is_multi_ && is_ordered_) {
++      // Multi-slot weak tip: cover index-tree levels that thrash a single tip.
++      // Hit => try_hold (0 atomics if same mb already held, else 1 pin after
++      // releasing old); miss => map get.
++      if (try_hold_from_weak_tips_(
++          tenant_id, macro_id, offset, size, is_data_block, micro_block_handle)) {
++        if (OB_FAIL(idx_header->fill_micro_des_meta(deep_copy_key, micro_block_handle.des_meta_))) {
++          LOG_WARN("Fail to fill micro block deserialize meta on tip hit", K(ret));
++          micro_block_handle.cache_handle_.reset();
++          ret = OB_SUCCESS; // fall through to map get
++        } else {
++          micro_block_handle.tenant_id_ = tenant_id;
++          micro_block_handle.macro_block_id_ = macro_id;
++          micro_block_handle.micro_info_.set(static_cast<int32_t>(offset), static_cast<int32_t>(size));
++          micro_block_handle.block_state_ = ObSSTableMicroBlockState::IN_BLOCK_CACHE;
++          micro_block_handle.allocator_ = &allocator_;
+           found = true;
+         }
+-      } else {
++      }
++    }
++#else
++    // Generic policy: restore the original ordered path.  The caller-owned
++    // handle is released before consulting last_handle_, exactly as before the
++    // same-handle and weak-tip optimizations.
++    micro_block_handle.reset();
++    micro_block_handle.allocator_ = &allocator_;
++    if (is_multi_ && is_ordered_
++        && tenant_id == last_handle_->tenant_id_
++        && macro_id == last_handle_->macro_block_id_
++        && offset == last_handle_->micro_info_.offset_
++        && size == last_handle_->micro_info_.size_) {
++      micro_block_handle = *last_handle_;
++      found = true;
++    }
++#endif
++    if (!found) {
++#if defined(OB_USE_NEON_MICRO_TIP)
++      micro_block_handle.reset();
++      micro_block_handle.allocator_ = &allocator_;
++#endif
++      if (is_multi_ && !is_ordered_) {
+         ObMicroBlockCacheKey key(tenant_id, macro_id, offset, size);
+         if (OB_FAIL(handle_cache_->get_handle(key, micro_block_handle))) {
+           if (OB_UNLIKELY(OB_ENTRY_NOT_EXIST != ret)) {
+@@ -294,7 +522,13 @@ int ObMicroBlockHandleMgr::get_micro_block_handle(
+       } else if (FALSE_IT(micro_block_handle.block_state_ = ObSSTableMicroBlockState::IN_BLOCK_CACHE)) {
+       } else if (is_multi_) {
+         if (is_ordered_) {
++#if defined(OB_USE_NEON_MICRO_TIP)
++          // Keep the cache-map reference on the query handle. The weak tip is
++          // still updated, but later hits acquire their own validated refs.
++          update_weak_tip_(micro_block_handle, is_data_block);
++#else
+           *last_handle_ = micro_block_handle;
++#endif
+         } else {
+           ObMicroBlockCacheKey key(tenant_id, macro_id, offset, size);
+           if (OB_FAIL(handle_cache_->put_handle(key, micro_block_handle))) {
+@@ -319,7 +553,11 @@ int ObMicroBlockHandleMgr::put_micro_block_handle(
+     STORAGE_LOG(WARN, "block handle mgr is not inited", K(ret));
+   } else if (is_multi_) {
+     if (is_ordered_) {
++#if defined(OB_USE_NEON_MICRO_TIP)
++      update_weak_tip_(micro_block_handle, idx_header.is_data_block());
++#else
+       *last_handle_ = micro_block_handle;
++#endif
+     } else {
+       const int64_t offset = idx_header.get_block_offset();
+       const int64_t size = idx_header.get_block_size();
+@@ -340,7 +578,16 @@ int ObMicroBlockHandleMgr::reset_handle_cache()
+     STORAGE_LOG(WARN, "block handle mgr is not inited", K(ret));
+   } else if (is_multi_) {
+     if (is_ordered_) {
++#if defined(OB_USE_NEON_MICRO_TIP)
++      // Independent output handles remain valid across cache reset. Invalidate
++      // only the manager's weak snapshots and retained generic state.
++      clear_weak_tips_();
++      if (OB_NOT_NULL(last_handle_)) {
++        last_handle_->reset();
++      }
++#else
+       last_handle_->reset();
++#endif
+     } else {
+       handle_cache_->reset_handles();
+     }
+diff --git a/src/storage/ob_micro_block_handle_mgr.h b/src/storage/ob_micro_block_handle_mgr.h
+index 057a887ac..fa6609a87 100644
+--- a/src/storage/ob_micro_block_handle_mgr.h
++++ b/src/storage/ob_micro_block_handle_mgr.h
+@@ -85,8 +85,73 @@ public:
+       ObMicroBlockDataHandle &micro_block_handle);
+   int reset_handle_cache();
+ private:
++  // Multi-slot weak tip for ordered multi path (select_random_points etc.).
++  // Each slot stores identity + unguarded (mb, seq, micro*). Does NOT hold a
++  // cache ref. A matching slot is re-validated by taking one independent
++  // reference for the output handle.
++  // Single last-tip thrashes across index levels and data blocks; multi-slot
++  // keeps root/internal index micros hot across the N points of one multi-get,
++  // cutting ObKVCacheMap::get + temporary walk-time atomics.
++  static constexpr int64_t WEAK_TIP_SET_CNT = 4;
++  static constexpr int64_t WEAK_TIP_WAY_CNT = 4;
++  static constexpr int64_t WEAK_TIP_SLOT_CNT = WEAK_TIP_SET_CNT * WEAK_TIP_WAY_CNT;
++  struct ObWeakMicroBlockTip {
++    uint64_t tenant_id_;
++    blocksstable::MacroBlockId macro_block_id_;
++    int32_t offset_;
++    int32_t size_;
++    common::ObKVMemBlockHandle *mb_handle_;
++    uint32_t seq_;
++    bool is_data_block_;
++    const blocksstable::ObMicroBlockCacheValue *micro_block_;
++
++    ObWeakMicroBlockTip() { reset(); }
++    void reset()
++    {
++      tenant_id_ = 0;
++      macro_block_id_.reset();
++      offset_ = 0;
++      size_ = 0;
++      is_data_block_ = false;
++      mb_handle_ = nullptr;
++      seq_ = 0;
++      micro_block_ = nullptr;
++    }
++    bool is_valid() const
++    {
++      return nullptr != mb_handle_ && nullptr != micro_block_;
++    }
++    bool match(const uint64_t tenant_id,
++               const blocksstable::MacroBlockId &macro_id,
++               const int64_t offset,
++               const int64_t size,
++               const bool is_data_block) const
++    {
++      return is_valid()
++          && tenant_id_ == tenant_id
++          && macro_block_id_ == macro_id
++          && offset_ == static_cast<int32_t>(offset)
++          && size_ == static_cast<int32_t>(size)
++          && is_data_block_ == is_data_block;
++    }
++  };
++
++  void update_weak_tip_(const ObMicroBlockDataHandle &handle, const bool is_data_block);
++  void clear_weak_tips_();
++  bool try_hold_from_weak_tips_(const uint64_t tenant_id,
++                                const blocksstable::MacroBlockId &macro_id,
++                                const int64_t offset,
++                                const int64_t size,
++                                const bool is_data_block,
++                                ObMicroBlockDataHandle &out);
++
+   // allocator for index micro block prefetch failed and async io
+   common::ObFIFOAllocator allocator_;
++  // AArch64 uses these tags as four 4-way sets.  The fields are present on all
++  // architectures so the private CMake capability macro cannot change class ABI.
++  alignas(16) uint32_t weak_tip_tags_[WEAK_TIP_SLOT_CNT];
++  uint8_t weak_tip_victim_[WEAK_TIP_SET_CNT];
++  ObWeakMicroBlockTip weak_tips_[WEAK_TIP_SLOT_CNT];
+ };
+ 
+ }
+diff --git a/unittest/share/cache/test_kv_storecache.cpp b/unittest/share/cache/test_kv_storecache.cpp
+index 7ad4741f6..fa4e1117d 100644
+--- a/unittest/share/cache/test_kv_storecache.cpp
++++ b/unittest/share/cache/test_kv_storecache.cpp
+@@ -401,6 +401,58 @@ TEST_F(TestKVCache, test_func)
+   ASSERT_NE(OB_SUCCESS, ret);
+ }
+ 
++TEST_F(TestKVCache, try_hold_success_same_mb_and_stale_seq)
++{
++  static const int64_t K_SIZE = 16;
++  static const int64_t V_SIZE = 64;
++  typedef TestKVCacheKey<K_SIZE> TestKey;
++  typedef TestKVCacheValue<V_SIZE> TestValue;
++
++  ObKVCache<TestKey, TestValue> cache;
++  TestKey key;
++  TestValue value;
++  const TestValue *cached_value = NULL;
++  ObKVCacheHandle source;
++  ObKVCacheHandle target;
++  ObKVCacheHandle stale;
++
++  // Ref-count assertions below must not race with the background cache wash.
++  ObKVGlobalCache::get_instance().stop();
++  ObKVGlobalCache::get_instance().wait();
++
++  ASSERT_EQ(OB_SUCCESS, cache.init("try_hold_test"));
++  key.v_ = 1;
++  key.tenant_id_ = tenant_id_;
++  value.v_ = 100;
++  ASSERT_EQ(OB_SUCCESS, cache.put(key, value));
++  ASSERT_EQ(OB_SUCCESS, cache.get(key, cached_value, source));
++  ASSERT_NE(nullptr, cached_value);
++  ASSERT_TRUE(source.is_valid());
++
++  ObKVMemBlockHandle *mb_handle = source.get_mb_handle();
++  ASSERT_NE(nullptr, mb_handle);
++  const uint32_t seq_num = mb_handle->get_seq_num();
++  const uint32_t ref_before_hold = mb_handle->get_ref_cnt();
++
++  ASSERT_TRUE(target.try_hold(mb_handle, seq_num));
++  ASSERT_TRUE(target.is_valid());
++  ASSERT_EQ(ref_before_hold + 1, mb_handle->get_ref_cnt());
++
++  // An already-owned reference protects the generation, so holding the same
++  // MemBlock is a no-op and deliberately does not re-check the supplied seq.
++  const uint32_t ref_before_same_mb = mb_handle->get_ref_cnt();
++  ASSERT_TRUE(target.try_hold(mb_handle, seq_num + 1));
++  ASSERT_EQ(ref_before_same_mb, mb_handle->get_ref_cnt());
++
++  ASSERT_FALSE(stale.try_hold(mb_handle, seq_num + 1));
++  ASSERT_FALSE(stale.is_valid());
++  ASSERT_EQ(ref_before_same_mb, mb_handle->get_ref_cnt());
++
++  target.reset();
++  ASSERT_EQ(ref_before_hold, mb_handle->get_ref_cnt());
++  source.reset();
++}
++
+ TEST_F(TestKVCache, test_large_kv)
+ {
+   static const int64_t K_SIZE = 16;
+@@ -852,7 +904,7 @@ TEST_F(TestKVCache, cache_wash_self)
+ 
+ TEST_F(TestKVCache, mix_mode_without_backgroup)
+ {
+-  CHUNK_MGR.set_limit(1024 * 1024 * 1024);
++  CHUNK_MGR.set_limit(2L * 1024L * 1024L * 1024L);
+   ObResourceMgr::get_instance().set_cache_washer(ObKVGlobalCache::get_instance());
+   ObTenantResourceMgrHandle resource_handle;
+   ASSERT_EQ(OB_SUCCESS, ObResourceMgr::get_instance().get_tenant_resource_mgr(tenant_id_, resource_handle));
+@@ -910,7 +962,7 @@ TEST_F(TestKVCache, mix_mode_without_backgroup)
+ 
+ TEST_F(TestKVCache, mix_mode_with_backgroup)
+ {
+-  CHUNK_MGR.set_limit(1024 * 1024 * 1024);
++  CHUNK_MGR.set_limit(2L * 1024L * 1024L * 1024L);
+   ObResourceMgr::get_instance().set_cache_washer(ObKVGlobalCache::get_instance());
+ 
+   ObAllocatorStress alloc_stress_array[3];
+@@ -965,7 +1017,7 @@ TEST_F(TestKVCache, mix_mode_with_backgroup)
+ 
+ TEST_F(TestKVCache, large_chunk_wash_mb)
+ {
+-  CHUNK_MGR.set_limit(1024 * 1024 * 1024);
++  CHUNK_MGR.set_limit(2L * 1024L * 1024L * 1024L);
+   ObResourceMgr::get_instance().set_cache_washer(ObKVGlobalCache::get_instance());
+   ObTenantResourceMgrHandle resource_handle;
+   ASSERT_EQ(OB_SUCCESS, ObResourceMgr::get_instance().get_tenant_resource_mgr(tenant_id_, resource_handle));
+diff --git a/unittest/storage/CMakeLists.txt b/unittest/storage/CMakeLists.txt
+index 501178eed..3473d988d 100644
+--- a/unittest/storage/CMakeLists.txt
++++ b/unittest/storage/CMakeLists.txt
+@@ -43,6 +43,10 @@ storage_unittest(test_sstable_merge_info_mgr)
+ storage_unittest(test_tenant_tablet_stat_mgr)
+ #storage_unittest(test_dag_size)
+ storage_unittest(test_handle_cache)
++storage_unittest(test_micro_block_handle_mgr)
++if (OB_STORAGE_USE_NEON_MICRO_TIP)
++  target_compile_definitions(test_micro_block_handle_mgr PRIVATE OB_USE_NEON_MICRO_TIP=1)
++endif()
+ #storage_unittest(test_log_replay_engine replayengine/test_log_replay_engine.cpp)
+ storage_unittest(test_hash_performance)
+ storage_unittest(test_row_fuse)
+diff --git a/unittest/storage/test_micro_block_handle_mgr.cpp b/unittest/storage/test_micro_block_handle_mgr.cpp
+new file mode 100644
+index 000000000..80a36cd81
+--- /dev/null
++++ b/unittest/storage/test_micro_block_handle_mgr.cpp
+@@ -0,0 +1,696 @@
++/**
++ * Copyright (c) 2021 OceanBase
++ * OceanBase CE is licensed under Mulan PubL v2.
++ * You can use this software according to the terms and conditions of the Mulan PubL v2.
++ * You may obtain a copy of Mulan PubL v2 at:
++ *          http://license.coscl.org.cn/MulanPubL-2.0
++ * THIS SOFTWARE IS PROVIDED ON AN "AS IS" BASIS, WITHOUT WARRANTIES OF ANY KIND,
++ * EITHER EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO NON-INFRINGEMENT,
++ * MERCHANTABILITY OR FIT FOR A PARTICULAR PURPOSE.
++ * See the Mulan PubL v2 for more details.
++ */
++
++#include <gtest/gtest.h>
++#include <vector>
++
++#include "lib/allocator/page_arena.h"
++#include "lib/alloc/ob_malloc_allocator.h"
++#include "lib/oblog/ob_log.h"
++#include "lib/resource/achunk_mgr.h"
++#include "share/ob_simple_mem_limit_getter.h"
++#include "share/cache/ob_kvcache_struct.h"
++#include "storage/blocksstable/ob_storage_cache_suite.h"
++#include "storage/ob_micro_block_handle_mgr.h"
++
++#if defined(OB_USE_NEON_MICRO_TIP)
++#include <arm_acle.h>
++#endif
++
++namespace oceanbase
++{
++using namespace common;
++using namespace blocksstable;
++using namespace storage;
++
++namespace unittest
++{
++
++#if defined(OB_USE_NEON_MICRO_TIP)
++uint32_t calc_test_micro_tip_fingerprint_crc32c(
++    const uint64_t tenant_id,
++    const MacroBlockId &macro_id,
++    const int64_t offset,
++    const int64_t size,
++    const bool is_data_block)
++{
++  uint32_t fingerprint = 0;
++  fingerprint = __crc32cd(fingerprint, tenant_id);
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.first_id()));
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.second_id()));
++  fingerprint = __crc32cd(fingerprint, static_cast<uint64_t>(macro_id.third_id()));
++  const uint64_t micro_pos =
++      (static_cast<uint64_t>(static_cast<uint32_t>(offset)) << 32)
++      | static_cast<uint64_t>(static_cast<uint32_t>(size));
++  fingerprint = __crc32cd(fingerprint, micro_pos);
++  return __crc32cw(fingerprint, is_data_block ? 1U : 0U);
++}
++#endif
++
++class ScopedMicroBlockHandleMgr : public ObMicroBlockHandleMgr
++{
++public:
++  virtual ~ScopedMicroBlockHandleMgr() { reset(); }
++};
++
++class ScopedMicroBlockBufferHandle : public ObMicroBlockBufferHandle
++{
++public:
++  ScopedMicroBlockBufferHandle() {}
++  ScopedMicroBlockBufferHandle(const ScopedMicroBlockBufferHandle &other)
++    : ObMicroBlockBufferHandle(other)
++  {}
++  ~ScopedMicroBlockBufferHandle() { reset(); }
++};
++
++class TestMicroBlockHandleMgr : public ::testing::Test
++{
++public:
++  TestMicroBlockHandleMgr()
++    : tenant_id_(190100), getter_(), allocator_(ObModIds::TEST)
++  {}
++
++  virtual void SetUp() override
++  {
++    static const int64_t BUCKET_NUM = 1024;
++    static const int64_t MAX_CACHE_SIZE = 1024L * 1024L * 1024L;
++    static const int64_t LOWER_MEM_LIMIT = 8L * 1024L * 1024L;
++    static const int64_t UPPER_MEM_LIMIT = 512L * 1024L * 1024L;
++
++    CHUNK_MGR.set_limit(8L * 1024L * 1024L * 1024L);
++    ObMallocAllocator::get_instance()->create_and_add_tenant_allocator(tenant_id_);
++    ASSERT_EQ(OB_SUCCESS, getter_.add_tenant(tenant_id_, LOWER_MEM_LIMIT, UPPER_MEM_LIMIT));
++    ASSERT_EQ(OB_SUCCESS, ObKVGlobalCache::get_instance().init(
++        &getter_, BUCKET_NUM, MAX_CACHE_SIZE, cache_block_size()));
++    ASSERT_EQ(OB_SUCCESS, OB_STORE_CACHE.init(10, 1, 1, 1, 1, 10, 1));
++
++    // These tests inspect exact reference-count deltas. Stop the public cache
++    // background tasks so a concurrent wash/replace cannot perturb them.
++    ObKVGlobalCache::get_instance().stop();
++    ObKVGlobalCache::get_instance().wait();
++  }
++
++  virtual void TearDown() override
++  {
++    if (OB_STORE_CACHE.is_inited()) {
++      OB_STORE_CACHE.destroy();
++    }
++    ObKVGlobalCache::get_instance().destroy();
++    getter_.reset();
++    allocator_.reset();
++  }
++
++protected:
++  static int64_t cache_block_size() { return lib::ACHUNK_SIZE; }
++
++  ObDataMicroBlockCache &block_cache()
++  {
++    return OB_STORE_CACHE.get_block_cache();
++  }
++
++  int put_data_block(
++      const MacroBlockId &macro_id,
++      const int64_t offset,
++      const char *buf,
++      const int64_t size)
++  {
++    ObMicroBlockCacheKey key(tenant_id_, macro_id, offset, size);
++    ObMicroBlockCacheValue value(buf, size, NULL, 0, ObMicroBlockData::DATA_BLOCK);
++    return block_cache().put(key, value);
++  }
++
++  int erase_data_block(
++      const MacroBlockId &macro_id,
++      const int64_t offset,
++      const int64_t size)
++  {
++    ObMicroBlockCacheKey key(tenant_id_, macro_id, offset, size);
++    return block_cache().erase(key);
++  }
++
++  int get_handle(
++      ObMicroBlockHandleMgr &mgr,
++      const uint64_t tenant_id,
++      const MacroBlockId &macro_id,
++      const int64_t offset,
++      const int64_t size,
++      const bool is_data_block,
++      ObMicroBlockDataHandle &handle)
++  {
++    ObIndexBlockRowHeader header;
++    ObMicroIndexInfo info;
++    header.reset();
++    header.set_data_block();
++    header.block_offset_ = static_cast<int32_t>(offset);
++    header.block_size_ = static_cast<int32_t>(size);
++    info.reset();
++    info.row_header_ = &header;
++    info.parent_macro_id_ = macro_id;
++    return mgr.get_micro_block_handle(tenant_id, info, is_data_block, handle);
++  }
++
++protected:
++  uint64_t tenant_id_;
++  ObSimpleMemLimitGetter getter_;
++  ObArenaAllocator allocator_;
++};
++
++TEST_F(TestMicroBlockHandleMgr, snapshot_and_try_hold_tip)
++{
++  const MacroBlockId macro_id(0, 100, 0);
++  static const int64_t OFFSET = 1;
++  static const int64_t DATA_SIZE = 128;
++  std::vector<char> data(DATA_SIZE, 'a');
++  ScopedMicroBlockBufferHandle source;
++  ScopedMicroBlockBufferHandle target;
++  ScopedMicroBlockBufferHandle stale;
++
++  ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, block_cache().get_cache_block(
++      tenant_id_, macro_id, OFFSET, DATA_SIZE, source));
++  ASSERT_TRUE(source.is_valid());
++
++  ObKVMemBlockHandle *snapshot_mb = NULL;
++  const ObMicroBlockCacheValue *snapshot_micro = NULL;
++  uint32_t snapshot_seq = 0;
++  source.snapshot_tip(snapshot_mb, snapshot_seq, snapshot_micro);
++  ASSERT_EQ(source.get_memblock_handle(), snapshot_mb);
++  ASSERT_EQ(source.get_cache_value(), snapshot_micro);
++  ASSERT_NE(nullptr, snapshot_mb);
++  ASSERT_NE(nullptr, snapshot_micro);
++  ASSERT_EQ(snapshot_mb->get_seq_num(), snapshot_seq);
++
++  const uint32_t ref_before_hold = snapshot_mb->get_ref_cnt();
++  ASSERT_TRUE(target.try_hold_tip(snapshot_mb, snapshot_seq, snapshot_micro));
++  ASSERT_TRUE(target.is_valid());
++  ASSERT_EQ(snapshot_micro, target.get_cache_value());
++  ASSERT_EQ(ref_before_hold + 1, snapshot_mb->get_ref_cnt());
++
++  ASSERT_FALSE(stale.try_hold_tip(snapshot_mb, snapshot_seq + 1, snapshot_micro));
++  ASSERT_FALSE(stale.is_valid());
++  ASSERT_EQ(ref_before_hold + 1, snapshot_mb->get_ref_cnt());
++
++  target.reset();
++  ASSERT_EQ(ref_before_hold, snapshot_mb->get_ref_cnt());
++  source.reset();
++}
++
++TEST_F(TestMicroBlockHandleMgr, same_micro_handle_reuse_matches_selected_policy)
++{
++  const MacroBlockId macro_id(0, 101, 0);
++  static const int64_t OFFSET = 1024;
++  static const int64_t DATA_SIZE = 128;
++  std::vector<char> data(DATA_SIZE, 'b');
++  ScopedMicroBlockHandleMgr mgr;
++  ScopedMicroBlockBufferHandle keeper;
++  ObMicroBlockDataHandle handle;
++  ObMicroBlockDataHandle fresh;
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(false, false, allocator_));
++  ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, handle));
++  ASSERT_TRUE(handle.cache_handle_.is_valid());
++
++  ObKVMemBlockHandle *mb_handle = handle.cache_handle_.get_memblock_handle();
++  const ObMicroBlockCacheValue *micro = handle.cache_handle_.get_cache_value();
++  ASSERT_NE(nullptr, mb_handle);
++  ASSERT_NE(nullptr, micro);
++  ASSERT_EQ(OB_SUCCESS, block_cache().get_cache_block(
++      tenant_id_, macro_id, OFFSET, DATA_SIZE, keeper));
++  ASSERT_EQ(mb_handle, keeper.get_memblock_handle());
++  const uint32_t ref_before_erase = mb_handle->get_ref_cnt();
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(macro_id, OFFSET, DATA_SIZE));
++  ASSERT_EQ(ref_before_erase, mb_handle->get_ref_cnt());
++
++#if defined(OB_USE_NEON_MICRO_TIP)
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, handle));
++  ASSERT_EQ(mb_handle, handle.cache_handle_.get_memblock_handle());
++  ASSERT_EQ(micro, handle.cache_handle_.get_cache_value());
++  ASSERT_EQ(ref_before_erase, mb_handle->get_ref_cnt());
++#else
++  // Generic policy releases the caller's old handle before consulting its
++  // configured caches. This non-multi manager has no last_handle_ or map entry.
++  ASSERT_EQ(OB_ENTRY_NOT_EXIST, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, handle));
++  ASSERT_FALSE(handle.cache_handle_.is_valid());
++  ASSERT_EQ(ref_before_erase - 1, mb_handle->get_ref_cnt());
++#endif
++
++  // With both manager caches disabled, a fresh handle can only consult the
++  // deleted KVCache map entry.
++  ASSERT_EQ(OB_ENTRY_NOT_EXIST, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, fresh));
++  ASSERT_FALSE(fresh.cache_handle_.is_valid());
++
++  fresh.reset();
++  handle.reset();
++  keeper.reset();
++  mgr.reset();
++}
++
++TEST_F(TestMicroBlockHandleMgr, identity_state_mismatch_falls_back_and_releases)
++{
++  enum MismatchKind
++  {
++    TENANT_MISMATCH,
++    MACRO_MISMATCH,
++    OFFSET_MISMATCH,
++    SIZE_MISMATCH,
++    STATE_MISMATCH,
++    CACHE_TYPE_MISMATCH,
++    MISMATCH_KIND_COUNT
++  };
++  const MacroBlockId macro_id(0, 200, 0);
++  static const int64_t OFFSET = 2048;
++  static const int64_t DATA_SIZE = 128;
++  std::vector<char> data(DATA_SIZE, 'c');
++  ScopedMicroBlockHandleMgr mgr;
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(false, false, allocator_));
++  for (int64_t kind = 0; kind < MISMATCH_KIND_COUNT; ++kind) {
++    ScopedMicroBlockBufferHandle keeper;
++    ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++    ObMicroBlockDataHandle handle;
++    ASSERT_EQ(OB_SUCCESS, get_handle(
++        mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, handle));
++    ObKVMemBlockHandle *old_mb = handle.cache_handle_.get_memblock_handle();
++    ASSERT_NE(nullptr, old_mb);
++    ASSERT_EQ(OB_SUCCESS, block_cache().get_cache_block(
++        tenant_id_, macro_id, OFFSET, DATA_SIZE, keeper));
++    ASSERT_EQ(old_mb, keeper.get_memblock_handle());
++    const uint32_t old_ref = old_mb->get_ref_cnt();
++    ASSERT_EQ(OB_SUCCESS, erase_data_block(macro_id, OFFSET, DATA_SIZE));
++    ASSERT_EQ(old_ref, old_mb->get_ref_cnt());
++
++    uint64_t requested_tenant = tenant_id_;
++    MacroBlockId requested_macro = macro_id;
++    int64_t requested_offset = OFFSET;
++    int64_t requested_size = DATA_SIZE;
++    bool requested_data_type = true;
++    switch (kind) {
++      case TENANT_MISMATCH:
++        requested_tenant = tenant_id_ + 1;
++        break;
++      case MACRO_MISMATCH:
++        requested_macro = MacroBlockId(0, 201, 0);
++        break;
++      case OFFSET_MISMATCH:
++        requested_offset = OFFSET + 1;
++        break;
++      case SIZE_MISMATCH:
++        requested_size = DATA_SIZE + 1;
++        break;
++      case STATE_MISMATCH:
++        handle.block_state_ = ObSSTableMicroBlockState::UNKNOWN_STATE;
++        break;
++      case CACHE_TYPE_MISMATCH:
++        requested_data_type = false;
++        break;
++      default:
++        FAIL() << "unexpected mismatch kind";
++    }
++
++    ASSERT_EQ(OB_ENTRY_NOT_EXIST, get_handle(
++        mgr, requested_tenant, requested_macro, requested_offset,
++        requested_size, requested_data_type, handle));
++    ASSERT_FALSE(handle.cache_handle_.is_valid());
++    ASSERT_EQ(old_ref - 1, old_mb->get_ref_cnt());
++    keeper.reset();
++  }
++
++  // A matching identity with an invalid cache handle must not be reused, but
++  // the still-present map entry provides a normal owning fallback.
++  ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++  ObMicroBlockDataHandle invalid_handle;
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, invalid_handle));
++  ObKVMemBlockHandle *mb_handle = invalid_handle.cache_handle_.get_memblock_handle();
++  ASSERT_NE(nullptr, mb_handle);
++  const uint32_t ref_before_reset = mb_handle->get_ref_cnt();
++  invalid_handle.cache_handle_.reset();
++  ASSERT_EQ(ref_before_reset - 1, mb_handle->get_ref_cnt());
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, invalid_handle));
++  ASSERT_TRUE(invalid_handle.cache_handle_.is_valid());
++  ASSERT_EQ(mb_handle, invalid_handle.cache_handle_.get_memblock_handle());
++  ASSERT_EQ(ref_before_reset, mb_handle->get_ref_cnt());
++
++  invalid_handle.reset();
++  mgr.reset();
++}
++
++#if defined(OB_USE_NEON_MICRO_TIP)
++TEST_F(TestMicroBlockHandleMgr, weak_tip_hit_and_map_miss_fallback)
++{
++  const MacroBlockId macro_id(0, 300, 0);
++  static const int64_t OFFSET = 4096;
++  static const int64_t DATA_SIZE = 128;
++  std::vector<char> data(DATA_SIZE, 'd');
++  ScopedMicroBlockHandleMgr mgr;
++  ScopedMicroBlockBufferHandle keeper;
++  ObMicroBlockDataHandle first;
++  ObMicroBlockDataHandle tip_hit;
++  ObMicroBlockDataHandle after_reset;
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(true, true, allocator_));
++  ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, first));
++  ASSERT_TRUE(first.cache_handle_.is_valid());
++  ObKVMemBlockHandle *mb_handle = first.cache_handle_.get_memblock_handle();
++  ASSERT_NE(nullptr, mb_handle);
++  ASSERT_EQ(OB_SUCCESS, block_cache().get_cache_block(
++      tenant_id_, macro_id, OFFSET, DATA_SIZE, keeper));
++  ASSERT_EQ(mb_handle, keeper.get_memblock_handle());
++  const uint32_t ref_before_erase = mb_handle->get_ref_cnt();
++
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(macro_id, OFFSET, DATA_SIZE));
++  ASSERT_EQ(ref_before_erase, mb_handle->get_ref_cnt());
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, tip_hit));
++  ASSERT_EQ(mb_handle, tip_hit.cache_handle_.get_memblock_handle());
++  ASSERT_EQ(ref_before_erase + 1, mb_handle->get_ref_cnt());
++
++  // Every query handle owns one independent reference; manager reset owns none.
++  first.reset();
++  tip_hit.reset();
++  ASSERT_EQ(ref_before_erase - 1, mb_handle->get_ref_cnt());
++  ASSERT_EQ(OB_SUCCESS, mgr.reset_handle_cache());
++  ASSERT_EQ(ref_before_erase - 1, mb_handle->get_ref_cnt());
++
++  ASSERT_EQ(OB_ENTRY_NOT_EXIST, get_handle(
++      mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, after_reset));
++  ASSERT_FALSE(after_reset.cache_handle_.is_valid());
++  after_reset.reset();
++  keeper.reset();
++  mgr.reset();
++}
++
++TEST_F(TestMicroBlockHandleMgr, weak_tip_4_sets_4_ways_capacity_conflict_and_replacement)
++{
++  static const int64_t SET_COUNT = 4;
++  static const int64_t WAY_COUNT = 4;
++  static const int64_t KEY_COUNT_PER_SET = WAY_COUNT + 1;
++  static const int64_t KEY_COUNT = SET_COUNT * KEY_COUNT_PER_SET;
++  static const int64_t DATA_SIZE = 128;
++  static const int64_t OFFSETS[SET_COUNT][KEY_COUNT_PER_SET] = {
++    {2048, 2176, 2304, 2432, 2560},
++    {3072, 3200, 3328, 3456, 3584},
++    {1024, 1152, 1280, 1408, 1536},
++    {7, 128, 256, 384, 512}
++  };
++  const MacroBlockId macro_id(0, 400, 0);
++  std::vector<char> data(DATA_SIZE, 'e');
++  ScopedMicroBlockHandleMgr mgr;
++  ObMicroBlockDataHandle handles[KEY_COUNT];
++
++  ObMicroBlockCacheKey sample_key(tenant_id_, macro_id, 7, DATA_SIZE);
++  ObMicroBlockCacheValue sample_value(
++      data.data(), DATA_SIZE, NULL, 0, ObMicroBlockData::DATA_BLOCK);
++  ASSERT_LT(KEY_COUNT * ObKVStoreMemBlock::get_align_size(sample_key, sample_value),
++            cache_block_size() - static_cast<int64_t>(sizeof(ObKVStoreMemBlock)));
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(true, true, allocator_));
++  for (int64_t set = 0; set < SET_COUNT; ++set) {
++    for (int64_t way = 0; way < KEY_COUNT_PER_SET; ++way) {
++      const int64_t offset = OFFSETS[set][way];
++      const uint32_t fingerprint = calc_test_micro_tip_fingerprint_crc32c(
++          tenant_id_, macro_id, offset, DATA_SIZE, true);
++      ASSERT_EQ(set, static_cast<int64_t>(fingerprint & (SET_COUNT - 1)));
++      ASSERT_EQ(OB_SUCCESS, put_data_block(
++          macro_id, offset, data.data(), DATA_SIZE));
++      const int64_t idx = set * KEY_COUNT_PER_SET + way;
++      ASSERT_EQ(OB_SUCCESS, get_handle(
++          mgr, tenant_id_, macro_id, offset, DATA_SIZE, true, handles[idx]));
++      ASSERT_TRUE(handles[idx].cache_handle_.is_valid());
++    }
++  }
++
++  for (int64_t set = 0; set < SET_COUNT; ++set) {
++    for (int64_t way = 0; way < KEY_COUNT_PER_SET; ++way) {
++      ASSERT_EQ(OB_SUCCESS, erase_data_block(
++          macro_id, OFFSETS[set][way], DATA_SIZE));
++    }
++  }
++
++  int64_t hit_count = 0;
++  int64_t miss_count = 0;
++  for (int64_t set = 0; set < SET_COUNT; ++set) {
++    for (int64_t way = 0; way < KEY_COUNT_PER_SET; ++way) {
++      ObMicroBlockDataHandle probe;
++      const int64_t idx = set * KEY_COUNT_PER_SET + way;
++      const int ret = get_handle(
++          mgr, tenant_id_, macro_id, OFFSETS[set][way], DATA_SIZE, true, probe);
++      if (0 == way) {
++        // The fifth insert in each set replaces initial victim way zero.
++        ASSERT_EQ(OB_ENTRY_NOT_EXIST, ret);
++        ASSERT_FALSE(probe.cache_handle_.is_valid());
++        ++miss_count;
++      } else {
++        ASSERT_EQ(OB_SUCCESS, ret);
++        ASSERT_TRUE(probe.cache_handle_.is_valid());
++        ASSERT_EQ(handles[idx].cache_handle_.get_cache_value(),
++                  probe.cache_handle_.get_cache_value());
++        ++hit_count;
++      }
++      probe.reset();
++    }
++  }
++
++  ASSERT_EQ(SET_COUNT * WAY_COUNT, hit_count);
++  ASSERT_EQ(SET_COUNT, miss_count);
++
++  for (int64_t i = 0; i < KEY_COUNT; ++i) {
++    handles[i].reset();
++  }
++  ASSERT_EQ(OB_SUCCESS, mgr.reset_handle_cache());
++  mgr.reset();
++}
++
++TEST_F(TestMicroBlockHandleMgr, weak_tip_crc32c_collision_checks_all_candidates)
++{
++  static const int64_t DATA_SIZE = 128;
++  static const int64_t FIRST_OFFSET = 3987816;
++  static const int64_t SECOND_OFFSET = 550487;
++  static const uint32_t COLLIDING_FINGERPRINT = 0xf4ef64ddU;
++  const MacroBlockId first_macro(0, 46103, 0);
++  const MacroBlockId second_macro(0, 70344, 0);
++  std::vector<char> first_data(DATA_SIZE, 'i');
++  std::vector<char> second_data(DATA_SIZE, 'j');
++  ScopedMicroBlockHandleMgr mgr;
++  ObMicroBlockDataHandle first;
++  ObMicroBlockDataHandle second;
++  ObMicroBlockDataHandle second_probe;
++
++  const uint32_t first_fingerprint = calc_test_micro_tip_fingerprint_crc32c(
++      tenant_id_, first_macro, FIRST_OFFSET, DATA_SIZE, true);
++  const uint32_t second_fingerprint = calc_test_micro_tip_fingerprint_crc32c(
++      tenant_id_, second_macro, SECOND_OFFSET, DATA_SIZE, true);
++  ASSERT_EQ(COLLIDING_FINGERPRINT, first_fingerprint);
++  ASSERT_EQ(first_fingerprint, second_fingerprint);
++  ASSERT_NE(first_macro, second_macro);
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(true, true, allocator_));
++  ASSERT_EQ(OB_SUCCESS, put_data_block(
++      first_macro, FIRST_OFFSET, first_data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, put_data_block(
++      second_macro, SECOND_OFFSET, second_data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, first_macro, FIRST_OFFSET, DATA_SIZE, true, first));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, second_macro, SECOND_OFFSET, DATA_SIZE, true, second));
++  ASSERT_NE(first.cache_handle_.get_cache_value(),
++            second.cache_handle_.get_cache_value());
++
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(first_macro, FIRST_OFFSET, DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(second_macro, SECOND_OFFSET, DATA_SIZE));
++
++  // Both tags match. The first candidate has a different complete identity,
++  // so lookup must continue to the second way instead of accepting/stopping.
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, second_macro, SECOND_OFFSET, DATA_SIZE, true, second_probe));
++  ASSERT_EQ(second.cache_handle_.get_cache_value(),
++            second_probe.cache_handle_.get_cache_value());
++
++  first.reset();
++  second.reset();
++  second_probe.reset();
++  ASSERT_EQ(OB_SUCCESS, mgr.reset_handle_cache());
++  mgr.reset();
++}
++#endif
++
++#if !defined(OB_USE_NEON_MICRO_TIP)
++TEST_F(TestMicroBlockHandleMgr, generic_last_handle_put_hit_and_reset)
++{
++  const MacroBlockId macro_id(0, 450, 0);
++  static const int64_t OFFSET = 6144;
++  static const int64_t DATA_SIZE = 128;
++  std::vector<char> data(DATA_SIZE, 'k');
++  ScopedMicroBlockHandleMgr source_mgr;
++  ScopedMicroBlockHandleMgr ordered_mgr;
++  ObMicroBlockDataHandle source;
++  ObMicroBlockDataHandle last_handle_hit;
++  ObMicroBlockDataHandle after_reset;
++  ObIndexBlockRowHeader header;
++
++  ASSERT_EQ(OB_SUCCESS, source_mgr.init(false, false, allocator_));
++  ASSERT_EQ(OB_SUCCESS, ordered_mgr.init(true, true, allocator_));
++  ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      source_mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, source));
++  ASSERT_TRUE(source.cache_handle_.is_valid());
++
++  header.reset();
++  header.set_data_block();
++  header.block_offset_ = static_cast<int32_t>(OFFSET);
++  header.block_size_ = static_cast<int32_t>(DATA_SIZE);
++  ASSERT_EQ(OB_SUCCESS, ordered_mgr.put_micro_block_handle(
++      tenant_id_, macro_id, header, source));
++  ObKVMemBlockHandle *expected_mb = source.cache_handle_.get_memblock_handle();
++  ASSERT_NE(nullptr, expected_mb);
++
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(macro_id, OFFSET, DATA_SIZE));
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      ordered_mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, last_handle_hit));
++  ASSERT_EQ(expected_mb, last_handle_hit.cache_handle_.get_memblock_handle());
++
++  source.reset();
++  last_handle_hit.reset();
++  ASSERT_EQ(OB_SUCCESS, ordered_mgr.reset_handle_cache());
++  ASSERT_EQ(OB_ENTRY_NOT_EXIST, get_handle(
++      ordered_mgr, tenant_id_, macro_id, OFFSET, DATA_SIZE, true, after_reset));
++  ASSERT_FALSE(after_reset.cache_handle_.is_valid());
++
++  after_reset.reset();
++  ordered_mgr.reset();
++  source_mgr.reset();
++}
++#endif
++
++#if defined(OB_USE_NEON_MICRO_TIP)
++TEST_F(TestMicroBlockHandleMgr, manager_returns_independent_refs_and_resets_safely)
++{
++  static const int64_t HANDLE_COUNT = 4;
++  static const int64_t DATA_SIZE = 128;
++  static const int64_t BASE_OFFSET = 1;
++  const MacroBlockId macro_id(0, 600, 0);
++  std::vector<char> data(DATA_SIZE, 'g');
++  ScopedMicroBlockHandleMgr mgr;
++  ObMicroBlockDataHandle handles[HANDLE_COUNT];
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(true, true, allocator_));
++  for (int64_t i = 0; i < HANDLE_COUNT; ++i) {
++    ASSERT_EQ(OB_SUCCESS, put_data_block(
++        macro_id, BASE_OFFSET + i * DATA_SIZE, data.data(), DATA_SIZE));
++  }
++
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, macro_id, BASE_OFFSET, DATA_SIZE, true, handles[0]));
++  ObKVMemBlockHandle *shared_mb = handles[0].cache_handle_.get_memblock_handle();
++  ASSERT_NE(nullptr, shared_mb);
++  const uint32_t ref_after_first = shared_mb->get_ref_cnt();
++
++  for (int64_t i = 1; i < HANDLE_COUNT; ++i) {
++    ASSERT_EQ(OB_SUCCESS, get_handle(
++        mgr, tenant_id_, macro_id, BASE_OFFSET + i * DATA_SIZE, DATA_SIZE, true, handles[i]));
++    ASSERT_EQ(shared_mb, handles[i].cache_handle_.get_memblock_handle());
++    ASSERT_EQ(ref_after_first + i, shared_mb->get_ref_cnt());
++  }
++
++  for (int64_t i = 0; i < HANDLE_COUNT; ++i) {
++    handles[i].reset();
++  }
++  ASSERT_EQ(ref_after_first - 1, shared_mb->get_ref_cnt());
++  ASSERT_EQ(OB_SUCCESS, mgr.reset_handle_cache());
++  ASSERT_EQ(ref_after_first - 1, shared_mb->get_ref_cnt());
++  mgr.reset();
++}
++
++TEST_F(TestMicroBlockHandleMgr, independent_refs_across_weak_tip_capacity)
++{
++  static const int64_t HANDLE_COUNT = 17;
++  static const int64_t OFFSET = 1;
++  const int64_t data_size = cache_block_size();
++  std::vector<char> data(data_size, 'h');
++  ScopedMicroBlockHandleMgr mgr;
++  ScopedMicroBlockBufferHandle keeper;
++  ObMicroBlockDataHandle handles[HANDLE_COUNT];
++  ObKVMemBlockHandle *memblocks[HANDLE_COUNT] = {};
++
++  const MacroBlockId sample_macro(0, 700, 0);
++  ObMicroBlockCacheKey sample_key(tenant_id_, sample_macro, OFFSET, data_size);
++  ObMicroBlockCacheValue sample_value(
++      data.data(), data_size, NULL, 0, ObMicroBlockData::DATA_BLOCK);
++  ASSERT_GT(ObKVStoreMemBlock::get_align_size(sample_key, sample_value),
++            cache_block_size() - static_cast<int64_t>(sizeof(ObKVStoreMemBlock)));
++
++  ASSERT_EQ(OB_SUCCESS, mgr.init(true, true, allocator_));
++  for (int64_t i = 0; i < HANDLE_COUNT; ++i) {
++    const MacroBlockId macro_id(0, 700 + i, 0);
++    ASSERT_EQ(OB_SUCCESS, put_data_block(macro_id, OFFSET, data.data(), data_size));
++  }
++
++  for (int64_t i = 0; i < HANDLE_COUNT; ++i) {
++    const MacroBlockId macro_id(0, 700 + i, 0);
++    ASSERT_EQ(OB_SUCCESS, get_handle(
++        mgr, tenant_id_, macro_id, OFFSET, data_size, true, handles[i]));
++    ASSERT_TRUE(handles[i].cache_handle_.is_valid());
++    memblocks[i] = handles[i].cache_handle_.get_memblock_handle();
++    ASSERT_NE(nullptr, memblocks[i]);
++    for (int64_t j = 0; j < i; ++j) {
++      ASSERT_NE(memblocks[j], memblocks[i]);
++    }
++  }
++
++  const MacroBlockId last_macro(0, 700 + HANDLE_COUNT - 1, 0);
++  ObKVMemBlockHandle *last_mb = memblocks[HANDLE_COUNT - 1];
++  ASSERT_EQ(OB_SUCCESS, block_cache().get_cache_block(
++      tenant_id_, last_macro, OFFSET, data_size, keeper));
++  ASSERT_EQ(last_mb, keeper.get_memblock_handle());
++  const uint32_t ref_before_erase = last_mb->get_ref_cnt();
++  ASSERT_EQ(OB_SUCCESS, erase_data_block(last_macro, OFFSET, data_size));
++  ASSERT_EQ(ref_before_erase, last_mb->get_ref_cnt());
++
++  // Keep handles[16] alive so the weak-tip sequence remains valid after the map
++  // entry is removed; keeper protects ref-count assertions after its release.
++  ObMicroBlockDataHandle second_owned;
++  ASSERT_EQ(OB_SUCCESS, get_handle(
++      mgr, tenant_id_, last_macro, OFFSET, data_size, true, second_owned));
++  ASSERT_TRUE(second_owned.cache_handle_.is_valid());
++  ASSERT_EQ(last_mb, second_owned.cache_handle_.get_memblock_handle());
++  ASSERT_EQ(ref_before_erase + 1, last_mb->get_ref_cnt());
++  second_owned.reset();
++  ASSERT_EQ(ref_before_erase, last_mb->get_ref_cnt());
++
++  for (int64_t i = 0; i < 16; ++i) {
++    handles[i].reset();
++  }
++  handles[HANDLE_COUNT - 1].reset();
++  ASSERT_EQ(ref_before_erase - 1, last_mb->get_ref_cnt());
++  keeper.reset();
++  ASSERT_EQ(OB_SUCCESS, mgr.reset_handle_cache());
++  mgr.reset();
++}
++#endif
++
++} // namespace unittest
++} // namespace oceanbase
++
++int main(int argc, char **argv)
++{
++  oceanbase::common::ObLogger::get_logger().set_log_level("WARN");
++  testing::InitGoogleTest(&argc, argv);
++  return RUN_ALL_TESTS();
++}
+-- 
+2.55.0.windows.4
+

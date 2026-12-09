@@ -2,11 +2,15 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
+import platform
 import re
+import shutil
 import subprocess
+import tempfile
 from pathlib import Path
 
 import pytest
@@ -69,27 +73,160 @@ def test_stage_scripts_do_not_depend_on_builder_only_functions() -> None:
         )
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path: Path) -> None:
+PATCH_MANIFEST = CASE_DIR / "patches" / "SHA256SUMS"
+
+
+def _copy_case(tmp_path: Path) -> Path:
+    target = tmp_path / "case"
+    shutil.copytree(
+        CASE_DIR,
+        target,
+        ignore=shutil.ignore_patterns("__pycache__", ".pytest_cache"),
+    )
+    return target
+
+
+def _runner_arch() -> str:
+    machine = platform.machine().lower()
+    return {"arm64": "aarch64", "amd64": "x86_64"}.get(machine, machine)
+
+
+def test_vendored_patches_match_the_manifest() -> None:
+    entries = []
+    for line in PATCH_MANIFEST.read_text(encoding="utf-8").splitlines():
+        fields = line.split()
+        if len(fields) == 2:
+            entries.append((fields[0], fields[1]))
+    assert len(entries) == 4
+    for expected, name in entries:
+        patch = CASE_DIR / "patches" / name
+        assert patch.is_file(), name
+        assert hashlib.sha256(patch.read_bytes()).hexdigest() == expected, name
+
+
+def test_optimized_builder_compiles_patched_source_and_reuses_deployment() -> None:
+    optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    base = (SCRIPT_DIR / "builders" / "base.sh").read_text(encoding="utf-8")
+    assert "build_oceanbase_optimized" in optimized
+    # The base builder is reachable only from the non-aarch64 stock fallback.
+    assert "build_oceanbase_base || return $?" in optimized
+    assert 'source "${SCRIPT_DIR}/scripts/builders/base.sh"' in optimized
+    assert "deploy_oceanbase_demo" in optimized
+    assert "finalize_oceanbase_deployment" in optimized
+    assert "deploy_oceanbase_demo() {" in base
+    assert "finalize_oceanbase_deployment() {" in base
+    assert "deploy_oceanbase_demo || return $?" in base
+    assert "finalize_oceanbase_deployment || return $?" in base
+
+
+def test_optimized_build_uses_the_stock_build_off_aarch64(tmp_path: Path) -> None:
+    """A non-AArch64 target deploys the official OceanBase build, not the patches."""
+    work = tmp_path / "work"
+    results = tmp_path / "results"
+    script = (
+        'uname() { printf "x86_64\\n"; }\n'
+        'source "$1"\n'
+        'initialize_runtime() { mkdir -p "$RESULTS_DIR"; }\n'
+        'build_oceanbase_base() { log_message "stub: official upstream OceanBase"; return 0; }\n'
+        "PERF_VARIANT=optimized build_oceanbase_optimized\n"
+    )
     result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; build_oceanbase',
-            "bash",
-            str(SCRIPT_DIR / "builders" / "dispatch.sh"),
-        ],
+        ["bash", "-c", script, "bash", str(CASE_DIR / "scripts" / "builders" / "optimized.sh")],
         env={
             **os.environ,
             "PERF_VARIANT": "optimized",
-            "PERF_WORK_DIR": str(tmp_path),
+            "EXPECTED_ARCH": "x86_64",
+            "PERF_RUN_ID": "test-run",
+            "PERF_WORK_DIR": str(work),
+            "RESULTS_DIR": str(results),
         },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 30
-    assert "optimized oceanbase build is not implemented" in result.stdout
-    assert not (tmp_path / "ob").exists()
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "AArch64-only" in result.stdout
+    assert "stub: official upstream OceanBase" in result.stdout
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
+
+
+def test_optimized_build_fails_before_network_without_patch_inputs(tmp_path: Path) -> None:
+    case = _copy_case(tmp_path)
+    shutil.rmtree(case / "patches")
+    with tempfile.TemporaryDirectory(prefix="ob-") as short_dir:
+        work = Path(short_dir) / "work"
+        results = Path(short_dir) / "results"
+        result = subprocess.run(
+            [
+                "bash",
+                "-c",
+                'source "$1"; build_oceanbase',
+                "bash",
+                str(case / "scripts" / "builders" / "dispatch.sh"),
+            ],
+            env={
+                **os.environ,
+                "PERF_VARIANT": "optimized",
+                "PERF_RUN_ID": "patch-test",
+                "EXPECTED_ARCH": _runner_arch(),
+                "PERF_WORK_DIR": str(work),
+                "RESULTS_DIR": str(results),
+            },
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        assert result.returncode == 30
+        assert "missing BoostKit patch manifest" in result.stdout
+        assert not (work / "ob").exists()
+        assert not (results / "build_variant.json").exists()
+
+
+def test_optimized_build_variant_keeps_workload_parameters_arch_independent(
+    tmp_path: Path,
+) -> None:
+    case = _copy_case(tmp_path)
+    work = tmp_path / "work"
+    results = tmp_path / "results"
+    (work / "optimized").mkdir(parents=True)
+    (work / "optimized" / "observer").write_bytes(b"patched-observer")
+    results.mkdir()
+    (results / "optimized-observer-version.txt").write_text(
+        "observer (OceanBase_CE 4.2.5.6) (4.2.5.6-test)\n", encoding="utf-8"
+    )
+    result = subprocess.run(
+        [
+            "bash",
+            "-c",
+            'source "$1"; configure_runtime_paths; oceanbase_write_build_variant',
+            "bash",
+            str(case / "scripts" / "builders" / "optimized.sh"),
+        ],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "PERF_RUN_ID": "variant-test",
+            "PERF_WORK_DIR": str(work),
+            "RESULTS_DIR": str(results),
+            "PERF_ACTUAL_VERSION_FILE": str(results / "actual-version.txt"),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["parameters"] == {"variant": "optimized"}
+    provenance = payload["provenance"]
+    assert provenance["source_tag"] == "v4.2.5_CE_BP6"
+    assert provenance["source_commit"] == "69711158c2c965d735f9513257aaccab8b921834"
+    assert len(provenance["patches"]) == 4
+    assert provenance["tenant_parameters"] == {"log_apply_thread_factor": "1"}
 
 
 def test_standalone_variant_option_rejects_unknown_values() -> None:
