@@ -1,0 +1,48 @@
+name: nginx
+category: Middleware
+enabled: true
+versions:
+  - "1.30.8"
+test_tools:
+  wrk:
+    version: "4.2.0"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_nginx
+    start:
+      script: scripts/stages/start.sh
+      function: start_nginx_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_nginx_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_nginx_runtime
+  timeout_minutes: 90
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  benchmark_nginx_raw:
+    path: benchmark_nginx_raw.log
+    stage: test
+    format: text
+    required: true
+  benchmark_nginx_result:
+    path: benchmark_nginx.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_nginx_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
