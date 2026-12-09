@@ -1,5 +1,5 @@
-name: 'Blue: Manual performance evaluation'
-run-name: "Performance evaluation - ${{ inputs.software }} ${{ inputs.version }} (${{ inputs.architecture }})${{ inputs.variant == 'optimized' && ' - optimized' || '' }}"
+name: Performance evaluation (Blue)
+run-name: "Performance evaluation (Blue) - ${{ inputs.software }} ${{ inputs.version }} (${{ inputs.architecture }})${{ inputs.variant == 'optimized' && ' - optimized' || '' }}"
 
 on:
   workflow_dispatch:
@@ -151,10 +151,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: dedicated-performance-runners
-  cancel-in-progress: false
-
 jobs:
   prepare:
     name: Validate input and build matrix
@@ -240,7 +236,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.x86_matrix) }}
-    uses: ./.github/workflows/performance-architecture-blue.yml
+    uses: ./.github/workflows/_blue-run-case.yml
     with:
       category: ${{ matrix.category }}
       software: ${{ matrix.software }}
@@ -259,7 +255,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.arm_matrix) }}
-    uses: ./.github/workflows/performance-architecture-blue.yml
+    uses: ./.github/workflows/_blue-run-case.yml
     with:
       category: ${{ matrix.category }}
       software: ${{ matrix.software }}
@@ -278,7 +274,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.x86_matrix) }}
-    uses: ./.github/workflows/upload-performance-result-blue.yml
+    uses: ./.github/workflows/_blue-upload-result.yml
     with:
       category: ${{ matrix.category }}
       software: ${{ matrix.software }}
@@ -294,7 +290,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.arm_matrix) }}
-    uses: ./.github/workflows/upload-performance-result-blue.yml
+    uses: ./.github/workflows/_blue-upload-result.yml
     with:
       category: ${{ matrix.category }}
       software: ${{ matrix.software }}

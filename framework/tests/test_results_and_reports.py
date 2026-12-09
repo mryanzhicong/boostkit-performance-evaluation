@@ -1166,6 +1166,112 @@ def test_result_history_publisher_creates_an_independent_branch(tmp_path: Path) 
     assert "immutable run already exists" in duplicate.stderr
 
 
+def test_publish_result_history_retries_after_concurrent_push(tmp_path: Path) -> None:
+    import shutil
+
+    repository = tmp_path / "repo"
+    competing_repo = tmp_path / "competing-repo"
+    remote = tmp_path / "remote.git"
+    source_initial = tmp_path / "initial"
+    source_competing = tmp_path / "competing"
+    source_raced = tmp_path / "raced"
+    shim_dir = tmp_path / "shim"
+    marker = tmp_path / "raced-once"
+    for path in (repository, competing_repo, source_initial, source_competing, source_raced, shim_dir):
+        path.mkdir()
+
+    subprocess.run(["git", "init", "--bare", str(remote)], check=True, capture_output=True)
+    for clone in (repository, competing_repo):
+        subprocess.run(["git", "init", "-b", "main"], cwd=clone, check=True, capture_output=True)
+        subprocess.run(["git", "config", "user.name", "Test User"], cwd=clone, check=True)
+        subprocess.run(["git", "config", "user.email", "test@example.com"], cwd=clone, check=True)
+        (clone / "main-only.txt").write_text("main branch\n", encoding="utf-8")
+        subprocess.run(["git", "add", "main-only.txt"], cwd=clone, check=True)
+        subprocess.run(["git", "commit", "-m", "Initial"], cwd=clone, check=True, capture_output=True)
+        subprocess.run(["git", "remote", "add", "origin", str(remote)], cwd=clone, check=True)
+
+    for source_dir, run_name in (
+        (source_initial, "2026-12-09-10-00-00_100-1"),
+        (source_competing, "2026-12-09-10-01-00_101-1"),
+        (source_raced, "2026-12-09-10-02-00_102-1"),
+    ):
+        run_dir = source_dir / "Database" / "sample" / "1.0.0" / run_name
+        run_dir.mkdir(parents=True)
+        (source_dir / "README.md").write_text("# Results\n", encoding="utf-8")
+        (run_dir / "manifest.json").write_text("{}\n", encoding="utf-8")
+
+    publisher = Path(__file__).resolve().parents[1] / "publish_result_history.sh"
+    base_env = os.environ.copy()
+    base_env.update({
+        "RUNNER_TEMP": str(tmp_path),
+        "GITHUB_RUN_ID": "100",
+        "GITHUB_RUN_ATTEMPT": "1",
+        "PUBLISH_RETRY_DELAY_SECONDS": "0",
+    })
+    subprocess.run(
+        ["bash", str(publisher), str(source_initial), "performance-results"],
+        cwd=repository,
+        env=base_env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+
+    real_git = shutil.which("git")
+    assert real_git is not None
+    git_shim = shim_dir / "git"
+    git_shim.write_text(
+        f"""#!/usr/bin/env bash
+set -euo pipefail
+for arg in "$@"; do
+    if [[ "$arg" == "push" && ! -f "{marker}" ]]; then
+        touch "{marker}"
+        (
+            cd "{competing_repo}"
+            PATH="{os.environ.get('PATH', '')}" \\
+            RUNNER_TEMP="{tmp_path}" \\
+            GITHUB_RUN_ID="101" \\
+            GITHUB_RUN_ATTEMPT="1" \\
+            PUBLISH_RETRY_DELAY_SECONDS="0" \\
+            bash "{publisher}" "{source_competing}" "performance-results" >/dev/null
+        )
+        break
+    fi
+done
+exec "{real_git}" "$@"
+""",
+        encoding="utf-8",
+    )
+    git_shim.chmod(0o755)
+
+    raced_env = base_env.copy()
+    raced_env.update({
+        "PATH": f"{shim_dir}:{os.environ.get('PATH', '')}",
+        "GITHUB_RUN_ID": "102",
+        "GITHUB_RUN_ATTEMPT": "1",
+    })
+    completed = subprocess.run(
+        ["bash", str(publisher), str(source_raced), "performance-results"],
+        cwd=repository,
+        env=raced_env,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    assert marker.is_file()
+    assert "retrying" in completed.stderr
+
+    tree = subprocess.run(
+        ["git", f"--git-dir={remote}", "ls-tree", "-r", "--name-only", "performance-results"],
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.splitlines()
+    assert "Database/sample/1.0.0/2026-12-09-10-00-00_100-1/manifest.json" in tree
+    assert "Database/sample/1.0.0/2026-12-09-10-01-00_101-1/manifest.json" in tree
+    assert "Database/sample/1.0.0/2026-12-09-10-02-00_102-1/manifest.json" in tree
+
+
 def test_cleanup_failure_is_persisted(tmp_path: Path) -> None:
     atomic_write_json(tmp_path / "status.json", {"status": "passed", "cleanup_status": "pending"})
     atomic_write_json(tmp_path / "normalized_result.json", {"status": "passed"})
