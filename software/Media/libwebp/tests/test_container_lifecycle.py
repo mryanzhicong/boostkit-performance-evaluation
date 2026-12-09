@@ -75,6 +75,18 @@ def load_generator_module():
     return module
 
 
+def load_harness_module():
+    spec = importlib.util.spec_from_file_location("libwebp_bench_encode", HARNESS)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.path.insert(0, str(HARNESS.parent))
+    try:
+        spec.loader.exec_module(module)
+    finally:
+        sys.path.remove(str(HARNESS.parent))
+    return module
+
+
 def read_png_rgba(path: Path) -> tuple[int, int, bytes]:
     """Minimal PNG reader for the generator's 8-bit RGBA/filter-0 output."""
     data = path.read_bytes()
@@ -246,28 +258,197 @@ def test_every_shell_file_parses() -> None:
         assert result.returncode == 0, f"{script}: {result.stderr}"
 
 
-def test_optimized_variant_fails_loudly(tmp_path: Path) -> None:
+def test_optimized_variant_falls_back_to_stock_outside_aarch64(tmp_path: Path) -> None:
+    """Outside aarch64 the leg must build stock code and say so, not claim a tune."""
+    # common.sh sizes the build with nproc; keep the contract test runnable on a
+    # host without coreutils (the case itself only ever runs inside the Linux
+    # container, where nproc comes from the base image).
+    stub_bin = tmp_path / "bin"
+    stub_bin.mkdir()
+    nproc_stub = stub_bin / "nproc"
+    nproc_stub.write_text("#!/bin/sh\necho 4\n", encoding="utf-8")
+    nproc_stub.chmod(0o755)
+    # The fallback records its provenance with python3; pin the stub to the
+    # interpreter running these tests so the check does not depend on the host
+    # PATH layout.
+    python_stub = stub_bin / "python3"
+    python_stub.write_text(f'#!/bin/sh\nexec "{sys.executable}" "$@"\n', encoding="utf-8")
+    python_stub.chmod(0o755)
+    # The gate compares the requested architecture with `uname -m`; pin it to
+    # aarch64 so the aarch64 leg of the gate can be exercised on any host.
+    uname_stub = stub_bin / "uname"
+    uname_stub.write_text('#!/bin/sh\ncase "$1" in -m) echo aarch64 ;; *) exec /usr/bin/uname "$@" ;; esac\n', encoding="utf-8")
+    uname_stub.chmod(0o755)
     environment = {
-        "PATH": "/usr/local/bin:/usr/bin:/bin",
+        "PATH": f"{stub_bin}:/usr/local/bin:/usr/bin:/bin",
         "PERF_WORK_DIR": str(tmp_path / "work"),
         "RESULTS_DIR": str(tmp_path / "results"),
         "PERF_RUN_ID": "test-run",
+        "EXPECTED_ARCH": "x86_64",
     }
+    # The real stock leg needs docker and an openEuler container.  Stub it, but
+    # keep its final write_build_variant() side effect: the fallback must rewrite
+    # that base-shaped document instead of leaving it behind.
+    script = f"""source {DISPATCH}
+build_libwebp_base() {{
+    mkdir -p "${{RESULTS_DIR}}"
+    printf '%s\\n' '{{"variant":"optimized","software":"libwebp"}}' > "${{RESULTS_DIR}}/build_variant.json"
+}}
+PERF_VARIANT=optimized
+build_libwebp
+"""
     result = subprocess.run(
-        [
-            "bash",
-            "--noprofile",
-            "--norc",
-            "-c",
-            f"source {DISPATCH}; PERF_VARIANT=optimized; build_libwebp",
-        ],
+        ["bash", "--noprofile", "--norc", "-c", script],
         env=environment,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert result.returncode == 10
-    assert "not implemented" in result.stdout
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "NOTICE" in result.stdout
+    assert "aarch64-only" in result.stdout
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "libwebp"
+    assert document["version"] == "1.2.1"
+    assert document["architecture"] == "x86_64"
+    assert document["run_id"] == "test-run"
+    assert document["source"] == {"mode": "upstream-stock"}
+    optimization = document["optimization"]
+    assert optimization["kind"] == "none-on-this-architecture"
+    assert optimization["tuned_paths_effective"] is False
+    assert "__AARCH64EL__" in optimization["reason"]
+    assert document["parameters"]["variant"] == "optimized"
+    assert document["parameters"]["patched"] is False
+
+    # The gate itself: aarch64 keeps the tuned leg, anything else falls back.
+    gate = f"""source {DISPATCH}
+EXPECTED_ARCH=aarch64
+if libwebp_optimized_is_aarch64; then printf 'aarch64=tuned\\n'; else printf 'aarch64=fallback\\n'; fi
+EXPECTED_ARCH=x86_64
+if libwebp_optimized_is_aarch64; then printf 'x86_64=tuned\\n'; else printf 'x86_64=fallback\\n'; fi
+"""
+    gated = subprocess.run(
+        ["bash", "--noprofile", "--norc", "-c", gate],
+        env=environment,
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert gated.returncode == 0, gated.stdout + gated.stderr
+    assert "aarch64=tuned" in gated.stdout
+    assert "x86_64=fallback" in gated.stdout
+
+
+def test_optimized_patch_is_the_pinned_artifact() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    common = COMMON.read_text(encoding="utf-8")
+    pinned_sha = re.search(r'LIBWEBP_OPT_PATCH_SHA256="([0-9a-f]{64})"', common)
+    pinned_bytes = re.search(r'LIBWEBP_OPT_PATCH_BYTES="([0-9]+)"', common)
+    assert pinned_sha and pinned_bytes, "the patch digest must be pinned in common.sh"
+    patch = CASE_DIR / "patches" / "libwebp-1.2.1-aarch64-lossless.patch"
+    assert patch.is_file(), patch
+    assert "LIBWEBP_OPT_PATCH_FILE" in text
+    data = patch.read_bytes()
+    assert b"\r" not in data
+    assert len(data) == int(pinned_bytes.group(1))
+    assert sha256_bytes(data) == pinned_sha.group(1)
+    for marker in (
+        b"ReadPNGFast",
+        b"PackRGB_NEON",
+        b"VectorMismatch_NEON",
+        b"PredictorSub11_NEON",
+        b"defined(__aarch64__)",
+    ):
+        assert marker in data, marker
+
+
+def test_optimized_build_reuses_the_base_configuration() -> None:
+    base = BASE.read_text(encoding="utf-8")
+    optimized = OPTIMIZED.read_text(encoding="utf-8")
+    flags = set(re.findall(r'-D[A-Za-z0-9_]+=(?:"[^"]*"|\S+)', base))
+    assert "-DCMAKE_C_FLAGS_RELEASE=\"-O3 -DNDEBUG -ffp-contract=off\"" in flags
+    for flag in sorted(flags):
+        assert flag in optimized, f"the optimized build must not deviate from the base flag {flag}"
+
+
+def test_optimized_build_proves_the_patch_reached_the_artifact() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    for token in (
+        "patch -p1 --forward --fuzz=0",
+        "**/*.rej",
+        "LIBWEBP_OPT_PATCH_SHA256",
+        "nm -a --defined-only",
+        "objdump -d",
+        r"v[0-9]+\.",
+        "PNGRowToARGB",
+        "libwebp_optimized_probe",
+        "LIBWEBP_OPT_VARIANT_MARKER",
+    ):
+        assert token in text, token
+    # The task container ships no findutils; the reject scan must stay in bash.
+    assert "find ." not in text
+
+
+def test_optimized_declares_the_variant_for_result_history() -> None:
+    """The permanent-history step reads parameters.build_variant.variant."""
+    import json
+    import re
+
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    start = text.index("libwebp_optimized_write_build_variant()")
+    tail = text[start:]
+    match = re.search(r"printf '(\{.*?\})\\n'", tail, re.S)
+    assert match is not None
+    template = match.group(1)
+    document = json.loads(template.replace("%s", "1"))
+    parameters = document["parameters"]
+    assert parameters["variant"] == "1"
+    assert parameters["patched"] is True
+    assert parameters["source_mode"] == "1"
+    # Every placeholder must receive an argument, otherwise printf leaves holes
+    # in the document and the history step sees a variant-less build. The
+    # argument list is counted by bash itself so nested expansions inside an
+    # argument do not inflate the total.
+    lines: list[str] = []
+    for line in tail[match.end() :].splitlines():
+        lines.append(line)
+        if line.rstrip().endswith(')"'):
+            break
+    arguments = "\n".join(lines).rstrip()
+    # Drop the `)"` that closes the printf call, keeping the last argument.
+    assert arguments.endswith(')"')
+    arguments = arguments[:-2]
+    joined = arguments.replace("\\\n", " ")
+    script = "normalize_architecture() { :; }\nset -- " + joined + '\nprintf "%s" "$#"\n'
+    counted = subprocess.run(
+        ["bash", "-c", script], check=True, capture_output=True, text=True
+    ).stdout.strip()
+    assert int(counted) == template.count("%s")
+
+
+def test_harness_labels_the_source_mode_from_the_install_stamp(tmp_path: Path) -> None:
+    module = load_harness_module()
+    install = tmp_path / "install"
+    (install / "lib").mkdir(parents=True)
+    assert module.detect_source_mode(install) == "unpatched"
+    (install / ".libwebp-variant").write_text("aarch64-patched\n", encoding="utf-8")
+    assert module.detect_source_mode(install) == "aarch64-patched"
+    (install / ".libwebp-variant").write_text("not a label!", encoding="utf-8")
+    assert module.detect_source_mode(install) == "unpatched"
+
+
+def test_optimized_stamp_writes_without_docker_stdin() -> None:
+    text = OPTIMIZED.read_text(encoding="utf-8")
+    start = text.index("libwebp_optimized_stamp_variant()")
+    body = text[start : text.index("\n}", start)]
+    # `docker exec` attaches no stdin by default: piping the label into tee (or
+    # into another exec) silently produces an empty marker, and the harness would
+    # then report the stock source mode for a patched build.
+    assert "| tee" not in body
+    assert "| libwebp_container_exec" not in body
+    assert "sh -c" in body
+    assert "${LIBWEBP_OPT_VARIANT_MARKER}" in body
 
 
 # ---------------------------------------------------------------------------

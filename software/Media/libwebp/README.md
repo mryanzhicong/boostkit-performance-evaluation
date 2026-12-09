@@ -6,6 +6,9 @@
 benchmark cases"）中的 `bench.py` / `generate_inputs.py` / `build_install.sh`，
 移植时**只调整运行位置（容器/路径）**，命令、输入生成、预热与计时方式逐项保持一致。
 
+本篇只描述 `base`（默认变体，上游 1.2.1 原样构建）。
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
+
 ## 与参考材料的关系
 
 | 项目 | 参考材料 `Test/libwebp` @ 21154155 | 本用例 |
@@ -40,13 +43,16 @@ libwebp_test.sh                    独立运行入口（四个阶段一次跑完
 case.yaml                          Framework 用例描述（阶段、超时、产物、指标）
 fixtures/media.json                场景清单（名称/分组/分辨率/编码参数；无外部素材、无固定摘要）
 scripts/common.sh                  公共配置 + 生成式容器运行时块
-scripts/builders/{dispatch,base,optimized}.sh   构建阶段（base 为唯一实现）
+scripts/builders/dispatch.sh       构建阶段分派入口（按 PERF_VARIANT 选择 builder）
+scripts/builders/base.sh           base 构建阶段（上游 1.2.1 原样 + 源码摘要强校验）
 scripts/stages/{start,test,stop}.sh             运行/测试/清理阶段
 scripts/harness/generate_inputs.py 确定性生成 dashboard PNG（容器内执行）
 scripts/harness/bench_encode.py    无损编码计时器（容器内执行）
 scripts/results/parse_benchmark.py 严格结果校验与 benchmark_libwebp.json 生成
 tests/test_container_lifecycle.py  离线契约测试（无 Docker、无素材也能跑）
 ```
+
+`dispatch.sh` 是唯一构建入口，按 `PERF_VARIANT` 分派；本篇描述的是默认的 `base` 变体。
 
 ## 依赖
 
@@ -80,12 +86,15 @@ LIBWEBP_SAMPLES=5 ./libwebp_test.sh --keep-workdir
 
 | 文件 | 说明 |
 | --- | --- |
-| `build_variant.json` | 构建变体、源码包摘要、容器镜像 |
+| `build_variant.json` | 构建变体、源码包摘要、容器镜像（`variant`、`source_sha256`、`container_image`） |
 | `benchmark_encode.txt` | 容器内完整原始输出（含 `LIBWEBP_BENCH_COMPLETE` 完成标记） |
 | `result_bench-libwebp.csv` | 参考格式 CSV（`scenario,iterations,ms_per_image,status`，每场景一行） |
 | `evidence.json` | 每场景全部样本、均值、输入/输出 sha256、命令、`cpus_allowed`、无绑核声明（`statistic=mean`） |
 | `benchmark_libwebp.json` | Framework 归一化结果（`results` 对象，指标名 = 场景名，2 个指标） |
 | `runs/<scenario>/rep<i>.json` | 每次采样一条记录（不覆盖、不丢弃） |
+
+独立入口（`libwebp_test.sh`）默认把同样这组文件写在
+`software/Media/libwebp/results/1.2.1/<run_id>/`。
 
 ## 采样契约
 
@@ -102,6 +111,6 @@ LIBWEBP_SAMPLES=5 ./libwebp_test.sh --keep-workdir
 
 - 全流程禁止任何 CPU 绑定 / NUMA 内存绑定手段（CPU affinity、NUMA memory binding），
   evidence 中如实记录 `affinity=unbound`、`cpu_pinning=none`、`memory_pinning=none`；
-- 只用开源版源码与默认构建参数，不做任何补丁或调优；
-- 单分支单提交，PR 不合并，不更新 baseline；
-- `optimized` 变体未实现，显式失败，避免把 baseline 数据挂在优化版本名下。
+- 不启用 THP / 不改 `/sys`，不引入参考材料以外的测量环境旋钮；
+- 只用开源版源码与默认构建参数：校验源码包摘要后原样编译，构建过程不做额外加工；
+- 单分支单提交，PR 不合并，不更新 baseline。
