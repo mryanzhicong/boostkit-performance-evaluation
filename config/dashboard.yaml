@@ -1,0 +1,70 @@
+# Dashboard overview configuration for framework/generate_dashboard.py.
+# Software registration and versions remain sourced from config/categories.yaml
+# and each software's case.yaml.
+
+# Optional repository override (owner/repo) for GitHub report links.
+# When omitted, framework/generate_dashboard.py automatically uses
+# --repository, the GITHUB_REPOSITORY environment variable, or git origin URL.
+# repository: owner/repo
+results_branch: performance-results
+
+# Aggregation method for per-software headline score across comparable metrics:
+#   mean    - arithmetic mean of direction-normalized aarch64 / x86_64 ratios
+#   geomean - geometric mean of direction-normalized aarch64 / x86_64 ratios
+aggregation: mean
+
+category_labels:
+  Bigdata: 大数据
+  AI: AI / 搜推广
+  Database: 数据库
+  Storage: 存储
+  Media: 多媒体
+  Middleware: 应用中间件
+  Virtualization: 容器 / 虚拟化
+  HPC: HPC / 基础库
+  Toolchain: 编译器工具链
+  Acceleration: 加速库
+  Others: 其他
+
+# Core components highlighted with a star marker in the overview table.
+core_software:
+  - bishengjdk
+  - brpc
+  - daft
+  - envoy
+  - faiss
+  - flink
+  - folly
+  - gcc
+  - glibc
+  - golang
+  - hnswlib
+  - jemalloc
+  - kafka
+  - lance
+  - libavif
+  - libwebp
+  - mysql
+  - numpy
+  - oceanbase
+  - opencv
+  - openviking
+  - protobuf
+  - python
+  - ray
+  - redis
+  - rocksdb
+  - rust
+  - scann
+  - snappy
+  - sonic-cpp
+  - sonic-go
+  - tensorflow
+  - ultrascan
+  - unixbench
+  - zstd
+
+# Optional per-software metric filters (list of exact metric names or regexes).
+# When omitted or empty, all non-neutral comparable metrics in comparison.json
+# are included in the headline score.
+metric_filters: {}
