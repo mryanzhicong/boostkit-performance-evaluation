@@ -14,6 +14,10 @@ build_envoy() {
             ;;
     esac
     initialize_runtime || return $?
-    printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
-        "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    # The optimized builder records its own provenance (KAE tuning or the
+    # upstream stock fallback); only fill in the default record when it has not.
+    if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then
+        printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
+            "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    fi
 }
