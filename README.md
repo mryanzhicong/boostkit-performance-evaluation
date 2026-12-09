@@ -31,7 +31,7 @@
 
 | 工作流 | 用途 | 当前默认输入 | 结果去向 |
 |---|---|---|---|
-| [Performance evaluation (Blue)](.github/workflows/performance-eval-blue.yml) | 正式测试 | `python`、`all` 版本、`all` 架构 | 完整结果与汇总报告保存为 Actions Artifact（保留 30 天）；精简历史写入 `performance-results` 分支 |
+| [Performance evaluation (Blue)](.github/workflows/performance-test-blue.yml) | 正式测试 | `python`、`all` 版本、`all` 架构 | 完整结果与汇总报告保存为 Actions Artifact（保留 30 天）；精简历史写入 `performance-results` 分支 |
 | [Performance evaluation (Dev)](.github/workflows/performance-eval-dev.yml) | 开发验证 | `python`、`all` 版本、`all` 架构 | 结果与汇总报告保存为 Actions Artifact，保留 30 天；不写正式历史或基线 |
 
 > 原 OBS 版工作流（`performance-test.yml` / `performance-architecture.yml` / `upload-performance-result.yml`、`compare-existing-results.yml`）已归档至 `.github/workflows-archive/`，如需恢复可移回 `.github/workflows/`。

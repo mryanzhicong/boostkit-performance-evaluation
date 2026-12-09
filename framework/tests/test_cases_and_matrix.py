@@ -356,7 +356,7 @@ def test_unknown_runner_profile_is_rejected() -> None:
 
 
 def test_workflow_consumes_matrix_runner_label_without_duplicates() -> None:
-    workflow = (ROOT / ".github" / "workflows" / "performance-eval-blue.yml").read_text(
+    workflow = (ROOT / ".github" / "workflows" / "performance-test-blue.yml").read_text(
         encoding="utf-8"
     )
     performance_workflow = (
@@ -462,7 +462,7 @@ def test_archived_workflows_are_out_of_active_workflows_dir() -> None:
         "compare-existing-results.yml",
     )
     active_files = (
-        "performance-eval-blue.yml",
+        "performance-test-blue.yml",
         "_blue-run-case.yml",
         "_blue-upload-result.yml",
         "performance-eval-dev.yml",
@@ -476,7 +476,7 @@ def test_archived_workflows_are_out_of_active_workflows_dir() -> None:
 
 
 def test_workflow_uses_huawei_pypi_for_framework_runtime() -> None:
-    workflow = (ROOT / ".github" / "workflows" / "performance-eval-blue.yml").read_text(
+    workflow = (ROOT / ".github" / "workflows" / "performance-test-blue.yml").read_text(
         encoding="utf-8"
     )
     performance_job = (
@@ -517,7 +517,7 @@ def test_framework_uses_consolidated_catalog_results_and_report_modules() -> Non
 
 def test_blue_workflow_allows_cross_architecture_parallel_runs() -> None:
     workflow_text = (
-        ROOT / ".github" / "workflows" / "performance-eval-blue.yml"
+        ROOT / ".github" / "workflows" / "performance-test-blue.yml"
     ).read_text(encoding="utf-8")
     workflow = yaml.load(workflow_text, Loader=yaml.BaseLoader)
     assert "concurrency" not in workflow
