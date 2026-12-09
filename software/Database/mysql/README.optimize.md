@@ -82,26 +82,38 @@ A-FOT 在 `${compiler_path}/bin/` 下查找 `llvm-bolt` 并要求它支持 `-Om`
 ### 2. 获取源码与工具链
 
 ```bash
-curl -fSL --retry 5 -o percona-server-Percona-Server-8.0.43-34.tar.gz \
-  https://github.com/percona/percona-server/archive/refs/tags/Percona-Server-8.0.43-34.tar.gz
-tar -xzf percona-server-Percona-Server-8.0.43-34.tar.gz -C "${PERF_WORK_DIR}/afot"
-grep -q '^MYSQL_VERSION_PATCH=43$' "${PERF_WORK_DIR}/afot/percona-server/VERSION"
+# 主地址：GitHub archive；备用：Percona 官方源码包。两个都失败时退回浅克隆。
+curl -fSL --http1.1 --connect-timeout 30 --retry 10 --retry-delay 10 \
+  --retry-all-errors --speed-limit 10240 --speed-time 180 -C - \
+  -o percona.tar.gz.part \
+  https://github.com/percona/percona-server/archive/refs/tags/Percona-Server-8.0.43-34.tar.gz \
+  https://downloads.percona.com/downloads/Percona-Server-8.0/Percona-Server-8.0.43-34/source/tarball/percona-server-8.0.43-34.tar.gz
+tar -xzf percona.tar.gz -C "${PERF_WORK_DIR}/afot"
+grep -qx 'MYSQL_VERSION_PATCH=43' "${PERF_WORK_DIR}/afot/percona-server/MYSQL_VERSION"
+git clone --depth 1 --branch Percona-Server-8.0.43-34 \
+  https://github.com/percona/percona-server.git "${PERF_WORK_DIR}/afot/percona-server"  # 归档失败时
 
-curl -fSL --retry 5 -o gcc-12.3.1-2025.06-aarch64-linux.tar.gz \
+curl -fSL --http1.1 --retry 10 --retry-all-errors --speed-limit 10240 --speed-time 180 \
+  -o gcc-12.3.1-2025.06-aarch64-linux.tar.gz \
   https://mirrors.huaweicloud.com/kunpeng/archive/compiler/kunpeng_gcc/gcc-12.3.1-2025.06-aarch64-linux.tar.gz
 tar -xzf gcc-12.3.1-2025.06-aarch64-linux.tar.gz -C "${PERF_WORK_DIR}/afot"
 
-curl -fSL --retry 5 -o boost_1_77_0.tar.gz \
+curl -fSL --http1.1 --retry 10 --retry-all-errors --speed-limit 10240 --speed-time 180 \
+  -o boost_1_77_0.tar.gz \
   https://archives.boost.io/release/1.77.0/source/boost_1_77_0.tar.gz
 tar -xzf boost_1_77_0.tar.gz -C "${PERF_WORK_DIR}/afot"
 
 git clone --depth 1 --branch master https://gitcode.com/openeuler/A-FOT.git \
   "${PERF_WORK_DIR}/afot/A-FOT"
-"${PERF_WORK_DIR}/afot/A-FOT/a-fot" --help   # 不能启动时在长构建前失败
 ```
 
-下载先写 `.part` 再改名，失败会尝试备用地址；`PERF_PROXY` 存在时所有下载和 git
-都走任务代理。
+GitHub codeload 在该 Runner 上会长时间 0 字节或中途断流（实测一次 18 分钟下载成功、
+下一次 90 秒后 `curl: (56)`），因此下载先写 `.part`、断点续传，超过 180 秒低于
+10 KB/s 就主动断开重试；两个归档地址都失败才退回 `git clone --depth 1`。
+`PERF_PROXY` 存在时所有下载和 git 都走任务代理。
+
+`a-fot` 没有 `--help`，解析到未知选项会直接以 1 退出，因此这里只静态检查
+`a-fot` 与 `auto_cfgo.sh` 是否存在，不调用 `--help`。
 
 ### 3. 构建脚本
 
