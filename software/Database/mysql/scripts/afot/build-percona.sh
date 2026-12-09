@@ -18,7 +18,9 @@
 # stages; never hard-code a compiler here or the instrumentation is lost.
 set -euo pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/afot-env.sh"
+# A-FOT calls this script with the task environment; the bootstrap build passes
+# an override so the same script can populate a throwaway install prefix.
+source "${AFOT_ENV_FILE:-$(dirname "${BASH_SOURCE[0]}")/afot-env.sh}"
 
 : "${MYSQL_SOURCE_PATH:?}" "${MYSQL_INSTALL_PATH:?}" "${BOOST_PATH:?}"
 

@@ -176,10 +176,16 @@ def test_optimized_start_accepts_the_a_fot_record(tmp_path: Path) -> None:
 
 def test_optimized_builder_records_the_feedback_compilation_flow() -> None:
     builder = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert "start_substage=02-run-raw" in builder
+    assert "start_substage=01-build-raw" in builder
     assert "build_mode=Wrapper" in builder
     assert "perf_time=0" in builder
     assert "a-fot --config_file" in builder
+    # a-fot has no --help; a static entry-point check must replace the probe.
+    assert "a-fot --help" not in builder
+    assert "auto_cfgo.sh" in builder
+    # The dataset is loaded by a throwaway non-LTO bootstrap build.
+    assert "mysql_afot_bootstrap_build" in builder
+    assert "MYSQL_WITH_LTO=0" in builder
     common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
     assert 'MYSQL_OPTIMIZED_SOURCE_TAG="Percona-Server-${MYSQL_OPTIMIZED_RELEASE}"' in common
     assert "a-fot-autocfgo" in common

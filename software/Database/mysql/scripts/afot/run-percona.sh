@@ -14,9 +14,13 @@
 # the measured configuration rather than a different one.
 set -euo pipefail
 
-source "$(dirname "${BASH_SOURCE[0]}")/afot-env.sh"
+source "${AFOT_ENV_FILE:-$(dirname "${BASH_SOURCE[0]}")/afot-env.sh}"
 
 : "${MYSQL_INSTALL_PATH:?}" "${AFOT_PROFILING_ROOT:?}" "${AFOT_DATASET_DIR:?}"
+
+# The Sysbench client is built once against the bootstrap server, whose tree is
+# deleted afterwards; point the loader at whichever server this run measures.
+export LD_LIBRARY_PATH="${MYSQL_INSTALL_PATH}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}"
 
 mode="${1:-benchmark}"
 profile_root="${AFOT_PROFILING_ROOT}"

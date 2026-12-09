@@ -28,9 +28,10 @@ execution:
     stop:
       script: scripts/stages/stop.sh
       function: stop_mysql_service
-  # The aarch64 optimized leg compiles Percona Server five times (raw build,
-  # two CFGO builds, BOLT instrument and BOLT optimize) and profiles each one,
-  # so the case needs a larger budget than the stock 10 hours.
+  # The aarch64 optimized leg compiles Percona Server six times (a bootstrap
+  # build to load the profiling data, then raw, two CFGO builds, BOLT
+  # instrument and BOLT optimize) and profiles four of them, so the case needs
+  # a larger budget than the stock 10 hours.
   timeout_minutes: 1200
 outputs:
   build_variant:
