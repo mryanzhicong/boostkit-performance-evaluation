@@ -63,9 +63,10 @@ mysqld 的 sha256。上游 tag 或 A-FOT 分支移动时，记录会随之变化
 llvm-bolt taskset timeout nproc` 以及 MySQL 编译所需开发包
 （`ncurses-devel openssl-devel libtirpc-devel rpcgen libaio-devel
 libcurl-devel readline-devel zlib-devel gmp-devel mpfr-devel libmpc-devel
-openldap-devel` 等）。缺失时用 `dnf install -y --setopt=install_weak_deps=False
---skip-unavailable <包>` 安装，普通 Runner 用户通过 `sudo -n`；安装后逐项复查命令，
-仍缺失返回 30。已有工具链的 Runner 不会被重复安装。
+openldap-devel` 等）。缺失时逐个用 `dnf install -y --setopt=install_weak_deps=False <包>` 安装
+（单个包在当前 openEuler 版本不可用时只告警，不阻塞其他包），普通 Runner 用户通过
+`sudo -n`；安装后逐项复查命令，仍缺失返回 30。已有工具链的 Runner 不会被重复安装；
+本次实测该 Runner 只缺 `llvm-bolt` 与 `perf`。
 
 A-FOT 的 BOLT 子阶段需要 perf 采样权限，构建开始前用
 `perf stat -e task-clock -- true` 探测：失败时直接返回 30 并提示
