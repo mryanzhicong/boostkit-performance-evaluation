@@ -1,0 +1,68 @@
+name: netty
+category: Middleware
+enabled: true
+versions:
+  - "4.2.21.Final"
+test_tools:
+  bombardier:
+    version: "2.0.2"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_netty
+    start:
+      script: scripts/stages/start.sh
+      function: start_netty_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_netty_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_netty_runtime
+  timeout_minutes: 40
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  lifecycle_log:
+    path: netty.log
+    stage: build
+    format: text
+    required: true
+  build_log:
+    path: build.log
+    stage: build
+    format: text
+    required: true
+  runtime_packages:
+    path: runtime-packages.txt
+    stage: build
+    format: text
+    required: true
+  benchmark_raw:
+    path: bombardier
+    stage: test
+    format: directory
+    required: true
+  benchmark_result:
+    path: benchmark.json
+    stage: test
+    format: json
+    required: true
+  netty_logs:
+    path: netty-logs
+    stage: stop
+    format: directory
+    required: false
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
