@@ -1,0 +1,534 @@
+diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.c patch2/fastdfs-6.15.4/benchmarks/bench_compat.c
+--- clean/fastdfs-6.15.4/benchmarks/bench_compat.c	1970-01-01 08:00:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/bench_compat.c	2026-12-07 11:01:45.584478499 +0800
+@@ -0,0 +1,331 @@
++#include "bench_compat.h"
++
++#include <errno.h>
++#include <pthread.h>
++#include <stdio.h>
++#include <stdlib.h>
++#include <string.h>
++#include <poll.h>
++#include <sys/socket.h>
++
++#include "fastcommon/connection_pool.h"
++#include "fastcommon/logger.h"
++
++#define BENCH_FILE_ID_MAX 1024
++
++static char g_conf[512];
++static char g_addr[256];
++static int g_initialized = 0;
++static pthread_mutex_t g_init_lock = PTHREAD_MUTEX_INITIALIZER;
++
++static pthread_once_t g_log_once = PTHREAD_ONCE_INIT;
++
++/* The FastDFS client never calls log_init(); without it the shared log buffer
++ * is NULL and the first error message crashes inside sprintf(). */
++static void bench_log_init(void)
++{
++    log_init();
++    g_log_context.log_level = LOG_ERR;
++}
++
++/* The FastDFS client keeps the tracker group and the connection pool in
++ * globals; the pool hands the same socket to concurrent threads, which
++ * desynchronises the tracker protocol.  Initialise once with the pool disabled
++ * and let every thread own one tracker connection. */
++static __thread ConnectionInfo *t_tracker = NULL;
++static ConnectionInfo t_storage;
++static int t_storage_ready = 0;
++static int t_store_path = 0;
++
++static int bench_storage_connection(ConnectionInfo *tracker)
++{
++    char group_name[FDFS_GROUP_NAME_MAX_LEN + 1];
++    int result;
++
++    if (t_storage_ready) {
++        return 0;
++    }
++    memset(&t_storage, 0, sizeof(t_storage));
++    t_storage.sock = -1;
++    *group_name = '\0';
++    result = tracker_query_storage_store_without_group(tracker, &t_storage,
++                                                       group_name, &t_store_path);
++    if (result != 0) {
++        return result;
++    }
++    if (conn_pool_connect_server(&t_storage, 5000) != 0) {
++        return EIO;
++    }
++    t_storage_ready = 1;
++    return 0;
++}
++
++static void bench_file_id(char *file_id, size_t size,
++                          const char *group_name, const char *remote_filename)
++{
++    snprintf(file_id, size, "%s/%s", group_name, remote_filename);
++}
++
++static ConnectionInfo *bench_tracker(void)
++{
++    if (t_tracker == NULL) {
++        t_tracker = tracker_get_connection();
++    }
++    return t_tracker;
++}
++
++static int bench_client_ready = 0;
++
++int fdfs_client_init(const char *tracker_or_conf)
++{
++    int result = 0;
++
++    pthread_once(&g_log_once, bench_log_init);
++
++    pthread_mutex_lock(&g_init_lock);
++    if (!bench_client_ready) {
++        if (strchr(tracker_or_conf, ':') != NULL &&
++            strchr(tracker_or_conf, '/') == NULL) {
++            snprintf(g_conf, sizeof(g_conf),
++                     "tracker_server=%s\n",
++                     tracker_or_conf);
++            result = fdfs_client_init_from_buffer(g_conf);
++        } else {
++            result = fdfs_client_init_ex(&g_tracker_group, tracker_or_conf);
++        }
++        if (result == 0) {
++            bench_client_ready = 1;
++        }
++    }
++    pthread_mutex_unlock(&g_init_lock);
++
++    return result;
++}
++
++void fdfs_client_destroy(void)
++{
++    if (t_tracker != NULL) {
++        tracker_close_connection_ex(t_tracker, false);
++        t_tracker = NULL;
++    }
++}
++
++typedef struct {
++    const char *data;
++    int64_t size;
++} bench_upload_ctx;
++
++static int bench_upload_cb(void *arg, const int64_t file_size, int sock)
++{
++    bench_upload_ctx *ctx = (bench_upload_ctx *)arg;
++    int64_t sent = 0;
++
++    (void)file_size;
++    while (sent < ctx->size) {
++        ssize_t n = send(sock, ctx->data + sent, (size_t)(ctx->size - sent), 0);
++        if (n > 0) {
++            sent += n;
++            continue;
++        }
++        if (n < 0 && (errno == EAGAIN || errno == EWOULDBLOCK)) {
++            /* The client socket is non-blocking; wait until it is writable
++             * again instead of failing large uploads halfway through. */
++            struct pollfd pfd;
++            int ready;
++
++            pfd.fd = sock;
++            pfd.events = POLLOUT;
++            pfd.revents = 0;
++            do {
++                ready = poll(&pfd, 1, 60000);
++            } while (ready < 0 && errno == EINTR);
++            if (ready <= 0) {
++                return EIO;
++            }
++            continue;
++        }
++        if (n < 0 && errno == EINTR) {
++            continue;
++        }
++        return n == 0 ? EPIPE : (errno != 0 ? errno : EIO);
++    }
++    return 0;
++}
++
++int fdfs_upload_by_buffer(const void *buffer, int64_t file_size,
++                          const char *file_ext_name,
++                          char *group_name, char *remote_filename)
++{
++    ConnectionInfo *tracker = bench_tracker();
++    bench_upload_ctx ctx;
++    char file_id[BENCH_FILE_ID_MAX];
++    const char *slash;
++    int result;
++    int attempt;
++
++    if (tracker == NULL) {
++        return EIO;
++    }
++    ctx.data = (const char *)buffer;
++    ctx.size = file_size;
++    file_id[0] = '\0';
++
++    for (attempt = 0; attempt < 3; attempt++) {
++        /* Reuse one storage connection per worker: opening a new one for every
++         * upload exhausts the client's ephemeral ports during the ten-thousand
++         * file benchmarks. */
++        if (bench_storage_connection(tracker) != 0) {
++            t_storage_ready = 0;
++            usleep(50000);
++            continue;
++        }
++        result = storage_upload_by_callback1(tracker, &t_storage, t_store_path,
++                                            bench_upload_cb, &ctx, file_size,
++                                            file_ext_name, NULL, 0, NULL,
++                                            file_id);
++        if (result == 0) {
++            break;
++        }
++        t_storage_ready = 0;
++        usleep(50000);
++    }
++    if (result != 0) {
++        return result;
++    }
++    slash = strchr(file_id, '/');
++    if (slash == NULL) {
++        return EINVAL;
++    }
++    memcpy(group_name, file_id, (size_t)(slash - file_id));
++    group_name[slash - file_id] = '\0';
++    snprintf(remote_filename, 128, "%s", slash + 1);
++    return 0;
++}
++
++typedef struct {
++    char *data;
++    int64_t size;
++    int64_t capacity;
++} bench_download_ctx;
++
++static int bench_download_cb(void *arg, const int64_t file_size,
++                             const char *data, const int current_size)
++{
++    bench_download_ctx *ctx = (bench_download_ctx *)arg;
++
++    (void)file_size;
++    if (ctx->size + current_size > ctx->capacity) {
++        int64_t capacity = ctx->capacity == 0 ? 65536 : ctx->capacity;
++        char *grown;
++
++        while (capacity < ctx->size + current_size) {
++            capacity *= 2;
++        }
++        grown = (char *)realloc(ctx->data, (size_t)capacity);
++        if (grown == NULL) {
++            return ENOMEM;
++        }
++        ctx->data = grown;
++        ctx->capacity = capacity;
++    }
++    memcpy(ctx->data + ctx->size, data, (size_t)current_size);
++    ctx->size += current_size;
++    return 0;
++}
++
++int fdfs_download_file_to_buffer(const char *group_name,
++                                 const char *remote_filename,
++                                 char **buffer, int64_t *file_size)
++{
++    ConnectionInfo *tracker = bench_tracker();
++    bench_download_ctx ctx = {0, 0, 0};
++    char file_id[BENCH_FILE_ID_MAX];
++    int64_t reported_size = 0;
++    int result;
++
++    if (tracker == NULL) {
++        return EIO;
++    }
++    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
++    if (bench_storage_connection(tracker) != 0) {
++        free(ctx.data);
++        return EIO;
++    }
++    result = storage_download_file_ex1(tracker, &t_storage, file_id, 0, 0,
++                                       bench_download_cb, &ctx, &reported_size);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    if (result != 0) {
++        free(ctx.data);
++        return result;
++    }
++    *buffer = ctx.data;
++    *file_size = ctx.size > 0 ? ctx.size : reported_size;
++    return 0;
++}
++
++int fdfs_delete_file(const char *group_name, const char *remote_filename)
++{
++    ConnectionInfo *tracker = bench_tracker();
++    char file_id[BENCH_FILE_ID_MAX];
++    int result;
++
++    if (tracker == NULL) {
++        return EIO;
++    }
++    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_delete_file1(tracker, &t_storage, file_id);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
++}
++
++int fdfs_get_metadata(const char *group_name, const char *remote_filename,
++                      FDFSMetaData **meta_list, int *meta_count)
++{
++    ConnectionInfo *tracker = bench_tracker();
++    char file_id[BENCH_FILE_ID_MAX];
++    int result;
++
++    if (tracker == NULL) {
++        return EIO;
++    }
++    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_get_metadata1(tracker, &t_storage, file_id, meta_list,
++                                   meta_count);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
++}
++
++int fdfs_set_metadata(const char *group_name, const char *remote_filename,
++                      const FDFSMetaData *meta_list, int meta_count,
++                      int op_flag)
++{
++    ConnectionInfo *tracker = bench_tracker();
++    char file_id[BENCH_FILE_ID_MAX];
++    int result;
++
++    if (tracker == NULL) {
++        return EIO;
++    }
++    bench_file_id(file_id, sizeof(file_id), group_name, remote_filename);
++    if (bench_storage_connection(tracker) != 0) {
++        return EIO;
++    }
++    result = storage_set_metadata1(tracker, &t_storage, file_id, meta_list,
++                                   meta_count, (char)op_flag);
++    if (result != 0) {
++        t_storage_ready = 0;
++    }
++    return result;
++}
+diff -ruN clean/fastdfs-6.15.4/benchmarks/bench_compat.h patch2/fastdfs-6.15.4/benchmarks/bench_compat.h
+--- clean/fastdfs-6.15.4/benchmarks/bench_compat.h	1970-01-01 08:00:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/bench_compat.h	2026-12-07 09:53:22.329451248 +0800
+@@ -0,0 +1,42 @@
++/*
++ * Compatibility layer for the upstream FastDFS benchmark suite.
++ *
++ * The benchmarks in this directory were written against a client API that does
++ * not exist in the FastDFS tree (FDFSClient, fdfs_upload_by_buffer, ...).
++ * This shim maps the subset they actually use onto the real C client API
++ * (ConnectionInfo + tracker_get_connection + storage_*1).  It changes only the
++ * benchmark tools, never the FastDFS server or libraries.
++ */
++#ifndef BENCH_COMPAT_H
++#define BENCH_COMPAT_H
++
++#include <stdint.h>
++
++#include "fdfs_client.h"
++
++/* The benchmarks declare an FDFSClient object but never use it. */
++#undef fdfs_client_init
++#undef fdfs_client_destroy
++
++typedef struct { int unused; } FDFSClient;
++
++#define FDFS_METADATA_OVERWRITE 'O'
++#define FDFS_METADATA_MERGE     'M'
++
++int fdfs_client_init(const char *tracker_or_conf);
++void fdfs_client_destroy(void);
++
++int fdfs_upload_by_buffer(const void *buffer, int64_t file_size,
++                          const char *file_ext_name,
++                          char *group_name, char *remote_filename);
++int fdfs_download_file_to_buffer(const char *group_name,
++                                 const char *remote_filename,
++                                 char **buffer, int64_t *file_size);
++int fdfs_delete_file(const char *group_name, const char *remote_filename);
++int fdfs_get_metadata(const char *group_name, const char *remote_filename,
++                      FDFSMetaData **meta_list, int *meta_count);
++int fdfs_set_metadata(const char *group_name, const char *remote_filename,
++                      const FDFSMetaData *meta_list, int meta_count,
++                      int op_flag);
++
++#endif /* BENCH_COMPAT_H */
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_concurrent.c patch2/fastdfs-6.15.4/benchmarks/benchmark_concurrent.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_concurrent.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_concurrent.c	2026-12-07 09:53:22.333451247 +0800
+@@ -15,6 +15,7 @@
+ #include <errno.h>
+ #include <signal.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ 
+ #define MAX_USERS 1024
+ #define MAX_FILENAME_LEN 256
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_download.c patch2/fastdfs-6.15.4/benchmarks/benchmark_download.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_download.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_download.c	2026-12-07 09:53:22.333451247 +0800
+@@ -14,6 +14,7 @@
+ #include <getopt.h>
+ #include <errno.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ #include "logger.h"
+ 
+ #define MAX_THREADS 1024
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_large_files.c patch2/fastdfs-6.15.4/benchmarks/benchmark_large_files.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_large_files.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_large_files.c	2026-12-07 09:53:22.333451247 +0800
+@@ -13,6 +13,7 @@
+ #include <unistd.h>
+ #include <getopt.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ 
+ #define MAX_THREADS 64
+ #define MIN_FILE_SIZE 104857600  // 100MB
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_metadata.c patch2/fastdfs-6.15.4/benchmarks/benchmark_metadata.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_metadata.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_metadata.c	2026-12-07 09:53:22.333451247 +0800
+@@ -13,6 +13,7 @@
+ #include <unistd.h>
+ #include <getopt.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ 
+ #define MAX_THREADS 1024
+ #define MAX_FILES 10000
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_small_files.c patch2/fastdfs-6.15.4/benchmarks/benchmark_small_files.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_small_files.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_small_files.c	2026-12-07 09:53:22.333451247 +0800
+@@ -13,6 +13,7 @@
+ #include <unistd.h>
+ #include <getopt.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ 
+ #define MAX_THREADS 1024
+ #define MIN_FILE_SIZE 1024      // 1KB
+diff -ruN clean/fastdfs-6.15.4/benchmarks/benchmark_upload.c patch2/fastdfs-6.15.4/benchmarks/benchmark_upload.c
+--- clean/fastdfs-6.15.4/benchmarks/benchmark_upload.c	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/benchmark_upload.c	2026-12-07 09:53:22.333451247 +0800
+@@ -14,6 +14,7 @@
+ #include <getopt.h>
+ #include <errno.h>
+ #include "fdfs_client.h"
++#include "bench_compat.h"
+ #include "logger.h"
+ 
+ #define MAX_THREADS 1024
+diff -ruN clean/fastdfs-6.15.4/benchmarks/Makefile patch2/fastdfs-6.15.4/benchmarks/Makefile
+--- clean/fastdfs-6.15.4/benchmarks/Makefile	2026-03-13 15:11:00.000000000 +0800
++++ patch2/fastdfs-6.15.4/benchmarks/Makefile	2026-12-07 09:53:22.333451247 +0800
+@@ -1,9 +1,13 @@
+ # FastDFS Benchmark Suite Makefile
+ 
+ CC = gcc
+-CFLAGS = -Wall -Wextra -O2 -pthread -I../client -I../common
++.DEFAULT_GOAL := all
++CFLAGS = -Wall -Wextra -O2 -pthread -I../client -I../common -I../tracker -I../storage -I/usr/include/fastcommon
+ LDFLAGS = -L../client -L../common -lfdfsclient -lfastcommon -lpthread -lm
+ 
++COMPAT_SRC = bench_compat.c
++COMPAT_OBJ = bench_compat.o
++
+ # Source files
+ UPLOAD_SRC = benchmark_upload.c
+ DOWNLOAD_SRC = benchmark_download.c
+@@ -24,6 +28,10 @@
+ ALL_BINS = $(UPLOAD_BIN) $(DOWNLOAD_BIN) $(CONCURRENT_BIN) \
+            $(SMALL_FILES_BIN) $(LARGE_FILES_BIN) $(METADATA_BIN)
+ 
++$(COMPAT_OBJ): $(COMPAT_SRC)
++	@echo "Compiling $@..."
++	$(CC) $(CFLAGS) -c -o $@ $<
++
+ .PHONY: all clean install help test
+ 
+ # Default target
+@@ -36,29 +44,29 @@
+ 	@echo "Run './scripts/run_all_benchmarks.sh' to run all benchmarks"
+ 
+ # Individual benchmark targets
+-$(UPLOAD_BIN): $(UPLOAD_SRC)
++$(UPLOAD_BIN): $(UPLOAD_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+-$(DOWNLOAD_BIN): $(DOWNLOAD_SRC)
++$(DOWNLOAD_BIN): $(DOWNLOAD_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+-$(CONCURRENT_BIN): $(CONCURRENT_SRC)
++$(CONCURRENT_BIN): $(CONCURRENT_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+-$(SMALL_FILES_BIN): $(SMALL_FILES_SRC)
++$(SMALL_FILES_BIN): $(SMALL_FILES_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+-$(LARGE_FILES_BIN): $(LARGE_FILES_SRC)
++$(LARGE_FILES_BIN): $(LARGE_FILES_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+-$(METADATA_BIN): $(METADATA_SRC)
++$(METADATA_BIN): $(METADATA_SRC) $(COMPAT_OBJ)
+ 	@echo "Compiling $@..."
+-	$(CC) $(CFLAGS) -o $@ $< $(LDFLAGS)
++	$(CC) $(CFLAGS) -o $@ $< $(COMPAT_OBJ) $(LDFLAGS)
+ 
+ # Clean build artifacts
+ clean:
+@@ -114,9 +122,9 @@
+ 	@echo ""
+ 
+ # Dependencies (simplified - in real project would use proper dependency tracking)
+-$(UPLOAD_BIN): $(UPLOAD_SRC)
+-$(DOWNLOAD_BIN): $(DOWNLOAD_SRC)
+-$(CONCURRENT_BIN): $(CONCURRENT_SRC)
+-$(SMALL_FILES_BIN): $(SMALL_FILES_SRC)
+-$(LARGE_FILES_BIN): $(LARGE_FILES_SRC)
+-$(METADATA_BIN): $(METADATA_SRC)
++$(UPLOAD_BIN): $(UPLOAD_SRC) $(COMPAT_OBJ)
++$(DOWNLOAD_BIN): $(DOWNLOAD_SRC) $(COMPAT_OBJ)
++$(CONCURRENT_BIN): $(CONCURRENT_SRC) $(COMPAT_OBJ)
++$(SMALL_FILES_BIN): $(SMALL_FILES_SRC) $(COMPAT_OBJ)
++$(LARGE_FILES_BIN): $(LARGE_FILES_SRC) $(COMPAT_OBJ)
++$(METADATA_BIN): $(METADATA_SRC) $(COMPAT_OBJ)
