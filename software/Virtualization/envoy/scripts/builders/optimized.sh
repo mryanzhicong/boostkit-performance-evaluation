@@ -1076,13 +1076,65 @@ verify_envoy_binary() {
     log_message "optimized Envoy ${SOFTWARE_VERSION} reports the OpenSSL flavour and runs in the container"
 }
 
+envoy_optimized_is_aarch64() {
+    [[ "$(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")" == aarch64 ]]
+}
+
+# The optimized Envoy variant is the KAE (Kunpeng Accelerator Engine) build,
+# which only exists for aarch64.  Failing every other architecture with 30 makes
+# the optimized pipeline unbuildable on x86_64, so isolate the tuning: x86_64
+# installs the official upstream stock release through the base path and records
+# in build_variant.json that the tuning did not take effect.
+envoy_optimized_stock_fallback() {
+    local architecture
+    architecture="$(normalize_architecture "${EXPECTED_ARCH:-$(uname -m)}")"
+    log_message "NOTICE: KAE acceleration is aarch64-only; installing the official stock Envoy ${SOFTWARE_VERSION} for ${architecture}"
+    build_envoy_base || return $?
+    envoy_optimized_write_stock_variant || return $?
+}
+
+envoy_optimized_write_stock_variant() {
+    export SOFTWARE_VERSION EXPECTED_ARCH PERF_RUN_ID
+    python3 - "${RESULTS_DIR}/build_variant.json" <<'PY' || return 40
+import json
+import os
+import sys
+
+payload = {
+    "variant": "optimized",
+    "software": "envoy",
+    "version": os.environ["SOFTWARE_VERSION"],
+    "architecture": os.environ["EXPECTED_ARCH"],
+    "run_id": os.environ["PERF_RUN_ID"],
+    "source": {
+        "mode": "upstream-stock",
+        "distribution": "official-release",
+        "patch_applied": False,
+    },
+    "optimization": {
+        "kind": "none-on-this-architecture",
+        "tuned_paths_effective": False,
+        "reason": "the KAE acceleration build is aarch64-only; x86_64 installs the official stock release",
+    },
+    "parameters": {"variant": "optimized"},
+}
+with open(sys.argv[1], "w", encoding="utf-8") as handle:
+    json.dump(payload, handle, ensure_ascii=True, indent=2, sort_keys=True)
+PY
+    [[ -s "${RESULTS_DIR}/build_variant.json" ]] || {
+        log_message "ERROR: failed to write build_variant.json"
+        return 40
+    }
+    log_message "Envoy ${SOFTWARE_VERSION} official stock release is ready (KAE tuning not in effect on ${EXPECTED_ARCH})"
+}
+
 build_envoy_optimized() {
     ENVOY_BUILD_STARTED_AT="$(date +%s)"
     log_message "optimized build budget: ${ENVOY_BUILD_BUDGET_SECONDS}s total, ${ENVOY_BAZEL_ATTEMPT_SECONDS}s per bazel attempt, ${ENVOY_BAZEL_BOOTSTRAP_SECONDS}s bootstrap grace, ${ENVOY_BAZEL_STALL_SECONDS}s without bazel output = stalled"
     initialize_runtime || return $?
-    if [[ "${EXPECTED_ARCH}" != aarch64 ]]; then
-        log_message "ERROR: KAE acceleration is aarch64-only, this runner is ${EXPECTED_ARCH}"
-        return 30
+    if ! envoy_optimized_is_aarch64; then
+        envoy_optimized_stock_fallback || return $?
+        return 0
     fi
     KAE_PROBE_LOG="${RESULTS_DIR}/kae_probe.txt"
     probe_kae_capability || return $?

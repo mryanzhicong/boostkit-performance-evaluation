@@ -66,22 +66,43 @@ def test_stop_preserves_envoy_process_logs(tmp_path: Path) -> None:
         )
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path: Path) -> None:
+def test_optimized_build_isolates_the_aarch64_kae_tuning() -> None:
+    source = (ENVOY_DIR / "scripts/builders/optimized.sh").read_text(encoding="utf-8")
+    assert "envoy_optimized_is_aarch64" in source
+    assert "envoy_optimized_stock_fallback" in source
+    assert "build_envoy_base" in source
+    assert "KAE acceleration is aarch64-only, this runner is" not in source
+
+
+def test_optimized_stock_fallback_records_an_untuned_variant(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    results.mkdir()
     env = os.environ | {
         "PERF_VARIANT": "optimized",
         "PERF_WORK_DIR": str(tmp_path),
+        "RESULTS_DIR": str(results),
+        "EXPECTED_ARCH": "x86_64",
+        "PERF_RUN_ID": "test-run",
+        "SOFTWARE_VERSION": "1.38.6",
         "TEST_SCRIPT": str(ENVOY_DIR / "scripts/builders/dispatch.sh"),
     }
     completed = subprocess.run(
-        ["bash", "-c", 'source "$TEST_SCRIPT"; build_envoy'],
+        ["bash", "-c",
+         'source "$TEST_SCRIPT"; '
+         "if envoy_optimized_is_aarch64; then echo arch-aarch64; else echo arch-other; fi; "
+         "envoy_optimized_write_stock_variant"],
         env=env,
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 30
-    assert "optimized envoy build is not implemented" in completed.stdout
-    assert not (tmp_path / "envoy-install").exists()
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "arch-other" in completed.stdout
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["tuned_paths_effective"] is False
 
 
 def test_standalone_variant_option_rejects_unknown_values() -> None:

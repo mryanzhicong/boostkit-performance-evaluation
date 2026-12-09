@@ -1,10 +1,11 @@
 # Envoy 1.38.6 调优版（optimized）
 
-本文件只描述 `optimized` 变体。被测版本仍是 Envoy 1.38.6，**仅适用于
-aarch64**（KAE 是鲲鹏处理器内置加速单元）。与基础版唯一的差异在构建阶段：
-基础版部署 Envoy 官方 Release 二进制，`optimized` 目前执行 **KAE
-（Kunpeng Accelerator Engine）能力探针**并以 30 结束，**不产出加速后的性能
-数据，也不回退到基础版**。
+本文件只描述 `optimized` 变体。被测版本仍是 Envoy 1.38.6，**KAE 调优仅适用于
+aarch64**（KAE 是鲲鹏处理器内置加速单元）。与基础版的差异在构建阶段：基础版部署
+Envoy 官方 Release 二进制，aarch64 的 `optimized` 由源码重编并构建 KAE
+（Kunpeng Accelerator Engine）引擎；**非 aarch64（如 x86_64）按“优化逻辑隔离”
+走 stock 回退**——安装官方 Release 二进制，并在 `build_variant.json` 里标记
+`optimization.tuned_paths_effective=false`，保证优化流水线在两架构都能跑完。
 
 测试工具、数据、场景、预热/采样、结果解析和指标定义全部与基础版共用，见
 [README.md](README.md)；本文件不重复这些内容。
@@ -111,8 +112,10 @@ http3；直接设这两个 flag 或用 `cc_import` 链接 `libssl`/`libcrypto` �
 `dlopen()` 加载系统 `libcrypto.so.3`，并要求运行期 minor ≥ 编译期 minor——容器
 自带 3.5.6 满足。
 
-失败语义：任一环节失败都以 **30** 结束，**不写 `build_variant.json`、不进入
-`start`/`test`、不回退 `base`**；`stop` 与全局清理照常执行。
+失败语义：aarch64 调优路径上任一环节失败都以 **30** 结束，**不写调优
+`build_variant.json`、不进入 `start`/`test`、不回退 `base`**；`stop` 与全局清理
+照常执行。非 aarch64 不进入上述 KAE 路径，而是安装官方 stock 发行包并写出带
+`tuned_paths_effective=false` 的 `build_variant.json`。
 
 ## 日志标注与超时（不会静默卡住）
 
@@ -195,10 +198,9 @@ bash software/Middleware/envoy/envoy_test.sh \
 
 ## 结果与比较口径
 
-当前 `optimized` 不产出性能指标：探针只回答“能否加速”，不采集吞吐或时延。
-后续若实现真实构建，比较口径固定为 **x86_64 optimized 与 aarch64 optimized**，
-指标来源、单位、方向沿用主 README；不生成同架构 base→optimized 前后对照，也
-不更新基础版 baseline。
+x86_64 的 `optimized` 运行是官方 stock 发行包（优化未生效），只能用于确认
+流程可用，不能拿来与 aarch64 的 KAE 构建配对评估调优收益。指标来源、单位、方向
+沿用主 README；不生成同架构 base→optimized 前后对照，也不更新基础版 baseline。
 
 ## 与基础版的差异 / 不变项
 
