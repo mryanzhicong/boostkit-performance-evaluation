@@ -1,0 +1,110 @@
+name: Update performance dashboard
+
+on:
+  push:
+    branches:
+      - performance-results
+  workflow_dispatch:
+    inputs:
+      target_branch:
+        description: Branch to commit DASHBOARD.md into
+        type: choice
+        default: main
+        options:
+          - main
+          - performance-results
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-dashboard
+  cancel-in-progress: false
+
+jobs:
+  update-dashboard:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout main branch
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Fetch performance-results branch
+        run: |
+          git fetch origin performance-results:refs/remotes/origin/performance-results
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install PyYAML
+        run: python3 -m pip install 'PyYAML==6.0.2'
+
+      - name: Generate DASHBOARD.md and software history pages
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
+        run: |
+          if [ "${TARGET_BRANCH}" = "performance-results" ]; then
+            LINK_MODE="relative"
+            README_ARGS=""
+          else
+            LINK_MODE="github"
+            cp README.md "${RUNNER_TEMP}/dashboard-readme.md"
+            README_ARGS="--readme ${RUNNER_TEMP}/dashboard-readme.md"
+          fi
+          rm -rf "${RUNNER_TEMP}/dashboard-out"
+          mkdir -p "${RUNNER_TEMP}/dashboard-out/doc/dashboard"
+          python3 framework/generate_dashboard.py \
+            --results-ref refs/remotes/origin/performance-results \
+            --report-link-mode "${LINK_MODE}" \
+            --output "${RUNNER_TEMP}/dashboard-out/DASHBOARD.md" \
+            --history-dir "${RUNNER_TEMP}/dashboard-out/doc/dashboard" \
+            ${README_ARGS}
+
+      - name: Publish dashboard updates
+        env:
+          TARGET_BRANCH: ${{ inputs.target_branch || 'main' }}
+          PR_BRANCH: chore/update-dashboard
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          WORKTREE="${RUNNER_TEMP}/dashboard-target"
+          rm -rf "${WORKTREE}"
+          git worktree add --detach "${WORKTREE}" "refs/remotes/origin/${TARGET_BRANCH}"
+          trap 'git worktree remove --force "${WORKTREE}" >/dev/null 2>&1 || true' EXIT
+
+          cp "${RUNNER_TEMP}/dashboard-out/DASHBOARD.md" "${WORKTREE}/DASHBOARD.md"
+          rm -rf "${WORKTREE}/doc/dashboard"
+          mkdir -p "${WORKTREE}/doc/dashboard"
+          cp -a "${RUNNER_TEMP}/dashboard-out/doc/dashboard/." "${WORKTREE}/doc/dashboard/"
+          if [ "${TARGET_BRANCH}" = "main" ] && [ -f "${RUNNER_TEMP}/dashboard-readme.md" ]; then
+            cp "${RUNNER_TEMP}/dashboard-readme.md" "${WORKTREE}/README.md"
+            git -C "${WORKTREE}" add README.md
+          fi
+          git -C "${WORKTREE}" config user.name "github-actions[bot]"
+          git -C "${WORKTREE}" config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git -C "${WORKTREE}" add DASHBOARD.md doc/dashboard
+          if git -C "${WORKTREE}" diff --cached --quiet; then
+            echo "Dashboard files are already up to date."
+            exit 0
+          fi
+          git -C "${WORKTREE}" commit -m "chore: update performance dashboard"
+
+          if [ "${TARGET_BRANCH}" = "main" ]; then
+            git -C "${WORKTREE}" push --force origin "HEAD:refs/heads/${PR_BRANCH}"
+            EXISTING_PR="$(gh pr list --base main --head "${PR_BRANCH}" --state open --json number --jq '.[0].number // empty')"
+            if [ -n "${EXISTING_PR}" ]; then
+              echo "Updated existing PR #${EXISTING_PR} (${PR_BRANCH} -> main)."
+            else
+              gh pr create \
+                --base main \
+                --head "${PR_BRANCH}" \
+                --title "chore: update performance dashboard" \
+                --body "Automated update of \`README.md\`, \`DASHBOARD.md\`, and \`doc/dashboard/\` from the latest \`performance-results\` branch."
+            fi
+          else
+            git -C "${WORKTREE}" push origin "HEAD:refs/heads/${TARGET_BRANCH}"
+          fi
