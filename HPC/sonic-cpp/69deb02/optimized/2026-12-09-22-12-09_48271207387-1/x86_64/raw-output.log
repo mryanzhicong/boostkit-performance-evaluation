@@ -1,0 +1,63 @@
+[sonic-cpp] [2026-12-09 21:14:27] running official CMake benchmark (benchmark/main.cpp)
+2026-12-09T21:14:27+08:00
+Running /home/runner/boostkit-perf/sonic-cpp/69deb02/x86_64/48271207387-1/build/benchmark/bench
+Run on (384 X 2400 MHz CPU s)
+CPU Caches:
+  L1 Data 32 KiB (x192)
+  L1 Instruction 32 KiB (x192)
+  L2 Unified 1024 KiB (x192)
+  L3 Unified 32768 KiB (x24)
+Load Average: 1.10, 1.76, 5.13
+***WARNING*** ASLR is enabled, the results may have unreproducible noise in them.
+---------------------------------------------------------------------------------------------
+Benchmark                                   Time             CPU   Iterations UserCounters...
+---------------------------------------------------------------------------------------------
+twitter/SonicOnDemand_Normal            15921 ns        15884 ns       264331 bytes_per_second=15.5012Gi/s Normal
+citm_catalog/SonicOnDemand_Fronter       9347 ns         9326 ns       449602 bytes_per_second=172.489Gi/s Fronter
+twitter/SonicOnDemand_NotFound          15814 ns        15779 ns       266129 bytes_per_second=15.6044Gi/s NotFound
+book/Decode_SonicDyn                      460 ns          459 ns      9055258 bytes_per_second=761.878Mi/s testdata/book.json
+fgo/Decode_SonicDyn                  41125886 ns     40968270 ns           86 bytes_per_second=1.10856Gi/s testdata/fgo.json
+citm_catalog/Decode_SonicDyn           585749 ns       583831 ns         7204 bytes_per_second=2.75522Gi/s testdata/citm_catalog.json
+twitter/Decode_SonicDyn                 95160 ns        94860 ns        44280 bytes_per_second=2.59568Gi/s testdata/twitter.json
+github_events/Decode_SonicDyn           22040 ns        21987 ns       191126 bytes_per_second=2.75882Gi/s testdata/github_events.json
+twitterescaped/Decode_SonicDyn         262543 ns       261720 ns        15955 bytes_per_second=2.00131Gi/s testdata/twitterescaped.json
+canada/Decode_SonicDyn                2049067 ns      2042686 ns         2054 bytes_per_second=1.02632Gi/s testdata/canada.json
+gsoc-2018/Decode_SonicDyn              581398 ns       579573 ns         7273 bytes_per_second=5.34753Gi/s testdata/gsoc-2018.json
+lottie/Decode_SonicDyn                 417102 ns       415773 ns        10115 bytes_per_second=662.728Mi/s testdata/lottie.json
+otfcc/Decode_SonicDyn                94549263 ns     94204324 ns           39 bytes_per_second=672.292Mi/s testdata/otfcc.json
+poet/Decode_SonicDyn                   800538 ns       797949 ns         5259 bytes_per_second=4.10005Gi/s testdata/poet.json
+book/Encode_SonicDyn                      340 ns          339 ns     12444616 bytes_per_second=1.00871Gi/s testdata/book.json
+fgo/Encode_SonicDyn                  31481226 ns     31333143 ns          132 bytes_per_second=1.44946Gi/s testdata/fgo.json
+citm_catalog/Encode_SonicDyn           267807 ns       266933 ns        15776 bytes_per_second=6.02618Gi/s testdata/citm_catalog.json
+twitter/Encode_SonicDyn                 47280 ns        47154 ns        88451 bytes_per_second=5.22176Gi/s testdata/twitter.json
+github_events/Encode_SonicDyn           11556 ns        11529 ns       364673 bytes_per_second=5.26161Gi/s testdata/github_events.json
+twitterescaped/Encode_SonicDyn         121992 ns       121609 ns        34539 bytes_per_second=4.30712Gi/s testdata/twitterescaped.json
+canada/Encode_SonicDyn                3727669 ns      3716134 ns         1130 bytes_per_second=577.689Mi/s testdata/canada.json
+gsoc-2018/Encode_SonicDyn              368528 ns       367372 ns        11354 bytes_per_second=8.43636Gi/s testdata/gsoc-2018.json
+lottie/Encode_SonicDyn                 451627 ns       450194 ns         9324 bytes_per_second=612.056Mi/s testdata/lottie.json
+otfcc/Encode_SonicDyn                81384791 ns     81051993 ns           52 bytes_per_second=781.385Mi/s testdata/otfcc.json
+poet/Encode_SonicDyn                   448324 ns       446830 ns         9411 bytes_per_second=7.32186Gi/s testdata/poet.json
+book/Stat_SonicDyn                       91.4 ns         91.1 ns     46063937 bytes_per_second=3.75011Gi/s testdata/book.json
+book/Find_SonicDyn                        170 ns          169 ns     24935137 bytes_per_second=2.02045Gi/s testdata/book.json
+fgo/Stat_SonicDyn                    12460411 ns     12413845 ns          338 bytes_per_second=3.65849Gi/s testdata/fgo.json
+fgo/Find_SonicDyn                    23086324 ns     23001158 ns          183 bytes_per_second=1.97451Gi/s testdata/fgo.json
+citm_catalog/Stat_SonicDyn             129990 ns       129596 ns        32537 bytes_per_second=12.4123Gi/s testdata/citm_catalog.json
+citm_catalog/Find_SonicDyn             206873 ns       206221 ns        20429 bytes_per_second=7.80028Gi/s testdata/citm_catalog.json
+twitter/Stat_SonicDyn                   17300 ns        17263 ns       243331 bytes_per_second=14.2633Gi/s testdata/twitter.json
+twitter/Find_SonicDyn                   51750 ns        51638 ns        81447 bytes_per_second=4.7683Gi/s testdata/twitter.json
+github_events/Stat_SonicDyn              4348 ns         4338 ns       964488 bytes_per_second=13.9817Gi/s testdata/github_events.json
+github_events/Find_SonicDyn              9113 ns         9092 ns       459761 bytes_per_second=6.67134Gi/s testdata/github_events.json
+twitterescaped/Stat_SonicDyn            45022 ns        44925 ns        93574 bytes_per_second=11.6591Gi/s testdata/twitterescaped.json
+twitterescaped/Find_SonicDyn           138860 ns       138447 ns        30357 bytes_per_second=3.78327Gi/s testdata/twitterescaped.json
+canada/Stat_SonicDyn                   505873 ns       504294 ns         8501 bytes_per_second=4.1572Gi/s testdata/canada.json
+canada/Find_SonicDyn                   530825 ns       529205 ns         7942 bytes_per_second=3.96151Gi/s testdata/canada.json
+gsoc-2018/Stat_SonicDyn                 57828 ns        57687 ns        72812 bytes_per_second=53.7255Gi/s testdata/gsoc-2018.json
+gsoc-2018/Find_SonicDyn               1202316 ns      1198598 ns         3971 bytes_per_second=2.58576Gi/s testdata/gsoc-2018.json
+lottie/Stat_SonicDyn                   153319 ns       152841 ns        27461 bytes_per_second=1.76056Gi/s testdata/lottie.json
+lottie/Find_SonicDyn                   230177 ns       229456 ns        18294 bytes_per_second=1.17271Gi/s testdata/lottie.json
+otfcc/Stat_SonicDyn                  53501898 ns     53318064 ns           78 bytes_per_second=1.15999Gi/s testdata/otfcc.json
+otfcc/Find_SonicDyn                 700225198 ns    698285157 ns            6 bytes_per_second=90.6977Mi/s testdata/otfcc.json
+poet/Stat_SonicDyn                     100260 ns        99969 ns        42000 bytes_per_second=32.7263Gi/s testdata/poet.json
+poet/Find_SonicDyn                     178356 ns       177786 ns        23872 bytes_per_second=18.4021Gi/s testdata/poet.json
+[sonic-cpp-parse] normalized 47 official scenarios
+[sonic-cpp] [2026-12-09 21:18:47] sonic-cpp benchmark results written to benchmark.json and benchmark_sonic_cpp.json
