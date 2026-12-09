@@ -462,7 +462,7 @@ document = {
                 "bytes": int(env("LIBAVIF_OPT_AOM_PATCH_BYTES", "0")),
             },
         ],
-        "architecture_guard": "aarch64 only; other architectures fail instead of falling back to base",
+        "architecture_guard": "tuning is aarch64-only; other architectures build the upstream stock source and record tuned_paths_effective=false",
         "verification": {
             "aom_rtcd_neon_dual_loop_filters": 8,
             "libaom_symbols": [
