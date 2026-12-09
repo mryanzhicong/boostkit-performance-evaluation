@@ -49,7 +49,8 @@ mysqld 的 sha256。上游 tag 或 A-FOT 分支移动时，记录会随之变化
 
 ## 构建（实际命令）
 
-构建分五步，全部由 `scripts/builders/optimized.sh` 执行，日志在
+构建分五步，全部由 `scripts/builders/optimized.sh` 执行（其中第 4 步含一次额外的
+数据集引导构建），日志在
 `${RESULTS_DIR}/build/`。下面是与脚本一致的命令形态。
 
 ### 1. 平台与工具
@@ -68,9 +69,15 @@ openldap-devel` 等）。缺失时逐个用 `dnf install -y --setopt=install_wea
 `sudo -n`；安装后逐项复查命令，仍缺失返回 30。已有工具链的 Runner 不会被重复安装；
 本次实测该 Runner 只缺 `llvm-bolt` 与 `perf`。
 
-A-FOT 的 BOLT 子阶段需要 perf 采样权限，构建开始前用
-`perf stat -e task-clock -- true` 探测：失败时直接返回 30 并提示
-`perf_event_paranoid<=2`，避免在四次编译之后才失败。
+A-FOT 还会检查 GCC 本身支持 `-fcfgo-profile-generate`（构建前执行
+`gcc -fcfgo-profile-generate -E -x c /dev/null`），不支持时同样返回 30。
+
+A-FOT 在 `${compiler_path}/bin/` 下查找 `llvm-bolt` 并要求它支持 `-Om`，而 RPM 只装
+`/usr/bin/llvm-bolt`；因此把系统 `llvm-bolt` 复制到
+`${PERF_WORK_DIR}/afot/gcc-12.3.1-2025.06-aarch64-linux/bin/`，并在长编译前执行
+`llvm-bolt --help | grep -q -- -Om`：不支持时返回 30 并提示升级，避免在多次编译之后
+才失败。AutoCFGO 的 BOLT 用 `llvm-bolt --instrument` 自己采样，不依赖 perf 采样权限，
+只要求 `perf` 命令存在（A-FOT 的通用依赖检查）。
 
 ### 2. 获取源码与工具链
 
@@ -171,25 +178,38 @@ compiler_path=${PERF_WORK_DIR}/afot/gcc-12.3.1-2025.06-aarch64-linux
 application_name=mysqld
 bin_file=${PERF_WORK_DIR}/mysql/bin/mysqld
 stable_root=${PERF_WORK_DIR}/
-start_substage=02-run-raw
+start_substage=01-build-raw
 build_script=${PERF_WORK_DIR}/afot/build-percona.sh
-max_waiting_time=1200
+max_waiting_time=2400
 perf_time=0
 check_success=1
 build_mode=Wrapper
 ```
 
-第 `01-build-raw` 子阶段由构建脚本自己先执行一次（普通构建），这样数据集能在任何
-采样窗口打开之前准备好；A-FOT 从 `02-run-raw` 开始，依次完成 02~09：
+A-FOT 的 `start_substage` 只有在存在上一次 A-FOT 运行目录（`--last_time`）时才允许
+从中间子阶段续跑，所以这里让 A-FOT 完整执行 `01`~`09`。数据集必须早于 `02-run-raw`
+存在，因此构建脚本先用同一份 `build-percona.sh` 编译一个 **不启用 LTO** 的引导服务器
+（`afot/bootstrap-mysql`），只用来执行 `run-percona.sh --prepare` 建好 20×1,000,000 行
+数据，随后删除该服务器：
+
+```bash
+AFOT_ENV_FILE="${PERF_WORK_DIR}/afot/bootstrap-env.sh"   CC="${COMPILER}/bin/gcc" CXX="${COMPILER}/bin/g++"   PATH="${COMPILER}/bin:${PATH}" bash "${PERF_WORK_DIR}/afot/build-percona.sh"
+AFOT_ENV_FILE="${PERF_WORK_DIR}/afot/bootstrap-env.sh"   bash "${PERF_WORK_DIR}/afot/run-percona.sh" --prepare
+rm -rf "${PERF_WORK_DIR}/afot/bootstrap-mysql"
+```
+
+然后执行完整反馈编译流程：
 
 ```bash
 cd "${PERF_WORK_DIR}/afot/A-FOT"
 ./a-fot --config_file "${PERF_WORK_DIR}/afot/percona-cfgo.ini"
 ```
 
-`perf_time=0` 表示采样持续到目标进程退出；`run_script` 在 Sysbench 结束后正常关闭
-mysqld，因此 profile 只覆盖基准负载。构建机器上每次 `a-fot` 共编译 4 次
-（03、05、07、09），加上第 01 步一共 5 次 Percona 构建，这是本用例
+`a-fot` 没有 `--help`/`--version`，未知选项会直接以 1 退出；构建脚本改为静态检查
+`a-fot` 与 `auto_cfgo.sh` 是否齐全。`perf_time=0` 表示采样持续到目标进程退出；
+`run_script` 在 Sysbench 结束后正常关闭 mysqld，因此 profile 只覆盖基准负载。
+`max_waiting_time=2400` 是 A-FOT 等待 `mysqld` 出现和退出的上限，必须大于一轮采样
+（约 16 分钟）。整条流程共编译 6 次 Percona（引导 + 01、03、05、07、09），这是本用例
 `timeout_minutes: 1200` 的原因。
 
 ## 生效检查
@@ -242,7 +262,7 @@ bash software/Database/mysql/mysql_test.sh \
 - A-FOT 的 BOLT 子阶段依赖 openEuler 提供的 `llvm-bolt` 及该 Runner 的 profile
   采集权限；缺失或权限不足时在 07~09 子阶段失败并保留日志，不写成功的
   `build_variant.json`。
-- 单次构建耗时以小时计（5 次 Percona 全量编译 + 4 轮采样），`timeout_minutes`
+- 单次构建耗时以小时计（6 次 Percona 编译 + 4 轮采样），`timeout_minutes`
   已调到 1200；仍超时会失败而不是降级。
 - 构建结束后会回收 `percona-server/gcc_build`、采样数据等临时目录（保留安装树、
   编译器运行时、来源记录和 `RESULTS_DIR/build/` 日志），为正式测试的 64 ×

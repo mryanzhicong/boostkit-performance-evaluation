@@ -260,15 +260,13 @@ mysql_afot_fetch_tool() {
     fi
     MYSQL_AFOT_COMMIT="$(git -C "${MYSQL_AFOT_REPO_DIR}" rev-parse HEAD)" || return 30
     log_message "A-FOT is at commit ${MYSQL_AFOT_COMMIT}"
-    # Fail before the multi-hour build if the tool cannot even start.
-    local smoke_log="${RESULTS_DIR}/build/a-fot-smoke.log"
-    if ! ( cd "${MYSQL_AFOT_REPO_DIR}" && ./a-fot --help ) > "${smoke_log}" 2>&1; then
-        if ! ( cd "${MYSQL_AFOT_REPO_DIR}" && ./a-fot --version ) >> "${smoke_log}" 2>&1; then
-            log_message "ERROR: ${MYSQL_AFOT_REPO_DIR}/a-fot cannot start on this runner (see ${smoke_log})"
-            tail -n 40 "${smoke_log}" || true
-            return 30
-        fi
+    # a-fot has no --help/--version: it treats any unknown option as an error.
+    # Verify the entry point and the AutoCFGO implementation statically instead.
+    if [[ ! -s "${MYSQL_AFOT_REPO_DIR}/a-fot" || ! -s "${MYSQL_AFOT_REPO_DIR}/auto_cfgo.sh" ]]; then
+        log_message "ERROR: ${MYSQL_AFOT_REPO_DIR} does not contain a-fot and auto_cfgo.sh"
+        return 30
     fi
+    log_message "A-FOT AutoCFGO entry point is present"
 }
 
 # Join the directories of the A-FOT compiler that carry its runtime libraries.
@@ -373,11 +371,11 @@ mysql_afot_write_config() {
         printf 'bin_file=%s\n' "${MYSQLD_BIN}"
         printf 'stable_root=%s/\n' "${PERF_WORK_DIR}"
         printf 'cleanup_backup_dirs=\n'
-        printf '# substage 01 is performed by the builder so the profiling dataset can\n'
-        printf '# be prepared before any sampling window opens.\n'
-        printf 'start_substage=02-run-raw\n'
+        printf '# A-FOT runs the complete flow; the builder only pre-builds a\n'
+        printf '# throwaway server so the profiling dataset exists before stage 02.\n'
+        printf 'start_substage=01-build-raw\n'
         printf 'build_script=%s\n' "${MYSQL_AFOT_BUILD_SCRIPT}"
-        printf 'max_waiting_time=1200\n'
+        printf 'max_waiting_time=2400\n'
         printf 'perf_time=0\n'
         printf 'check_success=1\n'
         printf 'build_mode=Wrapper\n'
@@ -389,13 +387,32 @@ mysql_afot_write_config() {
     done < "${config}"
 }
 
-mysql_afot_build_raw() {
-    local log="${RESULTS_DIR}/build/raw-build.log"
+# A-FOT cannot be started at substage 02 without a previous A-FOT run directory
+# to resume from, so the flow always owns stage 01.  The profiling dataset still
+# has to exist before stage 02 samples anything, therefore build a throwaway
+# server without LTO first, use it only to load the data, and delete it again.
+mysql_afot_bootstrap_dir() {
+    printf '%s\n' "${MYSQL_AFOT_WORK_DIR}/bootstrap-mysql"
+}
+
+mysql_afot_write_bootstrap_env() {
+    local env_file="${MYSQL_AFOT_WORK_DIR}/bootstrap-env.sh"
+    cp "${MYSQL_AFOT_WORK_DIR}/afot-env.sh" "${env_file}" || return 30
+    {
+        printf "MYSQL_INSTALL_PATH='%s'\n" "$(mysql_afot_bootstrap_dir)"
+        printf 'MYSQL_WITH_LTO=0\n'
+    } >> "${env_file}" || return 30
+    chmod 0640 "${env_file}" || return 30
+}
+
+mysql_afot_bootstrap_build() {
+    local log="${RESULTS_DIR}/build/bootstrap-build.log"
     local status=0
-    log_message "performing A-FOT substage 01 (plain build) before sampling"
+    log_message "building a bootstrap server (LTO off) to load the profiling dataset"
     set +e
     (
         cd "${MYSQL_AFOT_WORK_DIR}" &&
+        AFOT_ENV_FILE="${MYSQL_AFOT_WORK_DIR}/bootstrap-env.sh" \
         CC="${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" \
         CXX="${MYSQL_AFOT_COMPILER_DIR}/bin/g++" \
         PATH="${MYSQL_AFOT_COMPILER_DIR}/bin:${PATH}" \
@@ -404,30 +421,38 @@ mysql_afot_build_raw() {
     status="${PIPESTATUS[0]}"
     set -e
     if [[ "${status}" -ne 0 ]]; then
-        log_message "ERROR: the plain Percona build failed with exit code ${status} (see ${log})"
+        log_message "ERROR: the bootstrap Percona build failed with exit code ${status} (see ${log})"
         return 30
     fi
-    if [[ ! -x "${MYSQLD_BIN}" ]]; then
-        log_message "ERROR: the plain build did not install ${MYSQLD_BIN}"
+    if [[ ! -x "$(mysql_afot_bootstrap_dir)/bin/mysqld" ]]; then
+        log_message "ERROR: the bootstrap build did not install a mysqld"
         return 40
     fi
-    log_message "plain build installed $("${MYSQLD_BIN}" --version 2>/dev/null)"
+    log_message "bootstrap server: $("$(mysql_afot_bootstrap_dir)/bin/mysqld" --version 2>/dev/null)"
 }
 
 mysql_afot_prepare_dataset() {
-    local log="${RESULTS_DIR}/build/profile-dataset.log"
+    local bootstrap_dir log="${RESULTS_DIR}/build/profile-dataset.log"
+    bootstrap_dir="$(mysql_afot_bootstrap_dir)"
     log_message "building the pinned Sysbench client for profiling"
     if ! bash "${SCRIPT_DIR}/scripts/prepare_sysbench.sh" \
-        "${PERF_WORK_DIR}/sysbench-tools" "${MYSQL_BASE_DIR}/bin/mysql_config" \
+        "${PERF_WORK_DIR}/sysbench-tools" "${bootstrap_dir}/bin/mysql_config" \
         > "${log}" 2>&1; then
         log_message "ERROR: failed to build the Sysbench client used for profiling (see ${log})"
         return 40
     fi
     log_message "preparing the profiling dataset (${MYSQL_AFOT_DATASET_TABLES} tables x ${MYSQL_AFOT_DATASET_ROWS} rows)"
-    if ! bash "${MYSQL_AFOT_RUN_SCRIPT}" --prepare 2>&1 | tee -a "${log}"; then
+    if ! AFOT_ENV_FILE="${MYSQL_AFOT_WORK_DIR}/bootstrap-env.sh" \
+        bash "${MYSQL_AFOT_RUN_SCRIPT}" --prepare 2>&1 | tee -a "${log}"; then
         log_message "ERROR: failed to prepare the profiling dataset (see ${log})"
         return 40
     fi
+    if pgrep -x mysqld >/dev/null 2>&1; then
+        log_message "ERROR: a mysqld is still running after dataset preparation; A-FOT refuses to start with one present"
+        return 40
+    fi
+    rm -rf -- "${bootstrap_dir}" || return 30
+    log_message "profiling dataset is ready; bootstrap server removed"
 }
 
 mysql_afot_run() {
@@ -468,7 +493,7 @@ mysql_afot_collect_evidence() {
         return 40
     fi
     grep -aE '0[1-9]-[a-z-]+|BOLT|PGO|CFGO' "${RESULTS_DIR}/build/opt.log"         | tail -n 60 >> "${evidence}" || true
-    profile_count="$(find "${work}" -name '*.gcda' -o -name '*.profraw' -o -name '*.profdata' 2>/dev/null | wc -l)"
+    profile_count="$(find "${work}" -name '*.gcda' -o -name '*.profraw' -o -name '*.profdata' -o -name '*.fdata' 2>/dev/null | wc -l)"
     bolt_count="$(find "${work}" -iname '*bolt*' -type f 2>/dev/null | wc -l)"
     printf 'profile_files=%s\nbolt_artifacts=%s\n' "${profile_count}" "${bolt_count}" >> "${evidence}"
     log_message "A-FOT evidence: ${profile_count} profile files, ${bolt_count} BOLT artifacts"
@@ -702,19 +727,43 @@ PY
     log_message "recorded build variant: optimized (upstream stock tarball, feedback compilation not in effect)"
 }
 
-# AutoCFGO samples the instrumented server with perf, so BOLT cannot run when
-# the kernel forbids unprivileged profiling.  Probe that with perf itself before
-# the multi-hour build instead of after four compiles.
-mysql_afot_require_profiling_permission() {
-    local probe_log="${RESULTS_DIR}/build/perf-probe.log"
-    if perf stat -e task-clock -- true > "${probe_log}" 2>&1; then
-        log_message "perf sampling is available for the A-FOT BOLT substages"
-        return 0
+# A-FOT also requires the GCC itself to implement the CFGO options; check that
+# before the download of the remaining archives and the multi-hour compile.
+mysql_afot_check_compiler() {
+    local log="${RESULTS_DIR}/build/gcc-cfgo-check.log"
+    if ! "${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" -fcfgo-profile-generate -E -x c /dev/null \
+        > "${log}" 2>&1; then
+        log_message "ERROR: the A-FOT GCC does not support -fcfgo-profile-generate (see ${log})"
+        return 30
     fi
-    log_message "ERROR: perf cannot sample this user's processes, which the A-FOT BOLT substages need (see ${probe_log})"
-    tail -n 20 "${probe_log}" || true
-    log_message "ERROR: ask the runner administrator for perf_event_paranoid<=2; refusing to spend hours on a build that cannot reach BOLT"
-    return 30
+    log_message "A-FOT GCC supports -fcfgo-profile-generate"
+}
+
+# A-FOT looks for llvm-bolt inside ${compiler_path}/bin and requires the -Om
+# option, while the RPM only installs /usr/bin/llvm-bolt.  Place it where A-FOT
+# expects it and reject an unsupported build before the multi-hour compile.
+mysql_afot_prepare_bolt() {
+    local bolt_source log="${RESULTS_DIR}/build/llvm-bolt-check.log"
+    bolt_source="$(command -v llvm-bolt || true)"
+    if [[ -z "${bolt_source}" || ! -x "${bolt_source}" ]]; then
+        log_message "ERROR: the llvm-bolt command is not available on this runner"
+        return 30
+    fi
+    mkdir -p "${MYSQL_AFOT_COMPILER_DIR}/bin" || return 30
+    if [[ ! -x "${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt" ]]; then
+        cp -f "${bolt_source}" "${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt" || return 30
+        chmod 0755 "${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt" || return 30
+    fi
+    if ! "${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt" --help > "${log}" 2>&1; then
+        log_message "ERROR: ${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt --help failed (see ${log})"
+        return 30
+    fi
+    if ! grep -q -- '-Om' "${log}"; then
+        log_message "ERROR: ${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt does not support -Om, which A-FOT BOLT needs"
+        log_message "ERROR: upgrade llvm-bolt to the openEuler build that A-FOT documents"
+        return 30
+    fi
+    log_message "llvm-bolt with -Om support is available at ${MYSQL_AFOT_COMPILER_DIR}/bin/llvm-bolt"
 }
 
 mysql_afot_build() {
@@ -723,7 +772,6 @@ mysql_afot_build() {
     # The preflight and download logs live here, so create it before any check.
     mkdir -p "${MYSQL_AFOT_WORK_DIR}" "${RESULTS_DIR}/build" || return 30
     mysql_afot_require_tools || return $?
-    mysql_afot_require_profiling_permission || return $?
     stop_mysql_profiling_server || return $?
     if [[ -e "${MYSQL_BASE_DIR}/bin/mysqld" ]]; then
         log_message "ERROR: build output is not clean under ${PERF_WORK_DIR}"
@@ -733,14 +781,17 @@ mysql_afot_build() {
     mysql_afot_install_scripts || return $?
     mysql_afot_fetch_percona || return $?
     mysql_afot_fetch_compiler || return $?
+    mysql_afot_check_compiler || return $?
+    mysql_afot_prepare_bolt || return $?
     mysql_afot_fetch_boost || return $?
     mysql_afot_fetch_tool || return $?
     # The environment records the compiler runtime directory as RPATH, so it is
     # written only after the toolchain has been unpacked.
     mysql_afot_write_env || return $?
+    mysql_afot_write_bootstrap_env || return $?
     mysql_afot_write_config || return $?
 
-    mysql_afot_build_raw || return $?
+    mysql_afot_bootstrap_build || return $?
     mysql_afot_prepare_dataset || return $?
     if ! mysql_afot_run; then
         stop_mysql_profiling_server || true
