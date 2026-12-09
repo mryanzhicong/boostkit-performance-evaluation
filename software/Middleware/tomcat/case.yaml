@@ -1,0 +1,68 @@
+name: tomcat
+category: Middleware
+enabled: true
+versions:
+  - "11.0.29"
+test_tools:
+  apachebench:
+    version: "openEuler 24.03 LTS SP4 httpd-tools RPM; exact version recorded at runtime"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_tomcat
+    start:
+      script: scripts/stages/start.sh
+      function: start_tomcat_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_tomcat_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_tomcat_runtime
+  timeout_minutes: 40
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  lifecycle_log:
+    path: tomcat.log
+    stage: build
+    format: text
+    required: true
+  build_log:
+    path: build.log
+    stage: build
+    format: text
+    required: true
+  runtime_packages:
+    path: runtime-packages.txt
+    stage: build
+    format: text
+    required: true
+  benchmark_raw:
+    path: ab
+    stage: test
+    format: directory
+    required: true
+  benchmark_result:
+    path: benchmark.json
+    stage: test
+    format: json
+    required: true
+  tomcat_logs:
+    path: tomcat-logs
+    stage: stop
+    format: directory
+    required: false
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
