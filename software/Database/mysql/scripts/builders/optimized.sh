@@ -714,10 +714,11 @@ mysql_afot_require_profiling_permission() {
 mysql_afot_build() {
     local percona_archive compiler_archive boost_archive
 
+    # The preflight and download logs live here, so create it before any check.
+    mkdir -p "${MYSQL_AFOT_WORK_DIR}" "${RESULTS_DIR}/build" || return 30
     mysql_afot_require_tools || return $?
     mysql_afot_require_profiling_permission || return $?
     mysql_afot_stop_profiling_server || return $?
-    mkdir -p "${MYSQL_AFOT_WORK_DIR}" "${RESULTS_DIR}/build" || return 30
     if [[ -e "${MYSQL_BASE_DIR}/bin/mysqld" ]]; then
         log_message "ERROR: build output is not clean under ${PERF_WORK_DIR}"
         return 20
