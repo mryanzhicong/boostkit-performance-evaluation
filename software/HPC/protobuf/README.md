@@ -1,6 +1,6 @@
 # Protobuf 33.0 性能测试
 
-Framework 按 `case.yaml` 调用 `scripts/builders/dispatch.sh` 构建，再调用 `scripts/stages/` 中的启动、测试和停止函数。基础版完整构建在 `scripts/builders/base.sh`，从上游 `v33.0` 源码开箱构建；调优版构建在 `scripts/builders/optimized.sh`，只在 aarch64 鲲鹏 950 上构建 BoostKit 鲲鹏优化源码，其他架构或 CPU 明确失败（返回 30），不会回退基础版。两种模式共用测试与 `scripts/results/` 中的结果处理脚本。独立运行入口为 `protobuf_test.sh`，可用 `--variant base|optimized` 选择构建；基础版结果路径不变，调优版默认写入版本目录下的 `optimized/`。
+Framework 按 `case.yaml` 调用 `scripts/builders/dispatch.sh` 构建，再调用 `scripts/stages/` 中的启动、测试和停止函数。基础版完整构建在 `scripts/builders/base.sh`，从上游 `v33.0` 源码开箱构建；调优版构建在 `scripts/builders/optimized.sh`：aarch64 鲲鹏 950 上构建 BoostKit 鲲鹏优化源码；非 aarch64（如 x86_64）按“优化逻辑隔离”构建上游 stock 源码，并在 `build_variant.json` 里标记调优未生效（`optimization.tuned_paths_effective=false`），保证两架构都能编译出被测产物。aarch64 上若 CPU 不是鲲鹏 950 仍以返回码 30 明确失败。两种模式共用测试与 `scripts/results/` 中的结果处理脚本。独立运行入口为 `protobuf_test.sh`，可用 `--variant base|optimized` 选择构建；基础版结果路径不变，调优版默认写入版本目录下的 `optimized/`。
 
 基础版两架构均从 [Protobuf 上游仓库](https://github.com/protocolbuffers/protobuf)构建未打补丁的 `v33.0`，运行 [AccLibBenchmark 的 protobuf-benchmark](https://gitcode.com/boostkit/AccLibBenchmark/tree/master/protobuf-benchmark) 原 C++ 测试用例，测试源码固定在提交 `01d083c6633babb2fb1307d93f596f10dda36778`。
 
@@ -40,7 +40,7 @@ cmake --install build
 | 发布版本 | BoostKit Protobuf `V1.0.1`（2026-06-18 提交，含 V1.0.0 varint 优化与 V1.0.1 Map/StringBlock 优化） |
 | 上游基线 | Protobuf `v33.0`，commit `a79f2d2e9fadd75e94f3fe40a0399bf0a5d90551` |
 | 相对上游改动 | 12 个文件，+772 / -4；全部是 `__aarch64__` 或 `__ARM_FEATURE_SVE2` 保护的新增路径 |
-| 适用架构 | 仅 `aarch64`，且必须是鲲鹏 950（`CPU implementer 0x48`、`CPU part 0xd06`、`Features` 含 `sve2`） |
+| 适用架构 | 调优内容仅 `aarch64` 鲲鹏 950（`CPU implementer 0x48`、`CPU part 0xd06`、`Features` 含 `sve2`）生效；x86_64 构建上游 stock 源码并标记调优未生效 |
 
 调优内容（逐文件）：
 

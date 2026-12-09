@@ -1,5 +1,6 @@
 """Protobuf base/optimized build selection must be explicit and safe."""
 
+import json
 import os
 import pathlib
 import subprocess
@@ -54,30 +55,49 @@ def test_optimized_build_pins_the_kunpeng_tree_and_sve2_flags():
 
 
 @requires_bash4
-@pytest.mark.skipif(
-    _host_is_kunpeng950(),
-    reason="this host is a Kunpeng 950 and would run the real optimized build",
-)
-def test_optimized_build_rejects_unsupported_host(tmp_path):
-    work_dir = tmp_path / "work"
-    result_dir = tmp_path / "results"
+def test_optimized_tuning_is_isolated_to_aarch64():
+    source = OPTIMIZED.read_text(encoding="utf-8")
+    assert "protobuf_optimized_is_aarch64" in source
+    assert "protobuf_optimized_stock_fallback" in source
+    assert "build_protobuf_base" in source
+
+
+@requires_bash4
+@pytest.mark.parametrize(("architecture", "expected"), [("x86_64", "1"), ("aarch64", "0")])
+def test_optimized_is_aarch64_follows_the_requested_architecture(architecture, expected):
     completed = subprocess.run(
-        ["bash", "-c", 'source "$1"; build_protobuf', "bash",
-         str(CASE_DIR / "scripts" / "builders" / "dispatch.sh")],
-        env={
-            **os.environ,
-            "PERF_VARIANT": "optimized",
-            "PERF_WORK_DIR": str(work_dir),
-            "RESULTS_DIR": str(result_dir),
-        },
+        ["bash", "-c",
+         'source "$1"; if protobuf_optimized_is_aarch64; then echo 0; else echo 1; fi',
+         "bash", str(OPTIMIZED)],
+        env={**os.environ, "EXPECTED_ARCH": architecture},
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 30
-    assert "requires aarch64 Kunpeng 950" in completed.stdout
-    assert not work_dir.exists()
-    assert not (result_dir / "build_variant.json").exists()
+    assert completed.stdout.strip() == expected, completed.stdout + completed.stderr
+
+
+@requires_bash4
+def test_stock_fallback_records_an_untuned_variant(tmp_path):
+    result_dir = tmp_path / "results"
+    result_dir.mkdir()
+    completed = subprocess.run(
+        ["bash", "-c",
+         'source "$1"; RESULTS_DIR="$2" EXPECTED_ARCH=x86_64 SOFTWARE_VERSION=33.0 '
+         'PERF_RUN_ID=unit-test protobuf_optimized_write_stock_variant',
+         "bash", str(OPTIMIZED), str(result_dir)],
+        env={**os.environ, "EXPECTED_ARCH": "x86_64", "RESULTS_DIR": str(result_dir)},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    payload = json.loads((result_dir / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["architecture"] == "x86_64"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["source"]["patch_applied"] is False
+    assert payload["optimization"]["tuned_paths_effective"] is False
 
 
 @requires_bash4
