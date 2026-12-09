@@ -15,12 +15,14 @@ wait_for_cluster() {
         sleep 2
     done
     log_message "ERROR: Flink did not register ${expected_slots} slots on ${FLINK_REST_PORT}"
+    dump_runtime_log_tails
     return 40
 }
 
 start_flink_runtime() {
     initialize_runtime || return $?
     load_java || return $?
+    export_omnistream_environment || return $?
     [[ -s "${NEXMARK_HOME}/lib/nexmark-flink-0.3-SNAPSHOT.jar" ]] || return 40
     python3 - "${FLINK_REST_PORT}" "${FLINK_RPC_PORT}" "${NEXMARK_METRIC_PORT}" <<'PY' || return 40
 import socket
@@ -37,9 +39,11 @@ PY
     wait_for_cluster 8 || return $?
     FLINK_PID_DIR="${PERF_WORK_DIR}/pids/tm2" "${FLINK_HOME}/bin/taskmanager.sh" start || return 40
     wait_for_cluster 16 || return $?
+    omnistream_wait_for_tm_load || return $?
 
     log_message 'starting Nexmark CPU metric sender'
-    NEXMARK_CONF_DIR="${NEXMARK_HOME}/conf" "${JAVA_HOME}/bin/java" \
+    prepare_nexmark_jps_shim || return $?
+    PATH="${PERF_WORK_DIR}/tools:${PATH}" NEXMARK_CONF_DIR="${NEXMARK_HOME}/conf" "${JAVA_HOME}/bin/java" \
         "-Dlog.file=${NEXMARK_HOME}/log/metric-client.log" \
         "-Dlog4j.configuration=file:${NEXMARK_HOME}/conf/log4j.properties" \
         "-Dlog4j.configurationFile=file:${NEXMARK_HOME}/conf/log4j.properties" \
@@ -47,10 +51,12 @@ PY
         com.github.nexmark.flink.metric.cpu.CpuMetricSender \
         > "${NEXMARK_HOME}/log/metric-client-console.log" 2>&1 &
     echo "$!" > "${PERF_WORK_DIR}/metric-client.pid"
-    sleep 3
     kill -0 "$(< "${PERF_WORK_DIR}/metric-client.pid")" 2>/dev/null || {
-        log_message 'ERROR: Nexmark CPU metric sender exited'; return 40;
+        log_message 'ERROR: Nexmark CPU metric sender exited'
+        sed 's/^/[flink-log] /' "${NEXMARK_HOME}/log/metric-client-console.log" 2>/dev/null || true
+        return 40
     }
+    wait_for_cpu_metric_sender || return $?
     log_message 'generating q13 side input in the private Flink directory'
     "${JAVA_HOME}/bin/java" -cp "${NEXMARK_HOME}/lib/*:${FLINK_HOME}/lib/*" \
         com.github.nexmark.flink.generator.SideInputGenerator \

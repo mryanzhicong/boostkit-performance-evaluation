@@ -33,9 +33,9 @@ Flink 二进制包同样可离线提供：优先读取
 ## 构建与部署
 
 Framework 的 `build` 阶段只调用 `scripts/builders/dispatch.sh` 中的
-`build_flink`。当 `PERF_VARIANT=base` 时，分发到 `scripts/builders/base.sh` 的
-`build_flink_base`；选择 `optimized` 会明确失败，不会偷偷构建基础版。
-构建成功后写入 `build_variant.json`，供报告核对。基础版执行：
+`build_flink`，由它按 `PERF_VARIANT` 分流。当 `PERF_VARIANT=base` 时，分发到
+`scripts/builders/base.sh` 的 `build_flink_base`。构建成功后写入
+`build_variant.json`，供报告核对。基础版执行：
 
 ```bash
 sha512sum flink-1.16.3-bin-scala_2.12.tgz
@@ -59,6 +59,8 @@ SQL Client 和 TaskManager 加载 `nexmark` connector。Nexmark 的 `bin/`、`co
 脚本通过安装目录的 `bin/flink --version` 读取并核对实际版本，写入
 `PERF_ACTUAL_VERSION_FILE`，不以请求版本代替产物版本。
 
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
+
 ## 集群与测试
 
 `start` 阶段在本次任务目录写入私有 `flink-conf.yaml`，启动 **1 个
@@ -69,7 +71,15 @@ RocksDB 后端、mini-batch `2s/50000`、checkpoint 间隔 **180 秒**，与附�
 10M 历史测试配置一致；不加载 native/Omni 插件。
 
 脚本启动 Nexmark 自带的 `CpuMetricSender`，并调用其原始
-`SideInputGenerator --num 10000` 生成 q13 的输入。随后 `test` 阶段按附件的
+`SideInputGenerator --num 10000` 生成 q13 的输入。`CpuMetricSender` 原本用
+`jps` 找 `TaskManagerRunner` 进程再按 PID 读 `/proc/<pid>` 的 CPU 计数；在本
+Runner 上 `jps` 返回空列表（TM 进程实际存活，`stop` 仍能按 pid 停掉），sender
+会直接报 `There is no Flink TaskManager is running.`。`start` 因此把
+`${PERF_WORK_DIR}/tools/jps` 放在 `PATH` 最前面：这个 shim 只列出本任务私有 pid
+文件登记、且 `/proc/<pid>/cmdline` 确实是 `TaskManagerRunner` 的进程，采集对象
+仍是本任务的两个 TM，不会扫到全机 JVM。sender 启动后还要在 20 秒内出现
+`Start to monitor process`，否则 `start` 失败并打印 shim 输出与 sender 日志。
+随后 `test` 阶段按附件的
 两阶段次序运行原始命令：
 
 ```bash
@@ -134,7 +144,7 @@ bash software/Bigdata/flink/flink_test.sh \
 
 独立入口还接受 `--keep-workdir`，用于保留本次私有构建目录排查问题。
 不指定结果目录时，基础版结果放在
-`software/Bigdata/flink/results/1.16.3/<run-id>/`。入口在成功或失败时
-都执行 `stop`，生成 `results.json`、`status.json` 和 `report.md`，并只清理
-由本次入口创建的工作目录。若只想验证分流，可指定 `--variant optimized`；
-目前该变体未实现，预期返回非零且不产生 `build_variant.json`。
+`software/Bigdata/flink/results/1.16.3/<run-id>/`；同一入口用 `--variant optimized`
+运行时，结果落在 `software/Bigdata/flink/results/1.16.3/optimized/<run-id>/`。
+入口在成功或失败时都执行 `stop`，生成 `results.json`、`status.json` 和
+`report.md`，并只清理由本次入口创建的工作目录。
