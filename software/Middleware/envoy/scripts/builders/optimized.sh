@@ -517,8 +517,12 @@ write_bazel_downloader_config() {
     mkdir -p "$(dirname "${path}")" || return 30
     cat > "${path}" <<EOF
 # Route GitHub-hosted archives through the same proxy the checkout uses.
+# raw.githubusercontent.com serves several repository rule inputs directly and
+# was still fetched over the slow direct route in run 48061931622.
 rewrite (^https://github\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
 rewrite (^https://codeload\.github\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
+rewrite (^https://raw\.githubusercontent\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
+rewrite (^https://objects\.githubusercontent\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
 EOF
 }
 
@@ -543,6 +547,28 @@ kill_bazel_in_container() {
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
         'pkill -9 -f bazelisk >/dev/null 2>&1; pkill -9 -f bazel >/dev/null 2>&1; true' \
         >/dev/null 2>&1 || true
+}
+
+# Evaluate every repository the target needs with the same flags as the build.
+# Failures are reported but not fatal: the build attempt that follows produces
+# the authoritative error, and the repository cache keeps whatever was fetched.
+# Uses source_dir / version_env / bazel_extra from build_envoy_in_container.
+prefetch_envoy_repositories() {
+    local log="${PERF_WORK_DIR}/build/envoy-bazel-prefetch.log"
+    local rc=0
+
+    mkdir -p "$(dirname "${log}")" || return 30
+    log_message "prefetching the bazel repositories for //source/exe:envoy-static"
+    docker exec --user 0 -w "${source_dir}" "${version_env[@]}" "${ENVOY_CONTAINER_NAME}" \
+        bash -c "${ENVOY_BAZEL_CMD} fetch --config=openssl ${bazel_extra[*]} //source/exe:envoy-static 2>&1" \
+        >> "${log}" 2>&1 || rc=$?
+    if (( rc == 0 )); then
+        log_message "bazel repository prefetch finished; target resolved"
+    else
+        log_message "WARNING: bazel repository prefetch exited rc=${rc} (log: ${log}); the build attempt decides next"
+        tail -n 5 "${log}" 2>/dev/null | sed 's/^/    /' || true
+    fi
+    return 0
 }
 
 # Run one bazel attempt with a watchdog.  The log stays on the host (the
@@ -827,6 +853,12 @@ build_envoy_in_container() {
         rm -rf '${source_dir}'
         tar -xzf '${build_root}/envoy.tar.gz' -C '${build_root}'
         test -f '${source_dir}/.bazelversion'
+        # envoy-static is stamped, so bazel runs bazel/get_workspace_status,
+        # which shells out to git; a release tarball has no .git and the
+        # workspace-status action then fails the whole build (run 48061931622).
+        # Envoy's script accepts SOURCE_VERSION for exactly this source-build
+        # case and returns BUILD_SCM_REVISION from it.
+        printf '%s\n' '${SOFTWARE_VERSION}' > '${source_dir}/SOURCE_VERSION'
     " || return 30
     envoy_phase_end 0
 
@@ -940,6 +972,20 @@ build_envoy_in_container() {
     else
         log_message "WARNING: this bazel does not expose the repository download retry flag"
     fi
+
+    # Bazel restarts a command when a repository fetched during that command
+    # rewrites itself into its canonical form (crates_universe does exactly
+    # that).  In run 48061931622 the restart re-issued the build without the
+    # positional target and bazel answered "requested an empty set of targets",
+    # so no compilation ever started.  Fetch the repositories once up front so
+    # the build command itself does not trigger that restart.
+    envoy_run_phase "bazel-fetch" prefetch_envoy_repositories || return $?
+    if ! docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
+        "${ENVOY_BAZEL_CMD} query //source/exe:envoy-static 2>/dev/null" | grep -q '^//source/exe:envoy-static$'; then
+        log_message "WARNING: //source/exe:envoy-static does not resolve yet; the build attempt reports the real error"
+    else
+        log_message "target //source/exe:envoy-static resolves before the build"
+    fi
     # Every attempt resumes from the repository cache and the container's bazel
     # output base, so a random GitHub timeout only costs the missing archives.
     # The watchdog logs progress every two minutes and kills an attempt that
@@ -975,7 +1021,7 @@ build_envoy_in_container() {
         fi
         # Only a network failure is worth retrying; a deterministic compile or
         # configuration error would just burn another attempt.
-        if ! grep -qE 'java\.io\.IOException|Connect timed out|Error downloading|Could not resolve|timed out|could not download Bazel' \
+        if ! grep -qE 'java\.io\.IOException|Connect timed out|Error downloading|Could not resolve|timed out|could not download Bazel|requested an empty set of targets' \
             "${host_log}" 2>/dev/null; then
             log_message "ERROR: the bazel attempt failed for a non-network reason; not retrying"
             tail -n 40 "${host_log}" >> "${KAE_PROBE_LOG}" 2>/dev/null || true

@@ -297,6 +297,39 @@ kae_source_ref=gitcode.com/boostkit/KAE kae2 084d718c2d951837bc43568038cf3a79c0c
 并给每个 attempt 增加 `ENVOY_BAZEL_BOOTSTRAP_SECONDS`（默认 30 分钟）的启动宽限期，
 避免同类静默阶段被误判。
 
+### 源码构建真正的两个阻塞点（run `48205290567`，2026-12-09）
+
+Bazel 二进制问题解决后，构建第一次跑到 bazel 真正解析阶段，暴露出两个与网络无关
+的确定性缺陷（`bazel build` 一次都没编译）：
+
+1. **stamped 目标的 workspace status 需要 git**。`envoy-static` 是
+   `stamped = True`，`.bazelrc` 里
+   `build --workspace_status_command="bash bazel/get_workspace_status"`，而该脚本
+   在没有 `.git` 时 `git rev-parse HEAD` 直接失败：
+
+   ```text
+   ERROR: <builtin>: BazelWorkspaceStatusAction stable-status.txt failed: Failed to determine workspace status: Process exited with status 1
+   fatal: not a git repository (or any of the parent directories): .git
+   ```
+
+   源码来自 tarball，天然没有 `.git`。Envoy 的脚本为此准备了 `SOURCE_VERSION`
+   文件（发行版源码构建路径），现在解压后即写入 `${SOFTWARE_VERSION}`。
+
+2. **repository mapping 重启丢目标**。日志里 `crates_universe` 出现
+   `canonical reproducible form` 之后，同一 attempt 内选项被重新解析了一次，
+   紧接着 bazel 报：
+
+   ```text
+   WARNING: Usage: bazel build <options> <targets>.
+   Your request is correct, but requested an empty set of targets. Nothing will be built.
+   ```
+
+   最小实验表明：被 `--build_tag_filters` 过滤只会打印 `Found 0 targets`，只有
+   命令行真的没有目标才会打印上面这句。现在构建前先跑一次
+   `bazel fetch //source/exe:envoy-static`（`bazel-fetch` 分段）把 repository
+   mapping 预热稳定，再用 `bazel query` 校验目标可解析；并且把
+   `requested an empty set of targets` 归入可重试的失败类型。
+
 ## 参考
 
 - 基础版说明与共用测试口径：[README.md](README.md)
