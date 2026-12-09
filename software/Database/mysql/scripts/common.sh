@@ -30,23 +30,38 @@ MYSQL_CA_ANCHORS_DIR="${MYSQL_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
 MYSQL_CONTAINER_IMAGE=""
 MYSQL_CONTAINER_NAME=""
 
-# Identity of the optimized (variant=optimized) artifact.
+# Identity of the optimized (variant=optimized) build.
 #
-# The vendor publishes its Kunpeng-optimized MySQL only as a prebuilt package,
-# so this case cannot pin a source commit the way the other optimized variants
-# do.  It pins the release tag, the package name, and the sha256 of the
-# published package instead, and unpacks that package's payload into the same
-# private directory the base variant uses.  Every value below is asserted while
-# building and again before the server starts, so a swapped or rebuilt package
-# fails loudly instead of silently measuring a different server.
-MYSQL_OPTIMIZED_RELEASE="${MYSQL_OPTIMIZED_RELEASE:-26.2}"
+# The earlier approach measured a vendor-published BoostDB RPM whose source patch
+# can no longer be enabled.  The aarch64 optimized leg now builds Percona Server
+# 8.0.43-34 from source with the Kunpeng A-FOT AutoCFGO feedback-compilation
+# flow instead: the raw build runs the real Sysbench OLTP workload exactly like
+# the benchmark, the collected GCC profiles drive a CFGO-PGO build and a
+# context-sensitive CFGO build, and LLVM-BOLT rewrites the final binary layout.
+# The reproducibility anchors are the pinned Percona tag, the recorded A-FOT
+# commit, and the compiler/Boost archives whose sha256 is written into the
+# source record at build time.  The record is asserted again before start, so a
+# swapped or rebuilt install fails loudly instead of being measured silently.
 MYSQL_OPTIMIZED_VERSION="8.0.43"
-MYSQL_OPTIMIZED_RELEASE_NUMBER="34"
+MYSQL_OPTIMIZED_RELEASE="8.0.43-34"
 MYSQL_OPTIMIZED_ARCH="aarch64"
-MYSQL_OPTIMIZED_ARTIFACT="BoostDB-Percona-${MYSQL_OPTIMIZED_VERSION}-${MYSQL_OPTIMIZED_RELEASE_NUMBER}.${MYSQL_OPTIMIZED_ARCH}.rpm"
-MYSQL_OPTIMIZED_SHA256="${MYSQL_OPTIMIZED_SHA256:-3ce5a3ca119b6237cdb9ee0628dab7ba41aa49feba847de14f84562415306faa}"
-MYSQL_OPTIMIZED_PAYLOAD_PREFIX="usr/local/mysql"
-MYSQL_OPTIMIZED_URL="${MYSQL_OPTIMIZED_URL:-https://gitcode.com/boostkit/boostdb/releases/download/${MYSQL_OPTIMIZED_RELEASE}/${MYSQL_OPTIMIZED_ARTIFACT}}"
+MYSQL_OPTIMIZED_SOURCE_TAG="Percona-Server-${MYSQL_OPTIMIZED_RELEASE}"
+MYSQL_OPTIMIZED_SOURCE_REPO="https://github.com/percona/percona-server"
+MYSQL_OPTIMIZED_SOURCE_ARCHIVE="percona-server-${MYSQL_OPTIMIZED_SOURCE_TAG}.tar.gz"
+MYSQL_OPTIMIZED_SOURCE_URL="${MYSQL_OPTIMIZED_SOURCE_REPO}/archive/refs/tags/${MYSQL_OPTIMIZED_SOURCE_TAG}.tar.gz"
+MYSQL_OPTIMIZED_AFOT_REPO="https://gitcode.com/openeuler/A-FOT.git"
+MYSQL_OPTIMIZED_AFOT_BRANCH="master"
+MYSQL_OPTIMIZED_COMPILER_ARCHIVE="gcc-12.3.1-2025.06-aarch64-linux.tar.gz"
+MYSQL_OPTIMIZED_COMPILER_URL="https://mirrors.huaweicloud.com/kunpeng/archive/compiler/kunpeng_gcc/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
+MYSQL_OPTIMIZED_BOOST_ARCHIVE="boost_1_77_0.tar.gz"
+MYSQL_OPTIMIZED_BOOST_URL="https://archives.boost.io/release/1.77.0/source/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
+MYSQL_OPTIMIZED_BOOST_FALLBACK_URL="https://sourceforge.net/projects/boost/files/boost/1.77.0/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}/download"
+MYSQL_OPTIMIZED_ARTIFACT="percona-server-${MYSQL_OPTIMIZED_RELEASE}.${MYSQL_OPTIMIZED_ARCH}"
+
+# Windows held by the A-FOT profiling server on the runner host.  The build stage
+# starts it to collect profiles; stop.sh kills it if a build is cancelled so no
+# host process outlives the task.
+MYSQL_PROFILING_PID_FILE=""
 
 # Artifact provenance (written by the optimized builder, read by every stage).
 MYSQL_SOURCE_RECORD=""
@@ -162,6 +177,15 @@ configure_runtime_paths() {
     MYSQL_BIN="${MYSQL_BASE_DIR}/bin/mysql"
     MYSQLADMIN_BIN="${MYSQL_BASE_DIR}/bin/mysqladmin"
     MYSQL_SOURCE_RECORD="${PERF_WORK_DIR}/mysql-source.txt"
+    MYSQL_AFOT_WORK_DIR="${PERF_WORK_DIR}/afot"
+    MYSQL_AFOT_SOURCE_DIR="${MYSQL_AFOT_WORK_DIR}/percona-server"
+    MYSQL_AFOT_COMPILER_DIR="${MYSQL_AFOT_WORK_DIR}/gcc-12.3.1-2025.06-aarch64-linux"
+    MYSQL_AFOT_BOOST_DIR="${MYSQL_AFOT_WORK_DIR}/boost_1_77_0"
+    MYSQL_AFOT_REPO_DIR="${MYSQL_AFOT_WORK_DIR}/A-FOT"
+    MYSQL_AFOT_BUILD_SCRIPT="${MYSQL_AFOT_WORK_DIR}/build-percona.sh"
+    MYSQL_AFOT_RUN_SCRIPT="${MYSQL_AFOT_WORK_DIR}/run-percona.sh"
+    MYSQL_AFOT_CONFIG="${MYSQL_AFOT_WORK_DIR}/percona-cfgo.ini"
+    MYSQL_AFOT_DATASET_DIR="${MYSQL_AFOT_WORK_DIR}/sysbench-baseline"
     MYSQL_INSTANCES_DIR="${MYSQL_DATA_ROOT}"
     if [[ -z "${MYSQL_BASE_PORT}" ]]; then
         local checksum
@@ -176,8 +200,13 @@ configure_runtime_paths() {
     configure_mysql_instance 1 || return $?
     SYSBENCH_BIN="${PERF_WORK_DIR}/sysbench-tools/sysbench-1.0.20/src/sysbench"
     SYSBENCH_LUA_DIR="${PERF_WORK_DIR}/sysbench-tools/sysbench-1.0.20/src/lua"
+    MYSQL_PROFILING_PID_FILE="${MYSQL_AFOT_WORK_DIR}/profiling/run/mysqld.pid"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR MYSQL_SOURCE_RECORD
+    export MYSQL_AFOT_WORK_DIR MYSQL_AFOT_SOURCE_DIR MYSQL_AFOT_COMPILER_DIR
+    export MYSQL_AFOT_BOOST_DIR MYSQL_AFOT_REPO_DIR MYSQL_AFOT_BUILD_SCRIPT
+    export MYSQL_AFOT_RUN_SCRIPT MYSQL_AFOT_CONFIG MYSQL_AFOT_DATASET_DIR
+    export MYSQL_PROFILING_PID_FILE
 }
 
 initialize_runtime() {
@@ -208,8 +237,8 @@ mysql_sha256_of() {
 
 # Resolve the identity of the software the measured server must come from.
 # base keeps the official tarball pinned in scripts/builders/base.sh; optimized
-# reads the record the optimized builder wrote and rejects anything that does not
-# match the pinned release, package name, architecture and sha256.
+# reads the record the A-FOT build wrote and rejects anything that does not name
+# the pinned Percona tag, the feedback-compilation flow and the deployed binary.
 mysql_load_expected_artifact() {
     if [[ -n "${MYSQL_EXPECTED_ARTIFACT}" ]]; then
         return 0
@@ -221,10 +250,11 @@ mysql_load_expected_artifact() {
             MYSQL_EXPECTED_RELEASE_NUMBER=""
             ;;
         optimized)
-            local recorded_artifact recorded_sha256 recorded_arch recorded_release
+            local recorded_source recorded_tag recorded_artifact recorded_sha256
+            local recorded_arch recorded_release
             if [[ "${EXPECTED_ARCH}" != "${MYSQL_OPTIMIZED_ARCH}" ]]; then
-                # x86_64 optimized leg: the builder deployed the official
-                # upstream tarball because no vendor package exists here.
+                # x86_64 optimized leg: the A-FOT flow is aarch64-only, so the
+                # builder deployed the official upstream tarball instead.
                 MYSQL_EXPECTED_ARTIFACT="mysql-${SOFTWARE_VERSION}-linux-glibc2.28-${EXPECTED_ARCH}.tar.xz"
                 MYSQL_EXPECTED_SHA256=""
                 MYSQL_EXPECTED_RELEASE_NUMBER=""
@@ -233,7 +263,7 @@ mysql_load_expected_artifact() {
                 return 0
             fi
             if [[ ! -s "${MYSQL_SOURCE_RECORD}" ]]; then
-                log_message "ERROR: the optimized build did not record its artifact: ${MYSQL_SOURCE_RECORD}"
+                log_message "ERROR: the A-FOT build did not record its artifact: ${MYSQL_SOURCE_RECORD}"
                 log_message "ERROR: build variant=optimized before starting the server"
                 return 30
             fi
@@ -241,20 +271,24 @@ mysql_load_expected_artifact() {
                 log_message "ERROR: ${MYSQL_SOURCE_RECORD} was not written by the optimized build"
                 return 30
             fi
+            recorded_source="$(mysql_source_record_value source "${MYSQL_SOURCE_RECORD}")"
+            recorded_tag="$(mysql_source_record_value percona_tag "${MYSQL_SOURCE_RECORD}")"
             recorded_artifact="$(mysql_source_record_value artifact "${MYSQL_SOURCE_RECORD}")"
             recorded_sha256="$(mysql_source_record_value artifact_sha256 "${MYSQL_SOURCE_RECORD}")"
             recorded_arch="$(mysql_source_record_value architecture "${MYSQL_SOURCE_RECORD}")"
             recorded_release="$(mysql_source_record_value release "${MYSQL_SOURCE_RECORD}")"
-            if [[ "${recorded_artifact}" != "${MYSQL_OPTIMIZED_ARTIFACT}" || \
-                  "${recorded_sha256,,}" != "${MYSQL_OPTIMIZED_SHA256}" || \
+            if [[ "${recorded_source}" != "a-fot-autocfgo" || \
+                  "${recorded_tag}" != "${MYSQL_OPTIMIZED_SOURCE_TAG}" || \
+                  -z "${recorded_artifact}" || -z "${recorded_sha256}" || \
                   "${recorded_arch}" != "${MYSQL_OPTIMIZED_ARCH}" || \
                   "${recorded_release}" != "${MYSQL_OPTIMIZED_RELEASE}" ]]; then
-                log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not describe ${MYSQL_OPTIMIZED_ARTIFACT} from release ${MYSQL_OPTIMIZED_RELEASE}"
+                log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not describe the A-FOT AutoCFGO build of ${MYSQL_OPTIMIZED_SOURCE_TAG}"
+                log_message "ERROR: recorded source=${recorded_source:-unknown} tag=${recorded_tag:-unknown} arch=${recorded_arch:-unknown} release=${recorded_release:-unknown}"
                 return 30
             fi
-            MYSQL_EXPECTED_ARTIFACT="${MYSQL_OPTIMIZED_ARTIFACT}"
-            MYSQL_EXPECTED_SHA256="${MYSQL_OPTIMIZED_SHA256}"
-            MYSQL_EXPECTED_RELEASE_NUMBER="${MYSQL_OPTIMIZED_RELEASE_NUMBER}"
+            MYSQL_EXPECTED_ARTIFACT="${recorded_artifact}"
+            MYSQL_EXPECTED_SHA256="${recorded_sha256}"
+            MYSQL_EXPECTED_RELEASE_NUMBER="${MYSQL_OPTIMIZED_RELEASE}"
             ;;
         *)
             log_message "ERROR: invalid build variant: ${PERF_VARIANT}"
@@ -266,8 +300,8 @@ mysql_load_expected_artifact() {
 
 # Confirm that the deployed tree is the artifact the build recorded.  The base
 # variant is pinned by the official tarball the build fetched, so it only has to
-# report the expected server version; the optimized variant additionally has to
-# match the mysqld hash recorded at unpack time.
+# report the expected server version; every optimized run that wrote a source
+# record additionally has to match the mysqld hash recorded by the build.
 mysql_verify_installed_artifact() {
     local actual_version recorded_sha256
 
@@ -280,14 +314,14 @@ mysql_verify_installed_artifact() {
         log_message "ERROR: cannot hash the deployed mysqld binary"
         return 40
     }
-    if [[ "${PERF_VARIANT}" == optimized && "${EXPECTED_ARCH}" == "${MYSQL_OPTIMIZED_ARCH}" ]]; then
+    if [[ "${PERF_VARIANT}" == optimized && -s "${MYSQL_SOURCE_RECORD}" ]]; then
         recorded_sha256="$(mysql_source_record_value mysqld_sha256 "${MYSQL_SOURCE_RECORD}")"
         if [[ -z "${recorded_sha256}" ]]; then
             log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not record the deployed mysqld hash"
             return 30
         fi
         if [[ "${recorded_sha256}" != "${MYSQL_INSTALLED_SHA256}" ]]; then
-            log_message "ERROR: the deployed mysqld does not match the artifact unpacked from ${MYSQL_EXPECTED_ARTIFACT}"
+            log_message "ERROR: the deployed mysqld does not match the binary built by ${MYSQL_EXPECTED_ARTIFACT}"
             return 30
         fi
     fi
@@ -511,7 +545,7 @@ remove_mysql_container() {
 
 configure_benchmark_account() {
     if [[ "${MYSQL_DB_USER}" == "root" ]]; then
-        "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
+        timeout 300 "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_PASSWORD}';
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 ALTER USER 'root'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
@@ -522,7 +556,7 @@ SQL
         return $?
     fi
 
-    "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
+    timeout 300 "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
 CREATE USER IF NOT EXISTS '${MYSQL_DB_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 GRANT ALL PRIVILEGES ON *.* TO '${MYSQL_DB_USER}'@'%' WITH GRANT OPTION;
 CREATE DATABASE IF NOT EXISTS sbtest;
@@ -632,6 +666,39 @@ shutdown_mysql_server() {
     done
     log_message "ERROR: managed MySQL socket is still present after shutdown"
     return 50
+}
+
+# A-FOT profiles the server on the runner host, outside the measurement
+# container (the build stage may be cancelled between two substages).  stop.sh
+# reclaims that process from its pid file, but only when the command line is the
+# mysqld this task installed.
+stop_mysql_profiling_server() {
+    local pid cmdline
+    [[ -s "${MYSQL_PROFILING_PID_FILE}" ]] || return 0
+    pid="$(cat "${MYSQL_PROFILING_PID_FILE}" 2>/dev/null || true)"
+    if [[ -z "${pid}" ]] || ! kill -0 "${pid}" 2>/dev/null; then
+        rm -f -- "${MYSQL_PROFILING_PID_FILE}"
+        return 0
+    fi
+    cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)"
+    if [[ "${cmdline}" != *"${MYSQLD_BIN}"* ]]; then
+        log_message "NOTICE: pid ${pid} from ${MYSQL_PROFILING_PID_FILE} is not this task's mysqld; leaving it alone"
+        rm -f -- "${MYSQL_PROFILING_PID_FILE}"
+        return 0
+    fi
+    log_message "stopping the A-FOT profiling mysqld (pid ${pid})"
+    kill -TERM "${pid}" 2>/dev/null || true
+    local waited=0
+    while kill -0 "${pid}" 2>/dev/null; do
+        sleep 1
+        waited=$((waited + 1))
+        if (( waited >= 120 )); then
+            log_message "NOTICE: profiling mysqld did not stop; sending SIGKILL"
+            kill -KILL "${pid}" 2>/dev/null || true
+            break
+        fi
+    done
+    rm -f -- "${MYSQL_PROFILING_PID_FILE}"
 }
 
 run_sysbench() {

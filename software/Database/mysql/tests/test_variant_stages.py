@@ -86,7 +86,7 @@ def test_optimized_build_uses_the_stock_tarball_without_a_vendor_package(
         check=False,
     )
     assert result.returncode == 0, result.stdout + result.stderr
-    assert "is published for aarch64 only" in result.stdout
+    assert "targets aarch64 only" in result.stdout
     assert "stub: official upstream tarball" in result.stdout
 
     document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
@@ -97,29 +97,38 @@ def test_optimized_build_uses_the_stock_tarball_without_a_vendor_package(
     assert document["optimization"]["tuned_paths_effective"] is False
 
 
-def test_optimized_start_rejects_a_tampered_artifact_record(
-    tmp_path: Path,
-) -> None:
-    """A swapped package must fail before the benchmark server starts."""
-    (tmp_path / "mysql-source.txt").write_text(
+def _afot_record(tag: str = "Percona-Server-8.0.43-34") -> str:
+    return (
         "variant=optimized\n"
-        "artifact=BoostDB-Percona-8.0.43-34.aarch64.rpm\n"
-        f"artifact_sha256={'0' * 64}\n"
-        "artifact_version=8.0.43\n"
-        "artifact_release=34\n"
-        "release=26.2\n"
+        "source=a-fot-autocfgo\n"
+        "artifact=percona-server-8.0.43-34.aarch64\n"
+        f"artifact_sha256={'ab' * 32}\n"
         "architecture=aarch64\n"
-        f"mysqld_sha256={'0' * 64}\n",
-        encoding="utf-8",
+        "release=8.0.43-34\n"
+        f"percona_tag={tag}\n"
+        "percona_source_url=https://github.com/percona/percona-server\n"
+        "afot_repo=https://gitcode.com/openeuler/A-FOT.git\n"
+        f"afot_commit={'cd' * 20}\n"
+        "compiler=gcc-12.3.1-2025.06-aarch64-linux.tar.gz\n"
+        f"compiler_sha256={'ef' * 32}\n"
+        f"boost_sha256={'12' * 32}\n"
+        "profile_workload=sysbench oltp read_only/read_write/write_only, 20 tables x 1000000 rows\n"
+        "profile_cpus=288,289\n"
+        f"mysqld_sha256={'34' * 32}\n"
+        "mysqld_banner=/usr/local/mysql/bin/mysqld  Ver 8.0.43 for Linux on aarch64\n"
     )
-    result = subprocess.run(
+
+
+def _load_expected(tmp_path: Path) -> subprocess.CompletedProcess:
+    return subprocess.run(
         [
             "bash",
             "-c",
             'uname() { printf "aarch64\\n"; }\n'
             'source "$1"\n'
             "configure_runtime_paths\n"
-            "mysql_load_expected_artifact",
+            "mysql_load_expected_artifact\n"
+            'printf "artifact=%s\\nrelease=%s\\n" "$MYSQL_EXPECTED_ARTIFACT" "$MYSQL_EXPECTED_RELEASE_NUMBER"',
             "bash",
             str(SCRIPT_DIR / "builders" / "dispatch.sh"),
         ],
@@ -134,8 +143,46 @@ def test_optimized_start_rejects_a_tampered_artifact_record(
         text=True,
         check=False,
     )
+
+
+def test_optimized_start_rejects_a_tampered_artifact_record(
+    tmp_path: Path,
+) -> None:
+    """A build that did not use the pinned Percona tag must not be measured."""
+    (tmp_path / "mysql-source.txt").write_text(
+        _afot_record(tag="Percona-Server-8.0.43-33"),
+        encoding="utf-8",
+    )
+    result = _load_expected(tmp_path)
     assert result.returncode == 30
     assert "does not describe" in result.stdout
+    assert "Percona-Server-8.0.43-33" in result.stdout
+
+
+def test_optimized_start_rejects_a_missing_artifact_record(tmp_path: Path) -> None:
+    """An aarch64 optimized run without a build record fails before start."""
+    result = _load_expected(tmp_path)
+    assert result.returncode == 30
+    assert "did not record its artifact" in result.stdout
+
+
+def test_optimized_start_accepts_the_a_fot_record(tmp_path: Path) -> None:
+    (tmp_path / "mysql-source.txt").write_text(_afot_record(), encoding="utf-8")
+    result = _load_expected(tmp_path)
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "artifact=percona-server-8.0.43-34.aarch64" in result.stdout
+    assert "release=8.0.43-34" in result.stdout
+
+
+def test_optimized_builder_records_the_feedback_compilation_flow() -> None:
+    builder = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "start_substage=02-run-raw" in builder
+    assert "build_mode=Wrapper" in builder
+    assert "perf_time=0" in builder
+    assert "a-fot --config_file" in builder
+    common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
+    assert 'MYSQL_OPTIMIZED_SOURCE_TAG="Percona-Server-${MYSQL_OPTIMIZED_RELEASE}"' in common
+    assert "a-fot-autocfgo" in common
 
 
 def test_start_and_test_stages_verify_the_deployed_artifact() -> None:
@@ -166,7 +213,7 @@ def test_case_declares_both_mysql_sources() -> None:
     tools = case["test_tools"]
     assert tools["mysql_base"]["version"] == "8.0.43"
     assert tools["mysql_optimized"]["version"] == "8.0.43-34"
-    assert tools["mysql_optimized"]["revision"] == "BoostDB-Percona-8.0.43-34.aarch64"
+    assert tools["mysql_optimized"]["revision"] == "Percona-Server-8.0.43-34 + A-FOT AutoCFGO"
     for name, entry in tools.items():
         assert set(entry) == {"version", "revision"}, name
 
@@ -186,10 +233,10 @@ def test_collect_sysbench_reports_the_artifact_only_for_optimized(
                 encoding="utf-8",
             )
     artifact = {
-        "MYSQL_ARTIFACT_NAME": "BoostDB-Percona-8.0.43-34.aarch64.rpm",
+        "MYSQL_ARTIFACT_NAME": "percona-server-8.0.43-34.aarch64",
         "MYSQL_ARTIFACT_SHA256": "ab" * 32,
-        "MYSQL_ARTIFACT_RELEASE": "26.2",
-        "MYSQL_ARTIFACT_SOURCE": "https://gitcode.com/boostkit/boostdb",
+        "MYSQL_ARTIFACT_RELEASE": "8.0.43-34",
+        "MYSQL_ARTIFACT_SOURCE": "https://github.com/percona/percona-server",
     }
     documents = {}
     for variant in ("base", "optimized"):
