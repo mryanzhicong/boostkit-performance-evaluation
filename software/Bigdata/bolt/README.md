@@ -38,6 +38,21 @@ bash software/Bigdata/bolt/bolt_test.sh \
 
 独立入口设置 24 小时总超时；单查询 30 分钟，超时、失败、样本不足即停止。只创建本任务私有容器与网络，服务数据在 `/home/runner/boostkit-perf/bolt/` 内；结果必须在工作目录外。终止与正常退出均收集证据、停止并删除容器和网络；工作目录清理后保留结果目录。
 
+## 离线依赖预置（可选）
+
+构建阶段的 Clang 与 Conan 依赖默认从外网下载（GitHub 及其镜像），网络抖动会让数小时的
+构建在中途失败。可提前把文件放到 `$PERF_ASSET_DIR`（默认 `/home/runner/software/bolt/packages`，
+与 `assets.json` 的离线包同一目录），`scripts/build_native.sh` 会先校验 sha256 再直接使用，
+缺失的条目才回落到在线下载：
+
+- `llvm/LLVM-22.1.8-Linux-ARM64.tar.xz`：Clang 22 工具链；
+- `conan-sources/<sha256>`：Conan 依赖的源码归档，文件名就是 Conan 期望的源包 sha256。
+  从一次成功构建的 conan 缓存导出：
+  `bash software/Bigdata/bolt/scripts/export_conan_sources.sh <conan-home> <dest>`。
+
+如需连已编译的 Conan 依赖包一起复用，把 `BOLT_CONAN_HOME` 指向 runner 上的持久目录；
+默认仍在本次工作目录内，随工作目录清理。预置文件只影响构建耗时，不改变任何测量口径。
+
 ## 文档差异与组件核验
 
 Gluten 版本来自文档指定快照 JAR，并非声称 Bolt 内核有独立 1.0.0 正式版本。仅 Spark driver、AM、executor 使用随包 JDK 17.0.16，Hadoop/Hive/Tez 仍使用 JDK 8。IANA 2025b 只在容器安装。保留 `fs.defaultFS=file:///`，但仓库及 Metastore 已生成的数据位置使用完整 HDFS URI，避免读成本地路径。

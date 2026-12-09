@@ -13,7 +13,9 @@ from __future__ import annotations
 import concurrent.futures
 import hashlib
 import json
+import os
 import re
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -149,12 +151,39 @@ def file_sha256(path: Path) -> str:
     return hasher.hexdigest()
 
 
+def seed_from_local(cache: Path, local: Path, wanted: dict[str, list[str]]) -> int:
+    """Copy pre-downloaded archives into Conan's source cache.
+
+    `local` holds files named after their sha256, the same layout Conan expects
+    under `source-backup/s`. A verified copy makes Conan skip the network for
+    that dependency, which is what a GitHub outage otherwise blocks.
+    """
+    if not local.is_dir():
+        return 0
+    seeded = 0
+    for digest in sorted(wanted):
+        target = cache / digest
+        if target.is_file():
+            continue
+        candidate = local / digest
+        if not candidate.is_file() or file_sha256(candidate) != digest:
+            continue
+        try:
+            os.link(candidate, target)
+        except OSError:
+            shutil.copy2(candidate, target)
+        (cache / f"{digest}.dirty").unlink(missing_ok=True)
+        seeded += 1
+    return seeded
+
+
 def main() -> int:
-    if len(sys.argv) != 3:
-        log("usage: prewarm_sources.py <bolt-source> <conan-home>")
+    if len(sys.argv) not in (3, 4):
+        log("usage: prewarm_sources.py <bolt-source> <conan-home> [local-cache]")
         return 2
     bolt_root = Path(sys.argv[1]).resolve()
     conan_home = Path(sys.argv[2]).resolve()
+    local = Path(sys.argv[3]).resolve() if len(sys.argv) == 4 else None
     recipes_root = conan_home / "conan-center-index" / "recipes"
     cache = conan_home / "source-backup" / "s"
     cache.mkdir(parents=True, exist_ok=True)
@@ -170,6 +199,11 @@ def main() -> int:
     for name, version in sorted(pairs):
         for url, digest in recipe_sources(recipes_root, name, version):
             wanted.setdefault(digest, []).append(url)
+
+    if local is not None:
+        seeded = seed_from_local(cache, local, wanted)
+        log(f"pre-downloaded archives: {len(list(local.glob('*'))) if local.is_dir() else 0}, "
+            f"seeded from {local}: {seeded}")
 
     missing = {digest: urls for digest, urls in wanted.items() if not (cache / digest).is_file()}
     log(f"source archives: {len(wanted)}, missing: {len(missing)}")

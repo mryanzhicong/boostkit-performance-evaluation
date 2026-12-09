@@ -70,3 +70,26 @@ def test_x86_and_optimized_fail_before_services():
         p = subprocess.run(['bash','-c',f'source "{adapter}"; configure_runtime_paths'],
             env=os.environ | {'EXPECTED_ARCH':architecture,'PERF_VARIANT':variant}, capture_output=True, text=True)
         assert p.returncode == expected
+
+def test_prewarm_seeds_verified_local_sources(tmp_path):
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import prewarm_sources as prewarm
+
+    payload = b'fmt-9.0.0-source-archive'
+    digest = hashlib.sha256(payload).hexdigest()
+    local = tmp_path / 'local'
+    local.mkdir()
+    (local / digest).write_bytes(payload)
+    cache = tmp_path / 'cache'
+    cache.mkdir()
+    (cache / f'{digest}.dirty').write_text('')
+
+    assert prewarm.seed_from_local(cache, local, {digest: ['https://example.invalid']}) == 1
+    assert (cache / digest).read_bytes() == payload
+    assert not (cache / f'{digest}.dirty').exists()
+    # Already seeded archives are left alone, tampered ones are refused.
+    assert prewarm.seed_from_local(cache, local, {digest: []}) == 0
+    tampered = hashlib.sha256(b'other').hexdigest()
+    (local / tampered).write_bytes(b'tampered')
+    assert prewarm.seed_from_local(cache, local, {tampered: []}) == 0
+    assert not (cache / tampered).exists()

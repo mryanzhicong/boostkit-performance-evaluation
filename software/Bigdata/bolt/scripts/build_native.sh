@@ -19,7 +19,12 @@ LLVM_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))[
 LLVM_PREFIX="/opt/clang-${LLVM_VERSION}"
 SRC="${WORK}/bolt-source"
 DOWNLOADS="${WORK}/downloads"
-CONAN_HOME_DIR="${WORK}/conan-home"
+# Reuse a persistent Conan cache to keep built dependencies between runs; the
+# default stays inside the per-run work directory.
+CONAN_HOME_DIR="${BOLT_CONAN_HOME:-${WORK}/conan-home}"
+# Offline dependencies (LLVM tarball, Conan source archives) may be pre-placed
+# here; every file is verified against its pinned sha256 before use.
+ASSET_DIR="${PERF_ASSET_DIR:-/home/runner/software/bolt/packages}"
 export CONAN_HOME="${CONAN_HOME_DIR}"
 export PATH="${LLVM_PREFIX}/bin:${PATH}"
 
@@ -58,39 +63,48 @@ if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
     release="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/${name}"
     # Probe every mirror first: the lab mirror is fast, the release CDN is not,
     # and a slow mirror must not silently consume the whole build budget.
-    candidates=(
-        "https://gh-proxy.test.osinfra.cn/${release}"
-        "https://gh-proxy.com/${release}"
-        "${release}"
-    )
-    best=""
-    best_speed=0
-    for url in "${candidates[@]}"; do
-        probe="$(curl -sSL --http1.1 -m 10 -r 0-2097151 -o /dev/null \
-            -w '%{http_code} %{speed_download}' "$url" 2>/dev/null || true)"
-        code="${probe%% *}"
-        speed="${probe##* }"
-        say "mirror probe ${url}: ${code:-failed} ${speed:-0} B/s"
-        if [[ "${code}" == "200" || "${code}" == "206" ]]; then
-            if awk "BEGIN{exit !(${speed:-0} > ${best_speed})}"; then
-                best="$url"
-                best_speed="$speed"
+    llvm_ready=0
+    if [[ -f "${ASSET_DIR}/llvm/${name}" ]] && \
+            echo "${LLVM_SHA256}  ${ASSET_DIR}/llvm/${name}" | sha256sum -c - >/dev/null 2>&1; then
+        cp -f "${ASSET_DIR}/llvm/${name}" "$tarball"
+        say "using pre-downloaded ${name} from ${ASSET_DIR}/llvm"
+        llvm_ready=1
+    fi
+    if [[ "$llvm_ready" -eq 0 ]]; then
+        candidates=(
+            "https://gh-proxy.test.osinfra.cn/${release}"
+            "https://gh-proxy.com/${release}"
+            "${release}"
+        )
+        best=""
+        best_speed=0
+        for url in "${candidates[@]}"; do
+            probe="$(curl -sSL --http1.1 -m 10 -r 0-2097151 -o /dev/null \
+                -w '%{http_code} %{speed_download}' "$url" 2>/dev/null || true)"
+            code="${probe%% *}"
+            speed="${probe##* }"
+            say "mirror probe ${url}: ${code:-failed} ${speed:-0} B/s"
+            if [[ "${code}" == "200" || "${code}" == "206" ]]; then
+                if awk "BEGIN{exit !(${speed:-0} > ${best_speed})}"; then
+                    best="$url"
+                    best_speed="$speed"
+                fi
             fi
-        fi
-    done
-    [[ -n "$best" ]] || fail "no LLVM mirror is reachable"
-    say "downloading ${name} from ${best} (${best_speed} B/s)"
-    downloaded=0
-    for attempt in 1 2 3 4 5 6; do
-        if curl -fSL --http1.1 --connect-timeout 20 --max-time 3600 \
-                --continue-at - -o "$tarball" "$best"; then
-            downloaded=1
-            break
-        fi
-        say "download interrupted (attempt ${attempt}); resuming"
-        sleep 5
-    done
-    [[ "$downloaded" -eq 1 ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+        done
+        [[ -n "$best" ]] || fail "no LLVM mirror is reachable"
+        say "downloading ${name} from ${best} (${best_speed} B/s)"
+        downloaded=0
+        for attempt in 1 2 3 4 5 6; do
+            if curl -fSL --http1.1 --connect-timeout 20 --max-time 3600 \
+                    --continue-at - -o "$tarball" "$best"; then
+                downloaded=1
+                break
+            fi
+            say "download interrupted (attempt ${attempt}); resuming"
+            sleep 5
+        done
+        [[ "$downloaded" -eq 1 ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+    fi
     echo "${LLVM_SHA256}  ${tarball}" | sha256sum -c - \
         || fail "LLVM ${LLVM_VERSION} checksum mismatch"
     mkdir -p "$LLVM_PREFIX"
@@ -219,7 +233,9 @@ fi
 
 # 7. Build. JIT is disabled to keep the build bounded; Spark compatibility is on.
 say "prewarming Conan sources from the fastest mirror"
-python3 "${ADAPTER}/scripts/prewarm_sources.py" "$SRC" "$CONAN_HOME" || say "source prewarm failed; conan will download sources itself"
+prewarm_args=("$SRC" "$CONAN_HOME")
+[[ -d "${ASSET_DIR}/conan-sources" ]] && prewarm_args+=("${ASSET_DIR}/conan-sources")
+python3 "${ADAPTER}/scripts/prewarm_sources.py" "${prewarm_args[@]}" || say "source prewarm failed; conan will download sources itself"
 # A stale in-flight marker makes Conan discard a complete source backup.
 rm -f "${CONAN_HOME}"/source-backup/s/*.dirty
 
