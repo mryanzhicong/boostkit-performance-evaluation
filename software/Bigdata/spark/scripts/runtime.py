@@ -372,7 +372,12 @@ class Runtime:
         for n in ("core-site.xml", "hdfs-site.xml"):
             shutil.copy2(hconf / n, sconf / n)
         # Spark's Hive client uses an isolated dependency loader, not its bundled 2.3.9 client.
-        xml_config(sconf / "hive-site.xml", {"hive.metastore.uris": "thrift://server1:9083"})
+        # Hive 3.1.0 defaults hive.metastore.uri.selection to RANDOM, and its RANDOM branch
+        # casts the Object[] from List.toArray() to URI[] and throws ClassCastException, so
+        # every metastore call of the isolated client fails before it connects. The stack has
+        # a single metastore URI, where SEQUENTIAL and RANDOM pick the same one.
+        xml_config(sconf / "hive-site.xml", {"hive.metastore.uris": "thrift://server1:9083",
+                                             "hive.metastore.uri.selection": "SEQUENTIAL"})
         write_json(self.results / "runtime-context.json",
                    {"resource_profile": self.extension.resources, "spark_conf": conf,
                     "software": self.extension.name, "version": self.extension.version,

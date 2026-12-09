@@ -57,6 +57,13 @@ spark-queries-tpcds/。跳过附带的旧 Spark JAR、旧 metastore、Git 历史
 缺失则下载到本次目录。配置 PERF_PROXY 时沿用仓库证书目录的只读挂载，
 仅在容器中更新信任和使用华为 openEuler 软件源。测量不通过外部代理访问内部服务。
 
+Spark 的隔离 Hive 客户端读取本轮生成的 `$SPARK_HOME/conf/hive-site.xml`：除
+`hive.metastore.uris` 外固定 `hive.metastore.uri.selection=SEQUENTIAL`。Hive 3.1.0
+默认 RANDOM，其 `HiveMetaStoreClient.resolveUris()` 在 RANDOM 分支把
+`List.toArray()` 返回的 `Object[]` 强转 `URI[]`，必然抛 `ClassCastException`，
+使 `spark-sql` 的任何元数据访问在连接前就失败；本栈只有一个 metastore URI，
+SEQUENTIAL 与 RANDOM 选择结果相同。
+
 ## 资源及文档差异
 
 | 项目 | 保留的文档值 |
