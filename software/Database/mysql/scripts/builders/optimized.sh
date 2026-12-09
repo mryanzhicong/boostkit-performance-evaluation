@@ -72,7 +72,7 @@ mysql_afot_require_tools() {
     local -a missing_commands=()
     local -a packages=(
         git cmake make gcc gcc-c++ bison ncurses-devel openssl-devel
-        libtirpc-devel rpcgen perl python3 tar gzip xz llvm-bolt
+        libtirpc-devel rpcgen perl python3 tar gzip xz llvm-bolt perf
         gmp gmp-devel mpfr mpfr-devel libmpc libmpc-devel libcurl-devel
         readline-devel zlib-devel openldap-devel libatomic automake libtool
         autoconf pkgconf-pkg-config libaio-devel numactl util-linux patch
@@ -80,7 +80,7 @@ mysql_afot_require_tools() {
     )
     local -a commands=(
         cmake make gcc g++ bison perl python3 git curl tar xz patch
-        llvm-bolt taskset timeout nproc sha256sum awk sed grep find
+        llvm-bolt perf taskset timeout nproc sha256sum awk sed grep find
     )
 
     for command_name in "${commands[@]}"; do
@@ -268,8 +268,17 @@ mysql_afot_compiler_library_path() {
 
 mysql_afot_write_env() {
     local env_file="${MYSQL_AFOT_WORK_DIR}/afot-env.sh"
-    local cpu_set cpu_node
+    local cpu_set cpu_node build_jobs
     mkdir -p "${MYSQL_AFOT_WORK_DIR}" || return 30
+    # LTO compiles are memory hungry and the runner can expose several hundred
+    # CPUs; keep the default bounded so a wide `make -j` cannot exhaust RAM.
+    build_jobs="${MYSQL_AFOT_BUILD_JOBS:-$(nproc)}"
+    if [[ ! "${build_jobs}" =~ ^[1-9][0-9]*$ ]]; then
+        build_jobs=64
+    fi
+    if (( build_jobs > 64 )); then
+        build_jobs=64
+    fi
     read -r cpu_set cpu_node < <(select_container_cpu_set) || {
         log_message "ERROR: cannot select the measurement CPUs on NUMA node 3"
         return 40
@@ -285,7 +294,7 @@ mysql_afot_write_env() {
         printf "MYSQL_INSTALL_PATH='%s'\n" "${MYSQL_BASE_DIR}"
         printf "BOOST_PATH='%s'\n" "${MYSQL_AFOT_BOOST_DIR}"
         printf "MYSQL_COMPILER_LIB_DIR='%s'\n" "$(mysql_afot_compiler_library_path)"
-        printf "MYSQL_BUILD_JOBS='%s'\n" "${MYSQL_AFOT_BUILD_JOBS:-$(nproc)}"
+        printf "MYSQL_BUILD_JOBS='%s'\n" "${build_jobs}"
         printf 'MYSQL_WITH_LTO=1\n'
         printf "MYSQL_HOST='%s'\n" "${MYSQL_HOST}"
         printf "MYSQL_PORT='%s'\n" "${MYSQL_PORT}"
@@ -669,10 +678,26 @@ PY
     log_message "recorded build variant: optimized (upstream stock tarball, feedback compilation not in effect)"
 }
 
+# AutoCFGO samples the instrumented server with perf, so BOLT cannot run when
+# the kernel forbids unprivileged profiling.  Probe that with perf itself before
+# the multi-hour build instead of after four compiles.
+mysql_afot_require_profiling_permission() {
+    local probe_log="${RESULTS_DIR}/build/perf-probe.log"
+    if perf stat -e task-clock -- true > "${probe_log}" 2>&1; then
+        log_message "perf sampling is available for the A-FOT BOLT substages"
+        return 0
+    fi
+    log_message "ERROR: perf cannot sample this user's processes, which the A-FOT BOLT substages need (see ${probe_log})"
+    tail -n 20 "${probe_log}" || true
+    log_message "ERROR: ask the runner administrator for perf_event_paranoid<=2; refusing to spend hours on a build that cannot reach BOLT"
+    return 30
+}
+
 mysql_afot_build() {
     local percona_archive compiler_archive boost_archive
 
     mysql_afot_require_tools || return $?
+    mysql_afot_require_profiling_permission || return $?
     mysql_afot_stop_profiling_server || return $?
     mkdir -p "${MYSQL_AFOT_WORK_DIR}" "${RESULTS_DIR}/build" || return 30
     if [[ -e "${MYSQL_BASE_DIR}/bin/mysqld" ]]; then

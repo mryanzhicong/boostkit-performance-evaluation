@@ -67,6 +67,10 @@ openldap-devel` 等）。缺失时用 `dnf install -y --setopt=install_weak_deps
 --skip-unavailable <包>` 安装，普通 Runner 用户通过 `sudo -n`；安装后逐项复查命令，
 仍缺失返回 30。已有工具链的 Runner 不会被重复安装。
 
+A-FOT 的 BOLT 子阶段需要 perf 采样权限，构建开始前用
+`perf stat -e task-clock -- true` 探测：失败时直接返回 30 并提示
+`perf_event_paranoid<=2`，避免在四次编译之后才失败。
+
 ### 2. 获取源码与工具链
 
 ```bash
@@ -224,8 +228,9 @@ bash software/Database/mysql/mysql_test.sh \
   --results-dir /home/runner/mysql-results/8.0.43-optimized
 ```
 
-`MYSQL_AFOT_BUILD_JOBS` 可覆盖 `make -j` 的并发度，`PERF_PROXY` 可指定下载与
-git 使用的代理。
+`MYSQL_AFOT_BUILD_JOBS` 可覆盖 `make -j` 的并发度（默认取 `nproc`，上限 64，
+避免 LTO 编译在多核 Runner 上耗尽内存），`PERF_PROXY` 可指定下载与 git 使用的
+代理。
 
 ## 已知限制
 
@@ -238,6 +243,9 @@ git 使用的代理。
   `build_variant.json`。
 - 单次构建耗时以小时计（5 次 Percona 全量编译 + 4 轮采样），`timeout_minutes`
   已调到 1200；仍超时会失败而不是降级。
+- 构建结束后会回收 `percona-server/gcc_build`、采样数据等临时目录（保留安装树、
+  编译器运行时、来源记录和 `RESULTS_DIR/build/` 日志），为正式测试的 64 ×
+  10,000,000 行数据腾出磁盘；回收失败只提示不失败。
 - 采样数据是 20 × 1,000,000 行，小于正式测试的 64 × 10,000,000 行，只为收集
   代表性 profile；正式指标只来自与基础版相同的正式矩阵。
 - 调优版只与调优版比较（x86_64 optimized 对 aarch64 optimized）；不生成同架构
