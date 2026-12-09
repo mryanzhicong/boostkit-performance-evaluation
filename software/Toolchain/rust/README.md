@@ -11,8 +11,9 @@ mount 保存在宿主机本次任务目录。
 软件入口为 `rust_test.sh`。Framework 通过 `case.yaml` 分别调用构建、启动、测试和
 停止阶段；直接执行入口脚本也使用这些阶段函数。基础版构建位于
 `scripts/builders/base.sh`，公共路径在 `scripts/common.sh`，结果解析位于
-`scripts/results/`。工作流可选择 `base` 或 `optimized`，默认 `base`；
-`optimized` 构建尚未实现，选择后会在构建阶段明确失败，不会退回基础版。
+`scripts/results/`。工作流可选择 `base` 或 `optimized`，默认 `base`。
+
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 
 ## 软件与测试工具
 
@@ -36,6 +37,13 @@ mount 保存在宿主机本次任务目录。
 `sparse+https://mirrors.ustc.edu.cn/crates.io-index/`；设置 `PERF_PROXY` 时仍使用
 官方 `static.rust-lang.org` 与 crates.io。两者都可用 `RUST_RELEASE_BASE`、
 `RUST_CARGO_MIRROR_INDEX` 覆盖。
+
+下载统一走 `download_rust_dist`：按 `RUST_DIST_MIRRORS`（默认
+`RUST_RELEASE_BASE` → `https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist` →
+`https://static.rust-lang.org/dist`）依次尝试，单个源持续低于 300 KB/s 超过 45 秒
+就换源，`--continue-at -` 让换源/重试从已下载的字节继续；共享 Runner 上出现过
+中科大镜像掉到 ~12 KB/s、252 MB 源码包跑 3 小时以上的情况，所以这一步必须有
+速度下限和备用源。
 
 collector 通过 Linux `perf` 采集用户态硬件计数器（`instructions:u`、`cycles:u`），
 因此容器额外授予 `PERFMON` capability；Runner 仍需保持
