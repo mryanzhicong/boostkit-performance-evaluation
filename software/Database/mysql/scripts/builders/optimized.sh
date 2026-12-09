@@ -96,20 +96,8 @@ mysql_afot_require_tools() {
         log_message "ERROR: dnf is required to install the A-FOT build toolchain (missing: ${missing_commands[*]})"
         return 30
     fi
-    local -a dnf_options=(--setopt=install_weak_deps=False --skip-unavailable)
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
     log_message "installing the A-FOT build toolchain (missing: ${missing_commands[*]})"
-    if [[ "$(id -u)" -eq 0 ]]; then
-        dnf "${dnf_options[@]}" install -y "${packages[@]}" || return 30
-    elif command -v sudo >/dev/null 2>&1; then
-        sudo -n dnf "${dnf_options[@]}" install -y "${packages[@]}" || {
-            log_message "ERROR: failed to install the A-FOT build toolchain"
-            return 30
-        }
-    else
-        log_message "ERROR: sudo is required to install the A-FOT build toolchain"
-        return 30
-    fi
+    mysql_afot_install_packages "${packages[@]}" || return $?
     for command_name in "${commands[@]}"; do
         if ! command -v "${command_name}" >/dev/null 2>&1; then
             log_message "ERROR: required A-FOT build command remains unavailable: ${command_name}"
@@ -117,6 +105,36 @@ mysql_afot_require_tools() {
         fi
     done
     log_message "A-FOT build toolchain is ready"
+}
+
+# Install packages one by one.  openEuler's dnf rejects one unknown name in the
+# transaction, and this case only cares that the commands below become
+# available, so a package this release does not carry must not block the rest.
+# Every caller verifies the commands afterwards.
+mysql_afot_install_packages() {
+    local package output
+    local -a dnf_command=(dnf --setopt=install_weak_deps=False)
+    local -a runner=()
+
+    [[ -z "${PERF_PROXY:-}" ]] || dnf_command+=("--setopt=proxy=${PERF_PROXY}")
+    if [[ "$(id -u)" -ne 0 ]]; then
+        if ! command -v sudo >/dev/null 2>&1; then
+            log_message "ERROR: sudo is required to install the A-FOT build toolchain"
+            return 30
+        fi
+        runner=(sudo -n)
+    fi
+    for package in "$@"; do
+        if rpm -q "${package}" >/dev/null 2>&1; then
+            continue
+        fi
+        if output="$("${runner[@]}" "${dnf_command[@]}" install -y "${package}" 2>&1)"; then
+            log_message "installed ${package}"
+        else
+            log_message "NOTICE: dnf could not install ${package}: $(tail -n 3 <<< "${output}" | tr '\n' ' ')"
+        fi
+    done
+    return 0
 }
 
 # Download URL -> path, with an optional fallback URL.  PERF_PROXY is honoured
