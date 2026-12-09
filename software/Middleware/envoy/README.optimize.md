@@ -58,12 +58,17 @@ docker exec --user 0 -w /opt/kae-src/KAE "${ENVOY_CONTAINER_NAME}" \
 openssl engine -t -c kae          # 期望 (kae) uadk hardware engine support [ available ]
 
 # 4. 容器内用官方入口重编 Envoy（compat 层 dlopen 系统 OpenSSL）
+# Bazel 二进制先在宿主侧取（镜像与官方 releases.bazel.build 字节一致），
+# docker cp 进容器后直接调用，避免 bazelisk 在容器内静默下载 ~56 MB。
 # third_party/bazel-distdir 非空时，构建会先把它 docker cp 到
 # /opt/envoy-build/distdir；下面的 --distdir 让已入库的归档不再联网。
+# --experimental_downloader_config 把 github.com 的依赖改写走 GitHub 代理。
 docker exec --user 0 -w /opt/envoy-build/envoy-1.38.6 "${ENVOY_CONTAINER_NAME}" \
-  bazelisk build --config=openssl --jobs=3 --local_ram_resources=6144 \
+  bazel build --config=openssl --jobs=3 --local_ram_resources=6144 \
     --repository_cache=/opt/envoy-bazel-cache \
-    --distdir=/opt/envoy-build/distdir //source/exe:envoy-static
+    --distdir=/opt/envoy-build/distdir \
+    --experimental_downloader_config=/opt/envoy-build/bazel-downloader.cfg \
+    //source/exe:envoy-static
 
 # 5. 安装产物并把工作目录属主交还 runner 用户
 mkdir -p "${INSTALL_DIR}"
@@ -72,8 +77,20 @@ docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}"
 ```
 
-另外两项只影响**取依赖**、不改变编译产物的处理：
+另外几项只影响**取依赖**、不改变编译产物的处理：
 
+- **Bazel 二进制预置**：宿主侧按 `.bazelversion` 从
+  `https://repo.huaweicloud.com/bazel/<版本>/bazel-<版本>-linux-arm64`
+  （`ENVOY_BAZEL_BINARY_BASE_URL` 可覆盖）下载并校验 sha256
+  （7.7.1/aarch64 固定值见脚本 `ENVOY_BAZEL_BINARY_SHA256`），再 `docker cp`
+  为容器内 `/usr/local/bin/bazel` 直接调用。此前由 bazelisk 在容器内下载，
+  Runner 上只有 ~11–27 KB/s 且非 TTY 下**完全无输出**，会被 stall 看门狗误杀；
+  bazelisk 仅作为取不到二进制的兜底路径保留。
+- **GitHub 代理重写**：`--experimental_downloader_config` 生成的
+  `/opt/envoy-build/bazel-downloader.cfg` 把 `github.com` / `codeload.github.com`
+  改写到 `ENVOY_GITHUB_PROXY`（默认 `https://gh-proxy.test.osinfra.cn`，与
+  checkout 使用的是同一个），其余主机保持 bazel 默认直连。Runner 直连
+  github.com 会 `Connect timed out`，走代理实测 MB/s 级。
 - `third_party/bazel-distdir/` 非空时 `docker cp` 进容器并加 `--distdir`，已入库的归档不再联网；
 - bazel 的 **repository cache 挂载到容器外**：宿主机
   `/home/runner/boostkit-perf-cache/envoy-bazel` → 容器 `/opt/envoy-bazel-cache`。
@@ -124,14 +141,17 @@ stage_timeouts:
 - 每个分段打印 `>>> phase <name> started (build elapsed ...)` /
   `<<< phase <name> finished rc=... after ...`，失败时追加 `::error::phase ... failed`；
 - bazel attempt 超过 **120 分钟**（`ENVOY_BAZEL_ATTEMPT_SECONDS`）、或
-  **15 分钟没有任何新输出**（`ENVOY_BAZEL_STALL_SECONDS`）时，在容器内
-  `pkill -9 bazel` 并 `::error::` 标注后结束这次 attempt；
+  超出 bootstrap 宽限期后 **15 分钟没有任何新输出**（`ENVOY_BAZEL_STALL_SECONDS`）
+  时，在容器内 `pkill -9 bazel` 并 `::error::` 标注后结束这次 attempt；
+- 每个 attempt 的**前 30 分钟**（`ENVOY_BAZEL_BOOTSTRAP_SECONDS`）是 bootstrap /
+  取依赖阶段，bazel 在非 TTY 下这段时间可能完全不输出，因此宽限期内不按
+  `ENVOY_BAZEL_STALL_SECONDS` 判卡死；
 - stall 视为真卡死，不再重试；attempt 预算用完不算致命，持久化 repository
   cache 保留已下载内容，下一次 attempt 直接续跑；整个 optimized 构建超过
   **3 小时 50 分**（`ENVOY_BUILD_BUDGET_SECONDS`）直接以 30 结束；
 - 每 2 分钟一行进度：`bazel attempt 1 still running: elapsed=... quiet=...s log=...MiB`。
 
-三个 `ENVOY_*` 变量都可以在运行时用环境变量覆盖。
+上面四个 `ENVOY_*` 变量都可以在运行时用环境变量覆盖。
 
 ## 生效检查
 
@@ -255,6 +275,27 @@ kae_source_ref=gitcode.com/boostkit/KAE kae2 084d718c2d951837bc43568038cf3a79c0c
 ```
 
 出现的 `kae_source=github-archive` 说明走了兜底路径，需要在结果里记录并复核。
+
+### Bazel 引导下载被看门狗误杀（run `48061931622`，2026-12-08）
+
+该 run 的 KAE 部分全部通过（`uacce_devices=6`、`kae_engine=loaded`、
+`kae_ops=root-accelerated`、容器内 engine 重建 `rsa=offloaded`），但 envoy 源码
+构建在 **bazel 二进制引导下载** 处失败：
+
+```text
+2026/12/08 23:38:32 Downloading https://releases.bazel.build/7.7.1/release/bazel-7.7.1-linux-arm64...
+... 900 秒无任何输出 ...
+::error::bazel attempt 1 wrote no output for 900s (stall limit 900s); killing it
+```
+
+原因有三层：Runner 到外网的吞吐只有 ~11–27 KB/s（同 run 里 bazelisk 6.9 MB 用了
+10 分 45 秒，Enovy 源码直连一次超时）；bazelisk 在非 TTY 下下载期间**不打印任何
+进度**；900 秒 stall 看门狗据此判定卡死且按设计不重试，最终 build 以 30 结束、
+`finalize` 因缺 `build_variant.json` 再次失败。
+
+现在把 Bazel 二进制改为宿主侧预置（见"构建"一节的第 4 步与"取依赖"说明），
+并给每个 attempt 增加 `ENVOY_BAZEL_BOOTSTRAP_SECONDS`（默认 30 分钟）的启动宽限期，
+避免同类静默阶段被误判。
 
 ## 参考
 

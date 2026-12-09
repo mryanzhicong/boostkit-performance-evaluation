@@ -38,6 +38,25 @@ KAE_VENDOR_REF="${KAE_VENDOR_REF:-gitcode.com/boostkit/KAE kae2 084d718c2d951837
 ENVOY_BUILD_BUDGET_SECONDS="${ENVOY_BUILD_BUDGET_SECONDS:-13800}"
 ENVOY_BAZEL_ATTEMPT_SECONDS="${ENVOY_BAZEL_ATTEMPT_SECONDS:-7200}"
 ENVOY_BAZEL_STALL_SECONDS="${ENVOY_BAZEL_STALL_SECONDS:-900}"
+# Bazel itself is a ~56 MB binary.  Letting bazelisk fetch it inside the
+# container used to cost tens of minutes on the Blue runner (~11-27 KB/s) and
+# bazelisk writes no progress at all in a non-TTY, so the stall watchdog killed
+# the build mid-download.  The exact version pinned by the Envoy tree is staged
+# on the host from a fast mirror instead (the Huawei mirror is byte-identical to
+# releases.bazel.build for 7.7.1/aarch64) and then run directly.
+ENVOY_BAZEL_BINARY_BASE_URL="${ENVOY_BAZEL_BINARY_BASE_URL:-https://repo.huaweicloud.com/bazel}"
+ENVOY_BAZEL_BINARY_SHA256="${ENVOY_BAZEL_BINARY_SHA256:-71df04ec724f1b577f1f47ec9a6b81d13f39683f6c3215cacf45fdaf40b2c5c1}"
+# Direct github.com downloads from the runner fail or crawl (connect timeouts,
+# 11-27 KB/s), while the GitHub proxy the checkout already uses serves the same
+# objects at MB/s.  Bazel's repository fetches are rewritten to it.
+ENVOY_GITHUB_PROXY="${ENVOY_GITHUB_PROXY:-https://gh-proxy.test.osinfra.cn}"
+# Silence at the start of an attempt is Bazel's bootstrap/fetch phase, which
+# legitimately prints nothing for many minutes; only after this grace period
+# does the stall watchdog apply the normal threshold.
+ENVOY_BAZEL_BOOTSTRAP_SECONDS="${ENVOY_BAZEL_BOOTSTRAP_SECONDS:-1800}"
+# Replaced with the staged `/usr/local/bin/bazel` once it is installed; the
+# bazelisk fallback stays for trees that cannot stage the binary.
+ENVOY_BAZEL_CMD="${ENVOY_BAZEL_CMD:-bazelisk}"
 ENVOY_BUILD_STARTED_AT=0
 ENVOY_PHASE_NAME=""
 ENVOY_PHASE_STARTED_AT=0
@@ -379,23 +398,144 @@ require_kae_ready() {
 # refuses range requests.
 fetch_with_retries() {
     local url="$1" output="$2"
-    local attempt max="${FETCH_ATTEMPTS:-8}" rc
+    local attempt max="${FETCH_ATTEMPTS:-8}" rc=1 candidate
+    local -a candidates=("${url}")
 
+    # github.com is unreachable or crawl-slow from the runner, but the proxy the
+    # checkout already trusts serves the same object at MB/s.  Alternate between
+    # the proxy and the direct URL so a proxy outage cannot wedge the stage.
+    if [[ -n "${ENVOY_GITHUB_PROXY}" && "${url}" == https://github.com/* ]]; then
+        candidates=("${ENVOY_GITHUB_PROXY%/}/${url}" "${url}")
+    fi
     for ((attempt = 1; attempt <= max; attempt++)); do
+        candidate="${candidates[$(( (attempt - 1) % ${#candidates[@]} ))]}"
         rc=0
         curl -fsSL -C - --retry 2 --retry-delay 3 --retry-all-errors \
-            --connect-timeout 30 --max-time 900 -o "${output}" "${url}" || rc=$?
+            --connect-timeout 30 --max-time 900 -o "${output}" "${candidate}" || rc=$?
         if (( rc == 0 )); then
             return 0
         fi
         if (( rc == 33 || rc == 36 )); then
             rm -f "${output}"
         fi
-        log_message "download attempt ${attempt}/${max} failed (curl ${rc}) for ${url}"
+        log_message "download attempt ${attempt}/${max} failed (curl ${rc}) for ${candidate}"
         sleep 5
     done
     return 1
 }
+
+# File name of the Bazel release binary for one version/architecture, matching
+# the layout of https://releases.bazel.build/<version>/release/<name>.
+envoy_bazel_binary_name() {
+    local version="$1" arch="$2"
+    case "${arch}" in
+        aarch64) printf 'bazel-%s-linux-arm64\n' "${version}" ;;
+        x86_64) printf 'bazel-%s-linux-x86_64\n' "${version}" ;;
+        *) return 1 ;;
+    esac
+}
+
+# Pinned digest for the pair that has been verified against the official
+# release; any other version falls back to a size plus ELF-header check.
+envoy_expected_bazel_sha256() {
+    local version="$1" arch="$2"
+    if [[ -n "${ENVOY_BAZEL_BINARY_SHA256}" &&
+          "${version}" == "7.7.1" && "${arch}" == "aarch64" ]]; then
+        printf '%s\n' "${ENVOY_BAZEL_BINARY_SHA256}"
+    fi
+}
+
+# Download the pinned Bazel binary on the host and verify it before it is
+# copied into the container.  Runs on the host on purpose: the host can resume
+# and retry a download, and the result is cached in the task work dir.
+stage_bazel_binary() {
+    local version="$1" output="$2" arch="${EXPECTED_ARCH}"
+    local name url expected actual size magic attempt
+
+    name="$(envoy_bazel_binary_name "${version}" "${arch}")" || {
+        log_message "ERROR: no Bazel binary mapping for architecture ${arch}"
+        return 30
+    }
+    url="${ENVOY_BAZEL_BINARY_BASE_URL%/}/${version}/${name}"
+    for attempt in 1 2; do
+        if [[ ! -s "${output}" ]]; then
+            log_message "staging Bazel ${version} on the host from ${url}"
+            fetch_with_retries "${url}" "${output}" || {
+                log_message "ERROR: could not download ${name} from ${url}"
+                return 30
+            }
+        else
+            log_message "reusing the Bazel ${version} binary already staged at ${output}"
+        fi
+        size="$(wc -c < "${output}" | tr -d ' ')"
+        magic="$(head -c 4 "${output}" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+        if (( size >= 10000000 )) && [[ "${magic}" == "7f454c46" ]]; then
+            break
+        fi
+        # A truncated file left by an interrupted transfer would otherwise be
+        # reused forever; drop it and fetch once more from scratch.
+        log_message "WARNING: ${output} is not a usable Bazel binary (size=${size} magic=${magic}); removing it"
+        rm -f "${output}"
+        if (( attempt == 2 )); then
+            log_message "ERROR: ${name} still does not look like a Bazel ELF binary after a fresh download"
+            return 30
+        fi
+    done
+
+    expected="$(envoy_expected_bazel_sha256 "${version}" "${arch}")"
+    if [[ -n "${expected}" ]]; then
+        actual="$(sha256sum "${output}" | awk '{print $1}')"
+        [[ "${actual}" == "${expected}" ]] || {
+            log_message "ERROR: ${name} checksum mismatch (expected ${expected}, got ${actual})"
+            return 30
+        }
+        log_message "Bazel ${version} binary verified (${size} bytes, sha256 ${actual})"
+    else
+        log_message "WARNING: no pinned sha256 for ${name}; verified size and ELF header only"
+    fi
+    return 0
+}
+
+# Install the staged binary next to bazelisk and prove it runs, so the build
+# never depends on bazelisk's silent bootstrap download.
+install_bazel_in_container() {
+    local host_binary="$1"
+    docker cp "${host_binary}" "${ENVOY_CONTAINER_NAME}:/usr/local/bin/bazel" || return 30
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
+        set -e
+        chmod 0755 /usr/local/bin/bazel
+        /usr/local/bin/bazel version 2>&1 | head -n 3' || return 30
+}
+
+# Bazel's repository fetches go straight to github.com, which the runner cannot
+# reach.  This file rewrites only the GitHub prefixes, so every other host keeps
+# bazel's normal behaviour.
+write_bazel_downloader_config() {
+    local path="$1"
+
+    [[ -n "${ENVOY_GITHUB_PROXY}" ]] || return 1
+    mkdir -p "$(dirname "${path}")" || return 30
+    cat > "${path}" <<EOF
+# Route GitHub-hosted archives through the same proxy the checkout uses.
+rewrite (^https://github\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
+rewrite (^https://codeload\.github\.com/) ${ENVOY_GITHUB_PROXY%/}/\$1
+EOF
+}
+
+# A rewrite that points at an unreachable proxy would break every GitHub fetch,
+# so confirm the proxy answers before handing it to bazel.  The HEAD request is
+# against a small release asset and costs a second.
+envoy_github_proxy_usable() {
+    local probe status
+    [[ -n "${ENVOY_GITHUB_PROXY}" ]] || return 1
+    probe="${ENVOY_GITHUB_PROXY%/}/https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-arm64"
+    status="$(curl -sSI -o /dev/null -m 15 -w '%{http_code}' "${probe}" 2>/dev/null || true)"
+    case "${status}" in
+        200|206|302|307) return 0 ;;
+        *) return 1 ;;
+    esac
+}
+
 
 # A timed-out `docker exec` client does not kill its container-side child, so
 # the build has to be stopped from the inside before the stage returns.
@@ -411,7 +551,8 @@ kill_bazel_in_container() {
 # longer than `cap` seconds; both leave an explicit ::error:: annotation.
 run_bazel_attempt() {
     local attempt="$1" log="$2" stall="$3" cap="$4"
-    local started now size last_size=0 last_change next_heartbeat pid tailer rc=0 killed=0 waited
+    local bootstrap="${ENVOY_BAZEL_BOOTSTRAP_SECONDS:-1800}"
+    local started now size last_size=0 last_change next_heartbeat pid tailer rc=0 killed=0 waited limit
 
     : > "${log}"
     started="$(date +%s)"
@@ -419,7 +560,7 @@ run_bazel_attempt() {
     next_heartbeat=$((started + 120))
     docker exec --user 0 -w "${source_dir}" "${version_env[@]}" \
         "${ENVOY_CONTAINER_NAME}" bash -c "
-            bazelisk build --config=openssl \
+            ${ENVOY_BAZEL_CMD} build --config=openssl \
                 --jobs=${jobs} --local_ram_resources=6144 \
                 "${bazel_extra[@]}" \
                 //source/exe:envoy-static 2>&1
@@ -437,8 +578,15 @@ run_bazel_attempt() {
             last_size="${size}"
             last_change="${now}"
         fi
-        if (( now - last_change >= stall )); then
-            log_message "::error::bazel attempt ${attempt} wrote no output for $((now - last_change))s (stall limit ${stall}s); killing it"
+        # Bazel's bootstrap/fetch phase legitimately prints nothing for a long
+        # time (repository downloads report only when they finish), so give the
+        # start of an attempt the wider grace budget before calling it a stall.
+        limit="${stall}"
+        if (( now - started < bootstrap && bootstrap > limit )); then
+            limit="${bootstrap}"
+        fi
+        if (( now - last_change >= limit )); then
+            log_message "::error::bazel attempt ${attempt} wrote no output for $((now - last_change))s (stall limit ${limit}s; bootstrap grace ${bootstrap}s); killing it"
             kill_bazel_in_container
             killed=124
             break
@@ -635,6 +783,7 @@ build_envoy_in_container() {
     local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
     local host_tarball="${PERF_WORK_DIR}/build/envoy-v${SOFTWARE_VERSION}.tar.gz"
     local host_bazelisk="${PERF_WORK_DIR}/build/bazelisk-linux-arm64"
+    local host_bazel="" bazel_version=""
     local jobs="${ENVOY_BUILD_JOBS:-3}"
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
@@ -658,20 +807,7 @@ build_envoy_in_container() {
     }
     envoy_phase_end 0
 
-    # GitHub is slow and flaky from this runner: download on the host with
-    # retries, then copy into the container instead of downloading twice.
-    if [[ ! -s "${host_bazelisk}" ]]; then
-        log_message "downloading bazelisk on the host"
-        fetch_with_retries \
-            "https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64" \
-            "${host_bazelisk}" || return 30
-    fi
-    docker cp "${host_bazelisk}" "${ENVOY_CONTAINER_NAME}:/usr/local/bin/bazelisk" || return 30
-    log_message "ensuring bazelisk is available inside the container"
-    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c '
-        chmod 0755 /usr/local/bin/bazelisk
-        bazelisk version 2>&1 | head -n 2
-        clang --version | head -n 1' || return 30
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c 'clang --version | head -n 1' || return 30
 
     # Everything below stays inside the container filesystem so the shared work
     # dir never receives root-owned trees; only the final binary and the build
@@ -692,6 +828,36 @@ build_envoy_in_container() {
         tar -xzf '${build_root}/envoy.tar.gz' -C '${build_root}'
         test -f '${source_dir}/.bazelversion'
     " || return 30
+    envoy_phase_end 0
+
+    # Bazel itself: bazelisk would download a ~56 MB release binary from
+    # releases.bazel.build inside the container, which takes tens of minutes on
+    # this runner and prints nothing in a non-TTY (the stall watchdog used to
+    # kill the build there).  Stage the exact version the Envoy tree pins and
+    # run it directly; bazelisk remains only as a fallback.
+    envoy_phase_begin "bazel-binary"
+    bazel_version="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" cat "${source_dir}/.bazelversion" 2>/dev/null | tr -d '\r')"
+    [[ -n "${bazel_version}" ]] || {
+        log_message "ERROR: ${source_dir}/.bazelversion is missing; cannot pin the Bazel version"
+        return 30
+    }
+    host_bazel="${PERF_WORK_DIR}/build/$(envoy_bazel_binary_name "${bazel_version}" "${EXPECTED_ARCH}" 2>/dev/null || printf 'bazel')"
+    if stage_bazel_binary "${bazel_version}" "${host_bazel}" &&
+       install_bazel_in_container "${host_bazel}"; then
+        ENVOY_BAZEL_CMD="/usr/local/bin/bazel"
+        log_message "using the staged Bazel ${bazel_version} binary; the bazelisk bootstrap download is skipped"
+    else
+        log_message "WARNING: could not stage Bazel ${bazel_version}; falling back to bazelisk inside the container"
+        if [[ ! -s "${host_bazelisk}" ]]; then
+            log_message "downloading bazelisk on the host"
+            fetch_with_retries \
+                "https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64" \
+                "${host_bazelisk}" || return 30
+        fi
+        docker cp "${host_bazelisk}" "${ENVOY_CONTAINER_NAME}:/usr/local/bin/bazelisk" || return 30
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chmod 0755 /usr/local/bin/bazelisk || return 30
+        ENVOY_BAZEL_CMD="bazelisk"
+    fi
     envoy_phase_end 0
 
     # Bazel fetches ~114 external archives while it computes the repository
@@ -741,7 +907,7 @@ build_envoy_in_container() {
     # ENVOY_SSL_OPENSSL and disables http3.  Setting those flags directly (or
     # linking libssl/libcrypto with cc_import) is rejected by the compat layer.
     local attempts="${ENVOY_BUILD_ATTEMPTS:-8}"
-    local attempt build_ok=false bazel_version
+    local attempt build_ok=false
     local -a version_env=() bazel_extra=(
         "--repository_cache=${ENVOY_BAZEL_CACHE_MOUNT}"
         "--http_timeout_scaling=5"
@@ -752,15 +918,28 @@ build_envoy_in_container() {
     if (( ${#stub_flags[@]} )); then
         bazel_extra+=("${stub_flags[@]}")
     fi
-    if docker exec --user 0 -w "${source_dir}" "${ENVOY_CONTAINER_NAME}" bash -c \
-        'bazelisk help build 2>/dev/null | grep -q experimental_repository_downloader_retries'; then
+    [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
+
+    # Direct github.com fetches fail or crawl on the runner; rewrite them to the
+    # proxy the checkout already uses.  Everything else keeps bazel's defaults.
+    local host_downloader_cfg="${PERF_WORK_DIR}/build/bazel-downloader.cfg"
+    local container_downloader_cfg="${build_root}/bazel-downloader.cfg"
+    if write_bazel_downloader_config "${host_downloader_cfg}" &&
+       envoy_github_proxy_usable &&
+       docker cp "${host_downloader_cfg}" "${ENVOY_CONTAINER_NAME}:${container_downloader_cfg}" >/dev/null; then
+        bazel_extra+=("--experimental_downloader_config=${container_downloader_cfg}")
+        log_message "rewriting bazel GitHub downloads through ${ENVOY_GITHUB_PROXY}"
+    else
+        log_message "WARNING: GitHub proxy is not configured or not reachable; bazel will fetch from github.com directly"
+    fi
+
+    if docker exec --user 0 -w "${source_dir}" "${version_env[@]}" "${ENVOY_CONTAINER_NAME}" bash -c \
+        "${ENVOY_BAZEL_CMD} help build 2>/dev/null | grep -q experimental_repository_downloader_retries"; then
         bazel_extra+=("--experimental_repository_downloader_retries=6")
         log_message "bazel supports the repository download retry flag"
     else
         log_message "WARNING: this bazel does not expose the repository download retry flag"
     fi
-    bazel_version="$(docker exec --user 0 "${ENVOY_CONTAINER_NAME}" cat "${source_dir}/.bazelversion" 2>/dev/null | tr -d '\r')"
-    [[ -z "${bazel_version}" ]] || version_env+=(--env "USE_BAZEL_VERSION=${bazel_version}")
     # Every attempt resumes from the repository cache and the container's bazel
     # output base, so a random GitHub timeout only costs the missing archives.
     # The watchdog logs progress every two minutes and kills an attempt that
@@ -853,7 +1032,7 @@ verify_envoy_binary() {
 
 build_envoy_optimized() {
     ENVOY_BUILD_STARTED_AT="$(date +%s)"
-    log_message "optimized build budget: ${ENVOY_BUILD_BUDGET_SECONDS}s total, ${ENVOY_BAZEL_ATTEMPT_SECONDS}s per bazel attempt, ${ENVOY_BAZEL_STALL_SECONDS}s without bazel output = stalled"
+    log_message "optimized build budget: ${ENVOY_BUILD_BUDGET_SECONDS}s total, ${ENVOY_BAZEL_ATTEMPT_SECONDS}s per bazel attempt, ${ENVOY_BAZEL_BOOTSTRAP_SECONDS}s bootstrap grace, ${ENVOY_BAZEL_STALL_SECONDS}s without bazel output = stalled"
     initialize_runtime || return $?
     if [[ "${EXPECTED_ARCH}" != aarch64 ]]; then
         log_message "ERROR: KAE acceleration is aarch64-only, this runner is ${EXPECTED_ARCH}"
