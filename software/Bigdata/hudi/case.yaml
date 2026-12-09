@@ -1,0 +1,64 @@
+name: hudi
+category: Bigdata
+enabled: true
+versions:
+  - "0.15.0"
+test_tools:
+  hive_testbench:
+    version: "tpcds release 2026-10-15"
+    revision: "5bd9edd86452ca27d9d2a34812f34d626168c449"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_hudi
+    start:
+      script: scripts/stages/start.sh
+      function: start_hudi_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_hudi_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_hudi_runtime
+  timeout_minutes: 1440
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  versions:
+    path: versions.json
+    stage: build
+    format: json
+    required: true
+  dataset:
+    path: dataset.json
+    stage: start
+    format: json
+    required: true
+  timings:
+    path: timings.jsonl
+    stage: test
+    format: text
+    required: true
+  benchmark_raw:
+    path: benchmark_hudi_raw.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_hudi.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
