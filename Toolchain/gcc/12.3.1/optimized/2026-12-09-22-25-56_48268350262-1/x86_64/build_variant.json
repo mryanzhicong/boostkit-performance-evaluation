@@ -1,0 +1,41 @@
+{
+  "variant": "optimized",
+  "parameters": {
+    "variant": "optimized"
+  },
+  "software_version": "12.3.1",
+  "architecture": "x86_64",
+  "run_id": "48268350262-1",
+  "cpu": "model=AMD EPYC 9654 96-Core Processor baseline=x86-64-v4 host_gcc=12",
+  "compiler": {
+    "description": "openEuler community gcc 12.3.1 (upstream 12.3.0 plus openEuler patches) from a pinned commit, tuned through the compiler's default target flags",
+    "version_string": "gcc (GCC) 12.3.1",
+    "install_dir": "/home/runner/boostkit-perf/gcc/12.3.1/x86_64/48268350262-1/gcc-install",
+    "configure_options": [
+      "--enable-languages=c,c++,fortran",
+      "--disable-bootstrap",
+      "--disable-multilib",
+      "--disable-nls"
+    ],
+    "source": {
+      "repository": "https://gitcode.com/openeuler/gcc.git",
+      "ref": "master",
+      "commit": "3092a9751c69a50b092ade25f4ac861f25b01a6b",
+      "tree": "bc3fd107f267c978a7f11536f80bdffaa36328a7",
+      "base_ver": "12.3.1"
+    }
+  },
+  "optimization": {
+    "kind": "community-source",
+    "configure_flags": [
+      "--with-arch=x86-64-v4",
+      "--with-tune=znver4"
+    ],
+    "spec_cfg_flags": [],
+    "tuned_marker": "x86-64-v4/znver4",
+    "verification": {
+      "probe_file": "optimized-community-probe.txt",
+      "result": "configured with --with-arch=x86-64-v4 --with-tune=znver4; -march=x86-64-v4 -mcpu=unset -mtune=znver4"
+    }
+  }
+}
