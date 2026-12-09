@@ -259,6 +259,33 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
     assert rt.HiveRuntime.is_dag_init_stall(0.0, 32) is False
     assert rt.HiveRuntime.is_dag_init_stall(74.4, 32) is False
 
+    # query18 stayed at 0% for the whole budget with tasks allocated, so the watchdog also
+    # fires on a motionless low progress even when containers are running, while a heavy DAG
+    # that keeps a high but frozen progress (query64 at 65.8%, query72 at 74.4%) is left to
+    # the per-query timeout.
+    assert rt.HiveRuntime.is_low_progress_stall(0.0, 600, 600) is True
+    assert rt.HiveRuntime.is_low_progress_stall(0.0, 599, 600) is False
+    assert rt.HiveRuntime.is_low_progress_stall(3.2, 900, 600) is True
+    assert rt.HiveRuntime.is_low_progress_stall(65.8, 3600, 600) is False
+    assert rt.HiveRuntime.is_low_progress_stall(None, 700, 600) is True
+
+
+def test_query_record_reports_applied_budget_and_attempts() -> None:
+    rt = load_module("hive_runtime_record", RUNTIME)
+    obj = object.__new__(rt.HiveRuntime)
+    obj.query_timeout = 1800
+    final = {"elapsed_ms": 1234, "rc": 0, "timed_out": False, "stalled": False, "result_rows": 7}
+
+    heavy = obj._query_record(64, "query64", final, [final])
+    assert heavy["timeout_seconds"] == 7200
+    assert heavy["sql_name"] == "query64"
+    assert heavy["attempts"] == 1
+    assert heavy["result_rows"] == 7
+
+    retried = obj._query_record(1, "query1", final, [final, final])
+    assert retried["timeout_seconds"] == 1800
+    assert retried["attempts"] == 2
+
 
 def test_ownership_handover_keeps_mariadb_datadir_with_mysql(tmp_path: Path) -> None:
     rt = load_module("hive_runtime_ownership", RUNTIME)

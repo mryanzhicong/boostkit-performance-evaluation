@@ -283,6 +283,12 @@ QUERY_TIMEOUT_OVERRIDES: dict[str, int] = {
     "query72": 7200,
 }
 
+# A query that stays below this progress percentage without moving is treated as stalled:
+# query18 reproduced a DAG that sat at 0% for the whole 30 minute budget and then completed in
+# 39 s when retried. Progress above the ceiling is the long tail of a heavy DAG (query64 sat
+# at 65.8%, query72 at 74.4%) and must be left to the per-query timeout instead.
+STALL_PROGRESS_CEILING = 5.0
+
 
 def ownership_commands(work: Path, results: Path, runtime_dir: Path, uid: int, gid: int) -> list[list[str]]:
     """chown commands that hand the task directories back to the Runner user.
@@ -521,8 +527,15 @@ class HiveRuntime:
 
     @staticmethod
     def is_dag_init_stall(progress: float | None, running_containers: int | None) -> bool:
-        """True while a Query's DAG sits at 0% with only its AM container alive."""
+        """True while a query's DAG sits at 0% with only its AM container alive."""
         return (progress or 0.0) <= 0.0 and (running_containers or 0) <= 1
+
+    @staticmethod
+    def is_low_progress_stall(
+        progress: float | None, idle_seconds: float, threshold_seconds: int
+    ) -> bool:
+        """True when a query stays below STALL_PROGRESS_CEILING without any progress."""
+        return (progress or 0.0) < STALL_PROGRESS_CEILING and idle_seconds >= threshold_seconds
 
     def _query_app(self, sqlname: str) -> dict[str, Any] | None:
         """Active YARN application of a benchmark query (its Tez session is named HIVE-<query>)."""
@@ -1350,17 +1363,22 @@ class HiveRuntime:
                 self._kill_process_group(proc)
 
             def _watch_dag_init() -> None:
-                idle_since: float | None = None
+                last_progress: float | None = None
+                last_change = time.monotonic()
                 while proc.poll() is None and not timed_out.is_set():
                     time.sleep(10)
                     app = self._query_app(sqlname)
-                    if app is None or not self.is_dag_init_stall(
-                        app.get("progress"), app.get("running_containers")
-                    ):
-                        idle_since = None
+                    if app is None:
+                        last_progress = None
+                        last_change = time.monotonic()
                         continue
-                    idle_since = idle_since or time.monotonic()
-                    if time.monotonic() - idle_since < self.dag_init_stall_seconds:
+                    progress = app.get("progress") or 0.0
+                    idle_seconds = time.monotonic() - last_change
+                    if last_progress is None or progress - last_progress >= 0.1:
+                        last_progress = progress
+                        last_change = time.monotonic()
+                        continue
+                    if not self.is_low_progress_stall(progress, idle_seconds, self.dag_init_stall_seconds):
                         continue
                     stalled.set()
                     stall_app["id"] = str(app.get("id") or "")
@@ -1395,6 +1413,23 @@ class HiveRuntime:
             "timed_out": timed_out.is_set(),
             "stalled": stalled.is_set(),
             "app_id": stall_app["id"],
+        }
+
+    def _query_record(
+        self, idx: int, sqlname: str, final: dict[str, Any], attempts: list[dict[str, Any]]
+    ) -> dict[str, Any]:
+        """Timing record for one benchmark query, including retries and the applied budget."""
+        return {
+            "index": idx,
+            "sql_name": sqlname,
+            "elapsed_ms": final["elapsed_ms"],
+            "return_code": final["rc"],
+            "timed_out": final["timed_out"],
+            "stalled": final["stalled"],
+            "attempts": len(attempts),
+            "timeout_seconds": self.query_timeout_seconds(sqlname),
+            "result_rows": final["result_rows"],
+            "log": f"sql-logs/{sqlname}.log",
         }
 
     def _run_query_with_retries(
@@ -1461,20 +1496,10 @@ class HiveRuntime:
                 fatal = find_fatal_sql_error(log_file) if rc == 0 else None
                 if fatal is not None:
                     rc = 1
+                final["rc"] = rc
                 with summary_path.open("a", encoding="utf-8") as sh:
                     sh.write(f"{sqlname},{elapsed_ms},{rc}\n")
-                rec = {
-                    "index": idx,
-                    "sql_name": sqlname,
-                    "elapsed_ms": elapsed_ms,
-                    "return_code": rc,
-                    "timed_out": timed_out,
-                    "stalled": final["stalled"],
-                    "attempts": len(attempts),
-                    "timeout_seconds": timeout_s,
-                    "result_rows": result_rows,
-                    "log": f"sql-logs/{sqlname}.log",
-                }
+                rec = self._query_record(idx, sqlname, final, attempts)
                 with timings_path.open("a", encoding="utf-8") as th:
                     th.write(json.dumps(rec, allow_nan=False) + "\n")
                 with raw_log.open("a", encoding="utf-8") as rh:
