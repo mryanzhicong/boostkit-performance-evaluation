@@ -58,7 +58,7 @@ docker exec "${HIVE_CONTAINER_NAME}" sed -i \
   /etc/yum.repos.d/openEuler.repo
 ```
 
-容器内由 `scripts/builders/base.sh` 安装依赖，再由 `scripts/runtime.py install` 完成解压、重编、配置和版本校验。容器内会创建与宿主机 Runner 同 UID/GID（`BENCH_UID:BENCH_GID`）的非 root 用户 `bench`，所有 ZooKeeper、Hadoop、Hive、Tez 与 TPC-DS 进程均通过 `runuser -u bench` 运行，MariaDB 以 `mysql` 用户运行；每个阶段（含异常退出）结束时都将 `${PERF_WORK_DIR}` 与 `${RESULTS_DIR}` 属主归还 Runner，并保持 `${PERF_WORK_DIR}/tmp` 权限为 `1777`。
+容器内由 `scripts/builders/base.sh` 安装依赖，再由 `scripts/runtime.py install` 完成解压、重编、配置和版本校验。容器内会创建与宿主机 Runner 同 UID/GID（`BENCH_UID:BENCH_GID`）的非 root 用户 `bench`，所有 ZooKeeper、Hadoop、Hive、Tez 与 TPC-DS 进程均通过 `runuser -u bench` 运行，MariaDB 以 `mysql` 用户运行；每个阶段（含异常退出）结束时都将 `${PERF_WORK_DIR}` 与 `${RESULTS_DIR}` 属主归还 Runner，并保持 `${PERF_WORK_DIR}/tmp` 权限为 `1777`。归还属主时排除 `${PERF_WORK_DIR}/runtime/mariadb`：该目录属于 `mysql` 用户，递归改成 Runner 会让 MariaDB 报 `errno 13`，随后 Metastore 重启失败并报 `Required table missing: GLOBAL_PRIVS`。
 
 基础版在容器内执行的关键构建命令如下：
 
@@ -105,7 +105,13 @@ HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100 DEBUG_SCRIPT=1 bash -e tpcds-
 
 数据生成完成后，脚本逐表验证全部 24 张 TPC-DS 表齐全、`show create table` 的输入格式是 `org.apache.hadoop.hive.ql.io.orc.OrcInputFormat` 且 `select count(*)` 均大于 0，连同数据生成耗时和 `hdfs dfs -du -s -h` 结果一并写入 `${RESULTS_DIR}/dataset.json`。再次执行时，已有目标库需具备本次任务的 `dataset.json`，并重新通过逐表校验。
 
-正式测试按单轮、不清宿主机页缓存（热缓存口径）执行 `sample-queries-tpcds/query1.sql` … `query99.sql` 共 99 条 SQL，单条超时默认 1800 秒（超时按进程组终止）。每条 SQL 的实际命令与参考手册 §5.6 / §7.3 一致：
+正式测试按单轮、不清宿主机页缓存（热缓存口径）执行 `sample-queries-tpcds/query1.sql` … `query99.sql` 共 99 条 SQL，单条超时默认 1800 秒（超时按进程组终止）。在上游 Hive 3.1.0 上直接套用 §5.6 / §7.3 有三类查询无法完成，脚本按下面的固定口径规避，保证 99 条查询用同一套参数跑完：
+
+- **全局关闭动态分区裁剪**：`hive.tez.dynamic.partition.pruning=false`。开启时 `query14` 卡死在 DAG 初始化（AM 线程停在 `HiveSplitGenerator → DynamicPartitionPruner → LinkedBlockingQueue.take`，YARN 侧 0% 进度、只剩 AM 容器），关闭后同一 SQL 约 160 秒完成。
+- **单条会话覆盖**：`query53` 追加 `hive.exec.reducers.bytes.per.reducer=4294967296`。默认参数下 reducer 会分到空哈希分区，`PTFRowContainer.first()` 抛空指针；减少 reducer 数量后约 34 秒完成，结果集不变。
+- **单条超时覆盖**：`query64`、`query72` 的计划含 cross product join，64 vCore 下分别超过 68 分钟与 30 分钟仍未完成，单条预算放宽到 7200 秒（`scripts/runtime.py` 的 `QUERY_TIMEOUT_OVERRIDES`）。
+
+客户端同时监视当前查询的 Tez 会话：若 YARN 显示进度一直是 0% 且只有一个 AM 容器并持续 `HIVE_DAG_INIT_STALL_SECONDS`（默认 600 秒），判定为 DAG 初始化卡死，杀掉该查询后按 `HIVE_QUERY_RETRIES`（默认 1）重试一次；`timings.jsonl` 的 `attempts` / `stalled` 字段记录实际重试次数。每条 SQL 的完整命令（含上述覆盖项）如下：
 
 ```bash
 hive --database tpcds_bin_partitioned_decimal_orc_100 \
@@ -126,6 +132,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
   --hiveconf hive.convert.join.bucket.mapjoin.tez=false \
   --hiveconf hive.cli.tez.session.async=false \
   --hiveconf hive.fetch.task.conversion=none \
+  --hiveconf hive.tez.dynamic.partition.pruning=false \
   --hiveconf hive.session.id="${sqlname}" \
   -f "${PERF_WORK_DIR}/hive-testbench/sample-queries-tpcds/${sqlname}.sql"
 ```
@@ -146,6 +153,7 @@ hive --database tpcds_bin_partitioned_decimal_orc_100 \
 | 数据库名与 Schema | 手册与 x86_64 压缩包默认使用 `tpcds_bin_partitioned_varchar_orc_100`，aarch64 压缩包默认使用 `tpcds_bin_partitioned_decimal_orc_100`；两包的表定义及查询相同，本用例在两个架构上统一使用 `tpcds_bin_partitioned_decimal_orc_100`。 |
 | 缓存与轮次 | 手册建议每轮前清宿主机 `drop_caches`；本用例不操作宿主机缓存，采用单轮热缓存口径，结果不可与冷缓存测试直接混比。 |
 | Tez 与原生库 | 手册依赖内网 ARM 定制包及 `snappy-java-1.0.5`、`leveldbjni-1.8`；本用例使用官方 Apache Tez 0.10.0 重打 `share/tez.tar.gz` 替换跨架构 `snappy-java-1.1.10.5.jar`，Timeline Server 使用 `MemoryTimelineStore`，并容器内重编 `dsdgen` 修复长路径 201 字节缓冲段错误。 |
+| 无法完成的查询 | 手册未给出 `query14` / `query53` / `query64` / `query72` 在 64 vCore 下的规避方式。本用例关闭 DPP（`query14`）、对 `query53` 提高 `hive.exec.reducers.bytes.per.reducer`、对 `query64` / `query72` 放宽单条超时到 7200 秒，并增加 DAG 初始化卡死检测与一次重试；参数与原因见「数据准备与测试」。 |
 | MariaDB 与调优特性 | 手册写作 MariaDB 8.0.35（不存在），本用例改用 openEuler 24.03 源自带 MariaDB；手册中的 OmniOperator 与 AppCDS 属于调优项，本次 `base` 不启用。 |
 
 ## 结果与报告

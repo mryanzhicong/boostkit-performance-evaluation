@@ -250,6 +250,60 @@ def hive_server_tuning_properties() -> dict[str, str]:
     }
 
 
+# Session-level settings that the benchmark applies to every query on top of the guide's
+# section 5.6 / 7.3 parameter set.
+#
+# Hive 3.1.0 deadlocks inside HiveSplitGenerator when dynamic partition pruning is enabled
+# and the DAG is large: the AM thread parks in
+# DynamicPartitionPruner.processEvents -> LinkedBlockingQueue.take while waiting for a
+# semijoin branch that cannot be scheduled before input initialization completes. The YARN
+# application then reports progress 0% with only the AM container alive. query14 reproduces
+# this deterministically (26+ minutes, no progress); with DPP disabled the same query
+# finishes in ~160 s, so the base variant disables DPP for all 99 queries to keep the
+# session parameter set uniform.
+SESSION_BASE_OVERRIDES: dict[str, str] = {
+    "hive.tez.dynamic.partition.pruning": "false",
+}
+
+# Per-query session overrides that keep the upstream engine from failing on a single query.
+QUERY_SESSION_OVERRIDES: dict[str, dict[str, str]] = {
+    # query53 computes a windowed average over a grouped result. When the plan allocates
+    # more reducers than the aggregated input can fill, a reducer receives an empty hash
+    # partition and Hive 3.1.0 throws NullPointerException in PTFRowContainer.first() while
+    # PTFOperator.closeOp finishes the partition. Raising the bytes-per-reducer input size
+    # collapses the reducer count and the same query completes in ~34 s with identical rows.
+    "query53": {"hive.exec.reducers.bytes.per.reducer": str(4 * 1024**3)},
+}
+
+# Queries whose plans contain cross-product joins dominate the 30 minute budget on a
+# 64 vCore container: query64 was still running at 65.8% after 68 minutes and query72 sat at
+# 74.4% for more than 24 minutes. They get a two hour budget instead of failing the run.
+QUERY_TIMEOUT_OVERRIDES: dict[str, int] = {
+    "query64": 7200,
+    "query72": 7200,
+}
+
+
+def ownership_commands(work: Path, results: Path, runtime_dir: Path, uid: int, gid: int) -> list[list[str]]:
+    """chown commands that hand the task directories back to the Runner user.
+
+    MariaDB runs as the system ``mysql`` user, so its datadir must be handed back to that user
+    after the recursive chown to the Runner: otherwise ``./hive/`` becomes unreadable for
+    ``mariadbd`` (errno 13) and a metastore restart fails with
+    "Required table missing: GLOBAL_PRIVS".
+    """
+    commands = [["chown", "-R", f"{uid}:{gid}", str(work), str(results)]]
+    mysql_dir = runtime_dir / "mariadb"
+    if mysql_dir.is_dir():
+        commands.append(["chown", "-R", "mysql:mysql", str(mysql_dir)])
+    return commands
+
+
+def query_timeout_seconds(sqlname: str, default: int) -> int:
+    """Per-query wall clock budget; heavy cross-product plans get a longer one."""
+    return int(QUERY_TIMEOUT_OVERRIDES.get(sqlname, default))
+
+
 def session_hiveconf_args(tez_container_mb: int, reducers_max: int, sqlname: str) -> list[str]:
     """Fixed session-level --hiveconf arguments from guide section 5.6 / 7.3."""
     pairs = [
@@ -272,6 +326,8 @@ def session_hiveconf_args(tez_container_mb: int, reducers_max: int, sqlname: str
         ("hive.fetch.task.conversion", "none"),
         ("hive.session.id", sqlname),
     ]
+    pairs.extend(SESSION_BASE_OVERRIDES.items())
+    pairs.extend(QUERY_SESSION_OVERRIDES.get(sqlname, {}).items())
     args: list[str] = []
     for k, v in pairs:
         args.extend(["--hiveconf", f"{k}={v}"])
@@ -294,6 +350,8 @@ class HiveRuntime:
         self.tez_container_mb = int(os.environ.get("HIVE_TEZ_CONTAINER_MB", "7168"))
         self.reducers_max = int(os.environ.get("HIVE_REDUCERS_MAX", "200"))
         self.query_timeout = int(os.environ.get("HIVE_QUERY_TIMEOUT_SECONDS", "1800"))
+        self.query_retries = int(os.environ.get("HIVE_QUERY_RETRIES", "1"))
+        self.dag_init_stall_seconds = int(os.environ.get("HIVE_DAG_INIT_STALL_SECONDS", "600"))
         self.datagen_timeout = int(os.environ.get("HIVE_DATA_GEN_TIMEOUT_SECONDS", "28800"))
         self.start_timeout = int(os.environ.get("HIVE_START_TIMEOUT_SECONDS", "600"))
 
@@ -348,10 +406,8 @@ class HiveRuntime:
         self.env["HADOOP_HEAPSIZE"] = "10000"
 
     def _chown_owned(self) -> None:
-        subprocess.run(
-            ["chown", "-R", f"{self.uid}:{self.gid}", str(self.work), str(self.results)],
-            check=False,
-        )
+        for command in ownership_commands(self.work, self.results, self.runtime_dir, self.uid, self.gid):
+            subprocess.run(command, check=False)
         tmp_dir = self.work / "tmp"
         if tmp_dir.is_dir():
             os.chmod(tmp_dir, 0o1777)
@@ -453,9 +509,50 @@ class HiveRuntime:
                 "name": a.get("name"),
                 "state": a.get("state"),
                 "allocated_mb": a.get("allocatedMB"),
+                "progress": a.get("progress"),
+                "running_containers": a.get("runningContainers"),
             }
             for a in apps
         ]
+
+    def query_timeout_seconds(self, sqlname: str) -> int:
+        """Per-query wall clock budget; heavy cross-product plans get a longer one."""
+        return query_timeout_seconds(sqlname, self.query_timeout)
+
+    @staticmethod
+    def is_dag_init_stall(progress: float | None, running_containers: int | None) -> bool:
+        """True while a Query's DAG sits at 0% with only its AM container alive."""
+        return (progress or 0.0) <= 0.0 and (running_containers or 0) <= 1
+
+    def _query_app(self, sqlname: str) -> dict[str, Any] | None:
+        """Active YARN application of a benchmark query (its Tez session is named HIVE-<query>)."""
+        marker = f"HIVE-{sqlname}"
+        for app in self.yarn_active_apps():
+            if app.get("name") == marker:
+                return app
+        return None
+
+    def _kill_process_group(self, proc: subprocess.Popen[Any]) -> None:
+        try:
+            os.killpg(proc.pid, signal.SIGTERM)
+            time.sleep(5)
+            if proc.poll() is None:
+                os.killpg(proc.pid, signal.SIGKILL)
+        except ProcessLookupError:
+            pass
+
+    def _kill_query_app(self, app_id: str) -> None:
+        if not app_id:
+            return
+        subprocess.run(
+            self._cmd(["yarn", "application", "-kill", app_id], as_user=True),
+            env=self.env,
+            cwd=self.home,
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.DEVNULL,
+            timeout=60,
+            check=False,
+        )
 
     def _wait_for_yarn_idle(self, timeout_s: int = 120) -> None:
         deadline = time.monotonic() + timeout_s
@@ -1229,6 +1326,96 @@ class HiveRuntime:
         write_json(self.results / "dataset.json", dataset)
         return dataset
 
+    def _run_query_once(
+        self, sqlname: str, cmd: list[str], log_file: Path, timeout_s: int
+    ) -> dict[str, Any]:
+        """Run one query under a wall-clock budget and a DAG-initialization stall watchdog."""
+        start_t = time.monotonic()
+        result_rows = 0
+        timed_out = threading.Event()
+        stalled = threading.Event()
+        stall_app: dict[str, str] = {"id": ""}
+        with log_file.open("w", encoding="utf-8") as err_handle:
+            proc = subprocess.Popen(
+                self._cmd(cmd, as_user=True),
+                env=self.env,
+                cwd=self.home,
+                stdout=subprocess.PIPE,
+                stderr=err_handle,
+                start_new_session=True,
+            )
+
+            def _kill_timed_out() -> None:
+                timed_out.set()
+                self._kill_process_group(proc)
+
+            def _watch_dag_init() -> None:
+                idle_since: float | None = None
+                while proc.poll() is None and not timed_out.is_set():
+                    time.sleep(10)
+                    app = self._query_app(sqlname)
+                    if app is None or not self.is_dag_init_stall(
+                        app.get("progress"), app.get("running_containers")
+                    ):
+                        idle_since = None
+                        continue
+                    idle_since = idle_since or time.monotonic()
+                    if time.monotonic() - idle_since < self.dag_init_stall_seconds:
+                        continue
+                    stalled.set()
+                    stall_app["id"] = str(app.get("id") or "")
+                    self._kill_query_app(stall_app["id"])
+                    self._kill_process_group(proc)
+                    return
+
+            timer = threading.Timer(timeout_s, _kill_timed_out)
+            watcher = threading.Thread(target=_watch_dag_init, daemon=True)
+            timer.start()
+            watcher.start()
+            try:
+                assert proc.stdout is not None
+                for _ in proc.stdout:
+                    result_rows += 1
+                rc = proc.wait()
+            finally:
+                timer.cancel()
+            if timed_out.is_set():
+                rc = 124
+                err_handle.write(f"\n[hive] ERROR: query timed out after {timeout_s}s\n")
+            elif stalled.is_set():
+                rc = 125
+                err_handle.write(
+                    "\n[hive] ERROR: DAG made no progress for "
+                    f"{self.dag_init_stall_seconds}s at initialization; the query was killed\n"
+                )
+        return {
+            "rc": rc,
+            "elapsed_ms": max(1, int(round((time.monotonic() - start_t) * 1000))),
+            "result_rows": result_rows,
+            "timed_out": timed_out.is_set(),
+            "stalled": stalled.is_set(),
+            "app_id": stall_app["id"],
+        }
+
+    def _run_query_with_retries(
+        self, sqlname: str, cmd: list[str], log_file: Path
+    ) -> list[dict[str, Any]]:
+        """Run a query, retrying once after a timeout or a DAG-initialization stall."""
+        timeout_s = self.query_timeout_seconds(sqlname)
+        attempts: list[dict[str, Any]] = []
+        for attempt in range(1, self.query_retries + 2):
+            outcome = self._run_query_once(sqlname, cmd, log_file, timeout_s)
+            attempts.append(outcome)
+            if outcome["rc"] == 0:
+                break
+            retryable = outcome["timed_out"] or outcome["stalled"]
+            if not retryable or attempt > self.query_retries:
+                break
+            reason = "DAG initialization stall" if outcome["stalled"] else "timeout"
+            print(f"[hive] {sqlname} attempt {attempt} hit {reason}; retrying", flush=True)
+            self._wait_for_yarn_idle(timeout_s=180)
+        return attempts
+
     def test(self) -> None:
         from results.parse_hive import find_fatal_sql_error
 
@@ -1265,43 +1452,12 @@ class HiveRuntime:
                     "-f",
                     str(qfile),
                 ]
-                start_t = time.monotonic()
-                result_rows = 0
-                timed_out = False
-                with log_file.open("w", encoding="utf-8") as err_handle:
-                    proc = subprocess.Popen(
-                        self._cmd(cmd, as_user=True),
-                        env=self.env,
-                        cwd=self.home,
-                        stdout=subprocess.PIPE,
-                        stderr=err_handle,
-                        start_new_session=True,
-                    )
-
-                    def _kill_timed_out() -> None:
-                        nonlocal timed_out
-                        timed_out = True
-                        try:
-                            os.killpg(proc.pid, signal.SIGTERM)
-                            time.sleep(5)
-                            if proc.poll() is None:
-                                os.killpg(proc.pid, signal.SIGKILL)
-                        except ProcessLookupError:
-                            pass
-
-                    timer = threading.Timer(self.query_timeout, _kill_timed_out)
-                    timer.start()
-                    try:
-                        assert proc.stdout is not None
-                        for _ in proc.stdout:
-                            result_rows += 1
-                        rc = proc.wait()
-                    finally:
-                        timer.cancel()
-                    if timed_out:
-                        rc = 124
-                        err_handle.write(f"\n[hive] ERROR: query timed out after {self.query_timeout}s\n")
-                elapsed_ms = max(1, int(round((time.monotonic() - start_t) * 1000)))
+                attempts = self._run_query_with_retries(sqlname, cmd, log_file)
+                final = attempts[-1]
+                elapsed_ms = final["elapsed_ms"]
+                result_rows = final["result_rows"]
+                rc = final["rc"]
+                timed_out = final["timed_out"]
                 fatal = find_fatal_sql_error(log_file) if rc == 0 else None
                 if fatal is not None:
                     rc = 1
@@ -1313,17 +1469,32 @@ class HiveRuntime:
                     "elapsed_ms": elapsed_ms,
                     "return_code": rc,
                     "timed_out": timed_out,
+                    "stalled": final["stalled"],
+                    "attempts": len(attempts),
+                    "timeout_seconds": timeout_s,
                     "result_rows": result_rows,
                     "log": f"sql-logs/{sqlname}.log",
                 }
                 with timings_path.open("a", encoding="utf-8") as th:
                     th.write(json.dumps(rec, allow_nan=False) + "\n")
                 with raw_log.open("a", encoding="utf-8") as rh:
-                    rh.write(f"[{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}\n")
-                print(f"[hive] [{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} rows={result_rows}", flush=True)
+                    rh.write(
+                        f"[{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} "
+                        f"rows={result_rows} attempts={len(attempts)}\n"
+                    )
+                print(
+                    f"[hive] [{idx:02d}/99] {sqlname} rc={rc} elapsed_ms={elapsed_ms} "
+                    f"rows={result_rows} attempts={len(attempts)}",
+                    flush=True,
+                )
                 if rc != 0:
                     if fatal is not None:
                         print(f"[hive] ERROR: {sqlname} matched fatal log pattern {fatal}", flush=True)
+                    for outcome in attempts:
+                        if outcome["app_id"]:
+                            self._capture_failed_app_diagnostics(
+                                sqlname, outcome["app_id"], timed_out=outcome["timed_out"]
+                            )
                     for app_id in extract_yarn_app_ids(log_file.read_text(encoding="utf-8", errors="replace")):
                         self._capture_failed_app_diagnostics(sqlname, app_id, timed_out=timed_out)
                     raise RuntimeError(f"{sqlname} failed (rc={rc}); see {log_file}")

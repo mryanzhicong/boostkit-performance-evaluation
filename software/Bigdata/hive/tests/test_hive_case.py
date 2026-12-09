@@ -224,12 +224,62 @@ def test_server_and_session_hive_parameters_align_with_guide() -> None:
 
     args = rt.session_hiveconf_args(7168, 200, "query1")
     conf_pairs = [args[i + 1] for i in range(0, len(args), 2)]
-    assert len(conf_pairs) == 18
+    assert len(conf_pairs) == 19
     assert "hive.execution.engine=tez" in conf_pairs
     assert "hive.tez.container.size=7168" in conf_pairs
     assert "hive.exec.reducers.max=200" in conf_pairs
     assert "hive.fetch.task.conversion=none" in conf_pairs
     assert "hive.session.id=query1" in conf_pairs
+    # Hive 3.1.0 deadlocks in HiveSplitGenerator when dynamic partition pruning is enabled on
+    # large DAGs (query14), so the base variant disables it for every benchmark session.
+    assert "hive.tez.dynamic.partition.pruning=false" in conf_pairs
+
+
+def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() -> None:
+    rt = load_module("hive_runtime_overrides", RUNTIME)
+
+    baseline = rt.session_hiveconf_args(7168, 200, "query1")
+    assert not any("hive.exec.reducers.bytes.per.reducer" in a for a in baseline), (
+        "the reducer sizing override must stay scoped to query53"
+    )
+
+    query53 = rt.session_hiveconf_args(7168, 200, "query53")
+    assert "hive.exec.reducers.bytes.per.reducer=4294967296" in query53
+    assert "hive.tez.dynamic.partition.pruning=false" in query53
+
+    assert rt.query_timeout_seconds("query64", 1800) == 7200
+    assert rt.query_timeout_seconds("query72", 1800) == 7200
+    assert rt.query_timeout_seconds("query1", 1800) == 1800
+    assert rt.query_timeout_seconds("query1", 900) == 900
+
+    # A DAG that reports 0% with only its AM container alive is a DAG-initialization stall;
+    # once tasks are running the same query must not be treated as stalled.
+    assert rt.HiveRuntime.is_dag_init_stall(0.0, 1) is True
+    assert rt.HiveRuntime.is_dag_init_stall(None, 1) is True
+    assert rt.HiveRuntime.is_dag_init_stall(0.0, 32) is False
+    assert rt.HiveRuntime.is_dag_init_stall(74.4, 32) is False
+
+
+def test_ownership_handover_keeps_mariadb_datadir_with_mysql(tmp_path: Path) -> None:
+    rt = load_module("hive_runtime_ownership", RUNTIME)
+    work = tmp_path / "work"
+    results = tmp_path / "results"
+    runtime_dir = work / "runtime"
+    (runtime_dir / "mariadb" / "hive").mkdir(parents=True)
+    results.mkdir()
+
+    commands = rt.ownership_commands(work, results, runtime_dir, 1000, 1000)
+    assert commands[0] == ["chown", "-R", "1000:1000", str(work), str(results)]
+    assert commands[1] == ["chown", "-R", "mysql:mysql", str(runtime_dir / "mariadb")]
+
+    # Without a MariaDB datadir the Runner handover is a single recursive chown.
+    fresh_work = tmp_path / "fresh"
+    fresh_results = tmp_path / "fresh-results"
+    fresh_work.mkdir()
+    fresh_results.mkdir()
+    assert rt.ownership_commands(fresh_work, fresh_results, fresh_work / "runtime", 0, 0) == [
+        ["chown", "-R", "0:0", str(fresh_work), str(fresh_results)]
+    ]
 
 
 def test_optimized_variant_fails_without_build_variant(tmp_path: Path) -> None:
