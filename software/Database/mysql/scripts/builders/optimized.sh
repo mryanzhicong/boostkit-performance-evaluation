@@ -718,27 +718,29 @@ mysql_afot_build() {
     mkdir -p "${MYSQL_AFOT_WORK_DIR}" "${RESULTS_DIR}/build" || return 30
     mysql_afot_require_tools || return $?
     mysql_afot_require_profiling_permission || return $?
-    mysql_afot_stop_profiling_server || return $?
+    stop_mysql_profiling_server || return $?
     if [[ -e "${MYSQL_BASE_DIR}/bin/mysqld" ]]; then
         log_message "ERROR: build output is not clean under ${PERF_WORK_DIR}"
         return 20
     fi
 
-    mysql_afot_write_env || return $?
     mysql_afot_install_scripts || return $?
     mysql_afot_fetch_percona || return $?
     mysql_afot_fetch_compiler || return $?
     mysql_afot_fetch_boost || return $?
     mysql_afot_fetch_tool || return $?
+    # The environment records the compiler runtime directory as RPATH, so it is
+    # written only after the toolchain has been unpacked.
+    mysql_afot_write_env || return $?
     mysql_afot_write_config || return $?
 
     mysql_afot_build_raw || return $?
     mysql_afot_prepare_dataset || return $?
     if ! mysql_afot_run; then
-        mysql_afot_stop_profiling_server || true
+        stop_mysql_profiling_server || true
         return 30
     fi
-    mysql_afot_stop_profiling_server || true
+    stop_mysql_profiling_server || true
     mysql_afot_collect_evidence || return $?
     mysql_afot_verify_install || return $?
 
