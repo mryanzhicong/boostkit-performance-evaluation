@@ -1,0 +1,418 @@
+{
+  "benchmark": "oceanbase_sysbench_via_obproxy",
+  "software": "oceanbase",
+  "version": "4.2.5.6",
+  "architecture": "x86_64",
+  "variant": "optimized",
+  "timestamp": "2026-12-09T12:22:29Z",
+  "parameters": {
+    "connection": "obproxy",
+    "proxy_version": "4.3.6.1",
+    "tenant": "test",
+    "database": "obtest",
+    "workloads": [
+      "read_only",
+      "insert",
+      "read_write",
+      "write_only"
+    ],
+    "threads": [
+      1,
+      64,
+      256
+    ],
+    "table_size": 500000,
+    "duration_seconds": 300,
+    "pause_seconds": 60,
+    "iterations": 1,
+    "db_ps_mode": "disable",
+    "rand_type": "uniform",
+    "mysql_ignore_errors": "1062,6002,6001,4012,1213,1020,1205,4038,6004"
+  },
+  "results": {
+    "read_only :: threads=1 :: tps": {
+      "source_name": "read_only :: threads=1 :: tps",
+      "source_field": "tps",
+      "group": "read_only",
+      "value": 570.52,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=1 :: qps": {
+      "source_name": "read_only :: threads=1 :: qps",
+      "source_field": "qps",
+      "group": "read_only",
+      "value": 9128.28,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=1 :: avg_latency_ms": {
+      "source_name": "read_only :: threads=1 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_only",
+      "value": 1.75,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_only :: threads=1 :: p95_latency_ms": {
+      "source_name": "read_only :: threads=1 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_only",
+      "value": 1.93,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_only :: threads=64 :: tps": {
+      "source_name": "read_only :: threads=64 :: tps",
+      "source_field": "tps",
+      "group": "read_only",
+      "value": 24934.96,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=64 :: qps": {
+      "source_name": "read_only :: threads=64 :: qps",
+      "source_field": "qps",
+      "group": "read_only",
+      "value": 398959.4,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=64 :: avg_latency_ms": {
+      "source_name": "read_only :: threads=64 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_only",
+      "value": 2.57,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_only :: threads=64 :: p95_latency_ms": {
+      "source_name": "read_only :: threads=64 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_only",
+      "value": 2.86,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_only :: threads=256 :: tps": {
+      "source_name": "read_only :: threads=256 :: tps",
+      "source_field": "tps",
+      "group": "read_only",
+      "value": 34704.02,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=256 :: qps": {
+      "source_name": "read_only :: threads=256 :: qps",
+      "source_field": "qps",
+      "group": "read_only",
+      "value": 555264.32,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_only :: threads=256 :: avg_latency_ms": {
+      "source_name": "read_only :: threads=256 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_only",
+      "value": 7.37,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_only :: threads=256 :: p95_latency_ms": {
+      "source_name": "read_only :: threads=256 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_only",
+      "value": 8.58,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=1 :: tps": {
+      "source_name": "insert :: threads=1 :: tps",
+      "source_field": "tps",
+      "group": "insert",
+      "value": 1569.33,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=1 :: qps": {
+      "source_name": "insert :: threads=1 :: qps",
+      "source_field": "qps",
+      "group": "insert",
+      "value": 1569.33,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=1 :: avg_latency_ms": {
+      "source_name": "insert :: threads=1 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "insert",
+      "value": 0.64,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=1 :: p95_latency_ms": {
+      "source_name": "insert :: threads=1 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "insert",
+      "value": 0.83,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=64 :: tps": {
+      "source_name": "insert :: threads=64 :: tps",
+      "source_field": "tps",
+      "group": "insert",
+      "value": 60326.97,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=64 :: qps": {
+      "source_name": "insert :: threads=64 :: qps",
+      "source_field": "qps",
+      "group": "insert",
+      "value": 60326.97,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=64 :: avg_latency_ms": {
+      "source_name": "insert :: threads=64 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "insert",
+      "value": 1.06,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=64 :: p95_latency_ms": {
+      "source_name": "insert :: threads=64 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "insert",
+      "value": 1.14,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=256 :: tps": {
+      "source_name": "insert :: threads=256 :: tps",
+      "source_field": "tps",
+      "group": "insert",
+      "value": 125944.73,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=256 :: qps": {
+      "source_name": "insert :: threads=256 :: qps",
+      "source_field": "qps",
+      "group": "insert",
+      "value": 125944.73,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "insert :: threads=256 :: avg_latency_ms": {
+      "source_name": "insert :: threads=256 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "insert",
+      "value": 2.03,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "insert :: threads=256 :: p95_latency_ms": {
+      "source_name": "insert :: threads=256 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "insert",
+      "value": 2.71,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=1 :: tps": {
+      "source_name": "read_write :: threads=1 :: tps",
+      "source_field": "tps",
+      "group": "read_write",
+      "value": 283.51,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=1 :: qps": {
+      "source_name": "read_write :: threads=1 :: qps",
+      "source_field": "qps",
+      "group": "read_write",
+      "value": 5670.18,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=1 :: avg_latency_ms": {
+      "source_name": "read_write :: threads=1 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_write",
+      "value": 3.53,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=1 :: p95_latency_ms": {
+      "source_name": "read_write :: threads=1 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_write",
+      "value": 3.89,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=64 :: tps": {
+      "source_name": "read_write :: threads=64 :: tps",
+      "source_field": "tps",
+      "group": "read_write",
+      "value": 12838.35,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=64 :: qps": {
+      "source_name": "read_write :: threads=64 :: qps",
+      "source_field": "qps",
+      "group": "read_write",
+      "value": 256767.07,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=64 :: avg_latency_ms": {
+      "source_name": "read_write :: threads=64 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_write",
+      "value": 4.98,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=64 :: p95_latency_ms": {
+      "source_name": "read_write :: threads=64 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_write",
+      "value": 5.57,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=256 :: tps": {
+      "source_name": "read_write :: threads=256 :: tps",
+      "source_field": "tps",
+      "group": "read_write",
+      "value": 22330.91,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=256 :: qps": {
+      "source_name": "read_write :: threads=256 :: qps",
+      "source_field": "qps",
+      "group": "read_write",
+      "value": 446618.28,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "read_write :: threads=256 :: avg_latency_ms": {
+      "source_name": "read_write :: threads=256 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "read_write",
+      "value": 11.45,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "read_write :: threads=256 :: p95_latency_ms": {
+      "source_name": "read_write :: threads=256 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "read_write",
+      "value": 14.21,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=1 :: tps": {
+      "source_name": "write_only :: threads=1 :: tps",
+      "source_field": "tps",
+      "group": "write_only",
+      "value": 672.19,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=1 :: qps": {
+      "source_name": "write_only :: threads=1 :: qps",
+      "source_field": "qps",
+      "group": "write_only",
+      "value": 4033.16,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=1 :: avg_latency_ms": {
+      "source_name": "write_only :: threads=1 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "write_only",
+      "value": 1.49,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=1 :: p95_latency_ms": {
+      "source_name": "write_only :: threads=1 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "write_only",
+      "value": 1.76,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=64 :: tps": {
+      "source_name": "write_only :: threads=64 :: tps",
+      "source_field": "tps",
+      "group": "write_only",
+      "value": 26769.9,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=64 :: qps": {
+      "source_name": "write_only :: threads=64 :: qps",
+      "source_field": "qps",
+      "group": "write_only",
+      "value": 160619.4,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=64 :: avg_latency_ms": {
+      "source_name": "write_only :: threads=64 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "write_only",
+      "value": 2.39,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=64 :: p95_latency_ms": {
+      "source_name": "write_only :: threads=64 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "write_only",
+      "value": 3.25,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=256 :: tps": {
+      "source_name": "write_only :: threads=256 :: tps",
+      "source_field": "tps",
+      "group": "write_only",
+      "value": 49035.28,
+      "unit": "transactions/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=256 :: qps": {
+      "source_name": "write_only :: threads=256 :: qps",
+      "source_field": "qps",
+      "group": "write_only",
+      "value": 294211.66,
+      "unit": "queries/s",
+      "direction": "higher_is_better"
+    },
+    "write_only :: threads=256 :: avg_latency_ms": {
+      "source_name": "write_only :: threads=256 :: avg_latency_ms",
+      "source_field": "avg_latency_ms",
+      "group": "write_only",
+      "value": 5.22,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    },
+    "write_only :: threads=256 :: p95_latency_ms": {
+      "source_name": "write_only :: threads=256 :: p95_latency_ms",
+      "source_field": "p95_latency_ms",
+      "group": "write_only",
+      "value": 10.09,
+      "unit": "ms",
+      "direction": "lower_is_better"
+    }
+  }
+}
