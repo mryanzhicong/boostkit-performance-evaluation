@@ -1,0 +1,59 @@
+name: postgresql
+category: Database
+enabled: true
+versions:
+  - "18.7"
+test_tools:
+  pgbench:
+    version: "18.7"
+    revision: "441dfae4"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_postgresql
+    start:
+      script: scripts/stages/start.sh
+      function: start_postgresql_service
+    test:
+      script: scripts/stages/test.sh
+      function: run_postgresql_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_postgresql_service
+  timeout_minutes: 360
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  pgbench_output:
+    path: pgbench_raw.log
+    stage: test
+    format: text
+    required: true
+  aggregate_result:
+    path: results.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: aggregate_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    matrix:
+      group_path: scenario
+      row_path: threads
+      row_label: 客户端并发数
+      column_path: source_field
+      column_order:
+        - TPS
+        - latency average
+        - initial connection time
+      single_note: TPS 越大越好；latency average 与 initial connection time 越小越好。
