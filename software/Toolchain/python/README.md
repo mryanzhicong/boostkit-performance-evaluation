@@ -8,10 +8,12 @@ CPython 开箱性能对比。CinderX 插件不参与基础版测试。软件入�
 直接执行入口脚本也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 完整构建；调优版入口位于
-`scripts/builders/optimized.sh`，目前**尚未实现**，选择后会在构建阶段明确失败，
-不会退回基础版。启动、测试和停止阶段共用 `scripts/stages/` 下的脚本。
-`scripts/common.sh` 提供阶段间一致的私有路径约定，结果解析位于 `scripts/results/`。
+`scripts/builders/base.sh` 完整构建。
+
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
+
+启动、测试和停止阶段共用 `scripts/stages/` 下的脚本；`scripts/common.sh` 提供
+阶段间一致的私有路径约定，结果解析位于 `scripts/results/`。
 
 当前清单仅声明 CPython `3.14.3`。新增版本时，必须确认 CPython 官方标签存在，
 并保持两种架构使用相同的 CPython 版本、构建选项和 pyperformance 版本。
@@ -95,9 +97,8 @@ Python 性能测试不启动后台服务。`start` 阶段仅检查本次任务�
 脚本将华为云 PyPI 地址与可信主机写入 `PIP_INDEX_URL`、`PIP_TRUSTED_HOST`，并通过
 `--inherit-environ` 传入 pyperformance 创建的测试虚拟环境。文档示例的
 `--affinity=300` 是单机 CPU 编号，这里不固定 CPU 编号；两种架构均由测试工具
-选择可用 CPU。测试命令不设置 `CINDERX_PLUGIN_ENABLE` 或 `PYTHONJITAUTO`，因此
-结果只代表原生 CPython。默认测试集耗时可能明显长于三项代表性基准，任务超时设置为
-360 分钟。
+选择可用 CPU。测试命令不加载任何 JIT 插件，因此结果只代表原生 CPython。默认测试集
+耗时可能明显长于三项代表性基准，任务超时设置为 360 分钟。
 
 可以脱离 Workflow 执行完整流程；脚本会依次执行 build、start、test、stop 并保存
 相同的产物。例如：
@@ -110,12 +111,10 @@ bash software/Toolchain/python/python_test.sh \
 
 独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`。两种模式应使用
 不同的 `--results-dir`；不指定时，基础版保留现有结果路径，调优版位于该版本下的
-`optimized/` 子目录。目前调优版只验证入口与明确失败行为，不执行性能测试。
+`optimized/` 子目录。
 
-正式工作流中基础版的 OBS 与 `performance-results` 路径不变；调优版归档到
-`Toolchain/python/3.14.3/optimized/<时间戳_Run ID>/`。两种模式的测试负载和
-指标解析共用，构建阶段保存 `build_variant.json` 以标识实际选择。调优版不会
-更新基础版的 `baseline.json`。
+正式工作流中基础版的 OBS 与 `performance-results` 路径不变；构建阶段保存
+`build_variant.json` 以标识实际选择的变体。
 
 ## 指标
 
@@ -132,11 +131,24 @@ bash software/Toolchain/python/python_test.sh \
 
 ## 结果与清理
 
-`case.yaml` 要求以下测试产物：
+`case.yaml` 要求以下产物：
 
+- `build_variant.json`：本次运行的变体标识，基础版为 `variant` 与
+  `parameters.variant` 均为 `base`；
 - `benchmark.json`：pyperformance 生成的官方原始 JSON；
 - `benchmark_python.json`：逐项 median 指标、执行命令、预热次数、构建参数及
   pyperformance 运行元数据。
 
 `stop` 阶段不需要停止服务。直接执行入口脚本时，会在结果收集后删除本次自动创建的
 工作目录；Framework 执行时，由 Runner 级环境清理移除该任务的隔离工作目录。
+
+## 边界与已知限制
+
+- 本用例不使用容器：构建、启动与测试都在 Runner 宿主机上执行，源码、私有解释器与
+  基准工作目录只落在本次任务的 `PERF_WORK_DIR`，结果落在 `RESULTS_DIR`；不覆盖或
+  升级 Runner 的系统 Python。
+- 构建阶段需要访问 GitHub 克隆 CPython；测试阶段安装 `pyperformance` 并在
+  `PERF_WORK_DIR/pyperformance-work` 下创建基准虚拟环境，需要访问华为云 PyPI。
+- 不写 `sysctl`、`/proc/sys`、`/sys`，不修改 CPU governor、THP、hugepage、tuned
+  或 BIOS/MSR 参数，不使用特权容器。
+- 静态检查只能证明脚本结构与边界；真实构建与正式双架构矩阵仍需在 Runner 上执行。
