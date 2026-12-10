@@ -39,6 +39,7 @@ container_exec() {
         -e "PERF_ADAPTER_DIR=${PERF_ADAPTER_DIR:-}" -e "PERF_COMPONENT=$PERF_COMPONENT" \
         -e "PERF_COMPONENT_VERSION=$PERF_COMPONENT_VERSION" \
         -e "PERF_TPCDS_CACHE=${PERF_TPCDS_CACHE:-}" \
+        -e "BOLT_CONAN_HOME=${BOLT_CONAN_HOME:-}" \
         -e "BENCH_UID=$(id -u)" -e "BENCH_GID=$(id -g)" \
         "$SPARK_CONTAINER" python3 "$SCRIPT_DIR/scripts/runtime.py" "$@"
 }
