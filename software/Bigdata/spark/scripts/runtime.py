@@ -36,6 +36,29 @@ SPARK_CONF = {
     "spark.network.timeout": "600", "spark.sql.broadcastTimeout": "600",
     "spark.locality.wait": "0", "spark.sql.sources.parallelPartitionDiscovery.parallelism": "60",
 }
+# hive-testbench generates the decimal DDL where customer.c_last_review_date is
+# named c_last_review_date_sk, but query 30 still orders by the old name, so Spark
+# rejects it with UNRESOLVED_COLUMN and the whole run stops. The frozen query file
+# keeps its published bytes (and checksum); only the executed copy is corrected.
+QUERY_CORRECTIONS: dict[str, tuple[tuple[str, str], ...]] = {
+    "q30.sql": (("c_last_review_date", "c_last_review_date_sk"),),
+}
+
+
+def corrected_query(folder: Path, name: str, overrides: Path) -> Path:
+    """Return the file to execute: the original query or its corrected copy."""
+    rules = QUERY_CORRECTIONS.get(name)
+    if not rules:
+        return folder / name
+    text = (folder / name).read_text()
+    for old, new in rules:
+        text = text.replace(old, new)
+    target = overrides / name
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text(text)
+    return target
+
+
 PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
            "driver_memory": "20G", "requested_executors": 200,
            "executor_cores": 8, "executor_memory": "23g"}
@@ -556,8 +579,9 @@ class Runtime:
             for name in queries:
                 log = self.results / "queries" / f"round-{round_id}" / (name + ".log")
                 log.parent.mkdir(parents=True, exist_ok=True)
+                source = corrected_query(folder, name, self.work / "query-overrides")
                 args = self.extension.sql_args() + ["--name", f"spark-tpcds-r{round_id}-{name}",
-                        "--database", self.extension.query_db, "-f", str(folder / name)]
+                        "--database", self.extension.query_db, "-f", str(source)]
                 print(f"[spark] round={round_id} query={name}", flush=True)
                 row = {"query": name, "round": round_id, "phase": "warmup" if round_id == 0 else "measurement",
                        "command": args, "status": "failed"}

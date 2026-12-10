@@ -134,3 +134,20 @@ def test_verify_engine_disables_aqe_for_the_smoke_query(monkeypatch, tmp_path):
     args = seen['args']
     assert 'spark.sql.adaptive.enabled=false' in args
     assert args[args.index('spark.sql.adaptive.enabled=false') - 1] == '--conf'
+
+def test_corrected_query_rewrites_only_the_executed_copy(tmp_path):
+    sys.path.insert(0, str(ROOT.parent / 'spark/scripts'))
+    import runtime
+
+    folder = tmp_path / 'queries'
+    folder.mkdir()
+    original = 'order by\n  c_last_review_date,\n  ctr_total_return\n'
+    (folder / 'q30.sql').write_text(original)
+    (folder / 'q1.sql').write_text('select 1\n')
+
+    executed = runtime.corrected_query(folder, 'q30.sql', tmp_path / 'overrides')
+    assert executed != folder / 'q30.sql'
+    assert 'c_last_review_date_sk' in executed.read_text()
+    assert (folder / 'q30.sql').read_text() == original
+    # Queries without a correction are executed straight from the frozen folder.
+    assert runtime.corrected_query(folder, 'q1.sql', tmp_path / 'overrides') == folder / 'q1.sql'
