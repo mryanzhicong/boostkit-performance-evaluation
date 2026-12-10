@@ -251,6 +251,12 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
         assert "hive.exec.reducers.bytes.per.reducer=4294967296" in args, window_query
     assert rt.session_hiveconf_args(7168, 200, "query63") and \
         "hive.tez.dynamic.partition.pruning=false" in rt.session_hiveconf_args(7168, 200, "query63")
+
+    # query63 keeps the NPE at 4 GiB (five consecutive failures), so it is pinned to one reducer;
+    # the value must be appended after the base 200 for the last --hiveconf to win.
+    q63 = rt.session_hiveconf_args(7168, 200, "query63")
+    reducer_caps = [a.split("=", 1)[1] for a in q63 if a.startswith("hive.exec.reducers.max=")]
+    assert reducer_caps == ["200", "1"], reducer_caps
     assert len(rt.PTF_QUERY_NAMES) == 9
 
     assert rt.query_timeout_seconds("query64", 1800) == 7200
@@ -300,6 +306,28 @@ def test_query_record_reports_applied_budget_and_attempts() -> None:
     retried = obj._query_record(1, "query1", final, [final, final])
     assert retried["timeout_seconds"] == 1800
     assert retried["attempts"] == 2
+
+
+def test_failed_query_is_retried_once(tmp_path: Path) -> None:
+    rt = load_module("hive_runtime_failure_retry", RUNTIME)
+
+    obj = object.__new__(rt.HiveRuntime)
+    obj.query_retries = 1
+    seen: list[str] = []
+
+    def run_once(sqlname: str, cmd: list, log_file: Path, timeout_s: int) -> dict:
+        seen.append(sqlname)
+        rc = 2 if len(seen) == 1 else 0
+        return {"sql": sqlname, "rc": rc, "elapsed_ms": 1, "timed_out": False,
+                "stalled": False, "result_rows": 1, "attempts": 1}
+
+    obj._run_query_once = run_once  # type: ignore[method-assign]
+    obj._wait_for_yarn_idle = lambda timeout_s=0: None  # type: ignore[method-assign]
+    obj.query_timeout = 1800
+
+    attempts = obj._run_query_with_retries("query63", ["hive"], tmp_path / "query63.log")
+    assert [a["rc"] for a in attempts] == [2, 0]
+    assert len(seen) == 2
 
 
 def test_ownership_handover_keeps_mariadb_datadir_with_mysql(tmp_path: Path) -> None:

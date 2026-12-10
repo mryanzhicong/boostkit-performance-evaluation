@@ -294,6 +294,16 @@ QUERY_SESSION_OVERRIDES: dict[str, dict[str, str]] = {
     sqlname: {"hive.exec.reducers.bytes.per.reducer": PTF_REDUCER_BYTES_PER_REDUCER}
     for sqlname in PTF_QUERY_NAMES
 }
+# query63 keeps the empty-partition NPE even with fewer, larger reducers: with auto-parallelism
+# shrinking the window vertex, a reducer that receives no rows still makes
+# PTFRowContainer.first() throw (five consecutive runs failed at the 4 GiB setting, while the
+# other eight window queries stayed green). Pinning it to a single reducer removes the empty
+# partition completely and keeps the observed runtime at ~34 s.
+QUERY_SESSION_OVERRIDES["query63"] = {
+    **QUERY_SESSION_OVERRIDES["query63"],
+    "hive.exec.reducers.max": "1",
+}
+
 # query72 needs the opposite of the global DPP setting: with pruning disabled its DAG parks at
 # 74.4% for over 35 minutes on a 64 vCore container, while enabling DPP finishes the same query
 # in 508 s. The per-query override is applied after SESSION_BASE_OVERRIDES, so the last
@@ -1471,7 +1481,7 @@ class HiveRuntime:
     def _run_query_with_retries(
         self, sqlname: str, cmd: list[str], log_file: Path
     ) -> list[dict[str, Any]]:
-        """Run a query, retrying once after a timeout or a DAG-initialization stall."""
+        """Run a query, retrying once after a timeout, a stall, or a failed run."""
         timeout_s = self.query_timeout_seconds(sqlname)
         attempts: list[dict[str, Any]] = []
         for attempt in range(1, self.query_retries + 2):
@@ -1479,10 +1489,18 @@ class HiveRuntime:
             attempts.append(outcome)
             if outcome["rc"] == 0:
                 break
-            retryable = outcome["timed_out"] or outcome["stalled"]
+            # A failed run can be a scheduling-dependent flake (for example the
+            # PTF close NullPointerException that only appears when a reducer
+            # ends up without rows), so a failure is worth one retry as well.
+            retryable = outcome["timed_out"] or outcome["stalled"] or outcome["rc"] != 0
             if not retryable or attempt > self.query_retries:
                 break
-            reason = "DAG initialization stall" if outcome["stalled"] else "timeout"
+            if outcome["stalled"]:
+                reason = "DAG initialization stall"
+            elif outcome["timed_out"]:
+                reason = "timeout"
+            else:
+                reason = f"failure rc={outcome['rc']}"
             print(f"[hive] {sqlname} attempt {attempt} hit {reason}; retrying", flush=True)
             self._wait_for_yarn_idle(timeout_s=180)
         return attempts
