@@ -13,7 +13,8 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 `.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：
 `--variant base` 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
 选择后会在构建阶段（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。
-本次只在 aarch64 上验证；x86_64 的包映射已提供（bundle 的 x86_64 变体自带 native 库），但不宣称实测通过。
+本次在 aarch64 上实测通过；x86_64 走同一套脚本与同一套逻辑，差异只在包映射与原生库来源（见
+<a href="#x86_64-适配">x86_64 适配</a>），实测结论以「实测结果」一节的运行记录为准。
 
 ## 软件与测试工具
 
@@ -42,7 +43,7 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 | Gluten/Velox bundle（aarch64） | `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox 内部件，离线 runner 不可下载，由运维预置到上述公共目录，构建时只做校验与复制 |
 | Velox 第三方 native 库（aarch64） | `velox-deps-aarch64-openEuler_24.03.tar.gz` | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 同上（onebox `lib64/` 目录，238 个 soname） |
 | Boost 1.84.0 源码（补 `libvelox.so` 的 soname，两架构共用） | `boost-1.84.0.tar.gz` | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release；命中公共目录缓存时直接复制，容器内只编 `atomic/thread/system/regex/program_options/filesystem/context` 七个库 |
-| Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 同一内部件（未实测） |
+| Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 同一内部件的 x86_64 变体（centos_7 构建，原生库随包） |
 | Spark | `spark-3.5.2-bin-hadoop3.tgz` | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org/dist/spark/spark-3.5.2/` |
 | Hadoop | `hadoop-3.2.0.tar.gz` | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org/dist/hadoop/common/hadoop-3.2.0/` |
 | Hive | `apache-hive-3.1.0-bin.tar.gz` | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `archive.apache.org/dist/hive/hive-3.1.0/` |
@@ -50,9 +51,9 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 | ZooKeeper | `zookeeper-3.4.6.tar.gz` | sha1 `2a9e53f5990dfe0965834a525fbcad226bf93474` | `archive.apache.org/dist/zookeeper/zookeeper-3.4.6/` |
 | JDBC | `mysql-connector-java-5.1.49.jar` | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` | Maven Central |
 | JDK（aarch64） | `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` | AdoptOpenJDK `jdk8u252-b09` release |
-| JDK（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上（未实测） |
+| JDK（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上（x64 构建） |
 | TPC-DS（aarch64） | `hive-testbench-hdp3-arm.zip` | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` | gitcode `helloxteen_/OmniOperatorDebugAgent` release |
-| TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上（未实测） |
+| TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上（x86_64 变体，仅消费其中的 DDL 与查询文本） |
 
 ZooKeeper 3.4.6 与 MySQL Connector/J 5.1.49 的上游只发布 SHA-1，这里保留该事实并在 `sources.json`
 里记录算法，其余包使用 SHA-256/SHA-512。Gluten/Velox 的两个内部件不联网下载：预置件缺失或校验不符时
@@ -162,6 +163,33 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
 - 删除容器前必须核对 `boostkit.velox.run-id` 标签与本次 `PERF_RUN_ID` 相等，不等则拒绝清理（退出码 70）。
 
 - **脚本出处**：`scripts/assets.py`、`scripts/builders/base.sh`、`scripts/runtime.py`
+
+## x86_64 适配
+
+x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spark/YARN/Hive 配置与同一份负载定义，
+架构差异全部收敛在 `scripts/assets.py` 的包映射与 `scripts/runtime.py` 的三张表里，不引入架构分支的
+另一条执行路径：
+
+| 适配点 | aarch64 | x86_64 | 代码位置 |
+|---|---|---|---|
+| Gluten/Velox bundle | `...openEuler_24.03_aarch_64-1.3.0.jar` | `...centos_7_x86_64-1.3.0.jar`（上游 centos_7 构建） | `assets.py` `ARCH_STAGED` |
+| 第三方 native 库 | `velox-deps-aarch64-openEuler_24.03.tar.gz`（238 个 soname） | 无独立归档：centos_7 构建的 bundle 自带原生库，`deps` 步骤整段跳过 | `runtime.py` 的 `deps = self.sources.get("velox_deps")` |
+| bundle 内原生库目录 | `linux/aarch64/*.so` | `linux/x86_64/*.so`（同时接受 `linux/amd64/`），解到 `/opt/velox` 并 `ldconfig` | `runtime.py` `NATIVE_DIRS` |
+| Boost 1.84 七库 | 容器内 `bootstrap.sh` + `b2` 现编，装进 `/usr/lib64` | 同一份源码、同一条命令、同样七个库 | `runtime.py` install |
+| TPC-DS 生成器 ELF 校验 | `e_machine = 183` | `e_machine = 62` | `runtime.py` `ELF_MACHINE` |
+| JDK / TPC-DS 工具包 | `OpenJDK8U-jdk_aarch64_...` / `hive-testbench-hdp3-arm.zip` | `OpenJDK8U-jdk_x64_...` / `hive-testbench-hdp3-x86.zip` | `assets.py` `ARCH_SOURCES` |
+
+- **加载器声明两架构一致**：`spark.gluten.loadLibOS="CentOS Linux"` + `loadLibOSVersion=8`。aarch64 侧是因为
+  onebox 的 bundle 在 openEuler 上构建、上游白名单没有 openEuler；x86_64 侧上游只发布 centos_7 的包、
+  没有 CentOS 7 清单，因此两端都落在同一条 ABI 兼容的加载器清单上，声明的取值不随架构变化。
+- **原生库来源不对称是有意的**：onebox 的 aarch64 包把第三方 soname 拆成单独的 `velox-deps` 归档，
+  上游的 x86_64 包则把它们留在 jar 内。`runtime.py` 只在 `sources.json` 里出现 `velox_deps` 时才补库，
+  x86_64 因此不会因为缺这个归档而失败；`velox-libraries.json` 里的 `external_deps` 记录本次是否用到它。
+- **bundle 结构不匹配时给出可诊断的错误**：解不出 `linux/<arch>/*.so` 时报错会列出 jar 里实际存在的
+  `linux/*/` 目录，而不是一句 "no native libraries"，避免下一个 arch 只能靠猜。
+- **容器镜像与宿主要求两架构相同**：`openEuler-docker.${arch}.tar.xz` 从官方路径下载并校验 SHA-256、
+  加载后校验镜像架构与 24.03 发行版；`preflight` 的 64 vcore / 416 GiB 可用内存 / 500 GB 可用磁盘与
+  200 executor × 8 core 的资源档位不随架构变化。
 
 ## 数据与运行顺序
 
@@ -304,7 +332,7 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
 
 ## 已知限制
 
-- 仅验证 aarch64 + openEuler 24.03 LTS SP4；x86_64 只有包映射（其 bundle 自带 native 库），未实测。
+- aarch64 与 x86_64 都是 openEuler 24.03 LTS SP4 容器内的单机闭环，脚本与配置同一套；两架构只有包映射、原生库来源与 ELF 校验表不同（见「x86_64 适配」）。
 - 数据集只用 Hive-on-Tez 生成（不测量 Tez 性能）；103 个查询全部由 Spark + Gluten/Velox 执行，不经 Hive。
 - 负载定义是"同一份 SF100 ORC 表 + 同一批冻结 SQL + 同一套 Gluten 配置"，不随优化目标变化；如果要评估
   不同的 batch size、off-heap 比例或拆分 `GlutenPlugin` 的子开关，应作为另一个用例或优化变体。

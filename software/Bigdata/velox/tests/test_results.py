@@ -159,7 +159,25 @@ def test_release_sources_and_query_lock():
     assert "velox_bundle" not in assets.SOURCES
     assert assets.ARCH_STAGED["aarch64"]["velox_bundle"][0].endswith("openEuler_24.03_aarch_64-1.3.0.jar")
     assert assets.ARCH_STAGED["aarch64"]["velox_deps"][0].endswith(".tar.gz")
+    # The x86_64 staging set is the upstream centos_7 bundle alone: no dependency
+    # archive, so runtime.py must keep the deps step conditional.
+    assert set(assets.ARCH_STAGED["x86_64"]) == {"velox_bundle"}
+    assert assets.ARCH_STAGED["x86_64"]["velox_bundle"][0].endswith("centos_7_x86_64-1.3.0.jar")
+    assert set(assets.ARCH_STAGED["aarch64"]) == {"velox_bundle", "velox_deps"}
+    assert set(assets.ARCH_SOURCES["x86_64"]) == {"java", "tpcds"}
+    assert assets.ARCH_SOURCES["x86_64"]["java"][0].endswith("OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz")
+    assert assets.ARCH_SOURCES["x86_64"]["tpcds"][0].endswith("hive-testbench-hdp3-x86.zip")
     assert str(assets.STAGED_CACHES[0]) == "/home/runner/software/velox/packages"
     assert assets.ARCH_SOURCES["aarch64"]["tpcds"][2] == "11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de"
     manifest = json.loads((ROOT / "scripts/reference/queries.sha256.json").read_text())
     assert set(manifest) == set(query_names())
+
+def test_architecture_tables_cover_both_targets():
+    runtime = load_runtime()
+    assert runtime.ELF_MACHINE == {"aarch64": 183, "x86_64": 62}
+    assert runtime.NATIVE_DIRS["aarch64"] == ("aarch64",)
+    assert runtime.NATIVE_DIRS["x86_64"] == ("x86_64", "amd64")
+    # Both architectures declare the same Gluten loader list; only the staged
+    # package set differs between them.
+    assert runtime.VELOX_CONF["spark.gluten.loadLibOS"] == "CentOS Linux"
+    assert runtime.VELOX_CONF["spark.gluten.loadLibOSVersion"] == "8"
