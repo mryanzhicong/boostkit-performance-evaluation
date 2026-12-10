@@ -254,9 +254,18 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
     assert len(rt.PTF_QUERY_NAMES) == 9
 
     assert rt.query_timeout_seconds("query64", 1800) == 7200
-    assert rt.query_timeout_seconds("query72", 1800) == 7200
+    assert rt.query_timeout_seconds("query72", 1800) == 1800
     assert rt.query_timeout_seconds("query1", 1800) == 1800
     assert rt.query_timeout_seconds("query1", 900) == 900
+
+    # query72 needs pruning enabled (74.4% park for 35+ minutes without it, 508 s with it), and
+    # the per-query value must come after the global "off" so the last --hiveconf wins.
+    q72 = rt.session_hiveconf_args(7168, 200, "query72")
+    assert q72.count("hive.tez.dynamic.partition.pruning=true") == 1
+    assert q72.index("hive.tez.dynamic.partition.pruning=true") > q72.index(
+        "hive.tez.dynamic.partition.pruning=false"
+    )
+    assert not any("hive.exec.reducers.bytes.per.reducer" in a for a in q72)
 
     # A DAG that reports 0% with only its AM container alive is a DAG-initialization stall;
     # once tasks are running the same query must not be treated as stalled.

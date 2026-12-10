@@ -294,13 +294,19 @@ QUERY_SESSION_OVERRIDES: dict[str, dict[str, str]] = {
     sqlname: {"hive.exec.reducers.bytes.per.reducer": PTF_REDUCER_BYTES_PER_REDUCER}
     for sqlname in PTF_QUERY_NAMES
 }
+# query72 needs the opposite of the global DPP setting: with pruning disabled its DAG parks at
+# 74.4% for over 35 minutes on a 64 vCore container, while enabling DPP finishes the same query
+# in 508 s. The per-query override is applied after SESSION_BASE_OVERRIDES, so the last
+# --hiveconf wins and this query keeps pruning on. query14 keeps DPP off.
+QUERY_SESSION_OVERRIDES["query72"] = {"hive.tez.dynamic.partition.pruning": "true"}
 
-# Queries whose plans contain cross-product joins dominate the 30 minute budget on a
-# 64 vCore container: query64 was still running at 65.8% after 68 minutes and query72 sat at
-# 74.4% for more than 24 minutes. They get a two hour budget instead of failing the run.
+# query64 scans a cross-product plan that was still running at 65.8% after 68 minutes on a
+# cold 64 vCore container, so it keeps a two hour budget instead of failing the run. It
+# completes much faster on a warm cache (72 s measured), which is why the budget is a safety
+# net rather than the expected runtime. query72 no longer needs one: with DPP enabled it
+# finishes in 508 s.
 QUERY_TIMEOUT_OVERRIDES: dict[str, int] = {
     "query64": 7200,
-    "query72": 7200,
 }
 
 # A query that stays below this progress percentage without moving is treated as stalled:
