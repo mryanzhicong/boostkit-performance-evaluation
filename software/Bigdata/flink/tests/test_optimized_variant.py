@@ -301,3 +301,54 @@ def test_verify_native_accepts_a_native_run_and_keeps_per_query_evidence(tmp_pat
     assert status["status"] == verify_native.NATIVE
     assert status["queries_with_native_tasks"] == ["q0"]
     assert status["queries_without_native_tasks"] == ["q1"]
+
+
+def _run_stock_test_stage(tmp_path: Path, architecture: str) -> list[str]:
+    """Run the test stage with a stubbed Nexmark runner and return its arguments."""
+    results = tmp_path / "results"
+    results.mkdir()
+    nexmark = tmp_path / "nexmark"
+    (nexmark / "conf").mkdir(parents=True)
+    (nexmark / "conf" / "nexmark.yaml").write_text("workload: {}\n", encoding="utf-8")
+    flink = tmp_path / "flink"
+    (flink / "log").mkdir(parents=True)
+    script = (
+        'source "$1"\n'
+        'source "$2"\n'
+        'initialize_runtime() { :; }\n'
+        'load_java() { :; }\n'
+        'export_omnistream_environment() { :; }\n'
+        'python3() { if [[ "$1" == *run_nexmark.py ]]; then printf "%s\\n" "$@" > "${RESULTS_DIR}/nexmark_args.txt"; fi; return 0; }\n'
+        "run_flink_benchmark\n"
+    )
+    result = subprocess.run(
+        ["bash", "-c", script, "bash", str(SCRIPTS / "common.sh"), str(SCRIPTS / "stages/test.sh")],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": architecture,
+            "FLINK_HOME": str(flink),
+            "NEXMARK_HOME": str(nexmark),
+            "RESULTS_DIR": str(results),
+            "PERF_WORK_DIR": str(tmp_path / "work"),
+            "FLINK_REST_PORT": "8081",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    return (results / "nexmark_args.txt").read_text(encoding="utf-8").splitlines()
+
+
+def test_stock_x86_test_stage_does_not_request_native_evidence(tmp_path: Path) -> None:
+    """The stock fallback must not enable the native tracker; otherwise warmup fails."""
+    args = _run_stock_test_stage(tmp_path, "x86_64")
+    assert "--native-log-dir" not in args
+    assert "--native-evidence" not in args
+
+
+def test_aarch64_test_stage_requests_native_evidence(tmp_path: Path) -> None:
+    args = _run_stock_test_stage(tmp_path, "aarch64")
+    assert "--native-log-dir" in args
+    assert "--native-evidence" in args
