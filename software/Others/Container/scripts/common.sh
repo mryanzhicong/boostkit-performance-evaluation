@@ -50,6 +50,30 @@ normalize_arch() {
     esac
 }
 
+# The historical x86_64 reference cpuset assumes a specific 384-CPU host.  A
+# replacement x86_64 runner can expose a different topology, so derive a
+# 32-CPU set from the runner's affinity mask while keeping aarch64 unchanged.
+resolve_unixbench_cpuset() {
+    local derived
+    if [[ -n "${PERF_UNIXBENCH_CPUSET:-}" ]]; then
+        UNIXBENCH_CPUSET="${PERF_UNIXBENCH_CPUSET}"
+        return 0
+    fi
+    if [[ -n "${UNIXBENCH_CPUSET}" ]]; then
+        return 0
+    fi
+    if [[ "${EXPECTED_ARCH}" == aarch64 ]]; then
+        UNIXBENCH_CPUSET="96-127"
+        return 0
+    fi
+    derived="$(python3 "${SCRIPT_DIR}/scripts/results/select_cpuset.py" 2>/dev/null)" || {
+        UNIXBENCH_CPUSET="24-39,216-231"
+        return 0
+    }
+    [[ -n "${derived}" ]] || { UNIXBENCH_CPUSET="24-39,216-231"; return 0; }
+    UNIXBENCH_CPUSET="${derived}"
+}
+
 configure_runtime_paths() {
     case "${PERF_VARIANT}" in
         base|optimized) ;;
@@ -92,10 +116,7 @@ configure_runtime_paths() {
     CONTAINER_SOURCE_DIR="${PERF_WORK_DIR}/byte-unixbench-6.0.1"
     CONTAINER_RUN_DIR="${CONTAINER_SOURCE_DIR}/UnixBench"
     if [[ -z "${UNIXBENCH_CPUSET}" ]]; then
-        case "${EXPECTED_ARCH}" in
-            x86_64) UNIXBENCH_CPUSET="24-39,216-231" ;;
-            aarch64) UNIXBENCH_CPUSET="96-127" ;;
-        esac
+        resolve_unixbench_cpuset || return 20
     fi
     PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-${RESULTS_DIR}/actual-version.txt}"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
