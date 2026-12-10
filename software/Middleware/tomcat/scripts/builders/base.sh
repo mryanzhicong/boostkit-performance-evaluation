@@ -6,7 +6,7 @@ tomcat_download() {
     local -a proxy=()
     [[ -z "${PERF_PROXY:-}" ]] || proxy=(--proxy "${PERF_PROXY}")
     log_message "downloading ${url}" || return $?
-    curl -fsSL --retry 2 --retry-max-time 120 --connect-timeout 15 --max-time 300 \
+    curl -fsSL --retry 2 --retry-max-time 300 --connect-timeout 15 --max-time 900 \
         "${proxy[@]}" --output "${destination}.part" "${url}" &&
         mv -- "${destination}.part" "${destination}"
 }
@@ -14,10 +14,12 @@ tomcat_download() {
 tomcat_load_image() {
     local archive="openEuler-docker.${EXPECTED_ARCH}.tar.xz"
     local url="https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive}"
+    local mirror_url="https://mirrors.huaweicloud.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive}"
     local checksum loaded reference architecture path="${TOMCAT_IMAGE_DIR}/${archive}"
     if [[ ! -e "${path}" ]]; then
         path="${PERF_WORK_DIR}/${archive}"
-        tomcat_download "${url}" "${path}" || return 30
+        tomcat_download "${mirror_url}" "${path}" ||
+            tomcat_download "${url}" "${path}" || return 30
     fi
     [[ -f "${path}" && -s "${path}" ]] || return 30
     case "${EXPECTED_ARCH}" in
@@ -41,7 +43,8 @@ tomcat_prepare_package() {
     if [[ -e "${TOMCAT_PACKAGE_DIR}/${archive}" ]]; then
         cp -- "${TOMCAT_PACKAGE_DIR}/${archive}" "${destination}" || return 30
     else
-        tomcat_download "https://dlcdn.apache.org/${suffix}" "${destination}" ||
+        tomcat_download "https://mirrors.huaweicloud.com/apache/${suffix}" "${destination}" ||
+            tomcat_download "https://dlcdn.apache.org/${suffix}" "${destination}" ||
             tomcat_download "https://archive.apache.org/dist/${suffix}" "${destination}" || return 30
     fi
     printf '%s  %s\n' "${TOMCAT_PACKAGE_SHA512}" "${destination}" | sha512sum -c --status || {
