@@ -10,7 +10,7 @@
 |---|---|---|
 | llama.cpp 源码 | [上游源码](https://github.com/ggml-org/llama.cpp.git) 提交 `3ac67535c86`（纯原版，无补丁） | 优先克隆 `/home/runner/software/llama-cpp/llama.cpp.git`（或 `llama.cpp`），缺失时从 GitHub 克隆至 `${PERF_WORK_DIR}/llama.cpp-3ac67535c86` |
 | `llama-bench` 测试工具 | 同一上游提交随源码构建（`ggml-cpu`、`llama-embedding`、`llama-bench`、`llama-server`） | `${PERF_WORK_DIR}/build/bin/llama-bench` |
-| `bge-m3` Q8_0 模型 | [ggml-org/bge-m3-Q8_0-GGUF](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf) 的 `bge-m3-q8_0.gguf`（634,553,760 字节，SHA-256 `aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`） | 优先读取 `/home/runner/software/llama-cpp/bge-m3-q8_0.gguf`，缺失时下载到 `${PERF_WORK_DIR}/models/bge-m3-q8_0.gguf` |
+| `bge-m3` Q8_0 模型 | [ggml-org/bge-m3-Q8_0-GGUF](https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf) 的 `bge-m3-q8_0.gguf`（634,553,760 字节，SHA-256 `aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`）；国内 x86_64 runner 默认优先走 `https://hf-mirror.com/...`，失败再回退 Hugging Face | 优先读取 `/home/runner/software/llama-cpp/bge-m3-q8_0.gguf`，缺失时按 `LLAMA_CPP_MODEL_URL` → `LLAMA_CPP_MODEL_FALLBACK_URL` 顺序下载到 `${PERF_WORK_DIR}/models/bge-m3-q8_0.gguf` |
 | 容器镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取 `/home/runner/software/openEuler-24.03-LTS-SP4/`；缺失时下载到 `${PERF_WORK_DIR}` |
 
 ## 构建与容器
@@ -99,7 +99,7 @@ ldd "${PERF_WORK_DIR}/build/bin/llama-embedding"
 
 ## 数据准备与测试
 
-模型文件优先从 `/home/runner/software/llama-cpp/bge-m3-q8_0.gguf` 读取，并校验 SHA-256（`aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`）与 4 字节 `GGUF` 文件头；通过后再经 `.part` 临时文件原子复制到 `${PERF_WORK_DIR}/models/bge-m3-q8_0.gguf`。本地模型缺失或校验失败时，才从 `${LLAMA_CPP_MODEL_URL}`（默认 `https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf`）下载到 `.part` 并校验通过后落盘；校验失败或下载失败时立即删除 `.part`，不留半成品。
+模型文件优先从 `/home/runner/software/llama-cpp/bge-m3-q8_0.gguf` 读取，并校验 SHA-256（`aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173`）与 4 字节 `GGUF` 文件头；通过后再经 `.part` 临时文件原子复制到 `${PERF_WORK_DIR}/models/bge-m3-q8_0.gguf`。本地模型缺失或校验失败时，按 `${LLAMA_CPP_MODEL_URL}`（默认 `https://hf-mirror.com/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf`）→ `${LLAMA_CPP_MODEL_FALLBACK_URL}`（默认 `https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf`）的顺序下载到 `.part` 并校验通过后落盘；每个来源失败后立即删除 `.part`，全部来源失败才返回 50，不留半成品。
 
 `start` 阶段（无常驻服务）在复用容器内检查 `llama-bench --help` 可执行，并完成上述模型准备与容器内可读检查（`test -r "${LLAMA_CPP_MODEL_PATH}"`）。
 

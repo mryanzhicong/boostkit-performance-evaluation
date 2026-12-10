@@ -15,7 +15,8 @@ LLAMA_CPP_CA_ANCHORS_DIR="${LLAMA_CPP_CA_ANCHORS_DIR:-/home/runner/software/anch
 LLAMA_CPP_OFFLINE_DIR="${LLAMA_CPP_OFFLINE_DIR:-/home/runner/software/llama-cpp}"
 LLAMA_CPP_REPO_URL="${LLAMA_CPP_REPO_URL:-https://github.com/ggml-org/llama.cpp.git}"
 LLAMA_CPP_MODEL_NAME="bge-m3-q8_0.gguf"
-LLAMA_CPP_MODEL_URL="${LLAMA_CPP_MODEL_URL:-https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf}"
+LLAMA_CPP_MODEL_URL="${LLAMA_CPP_MODEL_URL:-https://hf-mirror.com/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf}"
+LLAMA_CPP_MODEL_FALLBACK_URL="${LLAMA_CPP_MODEL_FALLBACK_URL:-https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/main/bge-m3-q8_0.gguf}"
 LLAMA_CPP_MODEL_SHA256="${LLAMA_CPP_MODEL_SHA256:-aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173}"
 LLAMA_CPP_CONTAINER_IMAGE=""
 LLAMA_CPP_CONTAINER_NAME=""
@@ -268,6 +269,7 @@ verify_model_file() {
 prepare_bge_m3_model() {
     local local_model="${LLAMA_CPP_OFFLINE_DIR}/${LLAMA_CPP_MODEL_NAME}"
     local temp_model="${LLAMA_CPP_MODEL_PATH}.part"
+    local url
     if [[ -e "${LLAMA_CPP_MODEL_PATH}" ]]; then
         if verify_model_file "${LLAMA_CPP_MODEL_PATH}"; then
             log "using verified private model copy: ${LLAMA_CPP_MODEL_PATH}"
@@ -288,18 +290,24 @@ prepare_bge_m3_model() {
         fi
         log "WARNING: offline model failed SHA-256/GGUF check, falling back to upstream download: ${local_model}"
     fi
-    log "downloading ${LLAMA_CPP_MODEL_NAME} from ${LLAMA_CPP_MODEL_URL}"
-    with_network_proxy curl -fSL --retry 3 --connect-timeout 30 \
-        -o "${temp_model}" "${LLAMA_CPP_MODEL_URL}" || {
+    for url in "${LLAMA_CPP_MODEL_URL}" "${LLAMA_CPP_MODEL_FALLBACK_URL}"; do
+        [[ -n "${url}" ]] || continue
+        log "downloading ${LLAMA_CPP_MODEL_NAME} from ${url}"
         rm -f -- "${temp_model}"
-        log 'ERROR: model download failed'
-        return 50
-    }
-    if ! verify_model_file "${temp_model}"; then
+        if ! with_network_proxy curl -fSL --retry 2 --connect-timeout 15 \
+            -o "${temp_model}" "${url}"; then
+            log "WARNING: model source unavailable: ${url}"
+            continue
+        fi
+        if verify_model_file "${temp_model}"; then
+            mv -- "${temp_model}" "${LLAMA_CPP_MODEL_PATH}" || { rm -f -- "${temp_model}"; return 50; }
+            log "downloaded and verified model: ${LLAMA_CPP_MODEL_PATH}"
+            return 0
+        fi
         rm -f -- "${temp_model}"
-        log "ERROR: downloaded model failed SHA-256 (${LLAMA_CPP_MODEL_SHA256}) or GGUF header verification"
-        return 50
-    fi
-    mv -- "${temp_model}" "${LLAMA_CPP_MODEL_PATH}" || { rm -f -- "${temp_model}"; return 50; }
-    log "downloaded and verified model: ${LLAMA_CPP_MODEL_PATH}"
+        log "WARNING: model from ${url} failed SHA-256 (${LLAMA_CPP_MODEL_SHA256}) or GGUF header verification"
+    done
+    rm -f -- "${temp_model}"
+    log 'ERROR: model download failed from all configured sources'
+    return 50
 }
