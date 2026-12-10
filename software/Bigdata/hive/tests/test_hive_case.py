@@ -243,9 +243,15 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
         "the reducer sizing override must stay scoped to query53"
     )
 
-    query53 = rt.session_hiveconf_args(7168, 200, "query53")
-    assert "hive.exec.reducers.bytes.per.reducer=4294967296" in query53
-    assert "hive.tez.dynamic.partition.pruning=false" in query53
+    # query53 and query63 both died with the PTF empty-partition NPE on the aarch64 runners; the
+    # override covers every window-function query so a different reducer split cannot resurface it.
+    for window_query in ("query36", "query44", "query49", "query51", "query53",
+                         "query63", "query67", "query70", "query86"):
+        args = rt.session_hiveconf_args(7168, 200, window_query)
+        assert "hive.exec.reducers.bytes.per.reducer=4294967296" in args, window_query
+    assert rt.session_hiveconf_args(7168, 200, "query63") and \
+        "hive.tez.dynamic.partition.pruning=false" in rt.session_hiveconf_args(7168, 200, "query63")
+    assert len(rt.PTF_QUERY_NAMES) == 9
 
     assert rt.query_timeout_seconds("query64", 1800) == 7200
     assert rt.query_timeout_seconds("query72", 1800) == 7200

@@ -266,13 +266,33 @@ SESSION_BASE_OVERRIDES: dict[str, str] = {
 }
 
 # Per-query session overrides that keep the upstream engine from failing on a single query.
+# Hive 3.1.0 throws NullPointerException in PTFRowContainer.first() while PTFOperator.closeOp
+# finishes a window-function partition that received no rows. It reproduces whenever a window
+# query's plan allocates more reducers than the grouped input can fill: query53 failed on the
+# CRC aarch64 runner and query63 failed on the Blue aarch64 runner, both in Reducer N with
+# "Hive Runtime Error while closing operators: null". Raising the bytes-per-reducer input
+# collapses the reducer count, so every reducer gets rows and the same queries complete in
+# ~34 s / ~27 s with identical result sets. Every TPC-DS query containing a window function is
+# covered, not just the two that failed, because which reducer ends up empty depends on the
+# runtime split of the filtered input.
+PTF_QUERY_NAMES = frozenset(
+    {
+        "query36",
+        "query44",
+        "query49",
+        "query51",
+        "query53",
+        "query63",
+        "query67",
+        "query70",
+        "query86",
+    }
+)
+PTF_REDUCER_BYTES_PER_REDUCER = str(4 * 1024**3)
+
 QUERY_SESSION_OVERRIDES: dict[str, dict[str, str]] = {
-    # query53 computes a windowed average over a grouped result. When the plan allocates
-    # more reducers than the aggregated input can fill, a reducer receives an empty hash
-    # partition and Hive 3.1.0 throws NullPointerException in PTFRowContainer.first() while
-    # PTFOperator.closeOp finishes the partition. Raising the bytes-per-reducer input size
-    # collapses the reducer count and the same query completes in ~34 s with identical rows.
-    "query53": {"hive.exec.reducers.bytes.per.reducer": str(4 * 1024**3)},
+    sqlname: {"hive.exec.reducers.bytes.per.reducer": PTF_REDUCER_BYTES_PER_REDUCER}
+    for sqlname in PTF_QUERY_NAMES
 }
 
 # Queries whose plans contain cross-product joins dominate the 30 minute budget on a
@@ -970,11 +990,21 @@ class HiveRuntime:
             # Validate 99 Hive TPC-DS queries are present and record their SHA-256 manifest.
             query_dir = bench / "sample-queries-tpcds"
             query_manifest: dict[str, str] = {}
+            window_queries: set[str] = set()
             for qname in EXPECTED_QUERY_NAMES:
                 qfile = query_dir / f"{qname}.sql"
                 if not qfile.is_file():
                     raise RuntimeError(f"Missing expected Hive TPC-DS query: {qfile}")
-                query_manifest[qname] = hashlib.sha256(qfile.read_bytes()).hexdigest()
+                body = qfile.read_bytes()
+                query_manifest[qname] = hashlib.sha256(body).hexdigest()
+                if b"over (" in body or b"over(" in body:
+                    window_queries.add(qname)
+            if window_queries != set(PTF_QUERY_NAMES):
+                raise RuntimeError(
+                    "PTF_QUERY_NAMES no longer matches the window-function queries in "
+                    f"sample-queries-tpcds: only-in-queries={sorted(window_queries - set(PTF_QUERY_NAMES))}, "
+                    f"only-in-list={sorted(set(PTF_QUERY_NAMES) - window_queries)}"
+                )
             write_json(self.results / "queries-manifest.json", query_manifest)
             write_tpcds_plan_check(bench, self.work / "tpcds-plan-check.sql", constraints)
 
