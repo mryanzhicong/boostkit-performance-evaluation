@@ -9,8 +9,20 @@ configure_runtime_paths() {
     [[ "$SOFTWARE_VERSION" == 1.3.0 && "$PERF_VARIANT" == base ]] || {
         echo 'Velox supports only version 1.3.0, variant base'; return 10;
     }
-    case "$EXPECTED_ARCH" in arm64) EXPECTED_ARCH=aarch64 ;; amd64) EXPECTED_ARCH=x86_64 ;; esac
-    [[ "$EXPECTED_ARCH" == aarch64 || "$EXPECTED_ARCH" == x86_64 ]] || return 20
+    # Canonicalise both spellings the runners use (x86_64/aarch64 labels, amd64/arm64
+    # uname output) and refuse a host that disagrees with the requested baseline, so a
+    # mislabelled runner can never produce an "x86" result on aarch64 or the reverse.
+    EXPECTED_ARCH="$(printf '%s' "$EXPECTED_ARCH" | tr '[:upper:]' '[:lower:]')"
+    case "$EXPECTED_ARCH" in
+        x86_64|amd64) EXPECTED_ARCH=x86_64 ;;
+        aarch64|arm64) EXPECTED_ARCH=aarch64 ;;
+        *) log_message "ERROR: unsupported architecture: $EXPECTED_ARCH"; return 20 ;;
+    esac
+    expected_host_arch="$(velox_normalize_arch "$(uname -m)")"
+    [[ "$expected_host_arch" == "$EXPECTED_ARCH" ]] || {
+        log_message "ERROR: runner architecture $expected_host_arch differs from EXPECTED_ARCH $EXPECTED_ARCH"
+        return 20
+    }
     PERF_RUN_ID="${PERF_RUN_ID:-local-$(date -u '+%Y%m%dT%H%M%SZ')-$$}"
     [[ "$PERF_RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || return 10
     PERF_WORK_DIR="${PERF_WORK_DIR:-/home/runner/boostkit-perf/velox/local-$PERF_RUN_ID}"
@@ -67,10 +79,14 @@ VELOX_CONTAINER_HOME="${VELOX_CONTAINER_HOME:-}"
 declare -p VELOX_CONTAINER_EXTRA_ARGS >/dev/null 2>&1 || VELOX_CONTAINER_EXTRA_ARGS=()
 
 velox_normalize_arch() {
-    case "${1,,}" in
+    # tr instead of ${1,,}: the lifecycle tests run under macOS bash 3.2, which
+    # has no case-modification expansion, and this helper is now on the run path.
+    local lowered
+    lowered="$(printf '%s' "$1" | tr '[:upper:]' '[:lower:]')"
+    case "$lowered" in
         x86_64|amd64) printf 'x86_64\n' ;;
         aarch64|arm64) printf 'aarch64\n' ;;
-        *) printf '%s\n' "${1,,}" ;;
+        *) printf '%s\n' "$lowered" ;;
     esac
 }
 
