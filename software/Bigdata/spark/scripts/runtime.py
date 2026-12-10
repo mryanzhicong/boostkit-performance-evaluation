@@ -63,6 +63,15 @@ PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
            "driver_memory": "20G", "requested_executors": 200,
            "executor_cores": 8, "executor_memory": "23g"}
 
+# prepare_tpcds_cache.py writes one directory per table; the adapter rebuilds the
+# source database as external tables over those files.
+TPCDS_TABLES = frozenset({
+    "call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
+    "customer_address", "customer_demographics", "date_dim", "household_demographics",
+    "income_band", "inventory", "item", "promotion", "reason", "ship_mode", "store",
+    "store_returns", "store_sales", "time_dim", "warehouse", "web_page", "web_returns",
+    "web_sales", "web_site"})
+
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
@@ -429,6 +438,40 @@ class Runtime:
                  "available_vcores": node.get("availVirtualCores")}
                 for node in nodes]
 
+    def cached_dataset(self) -> dict | None:
+        """Return a reusable SF cache manifest, or None when generation is needed."""
+        cache = os.environ.get("PERF_TPCDS_CACHE", "").strip()
+        if not cache:
+            return None
+        root = Path(cache) / f"sf{self.extension.scale}"
+        manifest = root / "manifest.json"
+        try:
+            data = json.loads(manifest.read_text())
+        except (OSError, ValueError):
+            print(f"[spark] no usable dataset cache at {root}; running tpcds-setup.sh", flush=True)
+            return None
+        orc = Path(data.get("orc") or root / "orc")
+        tables = data.get("tables") or {}
+        missing = TPCDS_TABLES - set(tables)
+        if missing:
+            print(f"[spark] cache {root} lacks {len(missing)} tables; running tpcds-setup.sh", flush=True)
+            return None
+        if not all((orc / table).is_dir() for table in TPCDS_TABLES):
+            print(f"[spark] cache {root} has tables without ORC files; running tpcds-setup.sh", flush=True)
+            return None
+        return data
+
+    def install_cached_dataset(self, data: dict) -> None:
+        """Create the source database as external tables over the cache's ORC files."""
+        db = self.extension.source_db
+        orc = Path(data["orc"])
+        statements = [f"create database if not exists {db};"]
+        for table in sorted(data["tables"]):
+            statements.append(f"create external table if not exists {db}.{table}"
+                              f"({data['tables'][table]['columns']}) stored as orc"
+                              f" location 'file://{orc / table}';")
+        self.run(["hive", "-e", "\n".join(statements)], "dataset-install.log")
+
     def dump_service_logs(self, service: str) -> None:
         """Print the daemon log tail and filesystem state when a start fails."""
         print(f"[spark] {service} failed to start; collecting diagnostics", flush=True)
@@ -511,14 +554,18 @@ class Runtime:
             raise RuntimeError("Hive-on-Tez functional verification failed")
         self.extension.start_services()
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", str(self.extension.scale)], "data-generation.log", timeout=12 * 3600, cwd=bench)
+        cached = self.cached_dataset()
+        if cached:
+            print(f"[spark] installing SF{cached['scale']} from the host cache at {cached['orc']}", flush=True)
+            self.install_cached_dataset(cached)
+            (self.results / "data-generation.log").write_text(
+                "TPC-DS dataset reused from the host cache; tpcds-setup.sh skipped\n")
+        else:
+            self.run(["bash", "tpcds-setup.sh", str(self.extension.scale)], "data-generation.log",
+                     timeout=12 * 3600, cwd=bench)
         db = self.extension.source_db
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
-        expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
-                    "customer_address", "customer_demographics", "date_dim", "household_demographics",
-                    "income_band", "inventory", "item", "promotion", "reason", "ship_mode", "store",
-                    "store_returns", "store_sales", "time_dim", "warehouse", "web_page", "web_returns",
-                    "web_sales", "web_site"}
+        expected = set(TPCDS_TABLES)
         found = {line.strip() for line in tables.splitlines()} & expected
         if found != expected:
             raise RuntimeError(f"Incomplete 24-table dataset: missing {expected-found}")
@@ -537,9 +584,14 @@ class Runtime:
                 print((self.results / "data-generation.log").read_text(errors="replace")[-6000:], flush=True)
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
-        self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
+        if cached:
+            self.run(["bash", "-c", f"find {cached['orc']} -name '*.orc' -printf '%p %s\\n' | sort"],
+                     "data-files.log")
+        else:
+            self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": self.extension.scale, "database": db, "format": "orc",
                    "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "data_source": f"cache:{cached['orc']}" if cached else "tpcds-setup.sh",
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")

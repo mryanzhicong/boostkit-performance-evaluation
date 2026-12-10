@@ -48,10 +48,27 @@ spark-queries-tpcds/。跳过附带的旧 Spark JAR、旧 metastore、Git 历史
    HiveServer2。通过端口、YARN 节点注册和 Hive-on-Tez 的 student 插入/查询验证服务。
 3. start 从原包目录执行 bash tpcds-setup.sh 100，在私有 HDFS 生成并转换数据；
    验证24张表、ORC格式、各表非零行数，归档 DDL、文件清单和行数。
+   配置 PERF_TPCDS_CACHE 指向宿主机上的数据集缓存时，跳过 tpcds-setup.sh，
+   直接把 source_db 的 24 张表建为指向缓存 ORC 文件的外部表；缓存缺失或
+   不完整时回退到本地生成，结果记录在 dataset.json 的 data_source 字段。
 4. test 串行执行4轮全部查询，第0轮预热，第1–3轮测量。
 5. stop 收集服务日志、配置和 Spark 事件日志，恢复挂载目录为 runner 所有，
    停止并删除当前运行标签对应的容器。框架随后清理工作目录；
    独立入口同样清理，不保留完整数据集。
+
+### TPC-DS 数据集缓存
+
+宿主机上的 `PERF_TPCDS_CACHE`（默认 `/home/runner/tpcds-cache`）保存一份已转换的
+TPC-DS 数据，布局为 `<cache>/sf100/{manifest.json,text/<table>/*.dat,orc/<table>/*.orc}`。
+生成方式（只需在宿主机执行一次）：
+
+    python3 scripts/prepare_tpcds_cache.py --scale 100 --cache /home/runner/tpcds-cache \
+        --tools <dsdgen 和 tpcds.idx 所在目录> --ddl <kit>/ddl-tpcds/text/alltables.sql \
+        --spark <spark home> --java <jdk17 home>
+
+`manifest.json` 记录每张表的列定义、ORC 文件数和行数；`runtime.py` 校验 24 张表齐全、
+ORC 目录存在后建外部表，否则回退到 `tpcds-setup.sh` 本地生成。缓存目录会以相同绝对路径
+挂载进容器（`scripts/builders/base.sh`），因此 Oracle/Bolt 等同一套件的用例共用一份数据。
 
 镜像优先读取 /home/runner/software/openEuler-24.03-LTS-SP4/；
 缺失则下载到本次目录。配置 PERF_PROXY 时沿用仓库证书目录的只读挂载，

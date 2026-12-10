@@ -44,6 +44,12 @@ build_spark_base() {
     elif [[ -n "${PERF_PROXY:-}" ]]; then
         echo 'PERF_PROXY is set but /home/runner/software/anchors is missing; continuing without the proxy' >&2
     fi
+    # The host keeps one prepared TPC-DS dataset; mounting it lets a run skip
+    # dsdgen and the text-to-ORC conversion entirely.
+    if [[ -n "${PERF_TPCDS_CACHE:-}" ]]; then
+        mkdir -p "$PERF_TPCDS_CACHE"
+        mounts+=(--mount "type=bind,source=$PERF_TPCDS_CACHE,target=$PERF_TPCDS_CACHE")
+    fi
     docker run --detach --name "$SPARK_CONTAINER" --hostname server1 --network "$network" \
         --label "boostkit.spark.run-id=$PERF_RUN_ID" \
         --ulimit "nofile=1048576:1048576" \
