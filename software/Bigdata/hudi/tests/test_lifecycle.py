@@ -1,5 +1,6 @@
 from __future__ import annotations
 import os
+import platform
 from pathlib import Path
 import subprocess
 import pytest
@@ -16,9 +17,38 @@ def test_optimized_does_not_fall_back(tmp_path):
     assert p.returncode == 10
     assert not (tmp_path / "build_variant.json").exists()
 
-def test_wrong_image_architecture_is_rejected():
-    assert shell("validate_image_architecture amd64", EXPECTED_ARCH="aarch64").returncode == 30
-    assert shell("validate_image_architecture arm64", EXPECTED_ARCH="aarch64").returncode == 0
+def host_arch() -> str:
+    machine = platform.machine().lower()
+    return "x86_64" if machine in ("x86_64", "amd64") else "aarch64"
+
+
+@pytest.mark.parametrize("arch,image", [("aarch64", "arm64"), ("x86_64", "amd64")])
+def test_image_architecture_matches_each_architecture(arch, image):
+    assert shell(f"validate_image_architecture {image}", EXPECTED_ARCH=arch).returncode == 0
+
+
+@pytest.mark.parametrize("arch,image", [("aarch64", "amd64"), ("x86_64", "arm64")])
+def test_wrong_image_architecture_is_rejected(arch, image):
+    assert shell(f"validate_image_architecture {image}", EXPECTED_ARCH=arch).returncode == 30
+
+
+def test_runner_architecture_mismatch_is_rejected():
+    other = "x86_64" if host_arch() == "aarch64" else "aarch64"
+    p = shell("configure_runtime_paths", EXPECTED_ARCH=other)
+    assert p.returncode == 20
+    assert "differs from EXPECTED_ARCH" in p.stdout + p.stderr
+
+
+def test_runner_architecture_alias_is_accepted():
+    alias = {"aarch64": "arm64", "x86_64": "amd64"}[host_arch()]
+    p = shell("configure_runtime_paths; printf '%s' \"$EXPECTED_ARCH\"", EXPECTED_ARCH=alias)
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.endswith(host_arch())
+
+
+def test_unsupported_architecture_is_rejected():
+    p = shell("configure_runtime_paths", EXPECTED_ARCH="ppc64le")
+    assert p.returncode == 20
 
 def test_refuses_results_inside_work_directory():
     p = shell("configure_runtime_paths", PERF_WORK_DIR="/home/runner/boostkit-perf/hudi/unit",
