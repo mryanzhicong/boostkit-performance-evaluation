@@ -24,7 +24,11 @@ from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
 ICEBERG_DB = "tpcds_iceberg_orc_100"
-ORC_DB = "tpcds_bin_partitioned_decimal_orc_100"
+# The x86_64 hive-testbench bundle creates the VARCHAR TPC-DS database, while
+# the aarch64 bundle creates the DECIMAL one. Both have the same 24 table names.
+EXPECTED_ARCH = os.environ.get("EXPECTED_ARCH", "x86_64")
+ORC_SCHEMA = "varchar" if EXPECTED_ARCH == "x86_64" else "decimal"
+ORC_DB = f"tpcds_bin_partitioned_{ORC_SCHEMA}_orc_100"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1", "spark.sql.orc.impl": "native",
@@ -544,7 +548,7 @@ class Runtime:
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
-                   "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "schema": ORC_SCHEMA, "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
