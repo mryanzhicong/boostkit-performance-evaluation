@@ -38,6 +38,7 @@ container_exec() {
         -e "EXPECTED_ARCH=$EXPECTED_ARCH" -e "PERF_ACTUAL_VERSION_FILE=$PERF_ACTUAL_VERSION_FILE" \
         -e "PERF_ADAPTER_DIR=${PERF_ADAPTER_DIR:-}" -e "PERF_COMPONENT=$PERF_COMPONENT" \
         -e "PERF_COMPONENT_VERSION=$PERF_COMPONENT_VERSION" \
+        -e "PERF_TPCDS_CACHE=${PERF_TPCDS_CACHE:-}" \
         -e "BENCH_UID=$(id -u)" -e "BENCH_GID=$(id -g)" \
         "$SPARK_CONTAINER" python3 "$SCRIPT_DIR/scripts/runtime.py" "$@"
 }
