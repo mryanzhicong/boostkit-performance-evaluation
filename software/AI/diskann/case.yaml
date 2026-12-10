@@ -1,0 +1,58 @@
+name: diskann
+category: AI
+enabled: true
+versions:
+  - "0.7.0"
+test_tools:
+  diskann:
+    version: "0.7.0"
+  diskann_kunpeng_patch:
+    version: "1.0.0"
+  sift1m:
+    version: "sift-128-euclidean"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_diskann
+    start:
+      script: scripts/stages/start.sh
+      function: start_diskann_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_diskann_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_diskann_runtime
+  timeout_minutes: 1440
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  benchmark_result:
+    path: benchmark_result.json
+    stage: test
+    format: json
+    required: true
+  benchmark_logs:
+    path: raw-output.log
+    stage: test
+    format: text
+    required: true
+  run_samples:
+    path: runs
+    stage: test
+    format: directory
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: metrics
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
