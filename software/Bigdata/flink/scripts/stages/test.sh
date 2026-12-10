@@ -7,7 +7,7 @@ run_flink_benchmark() {
     load_java || return $?
     export_omnistream_environment || return $?
     [[ -s "${NEXMARK_HOME}/conf/nexmark.yaml" ]] || { log_message 'ERROR: Nexmark is not deployed'; return 40; }
-    if [[ "${PERF_VARIANT}" == optimized ]]; then
+    if flink_optimized_native_enabled; then
         native_options+=(
             --native-log-dir "${FLINK_HOME}/log"
             --native-evidence "${RESULTS_DIR}/native_evidence.json"
