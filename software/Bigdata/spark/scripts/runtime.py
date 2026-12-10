@@ -630,6 +630,23 @@ class Runtime:
         self.extension.verify_results()
         write_json(self.results / f"benchmark_{self.extension.name}.json", summarize(records, manifest, runtime))
 
+
+    def collect_crash_diagnostics(self):
+        """Keep what a native abort leaves behind: JVM crash logs and container stderr tails."""
+        target = self.results / "diagnostics"
+        for path in sorted(self.work.glob("hs_err_*.log")):
+            target.mkdir(parents=True, exist_ok=True)
+            shutil.copy2(path, target / path.name)
+        containers = sorted((self.work / "hdfs" / "yarn" / "log").glob("application_*/container_*"))
+        for container in containers[-8:]:
+            for name in ("stderr", "stdout"):
+                source = container / name
+                if not source.is_file() or not source.stat().st_size:
+                    continue
+                folder = target / "yarn-containers" / container.name
+                folder.mkdir(parents=True, exist_ok=True)
+                (folder / name).write_text(source.read_text(errors="replace")[-65536:])
+
     def collect(self):
         # Only this container is disposable; Docker stop below terminates every remaining daemon.
         try:
@@ -644,6 +661,7 @@ class Runtime:
                     if src.exists():
                         shutil.copytree(src, self.results / "effective-config" / component, dirs_exist_ok=True)
             self.extension.collect()
+            self.collect_crash_diagnostics()
             if self.logs.exists():
                 shutil.copytree(self.logs, self.results / "services", dirs_exist_ok=True)
             for path in (self.results / "effective-config").rglob("hive-site.xml"):

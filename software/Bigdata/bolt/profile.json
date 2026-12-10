@@ -36,14 +36,14 @@
     "spark.hadoop.fs.defaultFS": "file:///",
     "spark.yarn.stagingDir": "hdfs://server1:9000/tmp/.sparkStaging",
     "spark.sql.warehouse.dir": "hdfs://server1:9000/user/hive/warehouse",
-    "spark.driver.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8 -Dio.netty.tryReflectionSetAccessible=true -Duser.timezone=Asia/Shanghai",
-    "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8 -Dio.netty.tryReflectionSetAccessible=true -Duser.timezone=Asia/Shanghai",
+    "spark.driver.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8 -Dio.netty.tryReflectionSetAccessible=true -Duser.timezone=Asia/Shanghai -XX:ErrorFile=${work}/hs_err_driver_%p.log",
+    "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8 -Dio.netty.tryReflectionSetAccessible=true -Duser.timezone=Asia/Shanghai -XX:ErrorFile=${work}/hs_err_executor_%p.log",
     "spark.sql.session.timeZone": "Asia/Shanghai",
     "spark.yarn.appMasterEnv.JAVA_HOME": "${java17}",
     "spark.executorEnv.JAVA_HOME": "${java17}"
   },
   "document": {
-    "filename": "\u5927\u6570\u636e\u5355\u673a\u73af\u5883\u90e8\u7f72+tpcds+bolt.docx",
+    "filename": "大数据单机环境部署+tpcds+bolt.docx",
     "sha256": "9d4d5cfb4079df5253d627b36f0a4408fad7bf08dc70df949b65ea82efa66682"
   },
   "source": {
