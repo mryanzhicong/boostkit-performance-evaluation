@@ -75,10 +75,28 @@ log_message() {
     printf '[celeborn] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
 }
 
+# Canonicalise an architecture name (x86_64|amd64 -> x86_64, aarch64|arm64 -> aarch64)
+# with bash-3.2-compatible syntax, so the host-side gate is also exercisable away from
+# the runner. The container block below ships its own equivalent for naming/archives.
+celeborn_gate_arch() {
+    case "$(printf '%s' "${1}" | tr '[:upper:]' '[:lower:]')" in
+        x86_64|amd64) printf 'x86_64\n' ;;
+        aarch64|arm64) printf 'aarch64\n' ;;
+        *) printf '%s\n' "${1}" | tr '[:upper:]' '[:lower:]' ;;
+    esac
+}
+
 configure_runtime_paths() {
+    local host_arch expected_arch
     [[ "${SOFTWARE_VERSION}" == 0.5.3 ]] || { log_message "ERROR: unsupported version: ${SOFTWARE_VERSION}"; return 10; }
     [[ "${PERF_VARIANT}" == base || "${PERF_VARIANT}" == optimized ]] || { log_message "ERROR: unsupported variant: ${PERF_VARIANT}"; return 10; }
-    [[ "${EXPECTED_ARCH}" == "$(uname -m)" ]] || { log_message 'ERROR: runner architecture differs from EXPECTED_ARCH'; return 20; }
+    # Compare the canonical names: the runner label and EXPECTED_ARCH arrive as
+    # x86_64/aarch64 while uname -m may answer amd64/arm64.
+    host_arch="$(celeborn_gate_arch "$(uname -m)")"
+    expected_arch="$(celeborn_gate_arch "${EXPECTED_ARCH}")"
+    [[ "${expected_arch}" == "${host_arch}" ]] || {
+        log_message "ERROR: runner architecture ${host_arch} differs from EXPECTED_ARCH ${expected_arch}"; return 20;
+    }
     [[ "${PERF_REPS}" =~ ^[1-9][0-9]*$ ]] || { log_message "ERROR: PERF_REPS must be a positive integer: ${PERF_REPS}"; return 10; }
     # dsdgen 2.13 crashes on fractional scale factors, so only whole gigabytes
     # of generated data are accepted.

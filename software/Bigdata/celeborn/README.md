@@ -30,6 +30,25 @@ Shuffle 时的 TPC-DS 套件耗时、单语句耗时分布与 Shuffle 数据量/
 
 解析器、Framework 与下载/校验都在宿主机执行；**宿主机不安装被测软件、不改系统配置/信任库/软件源**。
 
+## 架构支持（x86_64 / aarch64）
+
+两架构共用**同一份实现**：`celeborn_test.sh`、`scripts/**`、`case.yaml` 里没有任何按架构分叉的工作负载、
+参数或指标分支，差异只有「镜像归档名」与「JDK/TPC-DS 生成器由各自架构编译」两项，二者都由脚本在运行时按
+`uname -m` 选择。
+
+- **架构识别**：`EXPECTED_ARCH` 与宿主 `uname -m` 都先归一化（`x86_64|amd64 → x86_64`、
+  `aarch64|arm64 → aarch64`，其余转小写）再比较；不一致直接以退出码 20 拒绝，而不是"照跑、把 aarch64 的
+  数字记成 x86"。runner 上常见的 `amd64`/`arm64` 两种写法都被接受。
+- **镜像归档**：`openEuler-docker.<arch>.tar.xz`（`arch` 取归一化值），优先读公共目录
+  `/home/runner/software/openEuler-24.03-LTS-SP4/`，缺失时从 `repo.openeuler.org` 下载；同目录存在
+  `.sha256sum` 时先 `sha256sum -c`，`docker load` 后要求镜像 `Architecture` 为 `amd64`/`arm64`（按架构），
+  并核对 `/etc/os-release` 为 openEuler 24.03 LTS SP4。
+- **数据一致性**：TPC-DS 数据由源码编译的 `dsdgen` 现场生成，同一 SF 在两架构上产出逐字节一致的文本
+  （`dataset.json` 记录文件数与字节数），因此两架构的装载量、Shuffle 量可直接对比。
+- **结果隔离**：`results/<arch>-...` 目录按架构分开记录，跨架构不配对、不写"加速比"。
+- **回归保护**：`tests/test_platform.py` 覆盖两架构的归一化、架构门限的接受/拒绝、镜像归档命名与校验、
+  以及独立入口的报告/指标契约。
+
 ## Celeborn 获取、构建与容器启动
 
 ### 获取顺序

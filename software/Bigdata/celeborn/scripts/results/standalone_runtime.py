@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write standalone Kafka results without depending on the repository Framework."""
+"""Write standalone Celeborn results without depending on the repository Framework."""
 
 from __future__ import annotations
 
@@ -10,6 +10,17 @@ import platform
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
+
+
+# The standalone summary keeps the same contract as the Framework path: a passed
+# run has to carry the metrics the workload always produces.  Shuffle metrics are
+# not part of the required set because the shuffle_bytes sample can be missing on
+# a run where Celeborn never wrote a shuffle file.
+REQUIRED_METRICS = (
+    "celeborn.tpcds.suite.elapsed",
+    "celeborn.tpcds.statement.median.mean",
+    "celeborn.tpcds.statements.executed",
+)
 
 
 def now() -> str:
@@ -69,7 +80,7 @@ def main() -> int:
         actual = Path(actual_path).read_text(encoding="utf-8").strip()
         if actual != version:
             raise ValueError(
-                f"installed Kafka version {actual!r} differs from {version!r}"
+                f"installed Celeborn version {actual!r} differs from {version!r}"
             )
         write(
             args.path,
@@ -87,11 +98,12 @@ def main() -> int:
         version, arch, run_id, status, cleanup, failed_stage = args.rest
         benchmark = load(args.path / "benchmark_celeborn.json")
         metrics = benchmark.get("results", {}) if status == "passed" else {}
-        if status == "passed" and set(metrics) != {
-            "producer/throughput",
-            "consumer/throughput",
-        }:
-            raise ValueError("both Kafka throughput metrics are required")
+        missing = [name for name in REQUIRED_METRICS if name not in metrics]
+        if status == "passed" and missing:
+            raise ValueError(
+                "Celeborn benchmark metrics are missing from benchmark_celeborn.json: "
+                + ", ".join(missing)
+            )
         result = {
             "software": "celeborn",
             "category": "Bigdata",
@@ -109,20 +121,21 @@ def main() -> int:
         }
         write(args.path / "results.json", result)
         lines = [
-            f"# Kafka {version} 独立性能测试报告",
+            f"# Celeborn {version} 独立性能测试报告",
             "",
             f"- 架构：{arch}",
             f"- 状态：{status}",
+            f"- 清理：{cleanup}",
             "",
-            "| 场景 | 吞吐量 (MB/s) |",
-            "|---|---:|",
+            "| 指标 | 数值 | 单位 | 方向 |",
+            "|---|---:|---|---|",
         ]
-        for name, label in (
-            ("producer/throughput", "生产者"),
-            ("consumer/throughput", "消费者"),
-        ):
-            if name in metrics:
-                lines.append(f"| {label} | {metrics[name]['value']} |")
+        for name in sorted(metrics):
+            metric = metrics[name] or {}
+            value = metric.get("value")
+            unit = metric.get("unit", "")
+            direction = metric.get("direction", "")
+            lines.append(f"| `{name}` | {value} | {unit} | {direction} |")
         (args.path / "report.md").write_text("\n".join(lines) + "\n", encoding="utf-8")
     return 0
 
