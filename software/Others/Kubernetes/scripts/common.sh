@@ -289,9 +289,18 @@ prepare_k3s_binary() {
         return 30
     fi
     if ! install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" 2>/dev/null; then
-        unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" || {
-            log "ERROR: cannot install k3s into ${UNIXBENCH_K3S_BIN}"; return 30
-        }
+        if ! unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}"; then
+            # Blue x86_64 runners keep /home/runner/software read-only for the
+            # runner user. Fall back to the per-run disposable workspace, which
+            # k3s is allowed to execute from.
+            mkdir -p "${PERF_WORK_DIR}/k3s-bin" || { rm -f "${tmp}"; return 30; }
+            install -m 0755 "${tmp}" "${PERF_WORK_DIR}/k3s-bin/k3s" || {
+                log "ERROR: cannot install k3s into ${PERF_WORK_DIR}/k3s-bin/k3s"
+                rm -f "${tmp}"
+                return 30
+            }
+            UNIXBENCH_K3S_BIN="${PERF_WORK_DIR}/k3s-bin/k3s"
+        fi
     fi
     printf '%s  %s\n' "${expected}" "$(basename "${UNIXBENCH_K3S_BIN}")" | \
         unixbench_sudo tee "${UNIXBENCH_K3S_BIN}.sha256sum" >/dev/null || true
