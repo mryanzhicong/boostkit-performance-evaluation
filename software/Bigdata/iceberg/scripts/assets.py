@@ -29,6 +29,15 @@ SOURCES = {
     "jdbc": ("https://repo.maven.apache.org/maven2/mysql/mysql-connector-java/5.1.49/mysql-connector-java-5.1.49.jar",
              "sha1", "cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5"),
 }
+# The document matrix (200 executors x 8 cores x 23 GiB) has to fit on one host.
+# Thresholds are per architecture so an x86_64 runner can be tuned without touching
+# the aarch64 contract; every value can also be overridden from the environment for a
+# smaller development box (PERF_REQUIRED_CPUS, PERF_REQUIRED_MEMORY_GIB, PERF_REQUIRED_DISK_GB).
+ARCH_REQUIREMENTS = {
+    "aarch64": {"cpus": 64, "memory_bytes": 416 * 1024**3, "disk_bytes": 500_000_000_000},
+    "x86_64": {"cpus": 64, "memory_bytes": 416 * 1024**3, "disk_bytes": 500_000_000_000},
+}
+
 ARCH_SOURCES = {
     "aarch64": {
         "java": (JDK + "OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz", "sha256",
@@ -54,7 +63,15 @@ def digest(path: Path, algorithm: str = "sha256") -> str:
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
+def required(arch: str, key: str, override: str, multiplier: int = 1) -> int:
+    raw = os.environ.get(override, "").strip()
+    if raw:
+        return int(raw) * multiplier
+    return ARCH_REQUIREMENTS[arch][key]
+
+
 def preflight(work: Path, results: Path) -> None:
+    arch = os.environ.get("EXPECTED_ARCH", "aarch64")
     mem = {line.split(":")[0]: int(line.split()[1]) * 1024
            for line in Path("/proc/meminfo").read_text().splitlines() if line.split()[1].isdigit()}
     cpus = len(os.sched_getaffinity(0))
@@ -62,15 +79,41 @@ def preflight(work: Path, results: Path) -> None:
     limit = Path("/sys/fs/cgroup/memory.max")
     if limit.exists() and limit.read_text().strip().isdigit():
         available = min(available, int(limit.read_text()))
-    free = shutil.disk_usage(work).free
-    info = {"available_cpus": cpus, "available_memory_bytes": available,
-            "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 371200,
+    usage = shutil.disk_usage(work)
+    required_cpus = required(arch, "cpus", "PERF_REQUIRED_CPUS")
+    required_memory = required(arch, "memory_bytes", "PERF_REQUIRED_MEMORY_GIB", 1024**3)
+    required_disk = required(arch, "disk_bytes", "PERF_REQUIRED_DISK_GB", 1_000_000_000)
+    info = {"architecture": arch,
+            "available_cpus": cpus, "available_memory_bytes": available,
+            "free_disk_bytes": usage.free, "disk_partition": str(work),
+            "yarn_vcores": 64, "yarn_memory_mb": 371200,
             "driver_cores": 8, "driver_memory": "20G", "requested_executors": 200,
-            "executor_cores": 8, "executor_memory": "32g",
-            "required_memory_bytes": 416 * 1024**3, "required_disk_bytes": 500_000_000_000}
+            "executor_cores": 8, "executor_memory": "23g",
+            "required_cpus": required_cpus, "required_memory_bytes": required_memory,
+            "required_disk_bytes": required_disk}
     write_json(results / "preflight.json", info)
-    if cpus < 64 or available < info["required_memory_bytes"] or free < info["required_disk_bytes"]:
-        raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
+    shortfall = []
+    if cpus < required_cpus:
+        shortfall.append(f"cpus {cpus} < {required_cpus}")
+    if available < required_memory:
+        shortfall.append(f"memory {available} < {required_memory}")
+    if usage.free < required_disk:
+        shortfall.append(f"free disk on {work} {usage.free} < {required_disk}")
+    if shortfall:
+        raise RuntimeError(
+            "Insufficient resources for the unchanged document configuration ("
+            + "; ".join(shortfall) + "); see preflight.json")
+
+
+def curl_environment() -> dict:
+    """Mirror common.sh's iceberg_with_proxy so host downloads honour PERF_PROXY."""
+    proxy = os.environ.get("PERF_PROXY", "").strip()
+    if not proxy:
+        return {}
+    return {"http_proxy": proxy, "https_proxy": proxy,
+            "HTTP_PROXY": proxy, "HTTPS_PROXY": proxy,
+            "no_proxy": os.environ.get("no_proxy", "localhost,127.0.0.1,::1")}
+
 
 def download(work: Path, results: Path, arch: str) -> None:
     archives = work / "downloads"
@@ -88,7 +131,8 @@ def download(work: Path, results: Path, arch: str) -> None:
                 part = target.with_name(target.name + ".part")
                 print(f"[iceberg] downloading {key}: {url}", flush=True)
                 subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
-                                "--max-time", "1800", "-o", str(part), url], check=True)
+                                "--max-time", "1800", "-o", str(part), url],
+                               check=True, env=os.environ | curl_environment())
                 if digest(part, algorithm) != expected:
                     raise RuntimeError(f"{key}: checksum mismatch")
                 part.rename(target)

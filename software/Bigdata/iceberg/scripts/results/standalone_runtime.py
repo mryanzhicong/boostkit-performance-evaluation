@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Produce the ordinary independent-run result contract from Spark's normalized output."""
+"""Produce the ordinary independent-run result contract from Iceberg's normalized output."""
 
 from __future__ import annotations
 
@@ -25,23 +25,23 @@ def write(path: Path, value: dict) -> None:
 def main() -> int:
     root, version, arch, run_id, stage, cleanup, failed = sys.argv[1:]
     directory = Path(root)
-    benchmark = load(directory / "benchmark_spark.json")
+    benchmark = load(directory / "benchmark_iceberg.json")
     metrics = benchmark.get("results", {}) if stage == "passed" else {}
     if stage == "passed" and (not isinstance(metrics, dict) or len(metrics) != 103):
         stage, failed, metrics = "failed", "test", {}
     status = "passed" if stage == cleanup == "passed" else "failed"
     result = {
-        "category": "Bigdata", "software": "spark", "version": version,
+        "category": "Bigdata", "software": "iceberg", "version": version,
         "architecture": arch, "run_id": run_id, "status": status,
         "cleanup_status": cleanup, "failed_stage": failed or None,
-        "error": None if status == "passed" else "Spark test or cleanup failed",
+        "error": None if status == "passed" else "Iceberg test or cleanup failed",
         "system_info": {"architecture": platform.machine(), "cpu_count": os.cpu_count()},
         "parameters": benchmark.get("parameters", {}), "metrics": metrics,
     }
     write(directory / "results.json", result)
     write(directory / "status.json", {key: result[key] for key in (
         "software", "category", "version", "architecture", "run_id", "status", "failed_stage", "cleanup_status", "error")})
-    lines = [f"# Spark {version} TPC-DS SF100 独立测试报告", "", f"- 架构：`{arch}`", f"- 状态：`{status}`", "",
+    lines = [f"# Iceberg {version} TPC-DS SF100 独立测试报告", "", f"- 架构：`{arch}`", f"- 状态：`{status}`", "",
              "| 查询 | 正式轮次中位数 (s) |", "|---|---:|"]
     for name, item in metrics.items():
         lines.append(f"| {name} | {item['value']:.4f} |")

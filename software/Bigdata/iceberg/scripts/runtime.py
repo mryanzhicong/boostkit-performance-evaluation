@@ -369,9 +369,10 @@ class Runtime:
                 fixed["dfs.journalnode.edits.dir"] = str(self.work / "hdfs/journal")
             if component == "yarn-site":
                 fixed["yarn.nodemanager.env-whitelist"] = "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME,PATH,LANG,TZ"
-                # The Apache binary ships no aarch64 leveldbjni, so the default
-                # LeveldbTimelineStore cannot start; the history server is not
-                # part of the measured path, use the in-memory store instead.
+                # Both architectures use the same in-memory store: the Apache binary
+                # ships no aarch64 leveldbjni (so the default LeveldbTimelineStore cannot
+                # start there) and the history server is not on the measured path, so the
+                # override is applied unconditionally to keep the two baselines comparable.
                 fixed["yarn.timeline-service.store-class"] = "org.apache.hadoop.yarn.server.timeline.MemoryTimelineStore"
             xml_config(hconf / f"{component}.xml", fixed)
         for name in ("hadoop", "yarn"):

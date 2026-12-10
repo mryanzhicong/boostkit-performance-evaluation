@@ -1,6 +1,6 @@
 # Iceberg 1.5.0 on Spark 3.5.2 单节点 TPC-DS 性能测试
 
-本用例在单台 aarch64（鲲鹏）服务器上，用 openEuler 24.03 LTS SP4 官方容器镜像启动**一个私有容器**，
+本用例在单台 aarch64（鲲鹏）或 x86_64 服务器上，用 openEuler 24.03 LTS SP4 官方容器镜像启动**一个私有容器**，
 在容器内构建完整的单机大数据栈——ZooKeeper 3.4.6、HDFS/YARN（Hadoop 3.2.0）、MariaDB、Hive 3.1.0
 （Metastore + HiveServer2）、Tez 0.10.0、Spark 3.5.2 与 **Iceberg 1.5.0**——先用 Hive-on-Tez 生成
 TPC-DS SF100 的 24 张 ORC 表，再把这 24 张表逐张改写成 Iceberg v2 表（未分区、Parquet 数据文件 +
@@ -10,10 +10,11 @@ client 模式）在 Iceberg 表上执行 TPC-DS SF100 的 103 个查询。容器
 Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、不修改宿主机配置。
 同一批阶段函数既是 Framework 六阶段（`prepare/build/start/test/stop/finalize`）的实现，也是独立入口
 `iceberg_test.sh` 的实现；两条路径产出同一份结果目录（Framework 下为
-`.perf-output/Bigdata/iceberg/1.5.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：`--variant base`
+`.perf-output/Bigdata/iceberg/1.5.0/<arch>/<run-id>/`，`<arch>` 取 `EXPECTED_ARCH`）。用例不区分 `base/optimized` 变体：`--variant base`
 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，选择后会在构建阶段
-（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。本次只在 aarch64 上验证；
-x86_64 的包下载映射已提供，但不宣称实测通过。
+（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。aarch64 与 x86_64 走同一套
+阶段函数、同一份镜像映射与同一份查询锁，差异只有运行器标签带来的 `EXPECTED_ARCH`、JDK/TPC-DS 工具包和
+`dsdgen` 的本机重编：架构判定见「x86_64 适配」。
 
 ## 软件与测试工具
 
@@ -46,9 +47,9 @@ x86_64 的包下载映射已提供，但不宣称实测通过。
 | ZooKeeper | `zookeeper-3.4.6.tar.gz` | sha1 `2a9e53f5990dfe0965834a525fbcad226bf93474` | `archive.apache.org/dist/zookeeper/zookeeper-3.4.6/` |
 | JDBC | `mysql-connector-java-5.1.49.jar` | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` | Maven Central |
 | JDK（aarch64） | `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` | AdoptOpenJDK `jdk8u252-b09` release |
-| JDK（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上（未实测） |
+| JDK（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上 |
 | TPC-DS（aarch64） | `hive-testbench-hdp3-arm.zip` | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` | gitcode `helloxteen_/OmniOperatorDebugAgent` release |
-| TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上（未实测） |
+| TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上 |
 
 ZooKeeper 3.4.6 与 MySQL Connector/J 5.1.49 的上游只发布 SHA-1，这里保留该事实并在 `sources.json`
 里记录算法，其余包使用 SHA-256/SHA-512。以下是实际命令形态（`${PERF_WORK_DIR}` 由
@@ -66,7 +67,7 @@ sha512sum "${PERF_WORK_DIR}/downloads/spark-3.5.2-bin-hadoop3.tgz"
 # 3) 校验基础镜像归档后再 docker load
 sha256sum "/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.${ARCH}.tar.xz"
 docker load --input "/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.${ARCH}.tar.xz"
-docker image inspect --format '{{.Architecture}}' "${IMAGE}"    # 必须是 arm64
+docker image inspect --format '{{.Architecture}}' "${IMAGE}"    # 必须与 EXPECTED_ARCH 一致（arm64/amd64）
 docker run --rm --network=none "${IMAGE}" cat /etc/os-release   # 必须是 24.03 LTS SP4
 ```
 
@@ -112,7 +113,7 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
   `iceberg-spark-runtime-3.5_2.12-1.5.0.jar` 放进 `$SPARK_HOME/jars`；写
   `core-site.xml`、`hdfs-site.xml`、`yarn-site.xml`、`hive-site.xml`、`tez-site.xml`、
   `spark-defaults.conf`；写 `runtime-context.json`（含 `iceberg_conf` 与 Iceberg 库名）。
-- 三处 guava 处理都是为 arm64 容器内的 Tez 链路服务的，且都不能省：Hive 自带的 guava-19 与 Hadoop 的
+- 三处 guava 处理都是为容器内的 Tez 链路服务的（两种架构同样需要，且都不能省）：Hive 自带的 guava-19 与 Hadoop 的
   guava-11 互相不替换（Hadoop 3.2 仍随包 guava-11，Hive 3.1 的 Calcite 1.16 需要 guava-19，替换会让
   Calcite 报 `ImmutableSortedMap` 的 `IncompatibleClassChangeError`）；`hive-exec` 里打包的 guava-19 必须
   删掉，因为 YARN 把该 jar 放进 Tez AM 的 `$PWD/*`，排在 Tez 归档之前，会让 AM 里的 Hadoop 3.2 报
@@ -120,7 +121,7 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
   AM 改从 Tez 归档取 guava-27。
 - 上传到 HDFS 的 `/apps/tez/tez.tar.gz` 由 Tez 随包的 `share/tez.tar.gz` 重打包：该归档的根目录必须直接放
   `tez-*.jar`（AM 的 classpath 是 `tezlib/*`），并且要把 Spark 自带的 `snappy-java-1.1.10.5.jar` 放到归档根目录
-  覆盖 Tez 自带的 `lib/snappy-java-1.0.5.jar`——后者不含 aarch64 native，`DAGAppMaster` 会在
+  覆盖 Tez 自带的 `lib/snappy-java-1.0.5.jar`——后者不含 aarch64/x86_64 native，`DAGAppMaster` 会在
   `TezUtils.createByteStringFromConf` 处报 `FAILED_TO_LOAD_NATIVE_LIBRARY`。
 - TPC-DS 的 `dsdgen` 把整条命令行重建进 201 字节的静态缓冲，参数累计超过 200 字节就报
   `QERR_CMDLINE_TOO_LONG`，而负责打印的函数又直接解引用当时为空的 `pCurrentFile`，于是生成任务不是
@@ -261,11 +262,35 @@ bash iceberg_test.sh --version 1.5.0 --variant base --results-dir /tmp/iceberg-r
 
 ## 已知限制
 
-- 仅验证 aarch64 + openEuler 24.03 LTS SP4；x86_64 只有下载映射。
+- 只用 openEuler 24.03 LTS SP4 容器；aarch64 与 x86_64 共用同一套阶段函数，架构由运行器标签决定
+  （x86_64 的接入方式见「x86_64 适配」）。
 - Iceberg 表未分区、`format-version=2`、Parquet 数据文件：这是**固定负载定义**，不随优化目标变化；如果要
   评估分区、排序/聚簇、z-order 或 MOR，应作为另一个用例或变体，不能在本用例里改。
 - 数据集只用 Hive-on-Tez 生成（不测量 Tez 性能）；103 个查询全部由 Spark on Iceberg 执行，不经 Hive。
 - 不评估 Iceberg 的时间旅行、增量读（Spark micro-batch）与分区演进；这些属于后续优化变体的范围。
+
+## x86_64 适配
+
+两种架构执行同一份阶段函数与同一份 `document-config.json`，适配差异只有下面四处，全部由运行器标签传入的
+`EXPECTED_ARCH`（`aarch64`/`arm64`、`x86_64`/`amd64` 两种写法均可，内部归一到 `aarch64`/`x86_64`）驱动：
+
+| 环节 | aarch64 | x86_64 |
+|---|---|---|
+| 运行器架构门 | `EXPECTED_ARCH=aarch64` 才放行 | `EXPECTED_ARCH=x86_64` 才放行；与宿主不一致时 `configure_runtime_paths` 以退出码 20 拒绝，不落任何容器 |
+| 容器镜像架构 | `arm64`（`validate_image_architecture`） | `amd64`（同一函数按 `EXPECTED_ARCH` 期望值校验） |
+| JDK / TPC-DS 工具包 | `OpenJDK8U-jdk_aarch64_…` + `hive-testbench-hdp3-arm.zip` | `OpenJDK8U-jdk_x64_…` + `hive-testbench-hdp3-x86.zip`（sha256 见上表） |
+| `dsdgen` 编译 | 容器内 `gcc` 本机重编（无交叉编译） | 同样容器内 `gcc` 本机重编，无需额外参数 |
+| Hive 原生库校验 | `ELF machine == 183` | `ELF machine == 62`（`runtime.py` 按 `EXPECTED_ARCH` 取 62/183，非 64 位 ELF 视为非原生） |
+
+独立运行示例（x86_64 机器上）：
+
+```bash
+EXPECTED_ARCH=x86_64 PERF_VARIANT=base PERF_RUN_ID=<unique-run-id> \
+  ./software/Bigdata/iceberg/iceberg_test.sh prepare build start test stop finalize
+```
+
+Blue 里由 `architecture: x86_64` 的私有运行器触发，框架据此设置 `EXPECTED_ARCH=x86_64`；`aarch64` 的既有结果
+不受影响，两架构的结果目录按 `<arch>` 分开。
 
 ## 实测结果
 

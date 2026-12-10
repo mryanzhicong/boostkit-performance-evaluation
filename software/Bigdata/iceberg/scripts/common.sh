@@ -6,11 +6,27 @@ PERF_VARIANT="${PERF_VARIANT:-base}"
 EXPECTED_ARCH="${EXPECTED_ARCH:-$(uname -m)}"
 log_message() { printf '[iceberg] %s\n' "$*"; }
 configure_runtime_paths() {
+    local expected_host_arch
     [[ "$SOFTWARE_VERSION" == 1.5.0 && "$PERF_VARIANT" == base ]] || {
         echo 'Iceberg supports only version 1.5.0, variant base'; return 10;
     }
-    case "$EXPECTED_ARCH" in arm64) EXPECTED_ARCH=aarch64 ;; amd64) EXPECTED_ARCH=x86_64 ;; esac
-    [[ "$EXPECTED_ARCH" == aarch64 || "$EXPECTED_ARCH" == x86_64 ]] || return 20
+    # Canonicalise both spellings the runners use: the label arrives as x86_64/aarch64
+    # while uname -m may answer amd64/arm64 (bash-3.2-compatible, so it also runs off-runner).
+    EXPECTED_ARCH="$(printf '%s' "$EXPECTED_ARCH" | tr '[:upper:]' '[:lower:]')"
+    case "$EXPECTED_ARCH" in
+        x86_64|amd64) EXPECTED_ARCH=x86_64 ;;
+        aarch64|arm64) EXPECTED_ARCH=aarch64 ;;
+        *) log_message "ERROR: unsupported architecture: $EXPECTED_ARCH"; return 20 ;;
+    esac
+    case "$(printf '%s' "$(uname -m)" | tr '[:upper:]' '[:lower:]')" in
+        x86_64|amd64) expected_host_arch=x86_64 ;;
+        aarch64|arm64) expected_host_arch=aarch64 ;;
+        *) expected_host_arch="$(uname -m)" ;;
+    esac
+    [[ "$expected_host_arch" == "$EXPECTED_ARCH" ]] || {
+        log_message "ERROR: runner architecture $expected_host_arch differs from EXPECTED_ARCH $EXPECTED_ARCH"
+        return 20
+    }
     PERF_RUN_ID="${PERF_RUN_ID:-local-$(date -u '+%Y%m%dT%H%M%SZ')-$$}"
     [[ "$PERF_RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || return 10
     PERF_WORK_DIR="${PERF_WORK_DIR:-/home/runner/boostkit-perf/iceberg/local-$PERF_RUN_ID}"

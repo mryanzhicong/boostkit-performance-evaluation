@@ -147,6 +147,19 @@ def test_release_sources_and_query_lock():
                                     *assets.ARCH_SOURCES["x86_64"].values()]:
         assert len(expected) == hashlib.new(algorithm).digest_size * 2
     assert assets.SOURCES["iceberg"][0].endswith("iceberg-spark-runtime-3.5_2.12-1.5.0.jar")
+    assert set(assets.ARCH_SOURCES) == {"aarch64", "x86_64"}
+    for arch in assets.ARCH_SOURCES.values():
+        assert set(arch) == {"java", "tpcds"}
     assert assets.ARCH_SOURCES["aarch64"]["tpcds"][2] == "11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de"
+    assert assets.ARCH_SOURCES["aarch64"]["tpcds"][0].endswith("hive-testbench-hdp3-arm.zip")
+    assert assets.ARCH_SOURCES["x86_64"]["tpcds"][2] == "7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee"
+    assert assets.ARCH_SOURCES["x86_64"]["tpcds"][0].endswith("hive-testbench-hdp3-x86.zip")
+    assert assets.ARCH_SOURCES["x86_64"]["java"][0].endswith("OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz")
+    assert assets.ARCH_REQUIREMENTS["x86_64"] == assets.ARCH_REQUIREMENTS["aarch64"]
+
+
+def test_native_generator_machine_matches_the_expected_architecture():
+    body = (ROOT / "scripts/runtime.py").read_text(encoding="utf-8")
+    assert 'machine = 183 if os.environ["EXPECTED_ARCH"] == "aarch64" else 62' in body
     manifest = json.loads((ROOT / "scripts/reference/queries.sha256.json").read_text())
     assert set(manifest) == set(query_names())
