@@ -1,0 +1,71 @@
+{
+  "variant": "base",
+  "architecture": "aarch64",
+  "version": "0.7.0",
+  "run_id": "48461127557-1",
+  "container_image": "openeuler-24.03-lts-sp4:latest",
+  "compiler": "12.3.1",
+  "fast_diskann": true,
+  "patches": {
+    "0002-diskann_0.7.0-optimize-eqv.patch": "48cd19dc127e1a09d185445978897cb969f32d1ff0b064603c93114ebe09b022"
+  },
+  "archives": {
+    "DiskANN-0.7.0.tar.gz": "e3a969542c16bbaa60da4a97ef6ee69da384a83571a28e4d0531fa0ed950c9de",
+    "sift-128-euclidean.hdf5": "dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984"
+  },
+  "parameters": {
+    "variant": "base",
+    "benchmark": "build_disk_index + search_disk_index",
+    "dataset": "SIFT1M (sift-128-euclidean)",
+    "points": 1000000,
+    "dimensions": 128,
+    "queries": 10000,
+    "k": 10,
+    "l_values": [
+      10,
+      20,
+      30,
+      40,
+      50,
+      100
+    ],
+    "beamwidth": 4,
+    "build_threads": 16,
+    "search_threads": 8,
+    "reps": 5,
+    "warmups": 1,
+    "index": {
+      "R": 64,
+      "L": 100,
+      "M": 1,
+      "QD": 64,
+      "search_DRAM_budget_gb": 0.5
+    }
+  },
+  "binaries": {
+    "build_disk_index": {
+      "path": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/build/apps/build_disk_index",
+      "sha256": "0a125dd213a81339916f301de29293ff1776ce9d5d40669d71e89215127142ed"
+    },
+    "search_disk_index": {
+      "path": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/build/apps/search_disk_index",
+      "sha256": "e262ff53e0a424f22549435958bd9639bcc1204214f6d77be4b1d5729d4b8a0f"
+    }
+  },
+  "dataset": {
+    "base": {
+      "path": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_learn.fbin",
+      "sha256": "8c7b3d999ba3133f865af72df078f77c2d248fdb80571d7ea1f1bb8e1750658e"
+    },
+    "query": {
+      "path": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_query.fbin",
+      "sha256": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65"
+    },
+    "ground_truth": {
+      "path": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_query_learn_gt100",
+      "sha256": "047418d19f3981e4fc2dd28ae3b6f72fa7108f40d9336bd2d80b07829885ba13"
+    }
+  },
+  "index_prefix": "/home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100",
+  "index_build_seconds": 721
+}

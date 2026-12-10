@@ -1,0 +1,96 @@
+Search parameters: #threads: 8,  beamwidth: 4.
+Reading (with alignment) bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_query.fbin ...Metadata: #pts = 10000, #dims = 128, aligned_dim = 128... allocating aligned memory of 5120000 bytes... done. Copying data to mem_aligned buffer... done.
+Opened: /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_query_learn_gt100, size: 8000008, cache_size: 8000008
+Reading truthset file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/data/sift_query_learn_gt100 ...
+Metadata: #pts = 10000, #dims = 100... 
+L2: Using AVX2 distance computation DistanceL2Float
+L2: Using AVX2 distance computation DistanceL2Float
+PQFlashIndexMGV2: io_uring version
+L2: Using AVX2 distance computation DistanceL2Float
+L2: Using AVX2 distance computation DistanceL2Float
+[Graph] Loading plain graph into memory from: /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_mem.index
+Mem graph info: width: 64 ep: 123742 nodes: 1000000 cc: 64
+Reading bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_compressed.bin ...
+Opening bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_compressed.bin... 
+Metadata: #pts = 1000000, #dims = 64...
+done.
+Reading bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin ...
+Opening bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin... 
+Metadata: #pts = 4, #dims = 1...
+done.
+Offsets: 4096 135176 135696 135964
+Reading bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin ...
+Opening bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin... 
+Metadata: #pts = 256, #dims = 128...
+done.
+Reading bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin ...
+Opening bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin... 
+Metadata: #pts = 128, #dims = 1...
+done.
+Reading bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin ...
+Opening bin file /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_pq_pivots.bin... 
+Metadata: #pts = 65, #dims = 1...
+done.
+Loaded PQ Pivots: #ctrs: 256, #dims: 128, #chunks: 64
+Loaded PQ centroids and in-memory compressed vectors. #points: 1000000 #dim: 128 #aligned_dim: 128 #chunks: 64
+Reading index metadata from /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_disk.index
+Disk index metadata: 9 1
+Disk index metadata: 1000000 128
+Disk-Index File Meta-data: # nodes per sector: 5, max node len (bytes): 772, max node degree: 64
+Opened file : /home/runner/boostkit-perf/diskann/0.7.0/aarch64/48461127557-1/index/sift_R64_L100_disk.index
+Setting up thread-specific contexts for nthreads: 8
+allocating ctx: 0xffff7ea67000 to thread-id:281472898891840
+allocating ctx: 0xffff7ea4e000 to thread-id:281472823584768
+allocating ctx: 0xffff7ea35000 to thread-id:281472848947200
+allocating ctx: 0xffff7ea1c000 to thread-id:281472857401344
+allocating ctx: 0xffff7ea03000 to thread-id:281472865855488
+allocating ctx: 0xffff7e9ea000 to thread-id:281472832038912
+allocating ctx: 0xffff7e9d1000 to thread-id:281472840493056
+allocating ctx: 0xffff7e9b8000 to thread-id:281472815130624
+Loading centroid data from medoids vector data of 1 medoid(s)
+     L   Beamwidth             QPS    Mean Latency    99.9 Latency        Mean IOs         CPU (s)       Recall@10
+======================================================================================================================
+    10           4        28669.43          255.72          485.00           10.00           81.74           84.42
+    20           4        20526.07          364.30          697.00           20.00          115.37           95.68
+    30           4        15952.31          473.57          792.00           30.00          159.84           97.71
+    40           4        13190.36          576.11          991.00           40.00          195.75           98.55
+    50           4        11038.96          692.23         1149.00           50.00          244.07           99.05
+   100           4         6418.18         1195.96         1839.00          100.00          457.67           99.80
+Done searching. Now saving results 
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_10_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_10_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_20_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_20_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_30_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_30_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_40_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_40_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_50_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_50_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_100_idx_uint32.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+Writing bin: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/diskann/0.7.0/aarch64/48461127557-1/runs/search/rep1-result/_100_dists_float.bin
+bin: #pts = 10000, #dims = 10, size = 400008B
+Finished writing bin.
+PQFlashIndexMGV2: Clearing scratch
