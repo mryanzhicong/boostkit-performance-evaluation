@@ -20,7 +20,7 @@ BIOS/电源策略保持 Runner 原状，只在结果目录记录实际值。软�
 
 | 项目 | 来源与版本 | 本次任务中的位置 |
 |---|---|---|
-| Apache Doris | `apache-doris-2.1.2-bin-{x64,arm64}.tar.gz`，来自 `https://apache-doris-releases.oss-accelerate.aliyuncs.com` | 优先读取 `/home/runner/software/doris/`；缺失才下载到 `${PERF_WORK_DIR}` |
+| Apache Doris | `apache-doris-2.1.2-bin-{x64,arm64}.tar.gz`，来自 `https://apache-doris-downloads.oss-accelerate.aliyuncs.com` | 优先读取 `/home/runner/software/doris/`；缺失才下载到 `${PERF_WORK_DIR}` |
 | JDK | BiSheng JDK `8u472-b11`（华为镜像，x86_64/aarch64 各一份，校验值固定） | 优先读取 `/home/runner/software/bishengjdk/` |
 | 容器镜像 | openEuler 24.03 LTS SP4 官方 Docker 归档 | 优先读取 `/home/runner/software/openEuler-24.03-LTS-SP4/` |
 | pymysql | `py3-none-any` wheel | 优先读取 `/home/runner/software/python/pymysql-*.whl`；缺失时容器内联网安装 |

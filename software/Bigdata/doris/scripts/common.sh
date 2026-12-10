@@ -17,7 +17,7 @@ DORIS_JDK_OFFLINE_DIR="${DORIS_JDK_OFFLINE_DIR:-/home/runner/software/bishengjdk
 DORIS_PYTHON_OFFLINE_DIR="${DORIS_PYTHON_OFFLINE_DIR:-/home/runner/software/python}"
 DORIS_TPCH_OFFLINE_DIR="${DORIS_TPCH_OFFLINE_DIR:-/home/runner/software/tpch}"
 DORIS_CA_ANCHORS_DIR="${DORIS_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
-DORIS_RELEASE_BASE_URL="https://apache-doris-releases.oss-accelerate.aliyuncs.com"
+DORIS_RELEASE_BASE_URL="${DORIS_RELEASE_BASE_URL:-https://apache-doris-downloads.oss-accelerate.aliyuncs.com}"
 BISHENG_JDK_RELEASE="8u472-b11"
 BISHENG_JDK_BASE_URL="https://repo.huaweicloud.com/kunpeng/archive/compiler/bisheng_jdk"
 
