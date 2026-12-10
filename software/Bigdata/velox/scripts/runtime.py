@@ -56,8 +56,11 @@ VELOX_CONF = {
     # through ldconfig, exactly as the documented workspace does it.
     "spark.gluten.loadLibFromJar": "false",
     # The staged onebox bundle is built on openEuler, which upstream Gluten's OS
-    # whitelist does not know; the CentOS 8 entry is the ABI-compatible one and
-    # only selects the loader list, not the operator implementation.
+    # whitelist does not know; the CentOS entry is the ABI-compatible one and only
+    # selects the loader list, not the operator implementation. Both architectures
+    # declare the same entry: the aarch64 bundle is an openEuler rebuild and the
+    # x86_64 bundle is the upstream centos_7 build, and upstream Gluten 1.3.0
+    # publishes no CentOS 7 list, so the version stays 8 on both sides.
     "spark.gluten.loadLibOS": "CentOS Linux",
     "spark.gluten.loadLibOSVersion": "8",
     "spark.gluten.sql.columnar.backend.lib": "velox",
@@ -72,6 +75,15 @@ VELOX_CONF = {
 PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
            "driver_memory": "20G", "requested_executors": 200,
            "executor_cores": 8, "executor_memory": "5g", "offheap_memory": "35g"}
+# e_machine of the ELF header at offset 18: the TPC-DS generator that the
+# testbench archive ships is a native binary, so its header is the cheapest proof
+# that the archive matches the runner before a multi-hour generation starts.
+# 183 = EM_AARCH64, 62 = EM_X86_64.
+ELF_MACHINE = {"aarch64": 183, "x86_64": 62}
+# Directory the Gluten bundle keeps its unpacked natives under. The aarch64
+# onebox bundle uses linux/aarch64; a vendor rebuild may spell the x86_64 slot
+# either way, so both spellings are accepted and the error names what was found.
+NATIVE_DIRS = {"aarch64": ("aarch64",), "x86_64": ("x86_64", "amd64")}
 
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
@@ -289,7 +301,7 @@ class Runtime:
             for binary in bench.rglob(name):
                 binary.chmod(0o755)
                 header = binary.read_bytes()[:20]
-                machine = 183 if os.environ["EXPECTED_ARCH"] == "aarch64" else 62
+                machine = ELF_MACHINE[os.environ["EXPECTED_ARCH"]]
                 if header[:4] != b"\x7fELF" or int.from_bytes(header[18:20], "little") != machine:
                     raise RuntimeError(f"Wrong native generator architecture: {binary}")
         verify_queries(bench / "spark-queries-tpcds", json.loads((REFERENCE / "queries.sha256.json").read_text()))
@@ -304,6 +316,9 @@ class Runtime:
         # class path. The vendored sonames openEuler does not ship (arrow, absl,
         # glog, gflags, re2, simdjson, libdwarf) are linked into /usr/lib64, but
         # only when that name is absent, so no distribution library is shadowed.
+        # Only the aarch64 staging set carries such an archive (velox_deps): the
+        # x86_64 bundle is the upstream centos_7 build and keeps its third-party
+        # libraries inside the jar, so the step is skipped when the key is absent.
         bundle = Path(self.sources["velox_bundle"]["path"])
         velox_root = Path("/opt/velox")
         velox_root.mkdir(parents=True, exist_ok=True)
@@ -318,15 +333,23 @@ class Runtime:
         # libvelox.so are taken out of the bundle and linked through ldconfig, so
         # loadLibFromJar can stay false as the vendor document specifies.
         natives = []
+        arch = os.environ["EXPECTED_ARCH"]
+        prefixes = tuple(f"linux/{alias}/" for alias in NATIVE_DIRS[arch])
         with zipfile.ZipFile(bundle) as archive:
-            for member in archive.namelist():
-                if member.startswith(f"linux/{os.environ['EXPECTED_ARCH']}/") and member.endswith(".so"):
+            names = archive.namelist()
+            for member in names:
+                if member.startswith(prefixes) and member.endswith(".so"):
                     target = velox_root / Path(member).name
                     target.write_bytes(archive.read(member))
                     target.chmod(0o755)
                     natives.append(target.name)
         if not natives:
-            raise RuntimeError("Gluten bundle carries no native libraries for this arch")
+            shipped = sorted({name.split("/")[1] for name in names
+                              if name.startswith("linux/") and name.count("/") > 2})
+            raise RuntimeError(
+                "Gluten bundle carries no native libraries for "
+                f"{arch} (accepted directories: {', '.join('linux/' + a + '/' for a in NATIVE_DIRS[arch])}; "
+                f"bundle ships: {', '.join('linux/' + a + '/' for a in shipped) or 'none'})")
         Path("/etc/ld.so.conf.d/velox.conf").write_text("/opt/velox\n")
         installed = []
         deps = self.sources.get("velox_deps")
@@ -383,6 +406,7 @@ class Runtime:
         write_json(self.results / "velox-libraries.json",
                    {"bundle": bundle.name, "bundle_sha256": digest,
                     "natives": sorted(natives), "boost": [lib.name for lib in boost_libs],
+                    "external_deps": Path(deps["path"]).name if deps else None,
                     "installed_libraries": installed, "installed_count": len(installed)})
         # Hive-on-Tez needs the Tez client jars on the Hive classpath. Copying them
         # into $HIVE_HOME/lib keeps HADOOP_CLASSPATH untouched, so Hive's own

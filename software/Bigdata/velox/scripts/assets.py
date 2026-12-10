@@ -34,6 +34,10 @@ SOURCES = {
 # The Gluten/Velox package is only distributed through the Huawei onebox file
 # service, which the offline runner cannot reach, so the operator stages it in the
 # shared cache listed in STAGED_CACHES and the build verifies the digest.
+# The aarch64 onebox package splits the vendored sonames into a separate
+# velox-deps archive; the x86_64 set is the upstream centos_7 bundle only, so the
+# dependency step is skipped on that architecture (runtime.py installs whatever
+# the bundle carries and then links the in-container Boost 1.84 build).
 STAGED_CACHES = [Path("/home/runner/software/velox/packages")]
 ARCH_STAGED = {
     "aarch64": {
