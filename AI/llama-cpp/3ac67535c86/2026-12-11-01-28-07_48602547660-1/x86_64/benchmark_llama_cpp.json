@@ -1,0 +1,75 @@
+{
+  "parameters": {
+    "backends": "CPU",
+    "embeddings": false,
+    "flash_attn": false,
+    "model_n_params": 566703104,
+    "model_name": "bge-m3-q8_0.gguf",
+    "model_sha256": "aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173",
+    "model_size": 627711104,
+    "model_type": "bert 335M Q8_0",
+    "n_batch": 512,
+    "n_depth": 0,
+    "n_gen": 0,
+    "n_prompt": 512,
+    "n_threads": 1,
+    "n_ubatch": 512,
+    "omp_num_threads": 1,
+    "repetitions": 5,
+    "use_mmap": true
+  },
+  "results": {
+    "pp512,b512,t1/avg_latency_ms": {
+      "direction": "lower_is_better",
+      "group": "pp512,b512,t1",
+      "unit": "ms",
+      "value": 3814.241067
+    },
+    "pp512,b512,t1/latency_stddev_ms": {
+      "direction": "neutral",
+      "group": "pp512,b512,t1",
+      "unit": "ms",
+      "value": 0.440963
+    },
+    "pp512,b512,t1/prompt_throughput": {
+      "direction": "higher_is_better",
+      "group": "pp512,b512,t1",
+      "unit": "tokens/s",
+      "value": 134.233782
+    },
+    "pp512,b512,t1/prompt_throughput_stddev": {
+      "direction": "neutral",
+      "group": "pp512,b512,t1",
+      "unit": "tokens/s",
+      "value": 0.01521
+    }
+  },
+  "runtime_context": {
+    "build_commit": "3ac67535c",
+    "build_number": 5586,
+    "cpu_info": "AMD EPYC 9654 96-Core Processor",
+    "gpu_info": "",
+    "metric_sources": {
+      "pp512,b512,t1/avg_latency_ms": "avg_ns / 1e6 (ns -> ms)",
+      "pp512,b512,t1/latency_stddev_ms": "stddev_ns / 1e6 (ns -> ms)",
+      "pp512,b512,t1/prompt_throughput": "avg_ts (tokens/s, direct)",
+      "pp512,b512,t1/prompt_throughput_stddev": "stddev_ts (tokens/s, direct)"
+    },
+    "model_filename": "/home/runner/boostkit-perf/llama-cpp/3ac67535c86/x86_64/48602547660-1/models/bge-m3-q8_0.gguf",
+    "samples_ns": [
+      3814493081,
+      3814880604,
+      3813910722,
+      3813896582,
+      3814024350
+    ],
+    "samples_ts": [
+      134.225,
+      134.211,
+      134.245,
+      134.246,
+      134.241
+    ],
+    "test_time": "2026-12-10T17:25:32Z"
+  }
+}
