@@ -1,0 +1,53 @@
+{
+  "software": "openssl",
+  "variant": "base",
+  "version": "4.1.0",
+  "architecture": "x86_64",
+  "run_id": "48598735327-1",
+  "container_image": "openeuler-24.03-lts-sp4:latest",
+  "compiler": "gcc (GCC) 12.3.1 (openEuler 12.3.1-110.oe2403sp4)",
+  "build": {
+    "target": "linux-x86_64",
+    "cflags": "",
+    "version_a": [
+      "OpenSSL 4.1.0 23 Oct 2026 (Library: OpenSSL 4.1.0 23 Oct 2026)",
+      "built on: Thu Dec 10 16:56:36 2026 UTC",
+      "platform: linux-x86_64",
+      "options:  bn(64,64)",
+      "compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DL_ENDIAN -DOPENSSL_PIC -DNDEBUG",
+      "OPENSSLDIR: \"/home/runner/boostkit-perf/openssl/4.1.0/x86_64/48598735327-1/install-base/ssl\"",
+      "MODULESDIR: \"/home/runner/boostkit-perf/openssl/4.1.0/x86_64/48598735327-1/install-base/lib64/ossl-modules\"",
+      "Seeding source: os-specific",
+      "CPUINFO: OPENSSL_ia32cap=0x7efa320b078bffff:0x00415fdef1bf97a9:0x0000002010000010:0x0000000000000000:0x0000000000000000"
+    ]
+  },
+  "archives": {
+    "openssl": {
+      "name": "openssl-openssl-4.1.0.tar.gz",
+      "sha256": "2a54158eb6861c07cefc92f1a1d68b12d5ecc0883d53c61a092995b221c7d5fe",
+      "bytes": 55917193
+    }
+  },
+  "binaries": {
+    "openssl": "ff6df7b803e3a6c385e35970a42d9fa2526431d18edbfe98a71db05350bd2801"
+  },
+  "parameters": {
+    "version": "4.1.0",
+    "variant": "base",
+    "seconds": 2,
+    "block_bytes": 16384,
+    "warmups": 1,
+    "reps": 5,
+    "harness_jobs": 8,
+    "scenarios": [
+      "sha256",
+      "sha512",
+      "aes_128_gcm",
+      "aes_256_gcm",
+      "chacha20_poly1305",
+      "rsa2048",
+      "ecdsa_p256",
+      "ed25519"
+    ]
+  }
+}
