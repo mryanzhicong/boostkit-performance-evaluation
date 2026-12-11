@@ -207,7 +207,7 @@ docker exec ... env HOME=${PERF_WORK_DIR}/home \
 框架（每个 stage 都要显式带 `PERF_VARIANT=optimized`，否则默认 `base`）：
 
 ```bash
-PERF_VARIANT=optimized python3 framework/run_case.py --case software/AI/numpy/case.yaml \
+PERF_VARIANT=optimized python3 framework/run_case.py --case software/BaseLibsAndAcceleration/numpy/case.yaml \
     --version 2.4.3 --architecture aarch64 --run-id opt-arm-1 --stage build
 # start / test / stop / finalize 同理；x86_64 把 --architecture 换成 x86_64
 ```
@@ -215,8 +215,8 @@ PERF_VARIANT=optimized python3 framework/run_case.py --case software/AI/numpy/ca
 独立入口（没有 `--variant` 参数，变体只由环境变量选择）：
 
 ```bash
-PERF_VARIANT=optimized ./software/AI/numpy/numpy_test.sh
-PERF_VARIANT=optimized PERF_REPS=1 ./software/AI/numpy/numpy_test.sh   # 冒烟
+PERF_VARIANT=optimized ./software/BaseLibsAndAcceleration/numpy/numpy_test.sh
+PERF_VARIANT=optimized PERF_REPS=1 ./software/BaseLibsAndAcceleration/numpy/numpy_test.sh   # 冒烟
 ```
 
 测量阶段容器内的实际命令（`<numpy_asv_env>` 即 `numpy_asv_env` 输出的环境，已去掉代理封堵
@@ -234,7 +234,7 @@ start 阶段会先用 `asv run --python=same --set-commit-hash <HEAD> --no-pull 
 
 结果目录：
 
-- 默认 `software/AI/numpy/results/2.4.3/optimized/<run-id>`（`configure_runtime_paths` 在
+- 默认 `software/BaseLibsAndAcceleration/numpy/results/2.4.3/optimized/<run-id>`（`configure_runtime_paths` 在
   optimized 变体下自动插入 `optimized/`）；独立入口用 `--results-dir` 时以传入值为准。
 - 产物：`build_variant.json`、`results.json`、`runs/`、`asv/results/`、`asv/html/` 与
   build 阶段日志 `build/`；工作目录里另有 `numpy-source.txt`。

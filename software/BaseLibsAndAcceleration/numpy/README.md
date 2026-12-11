@@ -194,7 +194,7 @@ for name in pythoncapi-compat highway pocketfft vendored-meson x86-simd-sort svm
 done
 
 # 4) 12 个 pin 的 wheel（在目标架构上跑，或直接在 build 容器内跑）
-pip download -r /path/to/software/AI/numpy/requirements.lock -d "$DEST/wheels/$ARCH"
+pip download -r /path/to/software/BaseLibsAndAcceleration/numpy/requirements.lock -d "$DEST/wheels/$ARCH"
 ( cd "$DEST/wheels/$ARCH" && sha256sum *.whl *.tar.gz > SHA256SUMS )
 
 # 5) openEuler 24.03 LTS SP4 镜像归档 + 官方校验和
@@ -258,7 +258,7 @@ hash 维护成本高，且改动一次 lock 就要重算一遍）；离线完整
 
 ## 7. 怎么跑
 
-框架（六阶段，x86_64 本地）：
+框架（六阶段，x86_64 本地；变体由环境变量 `PERF_VARIANT` 选择，默认 `base`）：
 
 ```bash
 python3 framework/run_case.py --case software/AI/numpy/case.yaml --version 2.4.3 \
