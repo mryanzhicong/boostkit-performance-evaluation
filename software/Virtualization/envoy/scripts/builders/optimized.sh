@@ -448,20 +448,52 @@ envoy_expected_bazel_sha256() {
 # Download the pinned Bazel binary on the host and verify it before it is
 # copied into the container.  Runs on the host on purpose: the host can resume
 # and retry a download, and the result is cached in the task work dir.
+#
+# Local-first: the pipeline pre-places the exact release file (for aarch64 the
+# name really is bazel-7.7.1-linux-arm64, not ...-aarch64) in
+# ${ENVOY_OFFLINE_DIR}; when it is there and matches the pinned digest, the
+# binary is installed into the work dir with no network access at all.
 stage_bazel_binary() {
     local version="$1" output="$2" arch="${EXPECTED_ARCH}"
     local name url expected actual size magic attempt
+    local offline_binary
 
     name="$(envoy_bazel_binary_name "${version}" "${arch}")" || {
         log_message "ERROR: no Bazel binary mapping for architecture ${arch}"
         return 30
     }
+    offline_binary="${ENVOY_OFFLINE_DIR}/${name}"
+    expected="$(envoy_expected_bazel_sha256 "${version}" "${arch}")"
+    if [[ -f "${offline_binary}" ]]; then
+        # Verify the offline copy before trusting it: a wrong file here would
+        # otherwise poison every later build from the shared work dir.
+        size="$(wc -c < "${offline_binary}" | tr -d ' ')"
+        magic="$(head -c 4 "${offline_binary}" 2>/dev/null | od -An -tx1 | tr -d ' \n')"
+        if (( size < 10000000 )) || [[ "${magic}" != "7f454c46" ]]; then
+            log_message "ERROR: ${offline_binary} is not a usable Bazel binary (size=${size} magic=${magic})"
+            log_message "ERROR: replace it with the real release file or remove it to allow a download"
+            return 30
+        fi
+        if [[ -n "${expected}" ]]; then
+            actual="$(sha256sum "${offline_binary}" | awk '{print $1}')"
+            if [[ "${actual}" != "${expected}" ]]; then
+                log_message "ERROR: ${offline_binary} checksum mismatch (expected ${expected}, got ${actual})"
+                log_message "ERROR: replace it with the real release file or remove it to allow a download"
+                return 30
+            fi
+        fi
+        log_deps "using pre-downloaded ${name} from ${offline_binary}"
+        install -m 0755 "${offline_binary}" "${output}" || return 30
+        log_message "staged Bazel ${version} from the offline directory (${size} bytes, sha256 ${actual:-unpinned})"
+        return 0
+    fi
     url="${ENVOY_BAZEL_BINARY_BASE_URL%/}/${version}/${name}"
     for attempt in 1 2; do
         if [[ ! -s "${output}" ]]; then
-            log_message "staging Bazel ${version} on the host from ${url}"
+            log_deps "downloading ${name} from ${url} (not found at ${offline_binary})"
             fetch_with_retries "${url}" "${output}" || {
                 log_message "ERROR: could not download ${name} from ${url}"
+                envoy_offline_hint "${name}" "${expected}"
                 return 30
             }
         else
@@ -487,6 +519,7 @@ stage_bazel_binary() {
         actual="$(sha256sum "${output}" | awk '{print $1}')"
         [[ "${actual}" == "${expected}" ]] || {
             log_message "ERROR: ${name} checksum mismatch (expected ${expected}, got ${actual})"
+            envoy_offline_hint "${name}" "${expected}"
             return 30
         }
         log_message "Bazel ${version} binary verified (${size} bytes, sha256 ${actual})"
@@ -655,6 +688,7 @@ run_bazel_attempt() {
 # container's OpenSSL 3.5.6 so engine and runtime share one version.
 build_kae_engine_in_container() {
     local host_tarball="${PERF_WORK_DIR}/build/KAE-kae2.tar.gz"
+    local offline_kae="${ENVOY_OFFLINE_DIR}/KAE-kae2.tar.gz"
     local host_log="${PERF_WORK_DIR}/build/kae-engine-build.log"
     local engine_dir="${PERF_WORK_DIR}/kae/engines35"
     local kae_src="" kae_source="missing" engine_state="missing" rsa_state="failed"
@@ -695,13 +729,21 @@ build_kae_engine_in_container() {
         # The repository default branch is "kae2" and the archive expands to
         # KAE-kae2/, so the source directory is resolved instead of assumed.
         if [[ ! -s "${host_tarball}" ]]; then
-            log_message "downloading the KAE source archive on the host"
-            fetch_with_retries \
-                "https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz" \
-                "${host_tarball}" || {
-                log_message "ERROR: could not download the KAE source archive"
-                return 30
-            }
+            # Same local-first rule as the other assets: a pre-placed archive in
+            # the read-only offline directory avoids the flaky GitHub transfer.
+            if [[ -f "${offline_kae}" ]]; then
+                log_deps "using pre-downloaded KAE-kae2.tar.gz from ${offline_kae}"
+                install -m 0644 "${offline_kae}" "${host_tarball}" || return 30
+            else
+                log_deps "downloading KAE-kae2.tar.gz from https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz (not found at ${offline_kae})"
+                fetch_with_retries \
+                    "https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz" \
+                    "${host_tarball}" || {
+                    log_message "ERROR: could not download the KAE source archive"
+                    envoy_offline_hint "KAE-kae2.tar.gz"
+                    return 30
+                }
+            fi
         fi
         size="$(wc -c < "${host_tarball}" 2>/dev/null || echo 0)"
         log_message "KAE source archive: ${host_tarball} (${size} bytes)"
@@ -808,8 +850,10 @@ build_envoy_in_container() {
     local source_dir="${build_root}/envoy-${SOFTWARE_VERSION}"
     local host_log="${PERF_WORK_DIR}/build/envoy-bazel-build.log"
     local host_tarball="${PERF_WORK_DIR}/build/envoy-v${SOFTWARE_VERSION}.tar.gz"
+    local offline_tarball="${ENVOY_OFFLINE_DIR}/envoy-v${SOFTWARE_VERSION}.tar.gz"
     local host_bazelisk="${PERF_WORK_DIR}/build/bazelisk-linux-arm64"
-    local host_bazel="" bazel_version=""
+    local offline_bazelisk="${ENVOY_OFFLINE_DIR}/bazelisk-linux-arm64"
+    local host_bazel="" bazel_version="" tarball_size
     local jobs="${ENVOY_BUILD_JOBS:-3}"
 
     mkdir -p "${PERF_WORK_DIR}/build" || return 30
@@ -838,12 +882,35 @@ build_envoy_in_container() {
     # Everything below stays inside the container filesystem so the shared work
     # dir never receives root-owned trees; only the final binary and the build
     # log are copied out and handed back to the runner user.
+    #
+    # Local-first: a pre-placed source archive in the offline directory wins over
+    # the network (github.com on the runner times out at random).  Both paths end
+    # with a size floor, because a truncated archive only fails much later inside
+    # tar and wastes the rest of the stage.
     if [[ ! -s "${host_tarball}" ]]; then
-        log_message "downloading the Envoy ${SOFTWARE_VERSION} source archive on the host"
-        fetch_with_retries \
-            "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" \
-            "${host_tarball}" || return 30
+        if [[ -f "${offline_tarball}" ]]; then
+            log_deps "using pre-downloaded envoy-v${SOFTWARE_VERSION}.tar.gz from ${offline_tarball}"
+            install -m 0644 "${offline_tarball}" "${host_tarball}" || return 30
+        else
+            log_deps "downloading envoy-v${SOFTWARE_VERSION}.tar.gz from https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz (not found at ${offline_tarball})"
+            fetch_with_retries \
+                "https://github.com/envoyproxy/envoy/archive/refs/tags/v${SOFTWARE_VERSION}.tar.gz" \
+                "${host_tarball}" || {
+                log_message "ERROR: could not download the Envoy ${SOFTWARE_VERSION} source archive"
+                envoy_offline_hint "envoy-v${SOFTWARE_VERSION}.tar.gz"
+                return 30
+            }
+        fi
     fi
+    tarball_size="$(wc -c < "${host_tarball}" 2>/dev/null | tr -d ' ')"
+    tarball_size="${tarball_size:-0}"
+    if (( tarball_size < 1000000 )); then
+        log_message "ERROR: the Envoy ${SOFTWARE_VERSION} source archive is too small (${tarball_size} bytes): ${host_tarball}"
+        rm -f "${host_tarball}"
+        envoy_offline_hint "envoy-v${SOFTWARE_VERSION}.tar.gz"
+        return 30
+    fi
+    log_message "Envoy source archive ready: ${host_tarball} (${tarball_size} bytes)"
     envoy_phase_begin "envoy-source"
     log_message "extracting the Envoy ${SOFTWARE_VERSION} source inside the container"
     docker exec --user 0 "${ENVOY_CONTAINER_NAME}" mkdir -p "${build_root}" || return 30
@@ -881,10 +948,21 @@ build_envoy_in_container() {
     else
         log_message "WARNING: could not stage Bazel ${bazel_version}; falling back to bazelisk inside the container"
         if [[ ! -s "${host_bazelisk}" ]]; then
-            log_message "downloading bazelisk on the host"
-            fetch_with_retries \
-                "https://github.com/bazelbuild/bazelisk/releases/latest/download/bazelisk-linux-arm64" \
-                "${host_bazelisk}" || return 30
+            # bazelisk is only a fallback, so it is not worth a mutable
+            # `releases/latest` lookup: pin v1.25.0 and prefer the pre-placed
+            # copy in the offline directory.
+            local bazelisk_url="https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-arm64"
+            if [[ -f "${offline_bazelisk}" ]]; then
+                log_deps "using pre-downloaded bazelisk-linux-arm64 from ${offline_bazelisk}"
+                install -m 0755 "${offline_bazelisk}" "${host_bazelisk}" || return 30
+            else
+                log_deps "downloading bazelisk-linux-arm64 from ${bazelisk_url} (not found at ${offline_bazelisk})"
+                fetch_with_retries "${bazelisk_url}" "${host_bazelisk}" || {
+                    log_message "ERROR: could not download bazelisk-linux-arm64"
+                    envoy_offline_hint "bazelisk-linux-arm64"
+                    return 30
+                }
+            fi
         fi
         docker cp "${host_bazelisk}" "${ENVOY_CONTAINER_NAME}:/usr/local/bin/bazelisk" || return 30
         docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chmod 0755 /usr/local/bin/bazelisk || return 30
@@ -896,13 +974,18 @@ build_envoy_in_container() {
     # mapping, and the Blue runner's github.com access drops at random, so a
     # handful of them time out on almost every run.  Any archive that cannot be
     # downloaded on the runner can be fetched on a host that reaches GitHub and
-    # committed here under its URL basename, which is how bazel matches files in
+    # placed under its URL basename, which is how bazel matches files in
     # --distdir (it then verifies the sha256 and downloads on a mismatch).  The
     # directory is optional: without it bazel downloads.
-    local distdir="${SCRIPT_DIR}/third_party/bazel-distdir"
+    #
+    # ENVOY_BAZEL_DISTDIR (common.sh) points at the offline directory's full
+    # distdir when it exists and otherwise at the vendored copy in the checkout.
+    # The files are copied into the container, so the read-only offline input is
+    # never mounted or written.
+    local distdir="${ENVOY_BAZEL_DISTDIR}"
     local distdir_ready=0
     if [[ -d "${distdir}" ]] && [[ -n "$(ls -A "${distdir}" 2>/dev/null)" ]]; then
-        log_message "staging $(find "${distdir}" -type f | wc -l | tr -d ' ') pre-downloaded bazel archives"
+        log_deps "staging $(find "${distdir}" -type f | wc -l | tr -d ' ') pre-downloaded bazel archives from ${distdir}"
         docker exec --user 0 "${ENVOY_CONTAINER_NAME}" rm -rf "${build_root}/distdir" || return 30
         docker cp "${distdir}" "${ENVOY_CONTAINER_NAME}:${build_root}/distdir" || {
             log_message "ERROR: could not copy the bazel distdir into the container"
