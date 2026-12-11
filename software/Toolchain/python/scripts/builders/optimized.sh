@@ -43,18 +43,7 @@ require_python_tools() {
         return 30
     fi
 
-    local dnf_options=()
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
-    log_message "installing missing Python test packages: ${packages[*]}"
-    if [[ "$(id -u)" -eq 0 ]]; then
-        dnf "${dnf_options[@]}" install -y "${packages[@]}" || return 30
-    elif ! command -v sudo >/dev/null 2>&1; then
-        log_message "ERROR: sudo is required to install Python test prerequisites"
-        return 30
-    elif ! sudo -n dnf "${dnf_options[@]}" install -y "${packages[@]}"; then
-        log_message "ERROR: failed to install Python test prerequisites"
-        return 30
-    fi
+    python_install_dnf_packages "Python test" "${packages[@]}" || return $?
 
     for command_name in git gcc make python3 nproc sudo; do
         if ! command -v "${command_name}" >/dev/null 2>&1; then
@@ -86,6 +75,27 @@ prepare_cpython_source() {
         return 30
     }
     export GIT_TERMINAL_PROMPT=0
+    local archive=""
+    if archive="$(python_local_cpython_archive)"; then
+        python_verify_local_archive "${archive}" "${PYTHON_SOURCE_SHA256}" \
+            "CPython ${SOFTWARE_VERSION}" || return $?
+        log_message "[deps] extracting the pre-staged CPython ${SOFTWARE_VERSION} archive: ${archive}"
+        mkdir -p "${SOURCE_DIR}" || {
+            log_message "ERROR: cannot create the CPython source directory: ${SOURCE_DIR}"
+            return 30
+        }
+        tar -xzf "${archive}" -C "${SOURCE_DIR}" --strip-components=1 || {
+            log_message "ERROR: cannot extract ${archive} into ${SOURCE_DIR}"
+            return 30
+        }
+        [[ -f "${SOURCE_DIR}/configure" ]] || {
+            log_message "ERROR: [deps] ${archive} did not yield a CPython source tree (missing ${SOURCE_DIR}/configure)"
+            return 30
+        }
+        log_message "[deps] pre-staged CPython source tree is ready: ${SOURCE_DIR}"
+        return 0
+    fi
+    log_message "[deps] no pre-staged CPython archive at ${PYTHON_SOURCE_ARCHIVE_DIR}/${PYTHON_SOURCE_TARBALL} (expected sha256 ${PYTHON_SOURCE_SHA256:-recorded by the runner}); falling back to ${CPYTHON_SOURCE_URL}"
     log_message "cloning CPython v${SOFTWARE_VERSION} from ${CPYTHON_SOURCE_URL}"
     git clone --branch "v${SOFTWARE_VERSION}" --depth 1 \
         "${CPYTHON_SOURCE_URL}" "${SOURCE_DIR}" || {
@@ -130,20 +140,11 @@ verify_cpython_build() {
 
 cinderx_dnf_install() {
     local -a packages=("$@")
-    local -a dnf_options=()
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
     if ! command -v dnf >/dev/null 2>&1; then
         log_message "ERROR: dnf is required to install CinderX build prerequisites"
         return 30
     fi
-    if [[ "$(id -u)" -eq 0 ]]; then
-        dnf "${dnf_options[@]}" install -y "${packages[@]}"
-    elif command -v sudo >/dev/null 2>&1; then
-        sudo -n dnf "${dnf_options[@]}" install -y "${packages[@]}"
-    else
-        log_message "ERROR: sudo is required to install CinderX build prerequisites"
-        return 30
-    fi
+    python_install_dnf_packages "CinderX build" "${packages[@]}"
 }
 
 cinderx_compiler_major() {
@@ -253,25 +254,92 @@ install_python_build_tools() {
     }
 }
 
+# Clone the pinned CinderX revision from a pre-staged git bundle or from a tar
+# archive of a full clone.  Returns non-zero when the local source cannot carry
+# the commit provenance, so the caller falls back to the gitcode clone instead
+# of publishing an unverifiable revision.
+python_clone_cinderx_local() {
+    local source="$1" staging
+    staging="${PERF_WORK_DIR}/local-deps/cinderx-${CINDERX_SOURCE_SHA12}"
+
+    case "${source}" in
+        *.bundle)
+            # "git bundle verify" needs an existing repository, so the
+            # readability check uses list-heads, which also rejects a corrupt
+            # or truncated bundle outside any work tree.
+            git bundle list-heads "${source}" >/dev/null 2>&1 || {
+                log_message "[deps] WARNING: unreadable git bundle: ${source}"
+                return 1
+            }
+            git clone "${source}" "${CINDERX_SOURCE_DIR}" || {
+                log_message "[deps] WARNING: cannot clone the CinderX bundle ${source}"
+                rm -rf -- "${CINDERX_SOURCE_DIR:?}"
+                return 1
+            }
+            ;;
+        *.tar.gz)
+            if [[ ! -d "${staging}/.git" ]]; then
+                mkdir -p "${staging}" || return 1
+                tar -xzf "${source}" -C "${staging}" --strip-components=1 || {
+                    log_message "[deps] WARNING: cannot extract ${source}"
+                    return 1
+                }
+            fi
+            if [[ ! -d "${staging}/.git" ]]; then
+                log_message "[deps] WARNING: ${source} does not contain .git, so the CinderX commit cannot be recorded"
+                return 1
+            fi
+            git clone "${staging}" "${CINDERX_SOURCE_DIR}" || {
+                log_message "[deps] WARNING: cannot clone the CinderX tree ${staging}"
+                rm -rf -- "${CINDERX_SOURCE_DIR:?}"
+                return 1
+            }
+            ;;
+        *)
+            return 1
+            ;;
+    esac
+
+    if git -C "${CINDERX_SOURCE_DIR}" rev-parse --verify --quiet "${CINDERX_SOURCE_SHA12}^{commit}" >/dev/null; then
+        git -C "${CINDERX_SOURCE_DIR}" checkout --detach -f "${CINDERX_SOURCE_SHA12}" || return 1
+        log_message "[deps] checked out the pinned CinderX commit ${CINDERX_SOURCE_SHA12} from ${source}"
+    else
+        log_message "[deps] WARNING: ${source} does not contain the pinned commit ${CINDERX_SOURCE_SHA12}; using its ${CINDERX_REF} tip $(git -C "${CINDERX_SOURCE_DIR}" rev-parse --short HEAD 2>/dev/null)"
+    fi
+    return 0
+}
+
 prepare_cinderx_source() {
     [[ ! -e "${CINDERX_SOURCE_DIR}" ]] || {
         log_message "ERROR: CinderX source directory already exists: ${CINDERX_SOURCE_DIR}"
         return 30
     }
     export GIT_TERMINAL_PROMPT=0
-    log_message "cloning CinderX ${CINDERX_REF} from ${CINDERX_REPOSITORY}"
-    if ! git clone --branch "${CINDERX_REF}" \
-        "${CINDERX_REPOSITORY}" "${CINDERX_SOURCE_DIR}"; then
-        log_message "branch/tag checkout failed; retrying as an explicit revision"
-        rm -rf -- "${CINDERX_SOURCE_DIR}"
-        git clone "${CINDERX_REPOSITORY}" "${CINDERX_SOURCE_DIR}" || {
-            log_message "ERROR: failed to clone CinderX ${CINDERX_REF}"
-            return 30
-        }
-        git -C "${CINDERX_SOURCE_DIR}" checkout --detach "${CINDERX_REF}" || {
-            log_message "ERROR: CinderX revision does not exist: ${CINDERX_REF}"
-            return 30
-        }
+
+    local local_source="" local_ready=0
+    if local_source="$(python_local_cinderx_source)"; then
+        python_verify_local_archive "${local_source}" "${CINDERX_SOURCE_SHA256}" \
+            "CinderX ${CINDERX_SOURCE_SHA12}" || return $?
+        log_message "[deps] cloning CinderX from the pre-staged ${local_source}"
+        python_clone_cinderx_local "${local_source}" && local_ready=1
+    fi
+
+    if [[ "${local_ready}" -ne 1 ]]; then
+        log_message "[deps] no usable pre-staged CinderX source at ${CINDERX_SOURCE_ARCHIVE_DIR}/cinderx-${CINDERX_SOURCE_SHA12}.{bundle,tar.gz}; falling back to ${CINDERX_REPOSITORY}"
+        log_message "cloning CinderX ${CINDERX_REF} from ${CINDERX_REPOSITORY}"
+        if ! git clone --branch "${CINDERX_REF}" \
+            "${CINDERX_REPOSITORY}" "${CINDERX_SOURCE_DIR}"; then
+            log_message "branch/tag checkout failed; retrying as an explicit revision"
+            rm -rf -- "${CINDERX_SOURCE_DIR:?}"
+            git clone "${CINDERX_REPOSITORY}" "${CINDERX_SOURCE_DIR}" || {
+                log_message "ERROR: failed to clone CinderX ${CINDERX_REF}"
+                return 30
+            }
+            git -C "${CINDERX_SOURCE_DIR}" checkout --detach "${CINDERX_REF}" || {
+                log_message "ERROR: CinderX revision does not exist: ${CINDERX_REF}"
+                return 30
+            }
+        fi
     fi
 
     local head tree branch parent parent_tree range
@@ -375,8 +443,41 @@ build_cinderx() {
     }
 }
 
+CINDERX_JIT_AVAILABLE="false"
+CINDERX_JIT_VERSION=""
+CINDERX_JIT_ENABLED=""
+
+# Prove that the JIT submodule of the installed CinderX is importable on this
+# architecture and capture the facts recorded in build_variant.json.  The probe
+# runs with the same CinderX environment the test stage uses, so a JIT that
+# needs the plugin enabled at start-up is still exercised here.
+cinderx_probe_jit() {
+    CINDERX_PLUGIN_ENABLE="${CINDERX_PLUGIN_ENV}" \
+    PYTHONJITAUTO="${CINDERX_PYTHONJITAUTO}" \
+        "${PYTHON_BIN}" - <<'PY'
+import importlib.metadata as metadata
+import json
+import sys
+
+report = {"available": False, "version": "", "enabled": None, "error": ""}
+try:
+    import cinderx.jit as jit  # noqa: F401
+except Exception as exc:  # noqa: BLE001 - report any import failure verbatim
+    report["error"] = f"{type(exc).__name__}: {exc}"
+    print(json.dumps(report))
+    raise SystemExit(1)
+report["available"] = True
+report["version"] = getattr(jit, "__version__", "") or metadata.version("cinderx")
+try:
+    report["enabled"] = bool(jit.is_enabled())
+except Exception:  # noqa: BLE001 - is_enabled is optional for a build check
+    report["enabled"] = None
+print(json.dumps(report))
+PY
+}
+
 verify_cinderx_build() {
-    local version
+    local version probe arch
     version="$("${PYTHON_BIN}" -c 'import importlib.metadata as metadata; print(metadata.version("cinderx"))' 2>/dev/null)" || {
         log_message "ERROR: CinderX distribution is not installed in the private CPython"
         return 40
@@ -391,6 +492,26 @@ verify_cinderx_build() {
         return 40
     }
     log_message "CinderX ${CINDERX_VERSION} installed into ${PYTHON_BIN}"
+
+    # Only the aarch64 build carries the JIT; the stock fallback used on other
+    # architectures never reaches this function, and a foreign architecture
+    # keeps the historical import check above.
+    arch="$(normalize_architecture "${EXPECTED_ARCH}")"
+    [[ "${arch}" == aarch64 ]] || return 0
+
+    if ! probe="$(cinderx_probe_jit)"; then
+        log_message "ERROR: CinderX is installed but its JIT is not importable: import cinderx.jit failed"
+        log_message "probe report: ${probe:-no report}"
+        return 40
+    fi
+    CINDERX_JIT_AVAILABLE="$(printf '%s' "${probe}" | python3 -c 'import json,sys; print("true" if json.load(sys.stdin).get("available") else "false")')"
+    CINDERX_JIT_VERSION="$(printf '%s' "${probe}" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("version") or "")')"
+    CINDERX_JIT_ENABLED="$(printf '%s' "${probe}" | python3 -c 'import json,sys; value = json.load(sys.stdin).get("enabled"); print("" if value is None else ("true" if value else "false"))')"
+    [[ "${CINDERX_JIT_AVAILABLE}" == true ]] || {
+        log_message "ERROR: import cinderx.jit succeeded but the probe reported no JIT: ${probe}"
+        return 40
+    }
+    log_message "CinderX JIT is importable: version ${CINDERX_JIT_VERSION} (initialized ${CINDERX_JIT_ENABLED:-unknown})"
 }
 
 write_cinderx_build_variant() {
@@ -410,14 +531,17 @@ write_cinderx_build_variant() {
         "$("${CINDERX_CC}" --version | head -n 1)" \
         "${GCC_VERSION_STRING}" \
         "${CINDERX_PLUGIN_ENV}" \
-        "${CINDERX_PYTHONJITAUTO}" <<'PY'
+        "${CINDERX_PYTHONJITAUTO}" \
+        "${CINDERX_JIT_AVAILABLE}" \
+        "${CINDERX_JIT_VERSION}" \
+        "${CINDERX_JIT_ENABLED}" <<'PY'
 import json
 import os
 import sys
 
 argv = sys.argv[1:]
-if len(argv) != 17:
-    print(f"expected 17 arguments, got {len(argv)}", file=sys.stderr)
+if len(argv) != 20:
+    print(f"expected 20 arguments, got {len(argv)}", file=sys.stderr)
     raise SystemExit(2)
 (
     path,
@@ -437,6 +561,9 @@ if len(argv) != 17:
     python_gcc,
     plugin_enabled,
     jit_auto,
+    jit_available,
+    jit_version,
+    jit_enabled,
 ) = argv
 
 payload = {
@@ -461,6 +588,13 @@ payload = {
         "lto": lto,
         "plugin_enable": plugin_enabled,
         "python_jit_auto": jit_auto,
+        "jit": {
+            "available": jit_available == "true",
+            "version": jit_version,
+            "enabled": None
+            if jit_enabled not in ("true", "false")
+            else jit_enabled == "true",
+        },
     },
     "toolchain": {"python_gcc": python_gcc, "cinderx_gcc": cinderx_gcc},
     "configure_options": os.environ.get("CONFIGURE_OPTIONS", ""),

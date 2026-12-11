@@ -202,6 +202,13 @@ print(f"CinderX JIT enabled: {jit.is_enabled()}, probe compiled: {jit.is_jit_com
 `CinderX JIT enabled: True, probe compiled: True`。这两行连同 `start` 日志中固定的
 取点 `pinned CinderX source: <commit> (<branch>)` 就是可判定的生效证据。
 
+构建阶段（aarch64）也会做一次 `import cinderx.jit` 的轻量探针：`import cinderx`
+成功但 `cinderx.jit` 不可导入时构建以 40 失败，不再产出一个"装上了但没有 JIT"的
+解释器；探针结果写入 `build_variant.json` 的
+`cinderx.jit.{available,version,enabled}`，并随 `parse_benchmark.py` 进入
+`benchmark_python.json` 的 `parameters.cinderx_build.jit`。`x86_64` 走 stock 回退时
+不做这项检查，`build_variant.json` 仍是 `source.mode=upstream-stock`、`parameters.cinderx=false`。
+
 `test` 阶段还会在 pyperformance 虚拟环境的解释器上重复同一组检查（同样的
 `CINDERX_PLUGIN_ENABLE` 与 `PYTHONJITAUTO`），失败返回 50。这一步证明 benchmark
 worker 实际使用的解释器也能加载并使用 CinderX，而不只是私有解释器可以导入。
@@ -319,6 +326,50 @@ JIT 编译探针，`parse_benchmark.py` 不再要求 `PYTHON_EXPECTED_COMMIT`，
 与 aarch64 的 `optimized`（原生 CPython + CinderX）不是同一个运行时。跨架构对比的
 比值里同时包含"架构差异"和"调优差异"，不能单独解读成调优收益。
 
+## 本地依赖（离线预置）
+
+调优版与基础版共用同一套"先查本地、没有才下载"的规则：顺序、`[deps]` 日志前缀与
+缺失行为见 [README.md](README.md) 的「本地依赖（离线预置）」。本地根默认
+`/home/runner/software`，组件目录 `/home/runner/software/python/`，全部只读输入，
+脚本只往 `PERF_WORK_DIR` 里解压和编译。调优版额外用到的条目：
+
+| 用途 | 默认本地路径 | 覆盖变量 | 来源 | 期望 sha256 |
+|---|---|---|---|---|
+| CPython 源码包 | `/home/runner/software/python/Python-3.14.3.tgz` | `PYTHON_SOURCE_ARCHIVE_DIR`、`PYTHON_SOURCE_TARBALL`、`PYTHON_SOURCE_SHA256` | <https://www.python.org/ftp/python/3.14.3/Python-3.14.3.tgz> | 脚本未内置；预置方生成并记录 |
+| CinderX 源码 | `/home/runner/software/python/cinderx-4da05d2a9c8d.bundle`（或同名 `.tar.gz`） | `CINDERX_SOURCE_ARCHIVE_DIR`、`CINDERX_SOURCE_SHA12`、`CINDERX_SOURCE_SHA256` | <https://gitcode.com/openeuler/cinderx.git> | 同上，记录到 `<文件>.sha256` |
+| CinderX 构建 RPM 闭包 | `/home/runner/software/python/rpms/<arch>/` | `PYTHON_RPM_DIR` | 各发行版仓库 / 华为云 openEuler 镜像 | 可选；`dnf` 校验签名 |
+| wheelhouse | `/home/runner/software/python/wheels/` | `PYTHON_WHEELHOUSE_DIR` | 华为云 PyPI | `wheels/SHA256SUMS` |
+
+`<sha12>` 是 `CINDERX_SOURCE_SHA12`，默认 `4da05d2a9c8d`（`cinderx 2026.11.26.0`，
+即 `build_variant.json` 里的 `source.head` 前 12 位）。CinderX 预置命令（在
+121.37.54.42 上执行）：
+
+```bash
+export DEPS=/home/runner/software/python
+mkdir -p "${DEPS}"
+git clone https://gitcode.com/openeuler/cinderx.git /tmp/cinderx-src
+git -C /tmp/cinderx-src bundle create "${DEPS}/cinderx-4da05d2a9c8d.bundle" \
+  4da05d2a9c8df1662539794b7d6d4c7493da8374
+( cd "${DEPS}" && sha256sum cinderx-4da05d2a9c8d.bundle > cinderx-4da05d2a9c8d.bundle.sha256 )
+rm -rf /tmp/cinderx-src
+
+# CinderX 编译期 RPM 闭包（可选，离线装机时省掉在线仓库）
+dnf download --resolve --destdir "${DEPS}/rpms/$(uname -m)" \
+  gcc-c++ cmake ninja-build zlib-devel \
+  gcc-toolset-14-gcc gcc-toolset-14-gcc-c++ gcc-toolset-14-libgcc gcc-toolset-14-libstdc++-devel
+```
+
+命中 bundle 时脚本先用 `git bundle list-heads` 确认可读（`git bundle verify` 要求工作树本身
+在某个仓库里，不适用于 Runner 的临时目录），再 `git clone <bundle>` 并检出 `<sha12>`
+对应的提交；包里不含该提交时告警并改用包内 `CINDERX_REF` 的最新提交，此时
+`cinderx-source.txt` 里的 commit 与 `<sha12>` 不同，比较结果前要核对。`.tar.gz` 只在
+解压后带 `.git`（能记录 commit）时可用，否则回退 gitcode 克隆。未命中时沿用原有的
+`git clone https://gitcode.com/openeuler/cinderx.git` + 取点记录逻辑。
+
+缺失与失败同样分两类：本地包缺失、摘要不符（返回 30，错误信息给出绝对路径与期望
+摘要）、RPM 闭包不完整都会回退在线来源，回退也失败才返回 30；`dnf`/`sudo`/`gcc`
+不可用、内存不足、Runner 网络不可达属于运行环境问题，不是缺依赖。
+
 ## 已知限制
 
 - CinderX 官方预编译 wheel 以 AArch64 为主；本用例在两种架构上都从源码构建，
@@ -328,8 +379,10 @@ JIT 编译探针，`parse_benchmark.py` 不再要求 `PYTHON_EXPECTED_COMMIT`，
   `build_variant.json`，因此这些收益不在测量范围内。
 - 测量期间 CinderX JIT 自动编译热点函数，`auto:2` 与上游性能测试文档一致；轻量帧、
   OSR 等运行时开关保持 CinderX 上游默认值，不额外调优。
-- 构建阶段需要访问 dnf 软件仓库、GitHub（CPython）、gitcode（CinderX）和华为云
-  PyPI（构建后端）；测试阶段创建 pyperformance venv 时需要同一 PyPI 源与代理。
+- 构建阶段与测试阶段的外部输入都可以离线预置：CPython 源码包、CinderX 源码
+  bundle/tarball、dnf RPM 闭包与 wheelhouse 预置到位后，构建、CinderX 编译、
+  `pyperformance` 安装与基准 venv 创建都不再需要访问 dnf 仓库、GitHub、gitcode
+  或华为云 PyPI；未预置时仍按「本地依赖（离线预置）」中的顺序回退在线来源。
 - 调优版与基础版是不同运行时，不能把同一架构的 base 与 optimized 结果直接相减
   当作调优收益；本仓库也不生成这种对照。
 - 静态检查只能证明脚本结构与边界；真实构建、JIT 加载和正式双架构矩阵仍需在
