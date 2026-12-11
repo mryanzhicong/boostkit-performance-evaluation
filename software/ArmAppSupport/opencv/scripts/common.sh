@@ -72,12 +72,28 @@ OPENCV_OPT_NORM_THREADS="${OPENCV_OPT_NORM_THREADS:-1}"
 
 # ------------------------------------------------------------------------------
 # Open-box media (archived on the runners, never committed to git).
+# The archive has no public URL, so the three YUV files can only be pre-seeded on
+# the runner: nothing is downloaded here.  The component-local directory is the
+# contracted location, the legacy shared video directories stay as fallbacks, and
+# a non-empty OPENCV_MEDIA_DIR still wins over both.
 # ------------------------------------------------------------------------------
 OPENCV_MEDIA_JSON="${SCRIPT_DIR}/fixtures/media.json"
 OPENCV_MEDIA_CONTAINER_DIR="/media-input"
+OPENCV_LOCAL_MEDIA_DIR="/home/runner/software/opencv/media"
+OPENCV_LOCAL_VIDEO_DIR="/home/runner/software/opencv/video"
 OPENCV_DEFAULT_MEDIA_DIRS=(
+    "${OPENCV_LOCAL_MEDIA_DIR}"
+    "${OPENCV_LOCAL_VIDEO_DIR}"
     "/home/runner/software/media/video"
     "/home/test/Test/video"
+)
+# Mirrors the "videos" block of fixtures/media.json.  Only used when the host has
+# no python3 to read the manifest; the runner always has one, this just keeps the
+# check offline.  opencv has no BQTerrace alias: only the primary name is valid.
+OPENCV_MEDIA_FALLBACK_NAMES=(
+    "BQTerrace_1920x1080_60.yuv"
+    "Film2012_1920x1080_25_8bit_8Mbps.yuv"
+    "messi_1920x1080_25_1000.yuv"
 )
 OPENCV_BUILD_JOBS="${OPENCV_BUILD_JOBS:-$(nproc)}"
 OPENCV_CONTAINER_DEPS=(
@@ -194,6 +210,7 @@ configure_runtime_paths() {
     export OPENCV_BENCH_DIR OPENCV_RUNS_DIR OPENCV_MEDIA_DIR OPENCV_LOG
     export OPENCV_ARCHIVE_NAME OPENCV_ARCHIVE_SHA256 OPENCV_SOURCE_ARCHIVE_DIR
     export OPENCV_BUILD_JOBS OPENCV_MEDIA_JSON OPENCV_MEDIA_CONTAINER_DIR
+    export OPENCV_LOCAL_MEDIA_DIR OPENCV_LOCAL_VIDEO_DIR
     export OPENCV_OPT_SRC_DIR OPENCV_BUILD_LOG_DIR OPENCV_OPT_NORM_THREADS
     export OPENCV_OPT_SOURCE_REPO OPENCV_OPT_SOURCE_COMMIT OPENCV_OPT_PATCH_DIR
 }
@@ -205,30 +222,103 @@ initialize_runtime() {
 }
 
 # ------------------------------------------------------------------------------
-# Media discovery: env override, then the runner archive, then the material
-# machine location.
+# Media discovery: env override, then the component-local archive, then the
+# legacy runner/material-machine locations.  A directory only counts when every
+# manifest input is present, so a stale/empty mount fails here (exit code 40)
+# instead of in the container mid-run.
 # ------------------------------------------------------------------------------
-opencv_resolve_media() {
-    local candidate
-    if [[ -n "${OPENCV_MEDIA_DIR}" ]] && [[ -d "${OPENCV_MEDIA_DIR}" ]]; then
-        export OPENCV_MEDIA_DIR
-        log_message "open-box media directory: ${OPENCV_MEDIA_DIR}"
+
+# Emit one line per manifest video: primary filename, then accepted aliases,
+# tab separated.  fixtures/media.json is the single source of truth.
+opencv_media_requirements() {
+    local entry
+    if command -v python3 >/dev/null 2>&1 && [[ -f "${OPENCV_MEDIA_JSON}" ]]; then
+        python3 - "${OPENCV_MEDIA_JSON}" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    document = json.load(stream)
+for video in document["videos"].values():
+    names = [video["filename"], *video.get("alternate_filenames", [])]
+    print("\t".join(names))
+PY
         return 0
     fi
-    for candidate in "${OPENCV_DEFAULT_MEDIA_DIRS[@]}"; do
-        if [[ -d "${candidate}" ]]; then
-            OPENCV_MEDIA_DIR="${candidate}"
-            break
-        fi
+    for entry in "${OPENCV_MEDIA_FALLBACK_NAMES[@]}"; do
+        printf '%s\n' "${entry}"
     done
-    if [[ -z "${OPENCV_MEDIA_DIR}" ]] || [[ ! -d "${OPENCV_MEDIA_DIR}" ]]; then
-        log_message "ERROR: open-box media directory is missing; set OPENCV_MEDIA_DIR"
-        log_message "       checked: ${OPENCV_DEFAULT_MEDIA_DIRS[*]}"
-        log_message "       expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+}
+
+# Existence only: hashing 9 GiB on every stage would cost more than the run; the
+# in-container harness owns the byte/sha256 verification (bench_norm.py).
+opencv_check_media_files() {
+    local directory="$1"
+    local group name present required=0
+    local -a names=() missing=()
+    while IFS= read -r group; do
+        [[ -n "${group}" ]] || continue
+        required=$((required + 1))
+        IFS=$'\t' read -r -a names <<< "${group}"
+        present=""
+        for name in "${names[@]}"; do
+            if [[ -f "${directory}/${name}" ]]; then
+                present="${name}"
+                break
+            fi
+        done
+        if [[ -z "${present}" ]]; then
+            missing+=("${names[0]}")
+            log_message "[deps] MISSING: ${names[0]}"
+            if [[ "${#names[@]}" -gt 1 ]]; then
+                log_message "[deps]          accepted aliases: ${names[*]:1}"
+            fi
+            log_message "[deps]          place it at ${OPENCV_LOCAL_MEDIA_DIR}/${names[0]}"
+            log_message "[deps]          sudo install -m0644 <source>/${names[0]} ${OPENCV_LOCAL_MEDIA_DIR}/"
+        fi
+    done < <(opencv_media_requirements)
+    if [[ "${required}" -eq 0 ]]; then
+        log_message "[deps] ERROR: no media requirements could be read from ${OPENCV_MEDIA_JSON}"
+        return 30
+    fi
+    if [[ "${#missing[@]}" -ne 0 ]]; then
+        log_message "[deps] ERROR: ${#missing[@]} of the ${required} open-box YUV inputs are missing from ${directory}"
+        log_message "[deps]        media is only pre-seeded, never downloaded;"
+        log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for sizes and sha256"
         return 40
     fi
+    return 0
+}
+
+opencv_resolve_media() {
+    local candidate
+    if [[ -n "${OPENCV_MEDIA_DIR}" ]]; then
+        log_message "[deps] media directory (OPENCV_MEDIA_DIR): ${OPENCV_MEDIA_DIR}"
+        if [[ ! -d "${OPENCV_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: OPENCV_MEDIA_DIR is not a directory: ${OPENCV_MEDIA_DIR}"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置)"
+            return 40
+        fi
+    else
+        for candidate in "${OPENCV_DEFAULT_MEDIA_DIRS[@]}"; do
+            if [[ -d "${candidate}" ]]; then
+                OPENCV_MEDIA_DIR="${candidate}"
+                break
+            fi
+        done
+        if [[ -z "${OPENCV_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: open-box media directory is missing; set OPENCV_MEDIA_DIR"
+            log_message "[deps]        checked: ${OPENCV_DEFAULT_MEDIA_DIRS[*]}"
+            log_message "[deps]        expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for the install commands"
+            return 40
+        fi
+        log_message "[deps] media directory: ${OPENCV_MEDIA_DIR}"
+    fi
+    opencv_check_media_files "${OPENCV_MEDIA_DIR}" || return $?
     export OPENCV_MEDIA_DIR
-    log_message "open-box media directory: ${OPENCV_MEDIA_DIR}"
 }
 
 opencv_require_host_tools() {

@@ -160,7 +160,7 @@ Framework 按阶段执行，变体用 `PERF_VARIANT` 指定：
 ```bash
 for stage in prepare build start test stop finalize; do
     PERF_VARIANT=optimized python3 framework/run_case.py \
-        --case software/Media/opencv/case.yaml --version 4.10.0 \
+        --case software/ArmAppSupport/opencv/case.yaml --version 4.10.0 \
         --architecture aarch64 --run-id "$PERF_RUN_ID" --stage "$stage" || break
 done
 ```
@@ -184,7 +184,7 @@ OPENCV_SAMPLES=5 ./opencv_test.sh --variant optimized --keep-workdir
 ```
 
 独立入口在 `PERF_VARIANT=optimized` 且未指定 `--results-dir` 时，默认结果目录是
-`software/Media/opencv/results/4.10.0/optimized/<run-id>/`；指定了目录则用指定目录。
+`software/ArmAppSupport/opencv/results/4.10.0/optimized/<run-id>/`；指定了目录则用指定目录。
 工作目录仍是 `/home/runner/boostkit-perf/opencv/local-*`，清理逻辑只删这个前缀。
 
 ## 结果与比较口径
