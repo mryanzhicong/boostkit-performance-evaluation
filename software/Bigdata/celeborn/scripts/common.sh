@@ -35,6 +35,9 @@ TPCDS_KIT_DIR_NAME=tpcds-kit
 TESTBENCH_DIR_NAME=hive-testbench-hdp3
 
 CELEBORN_OFFLINE_DIR="${CELEBORN_OFFLINE_DIR:-/home/runner/software/celeborn}"
+# Optional local RPM cache for the in-container toolchain; it is a read-only host input
+# staged into ${PERF_WORK_DIR}/rpms by prepare_container_toolchain.
+CELEBORN_RPM_CACHE_DIR="${CELEBORN_RPM_CACHE_DIR:-${CELEBORN_OFFLINE_DIR}/rpms}"
 CELEBORN_IMAGE_ARCHIVE_DIR="${CELEBORN_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 CELEBORN_CA_ANCHORS_DIR="${CELEBORN_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
 

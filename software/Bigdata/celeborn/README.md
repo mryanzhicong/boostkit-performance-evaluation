@@ -71,6 +71,49 @@ TPC-DS 源码按**内容**校验而非压缩字节：codeload 会重新打包归
 `sha256(文件)`，按相对路径排序拼成清单再取 SHA-256，与 `TPCDS_KIT_TREE_SHA256` 比对，不符即失败——
 提交内容变化会被发现，压缩方式变化不会误报。
 
+### 预置命令（离线 Runner）
+
+`/home/runner/software` 是**只读输入**：三个归档与容器镜像归档在这里各预置一次，之后每次运行只做摘要校验、
+不再联网（`scripts/common.sh` 的 `fetch_verified` 与 `scripts/builders/base.sh` 的 `download_tpcds_kit`
+都先看这里，命中后打印 `[deps]` 日志）。在 Runner（121.37.54.42）上以有 sudo 权限的账号执行：
+
+```bash
+sudo install -d -m 0755 /home/runner/software/celeborn
+sudo install -d -m 0755 /home/runner/software/openEuler-24.03-LTS-SP4
+cd /home/runner/software/celeborn
+# Celeborn / Spark 用 SHA-512，testbench 用 SHA-256；国内镜像优先，失败再换 archive.apache.org
+sudo curl -fSL --retry 3 -O https://mirrors.huaweicloud.com/apache/celeborn/0.5.3/apache-celeborn-0.5.3-bin.tgz
+sudo curl -fSL --retry 3 -O https://mirrors.huaweicloud.com/apache/spark/spark-3.5.2/spark-3.5.2-bin-hadoop3.tgz
+sudo curl -fSL --retry 3 -O https://codeload.github.com/databricks/tpcds-kit/tar.gz/1b7fb7529edae091684201fab142d956d6afd881
+sudo mv "1b7fb7529edae091684201fab142d956d6afd881" tpcds-kit.tar.gz
+sudo curl -fSL --retry 3 -O https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-x86.zip
+
+# 摘要与本文件表格、scripts/common.sh 的常量逐字一致
+sha512sum -c <<< "cc294b8589bde1a5c5340dd18f7b20ab3dfd904d072228ee473e76d05cbaf4d5152a61c8502fe9505e3f25ce05241b43dda72a028caf044043810fee15fb18c9  /home/runner/software/celeborn/apache-celeborn-0.5.3-bin.tgz"
+sha512sum -c <<< "ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539  /home/runner/software/celeborn/spark-3.5.2-bin-hadoop3.tgz"
+sha256sum -c <<< "7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee  /home/runner/software/celeborn/hive-testbench.zip"
+```
+
+容器镜像归档按架构取（x86_64 示例，aarch64 把 `x86_64` 换成本机架构名），`.sha256sum` 必须与归档同目录预置：
+
+```bash
+cd /home/runner/software/openEuler-24.03-LTS-SP4
+sudo curl -fSL --retry 3 -O https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/x86_64/openEuler-docker.x86_64.tar.xz
+sudo curl -fSL --retry 3 -O https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/x86_64/openEuler-docker.x86_64.tar.xz.sha256sum
+sha256sum -c openEuler-docker.x86_64.tar.xz.sha256sum
+```
+
+TPC-DS 源码不要用压缩包字节校验（codeload 会重新打包，字节不稳定），预置后按内容自检：
+
+```bash
+mkdir -p /tmp/tpcds-kit-verify && tar -xzf /home/runner/software/celeborn/tpcds-kit.tar.gz -C /tmp/tpcds-kit-verify
+python3 ${CASE_DIR}/scripts/builders/tree_digest.py /tmp/tpcds-kit-verify/tpcds-kit-1b7fb75... \
+    --expected 6bc2cdf0e91b07e4e3374d0f765051e2f8411a7d074fd4f88c411eaa6eabc5ee
+```
+
+任一件缺失或摘要不符时构建阶段以退出码 30 结束，日志给出应预置的绝对路径与期望摘要；容器内 `dnf` 的离线替代见
+「容器内准备」一节的 RPM 缓存。
+
 ### 实际命令形态
 
 以下是构建阶段真实执行的命令行（`${PERF_WORK_DIR}` 由 Framework 按
@@ -139,6 +182,16 @@ docker run --detach --name "${CELEBORN_CONTAINER_NAME}" \
 
 镜像源只改本次容器：注释 `meta` 元数据地址、`repo.openeuler.org` → `repo.huaweicloud.com/openeuler`，再执行上面的
 `dnf install`；不修改宿主机软件源或信任库。
+
+**离线 RPM 缓存（可选，替代上面的 `dnf install` 联网）**：把容器内要装的包预置到
+`/home/runner/software/celeborn/rpms/`（联网机器上一次取全：`dnf download --resolve --destdir ./rpms
+java-1.8.0-openjdk gcc make bison flex unzip tar gzip python3 procps-ng`，部分部署还需要 `MariaDB`
+相关的 `mariadb-server mariadb` 及其依赖）。`scripts/builders/base.sh` 的 `prepare_container_toolchain`
+此时打印 `[deps]` 日志，把 RPM 复制到容器可见的 `${PERF_WORK_DIR}/rpms/`，再在容器内先
+`dnf -y --disablerepo='*' --setopt=install_weak_deps=False install <rpm...>`（完全不碰仓库），失败退
+`rpm -Uvh --nodeps <rpm...>`；两条都失败、或缓存里没有提供 `java` 时，回退到上面切镜像源后的 `dnf install`，
+行为与之前完全一致。日志分别写 `${PERF_WORK_DIR}/dnf-rpm-cache.log` 与 `dnf-toolchain.log`，缓存目录可用
+`CELEBORN_RPM_CACHE_DIR` 覆盖（默认 `${CELEBORN_OFFLINE_DIR}/rpms`），缓存不存在时只打印一行 `[deps]` 说明。
 
 - **脚本出处**：`scripts/builders/dispatch.sh`、`scripts/builders/base.sh`、`scripts/common.sh`（容器块由
   `adaptation/scripts/add-container-block.py` 生成）

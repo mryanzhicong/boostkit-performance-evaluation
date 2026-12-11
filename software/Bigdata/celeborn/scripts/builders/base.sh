@@ -83,6 +83,44 @@ download_workload_assets() {
 
 prepare_container_toolchain() {
     local -a packages=(java-1.8.0-openjdk gcc make bison flex unzip tar gzip python3 procps-ng)
+    local rpm_cache="${CELEBORN_RPM_CACHE_DIR}"
+    local rpm_dir="${PERF_WORK_DIR}/rpms"
+    local -a rpm_files=()
+    local -a local_rpms=()
+    local rpm_file java_release=""
+
+    # Offline toolchain: ${CELEBORN_RPM_CACHE_DIR} is a read-only host input and the
+    # container only sees ${PERF_WORK_DIR}, so the RPMs are staged there first. When the
+    # cache satisfies the whole toolchain the configured repositories are never contacted;
+    # any failure falls back to the dnf path below, unchanged.
+    if [[ -d "${rpm_cache}" ]]; then
+        while IFS= read -r rpm_file; do rpm_files+=("${rpm_file}"); done \
+            < <(find "${rpm_cache}" -maxdepth 1 -type f -name '*.rpm' | sort)
+    fi
+    if (( ${#rpm_files[@]} > 0 )); then
+        mkdir -p "${rpm_dir}"
+        cp -f -- "${rpm_files[@]}" "${rpm_dir}/" || return 30
+        while IFS= read -r rpm_file; do local_rpms+=("${rpm_file}"); done \
+            < <(find "${rpm_dir}" -maxdepth 1 -type f -name '*.rpm' | sort)
+        log_message "[deps] installing the in-container toolchain from ${rpm_cache} (${#local_rpms[@]} package(s))"
+        if celeborn_container_exec_root dnf -y --disablerepo='*' --setopt=install_weak_deps=False \
+                install "${local_rpms[@]}" >>"${PERF_WORK_DIR}/dnf-rpm-cache.log" 2>&1 \
+            || celeborn_container_exec_root rpm -Uvh --nodeps "${local_rpms[@]}" \
+                >>"${PERF_WORK_DIR}/dnf-rpm-cache.log" 2>&1; then
+            if celeborn_container_exec bash -lc 'command -v java >/dev/null 2>&1'; then
+                java_release="$(celeborn_container_exec bash -lc 'java -version' 2>&1 | head -n 2 | tr '\n' ' ' || true)"
+                log_message "[deps] toolchain satisfied by ${rpm_cache}; the container did not reach the network"
+                log_message "in-container JDK: ${java_release}"
+                return 0
+            fi
+            log_message 'WARNING: the local RPM cache did not provide java, falling back to the configured dnf repositories'
+        else
+            log_message 'WARNING: installing from the local RPM cache failed, falling back to the configured dnf repositories'
+        fi
+    else
+        log_message "[deps] no RPM cache under ${rpm_cache}; the toolchain comes from the configured dnf repositories"
+    fi
+
     log_message "installing the in-container toolchain: ${packages[*]}"
     if ! celeborn_container_exec_root dnf -y --setopt=install_weak_deps=False install "${packages[@]}" \
         >"${PERF_WORK_DIR}/dnf-toolchain.log" 2>&1; then
@@ -94,7 +132,6 @@ prepare_container_toolchain() {
             return 30
         }
     fi
-    local java_release
     java_release="$(celeborn_container_exec bash -lc 'java -version' 2>&1 | head -n 2 | tr '\n' ' ' || true)"
     log_message "in-container JDK: ${java_release}"
 }
