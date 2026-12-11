@@ -69,7 +69,9 @@ netty_prepare_bombardier() {
         cp -- "${NETTY_PACKAGE_DIR}/bombardier-2.0.2-linux-${arch}" "${binary}" || return 30
     else
         netty_download "https://github.com/codesenberg/bombardier/releases/download/v2.0.2/${filename}" \
-            "${binary}" || return 30
+            "${binary}" ||
+            netty_download "https://gh-proxy.test.osinfra.cn/https://github.com/codesenberg/bombardier/releases/download/v2.0.2/${filename}" \
+                "${binary}" || return 30
     fi
     printf '%s  %s\n' "${checksum}" "${binary}" | sha256sum -c --status || {
         netty_error 'Bombardier SHA-256 mismatch'; return 30;
