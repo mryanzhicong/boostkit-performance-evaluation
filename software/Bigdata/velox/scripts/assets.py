@@ -38,7 +38,8 @@ SOURCES = {
 # velox-deps archive; the x86_64 set is the upstream centos_7 bundle only, so the
 # dependency step is skipped on that architecture (runtime.py installs whatever
 # the bundle carries and then links the in-container Boost 1.84 build).
-STAGED_CACHES = [Path("/home/runner/software/velox/packages")]
+VELOX_STAGED_DIR = Path("/home/runner/software/velox/packages")
+STAGED_CACHES = [VELOX_STAGED_DIR]
 ARCH_STAGED = {
     "aarch64": {
         "velox_bundle": ("gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar",
@@ -94,6 +95,11 @@ def preflight(work: Path, results: Path) -> None:
     if cpus < 64 or available < info["required_memory_bytes"] or free < info["required_disk_bytes"]:
         raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
 
+def fail(message: str) -> RuntimeError:
+    """Log a [deps] failure line and return the exception to raise."""
+    print(f"[deps] ERROR: {message}", flush=True)
+    return RuntimeError(message)
+
 def download(work: Path, results: Path, arch: str) -> None:
     archives = work / "downloads"
     archives.mkdir(exist_ok=True)
@@ -102,34 +108,55 @@ def download(work: Path, results: Path, arch: str) -> None:
         target = archives / url.rsplit("/", 1)[-1]
         caches = [*[c / target.name for c in STAGED_CACHES],
                   Path("/home/runner/software/spark/packages") / target.name]
-        if not target.exists():
-            cached = next((c for c in caches if c.is_file() and digest(c, algorithm) == expected), None)
-            if cached is not None:
+        cached = next((c for c in caches if c.is_file() and digest(c, algorithm) == expected), None)
+        target_ok = target.is_file() and digest(target, algorithm) == expected
+        if cached is not None:
+            print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
+            if not target_ok:
                 shutil.copyfile(cached, target)
-            else:
-                part = target.with_name(target.name + ".part")
-                print(f"[velox] downloading {key}: {url}", flush=True)
+        elif target_ok:
+            print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
+        else:
+            part = target.with_name(target.name + ".part")
+            print(f"[deps] downloading {key}: {url}", flush=True)
+            try:
                 subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
                                 "--max-time", "1800", "-o", str(part), url], check=True)
-                if digest(part, algorithm) != expected:
-                    raise RuntimeError(f"{key}: checksum mismatch")
-                part.rename(target)
-        if digest(target, algorithm) != expected:
-            raise RuntimeError(f"{key}: checksum mismatch")
+            except subprocess.CalledProcessError as error:
+                raise fail(
+                    f"{key}: download failed from {url}: expected {algorithm}={expected}; "
+                    f"target {target}; pre-stage the verified file in {VELOX_STAGED_DIR}") from error
+            actual = digest(part, algorithm)
+            if actual != expected:
+                raise fail(f"{key}: checksum mismatch for {part}: {algorithm} expected "
+                           f"{expected}, got {actual}")
+            part.rename(target)
+        actual = digest(target, algorithm)
+        if actual != expected:
+            raise fail(f"{key}: checksum mismatch for {target}: {algorithm} expected "
+                       f"{expected}, got {actual}; pre-stage the verified file in {VELOX_STAGED_DIR}")
         records[key] = {"url": url, "path": str(target), "algorithm": algorithm,
                         "expected": expected, "sha256": digest(target)}
     for key, (filename, algorithm, expected) in ARCH_STAGED[arch].items():
         target = archives / filename
-        if not target.exists():
-            cached = next((c / filename for c in STAGED_CACHES
-                           if (c / filename).is_file() and digest(c / filename, algorithm) == expected), None)
-            if cached is None:
-                raise RuntimeError(
-                    f"{key}: stage {filename} in /home/runner/software/velox/packages/ "
-                    "(the Huawei onebox package is not downloadable from the offline runner)")
-            shutil.copyfile(cached, target)
-        if digest(target, algorithm) != expected:
-            raise RuntimeError(f"{key}: checksum mismatch")
+        expected_path = VELOX_STAGED_DIR / filename
+        cached = next((c / filename for c in STAGED_CACHES
+                       if (c / filename).is_file() and digest(c / filename, algorithm) == expected), None)
+        target_ok = target.is_file() and digest(target, algorithm) == expected
+        if cached is not None:
+            print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
+            if not target_ok:
+                shutil.copyfile(cached, target)
+        elif target_ok:
+            print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
+        else:
+            raise fail(
+                f"{key}: missing {expected_path}: expected {algorithm}={expected}; "
+                "the Huawei onebox package has no public download URL, it must be pre-staged")
+        actual = digest(target, algorithm)
+        if actual != expected:
+            raise fail(f"{key}: checksum mismatch for {target}: {algorithm} expected "
+                       f"{expected}, got {actual}; the pre-staged file {expected_path} must be replaced")
         records[key] = {"url": None, "staged": True, "path": str(target), "algorithm": algorithm,
                         "expected": expected, "sha256": digest(target)}
     write_json(results / "sources.json", records)

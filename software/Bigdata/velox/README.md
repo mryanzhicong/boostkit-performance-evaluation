@@ -79,6 +79,99 @@ docker image inspect --format '{{.Architecture}}' "${IMAGE}"    # 必须是 arm6
 docker run --rm --network=none "${IMAGE}" cat /etc/os-release   # 必须是 24.03 LTS SP4
 ```
 
+### 本地依赖（离线预置）
+
+依赖解析严格按「本地 → 本次运行缓存 → 下载」的顺序，任一步校验通过就不再联网：
+
+1. **本地预置** `/home/runner/software/velox/packages/`（Apache 包同时查
+   `/home/runner/software/spark/packages/`）：文件存在且摘要与下表逐字相符才算命中。该目录是 runner 的
+   只读输入，脚本不会写入。
+2. **本次运行缓存** `${PERF_WORK_DIR}/downloads/`：上一轮已经校验过的副本，摘要仍相符就直接复用。
+3. **下载**：只有前两处都没有合格副本时才访问官方地址。onebox 的 Gluten/Velox 包没有公开下载地址，
+   第 3 步对它们不存在，缺件只能预置。
+
+每个文件的命中或下载都会以 `[deps] using pre-downloaded …` / `[deps] downloading …` 记录；缺件、下载失败或
+摘要不符时，`[deps] ERROR:` 行给出**本地绝对路径与期望摘要**（摘要不符时同时给出实际值），构建阶段以
+rc 30 失败。
+
+| 文件（预置目录下） | 架构 | 校验值 | 来源 |
+|---|---|---|---|
+| `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | aarch64 | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox，**仅预置，无公开 URL** |
+| `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | x86_64 | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 华为 onebox，**仅预置，无公开 URL** |
+| `velox-deps-aarch64-openEuler_24.03.tar.gz` | aarch64 | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 华为 onebox，**仅预置，无公开 URL** |
+| `boost-1.84.0.tar.gz` | 共用 | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release |
+| `spark-3.5.2-bin-hadoop3.tgz` | 共用 | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org` |
+| `hadoop-3.2.0.tar.gz` | 共用 | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org` |
+| `apache-hive-3.1.0-bin.tar.gz` | 共用 | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `archive.apache.org` |
+| `apache-tez-0.10.0-bin.tar.gz` | 共用 | sha512 `bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e` | `archive.apache.org` |
+| `zookeeper-3.4.6.tar.gz` | 共用 | sha1 `2a9e53f5990dfe0965834a525fbcad226bf93474` | `archive.apache.org` |
+| `mysql-connector-java-5.1.49.jar` | 共用 | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` | Maven Central |
+| `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | aarch64 | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` | AdoptOpenJDK `jdk8u252-b09` |
+| `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | x86_64 | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | AdoptOpenJDK `jdk8u252-b09` |
+| `hive-testbench-hdp3-arm.zip` | aarch64 | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` | gitcode release |
+| `hive-testbench-hdp3-x86.zip` | x86_64 | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | gitcode release |
+
+> **onebox 预置件**：两个 bundle jar 与 `velox-deps` 归档只通过华为 onebox 文件服务分发，**没有公开下载
+> 地址，必须预置**。`check_staged_deps.py` 报缺时脚本不会也不能替运维补件。
+
+**x86_64 现状**：包映射、bundle 解包与 ELF 校验都已具备，但尚未实测通过——run
+[`48623446658`](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48623446658)
+在 checkout 阶段就失败，没有进入构建；同时 x86_64 的 bundle jar 在预置目录中缺失，属于**预置缺件**，
+不是脚本回退到公共包。补件后先跑下面的检查脚本，再重跑该架构。
+
+#### 在 121.37.54.42 上预置
+
+在可访问 onebox 的内网机 `121.37.54.42` 上，把文件放进 runner 读取的共享目录（目录属主需与 runner 用户
+一致；不要在该目录里解包或改名）：
+
+```bash
+install -d /home/runner/software/velox/packages
+cd /path/to/onebox-download
+cp gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
+   velox-deps-aarch64-openEuler_24.03.tar.gz \
+   /home/runner/software/velox/packages/
+# x86_64 bundle 当前仍缺；拿到后放同一目录：
+# cp gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar \
+#    /home/runner/software/velox/packages/
+```
+
+公共包（Boost/Spark/Hadoop/Hive/Tez/ZooKeeper/JDBC/JDK/TPC-DS）也可以提前放到同一目录，命中后构建不再
+联网。预置完在 runner 上核对：
+
+```bash
+cd software/Bigdata/velox
+python3 scripts/check_staged_deps.py                  # 两架构 + 公共件，逐文件打印摘要
+python3 scripts/check_staged_deps.py --arch aarch64   # 只查本次运行真正需要的集合
+python3 scripts/check_staged_deps.py --json           # 机器可读，便于运维脚本消费
+python3 scripts/check_staged_deps.py --packages-dir /path/to/packages  # 校验别处的副本
+```
+
+脚本只读，不复制、不下载、不修复；任何缺件或摘要不符都以退出码 1 结束，并给出文件绝对路径与期望/实际
+摘要。默认 `--arch both` 会把 aarch64 与 x86_64 两套都查出来，便于提前发现预置缺口；aarch64 运行实际需要
+aarch64 bundle + `velox-deps`，x86_64 运行只需要 x86_64 bundle。
+
+**脚本不会把下载结果写回 `/home/runner/software`**：缓存落在 `${PERF_WORK_DIR}/downloads/`，运行结束随工作
+目录清理。需要补预置件时，用 `check_staged_deps.py` 定位缺哪个文件，再从 onebox 拷贝到预置目录。
+
+#### 容器镜像归档的 `.sha256sum`
+
+`prepare_velox_container_image` 优先使用
+`/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz`；缺失时把归档与
+`.sha256sum` 一起下载到 `${PERF_WORK_DIR}/`。**`.sha256sum` 必须与归档同目录**，校验在归档所在目录执行
+`sha256sum -c`：`.sha256sum` 存在但摘要不符 → rc 30；上游没有发布 `.sha256sum` 时保留 WARNING，并在日志里
+明确写出「未校验」的归档绝对路径，不再静默跳过。
+
+#### 代理与 CA（PERF_PROXY）
+
+runner 只能经代理出网时设置 `PERF_PROXY=http://<host>:<port>`：
+
+- 宿主侧的 `assets.py download` 与镜像归档 `curl` 自动带 `http_proxy`/`https_proxy`
+  （`no_proxy=localhost,127.0.0.1,::1`）。
+- 创建容器时把 `${VELOX_CA_ANCHORS_DIR}`（默认 `/home/runner/software/anchors`）只读挂到
+  `/etc/pki/ca-trust/source/anchors`，随后在容器内执行 `update-ca-trust extract`；把代理 CA 以 `*.crt`
+  放进该目录。
+- 代理模式下 anchors 目录缺失，构建以 rc 30 失败，不会静默退回直连。
+
 ### 2. 容器创建与容器内安装
 
 容器只跑本用例的服务栈，`--hostname server1` 是 HDFS/YARN/Hive 互相寻址的唯一名字；

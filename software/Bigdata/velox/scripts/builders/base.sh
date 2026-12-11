@@ -11,7 +11,7 @@ build_velox_base() {
     local -a proxy=() mounts=()
     if [[ -n "${PERF_PROXY:-}" ]]; then
         proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
-        mounts=(--mount type=bind,source=/home/runner/software/anchors,target=/etc/pki/ca-trust/source/anchors,readonly)
+        mounts=(--mount type=bind,source=${VELOX_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly)
     fi
     # The Hadoop deployment names its single node server1, so the container gets a
     # dedicated bridge address and hostname instead of the host network namespace.
