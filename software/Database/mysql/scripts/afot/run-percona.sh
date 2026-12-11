@@ -113,7 +113,7 @@ start_server() {
     local flush_log_at_trx_commit="$1"
     local log_bin="$2"
     local -a options=(
-        --no-defaults
+        "--defaults-file=${MYSQL_CONFIG_FILE:?my.cnf path is required}"
         --daemonize
         "--basedir=${MYSQL_INSTALL_PATH}"
         "--datadir=${data_dir}"
@@ -169,7 +169,7 @@ run_case() {
         action=prepare
     fi
     log_info "sysbench oltp_${workload} ${action} threads=${threads} time=${seconds}s"
-    taskset -c "${MEASURE_CPUS}" env LUA_PATH="${sysbench_lua_dir}/?.lua;;" \
+    taskset -c "${SYSBENCH_CPUS:?}" env LUA_PATH="${sysbench_lua_dir}/?.lua;;" \
         "${options[@]}" "${workload_script}" "${action}"
 }
 
@@ -183,7 +183,7 @@ prepare_baseline() {
     mkdir -p "${data_dir}"
 
     log_info "initializing the profiling data directory"
-    "${mysqld_bin}" --no-defaults --initialize-insecure \
+    "${mysqld_bin}" "--defaults-file=${MYSQL_CONFIG_FILE:?my.cnf path is required}" --initialize-insecure \
         "--basedir=${MYSQL_INSTALL_PATH}" \
         "--datadir=${data_dir}" \
         "--log-error=${error_log}" || fail "mysqld --initialize-insecure failed"
