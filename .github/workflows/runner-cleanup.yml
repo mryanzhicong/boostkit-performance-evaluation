@@ -1,0 +1,13 @@
+name: runner-cleanup
+on:
+  workflow_dispatch:
+jobs:
+  cleanup:
+    runs-on: [self-hosted, PERF_RUNNER_X86_64]
+    timeout-minutes: 10
+    steps:
+      - name: Remove stale k3s workload from canceled run
+        run: |
+          sudo pkill -9 -f '48668806969-1/k3s' || true
+          sudo rm -rf /home/runner/boostkit-perf/Kubernetes/6.0.1/x86_64/48668806969-1
+          echo "stale k3s workload removed"

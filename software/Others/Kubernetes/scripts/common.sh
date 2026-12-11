@@ -67,6 +67,30 @@ normalize_arch() {
     esac
 }
 
+# The historical x86_64 reference cpuset assumes a specific 384-CPU host.  A
+# replacement x86_64 runner can expose a different topology, so derive a
+# 32-CPU set from the runner's affinity mask while keeping aarch64 unchanged.
+resolve_unixbench_cpuset() {
+    local derived
+    if [[ -n "${PERF_UNIXBENCH_CPUSET:-}" ]]; then
+        UNIXBENCH_CPUSET="${PERF_UNIXBENCH_CPUSET}"
+        return 0
+    fi
+    if [[ -n "${UNIXBENCH_CPUSET}" ]]; then
+        return 0
+    fi
+    if [[ "${EXPECTED_ARCH}" == aarch64 ]]; then
+        UNIXBENCH_CPUSET="96-127"
+        return 0
+    fi
+    derived="$(python3 "${SCRIPT_DIR}/scripts/results/select_cpuset.py" 2>/dev/null)" || {
+        UNIXBENCH_CPUSET="24-39,216-231"
+        return 0
+    }
+    [[ -n "${derived}" ]] || { UNIXBENCH_CPUSET="24-39,216-231"; return 0; }
+    UNIXBENCH_CPUSET="${derived}"
+}
+
 configure_runtime_paths() {
     case "${PERF_VARIANT}" in
         base|optimized) ;;
@@ -117,10 +141,7 @@ configure_runtime_paths() {
     CONTAINER_RUN_DIR="${CONTAINER_SOURCE_DIR}/UnixBench"
     UNIXBENCH_MEMORY_GIB=$((UNIXBENCH_MEMORY_BYTES / 1024 / 1024 / 1024))
     if [[ -z "${UNIXBENCH_CPUSET}" ]]; then
-        case "${EXPECTED_ARCH}" in
-            x86_64) UNIXBENCH_CPUSET="24-39,216-231" ;;
-            aarch64) UNIXBENCH_CPUSET="96-127" ;;
-        esac
+        resolve_unixbench_cpuset || return 20
     fi
     # Deterministic binary path so every stage (build/start/test/stop) finds the
     # same k3s; prepare_k3s_binary() only downloads when the path is missing.
@@ -268,9 +289,18 @@ prepare_k3s_binary() {
         return 30
     fi
     if ! install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" 2>/dev/null; then
-        unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" || {
-            log "ERROR: cannot install k3s into ${UNIXBENCH_K3S_BIN}"; return 30
-        }
+        if ! unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}"; then
+            # Blue x86_64 runners keep /home/runner/software read-only for the
+            # runner user. Fall back to the per-run disposable workspace, which
+            # k3s is allowed to execute from.
+            mkdir -p "${PERF_WORK_DIR}/k3s-bin" || { rm -f "${tmp}"; return 30; }
+            install -m 0755 "${tmp}" "${PERF_WORK_DIR}/k3s-bin/k3s" || {
+                log "ERROR: cannot install k3s into ${PERF_WORK_DIR}/k3s-bin/k3s"
+                rm -f "${tmp}"
+                return 30
+            }
+            UNIXBENCH_K3S_BIN="${PERF_WORK_DIR}/k3s-bin/k3s"
+        fi
     fi
     printf '%s  %s\n' "${expected}" "$(basename "${UNIXBENCH_K3S_BIN}")" | \
         unixbench_sudo tee "${UNIXBENCH_K3S_BIN}.sha256sum" >/dev/null || true
