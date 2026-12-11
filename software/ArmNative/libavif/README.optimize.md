@@ -47,8 +47,8 @@
   `optimization.patches`，可离线重算：
 
   ```bash
-  sha256sum software/Media/libavif/patches/*.patch
-  wc -c software/Media/libavif/patches/*.patch
+  sha256sum software/ArmNative/libavif/patches/*.patch
+  wc -c software/ArmNative/libavif/patches/*.patch
   ```
 
 ## 构建（容器内实际命令）
@@ -237,7 +237,7 @@ RGBA，单次构建内构造不出标量对照。做法是让每个场景在 evi
 独立入口（`optimized` 在 `aarch64` 上应用补丁；其他架构构建上游原版并标注调优未生效）：
 
 ```bash
-cd software/Media/libavif
+cd software/ArmNative/libavif
 bash libavif_test.sh --variant optimized
 # 调试用：保留工作目录、减少采样
 LIBAVIF_SAMPLES=5 ./libavif_test.sh --variant optimized --keep-workdir
@@ -251,7 +251,7 @@ Framework 六阶段（Framework 没有 `--variant` 参数，变体只通过 `PER
 `case.yaml` 的四个阶段脚本都读它）：
 
 ```bash
-PERF_VARIANT=optimized python3 framework/run_case.py --case software/Media/libavif/case.yaml \
+PERF_VARIANT=optimized python3 framework/run_case.py --case software/ArmNative/libavif/case.yaml \
     --version 0.9.3 --architecture aarch64 --run-id "$PERF_RUN_ID"
 ```
 

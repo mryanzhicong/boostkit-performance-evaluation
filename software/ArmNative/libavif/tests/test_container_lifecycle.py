@@ -92,9 +92,7 @@ def test_case_is_registered_in_the_media_category_and_workflows() -> None:
     assert any(line.strip() == "- libavif" for line in media_block[:6]), media_block[:6]
     for workflow in (
         ".github/workflows/performance-test-blue.yml",
-        ".github/workflows/performance-test.yml",
-        ".github/workflows/development-performance-test.yml",
-        ".github/workflows/compare-existing-results.yml",
+        ".github/workflows/performance-eval-dev.yml",
     ):
         text = (REPO_ROOT / workflow).read_text(encoding="utf-8")
         assert re.search(r"^\s*-\s*libavif\s*$", text, re.MULTILINE), workflow
