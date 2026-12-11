@@ -280,10 +280,10 @@ prepare_k3s_binary() {
     k3s_url="https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}"
     k3s_proxy_url="https://gh-proxy.test.osinfra.cn/${k3s_url}"
     log "downloading k3s ${UNIXBENCH_K3S_VERSION} (${EXPECTED_ARCH})"
-    if with_network_proxy curl -fL --retry 1 --connect-timeout 30 --max-time 300 \
+    if with_network_proxy curl -fL --retry 0 --connect-timeout 15 --max-time 60 \
         -o "${tmp}" "${k3s_url}"; then
         :
-    elif with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 600 \
+    elif with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 300 \
         -o "${tmp}" "${k3s_proxy_url}"; then
         :
     else
