@@ -526,12 +526,15 @@ prepare_unixbench_pause_image() {
             tail -n 10 "${PERF_WORK_DIR}/k3s-pause-import.log" 2>/dev/null | sed 's/^/  /' || true
         }
     else
-        log "pulling the k3s sandbox image ${ref} (no cached copy yet)"
-        if ! k3s_ctr_proxy -n k8s.io images pull "${ref}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
-            log "WARN: direct pull of ${ref} failed; trying the public mirror ${mirror}"
-            if k3s_ctr_proxy -n k8s.io images pull "${mirror}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
-                k3s_ctr -n k8s.io images tag "${mirror}" "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1 || true
+        log "pulling the k3s sandbox image from the public mirror ${mirror}"
+        if ! timeout 180 k3s_ctr_proxy -n k8s.io images pull "${mirror}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+            log "WARN: mirror pull of ${mirror} failed; trying ${ref} directly"
+            if timeout 120 k3s_ctr_proxy -n k8s.io images pull "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+                :
             fi
+        fi
+        if ! pause_image_present && k3s_ctr -n k8s.io images ls -q 2>/dev/null | grep -Fxq "${mirror}"; then
+            k3s_ctr -n k8s.io images tag "${mirror}" "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1 || true
         fi
         if pause_image_present; then
             log 'saving the k3s sandbox image to the runner cache'
