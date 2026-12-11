@@ -14,11 +14,30 @@ def records():
              "status": "passed", "exit_code": 0, "query_time_seconds": [100., 5., 2., 3.][r],
              "row_count": 0} for q in query_names() for r in range(4)]
 
+EXCLUDED = {"q32.sql", "q49.sql", "q92.sql"}
+
 def test_all_queries_and_warmup_exclusion():
     result = summarize(records(), {}, {"resource_profile": {}, "spark_conf": {}})
     assert len(result["results"]) == 103
     assert all(m["value"] == 3.0 and m["samples"] == [5., 2., 3.] for m in result["results"].values())
     assert "q14a/query_time" in result["results"] and "q14b/query_time" in result["results"]
+
+def test_excluded_queries_leave_the_measured_workload():
+    rows = [row for row in records() if row["query"] not in EXCLUDED]
+    result = summarize(rows, {}, {"resource_profile": {}, "spark_conf": {}}, excluded=EXCLUDED)
+    assert len(result["results"]) == 100
+    assert result["parameters"]["query_count"] == 100
+    assert result["parameters"]["excluded_queries"] == sorted(EXCLUDED)
+    assert "q32/query_time" not in result["results"]
+    assert "q33/query_time" in result["results"]
+
+def test_excluded_query_record_is_rejected():
+    with pytest.raises(ValueError, match="Excluded query"):
+        summarize(records(), {}, {"resource_profile": {}, "spark_conf": {}}, excluded={"q32.sql"})
+
+def test_excluding_every_query_is_rejected():
+    with pytest.raises(ValueError):
+        summarize([], {}, {"resource_profile": {}, "spark_conf": {}}, excluded=query_names())
 
 @pytest.mark.parametrize("change", ["missing", "duplicate", "failed", "nonfinite", "wrong_phase", "unknown", "missing_warmup"])
 def test_incomplete_and_invalid_sets_fail(change):

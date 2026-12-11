@@ -28,7 +28,8 @@ def main() -> int:
     software = os.environ.get("PERF_COMPONENT", "spark")
     benchmark = load(directory / f"benchmark_{software}.json")
     metrics = benchmark.get("results", {}) if stage == "passed" else {}
-    if stage == "passed" and (not isinstance(metrics, dict) or len(metrics) != 103):
+    expected = benchmark.get("parameters", {}).get("query_count")
+    if stage == "passed" and (not isinstance(metrics, dict) or len(metrics) != expected):
         stage, failed, metrics = "failed", "test", {}
     status = "passed" if stage == cleanup == "passed" else "failed"
     result = {

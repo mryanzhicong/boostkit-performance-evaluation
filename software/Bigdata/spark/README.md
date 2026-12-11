@@ -36,7 +36,8 @@ TPC-DS ARM 包为 hive-testbench-hdp3-arm.zip，SHA-256：
 实际读取包内 tpcds-gen/target/、settings/、ddl-tpcds/、tpcds-setup.sh 和
 spark-queries-tpcds/。跳过附带的旧 Spark JAR、旧 metastore、Git 历史和旧运行结果。
 103 份 SQL 的 SHA-256 已冻结在 scripts/reference/queries.sha256.json；
-安装和测量前均验证文件集合与内容，查询不打补丁。
+安装和测量前均验证文件集合与内容，查询不打补丁。其中 q32、q49、q92 不进入测量集：
+q49 会在 Spark 3.5.2 的 ORC decimal reader 崩溃（见 doc/bolt-q49-decimal-filter-sigsegv.md）。
 
 ## 容器与阶段
 
@@ -118,7 +119,7 @@ YARN、driver、服务和 SF100 临时数据留空间。资源不足直接失败
 - Spark 显式使用 Hive3.1.0 Metastore 及其本地依赖路径，避免默认内置 Hive2.3.9 客户端混用。
 - 原包实际生成 tpcds_bin_partitioned_decimal_orc_100，使用该真实 schema/数据库，
   不伪称文档示例中的 varchar schema。生成规模统一为已确认的 SF100。
-- 原包的全查询为99个模板、103个文件，四组 a/b 是独立指标，全部执行。
+- 原包的全查询为99个模板、103个文件，四组 a/b 是独立指标；执行时剔除 q32、q49、q92 三条（见上文），实际测量 100 项。
 - MariaDB 使用仅限本容器数据库的测试账户；配置归档隐藏本地测试口令。
 
 ## 命令、指标与结果
@@ -142,12 +143,12 @@ spark-sql --master yarn --deploy-mode client \
   --database tpcds_bin_partitioned_decimal_orc_100 -f q1.sql
 ~~~
 
-每轮按自然顺序执行 q1、q2、…、q14a、q14b、…、q99，不并行查询，不清理 OS 页缓存。
-103×4=412次执行均需成功，且每个查询必须有完整的预热记录与3个测量样本。
+每轮按自然顺序执行 q1、q2、…、q14a、q14b、…、q99（跳过 q32、q49、q92），不并行查询，不清理 OS 页缓存。
+100×4=400次执行均需成功，且每个查询必须有完整的预热记录与3个测量样本。
 失败或超时停止后续查询，保留故障输出；缺失样本、重复记录、非有限数值和退出码为0的
 SQL错误均判失败。
 
-正式指标为 q1/query_time 等103项：Spark SQL 的 Time taken 秒数在3轮测量中的中位数，
+正式指标为 q1/query_time 等100项：Spark SQL 的 Time taken 秒数在3轮测量中的中位数，
 单位 s、lower_is_better。计时包含该查询的规划、执行和结果获取，不包含单独的 JVM/YARN
 初始化、安装或数据生成。进程总墙钟时间和结果行数另存，不混成查询指标。
 空结果查询按 Spark CLI 规则记录0行。结果输出供复核，不宣称已通过独立答案集校验。
@@ -155,8 +156,8 @@ SQL错误均判失败。
 
 | 产物 | 内容 |
 |---|---|
-| benchmark_spark.json | 103项指标、原始3个样本、预热值、参数和资源采样 |
-| timings.jsonl | 412次执行的命令、状态、计时、行数、分配采样 |
+| benchmark_spark.json | 100项指标、原始3个样本、预热值、参数和资源采样 |
+| timings.jsonl | 400次执行的命令、状态、计时、行数、分配采样 |
 | benchmark_spark_raw.log、queries/ | 完整逐查询输出，包含失败输出 |
 | versions.json、sources.json、rpm-packages.txt | 安装版本、来源、校验值和系统依赖 |
 | preflight.json、runtime-context.json | 资源预检、文档参数、实际获配资源 |

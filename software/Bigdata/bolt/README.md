@@ -17,7 +17,7 @@
 - openEuler 24.03 LTS-SP4；基础栈沿用 [Spark 手册](../spark/README.md)：OpenJDK 8u252-b09、ZooKeeper 3.4.6、Hadoop 3.2.0、Tez 0.10.0、Hive 3.1.0、MySQL JDBC 5.1.49；MariaDB 记录发行源实际版本。
 - Spark 固定 3.5.2；本组件固定 1.0.0-SNAPSHOT。依赖来源、固定校验值见 [assets.json](assets.json)，不会下载 latest 或替换旧 Spark。
 - 默认 **SF100**。按本轮要求从原文生成示例 SF10000 缩小为 SF100；查询库名和迁移目标随规模同步变化。实际源库为 `tpcds_bin_partitioned_decimal_orc_100`，不能将 decimal schema 称为 varchar。
-- 24 张 ORC 表；冻结基础附件全部 103 个 SQL 文件（99 模板及四组 a/b），沿用 Spark 的 queries.sha256.json；自然顺序串行执行，1 轮预热 + 3 轮测量，共 412 次 SQL 文件执行。
+- 24 张 ORC 表；冻结基础附件全部 103 个 SQL 文件（99 模板及四组 a/b），沿用 Spark 的 queries.sha256.json；执行时剔除 q32、q49、q92（q49 会触发 Spark 的 ORC decimal reader 崩溃），自然顺序串行执行实际 100 个查询，1 轮预热 + 3 轮测量，共 400 次 SQL 文件执行。
 - driver 8 核/20G；申请 200 个 executor，每个 8 核/23g；YARN 64 vcore/371200MB。其他参数完整列于 [profile.json](profile.json)，不自动缩减。
 
 ## 准备与执行（当前不要启动）
@@ -132,7 +132,7 @@ Gluten 版本来自文档指定快照 JAR，并非声称 Bolt 内核有独立 1.
 
 ## 结果与指标
 
-- `benchmark_bolt.json`：103 项 SQL 耗时三轮中位数，单位秒，越低越好；不是官方 TPC-DS 分数。
+- `benchmark_bolt.json`：100 项 SQL 耗时三轮中位数，单位秒，越低越好；不是官方 TPC-DS 分数。
 - `timings.jsonl`：全部执行命令、轮次、退出码、SQL 原始耗时、墙钟时间、行数和分配采样。安装、数据生成与迁移耗时不混入指标。
 - `versions.json`、`sources.json`、`extension-sources.json`、`extension-installed.json`：实际版本、来源、摘要、已安装 JAR 和原生库清单。
 - `preflight.json`：启动时的剩余磁盘信息；`disk-usage.jsonl`：安装、启动/生成/迁移、查询和收集阶段每 10 秒采样，以及阶段结束采样。数据是文件系统整体占用，可能包含其他进程，不等同于本组件数据大小；不会按采样值强制停止。
@@ -150,7 +150,7 @@ YARN staging 时间戳：`spark.yarn.stagingDir` 固定为 `hdfs://server1:9000/
 
 校验失败：按清单重新取得**同一构建**，不要改摘要绕过。native architecture/ldd 失败：核对 ARM 原生依赖与容器 ABI，不换成旧包或静默关闭插件。Hive 客户端冲突：检查 Spark 显式 Hive 3.1.0 隔离依赖。迁移行数或格式不符：查看逐表 DDL/计数，不继续查询。缺原生计划或 Celeborn 证据：视为失败，不能把原生 Spark 结果记为组件成绩。
 
-本地检查：Shell/Python 静态检查、框架目录与矩阵、资源配置、校验失败、迁移缺表/行数变化、结果缺计时/样本不足和容器所有权清理测试。macOS 不执行 Linux Docker 服务链路；完整 ARM 安装、ABI、数据生成与 412 次查询仍待以后授权验证。
+本地检查：Shell/Python 静态检查、框架目录与矩阵、资源配置、校验失败、迁移缺表/行数变化、结果缺计时/样本不足和容器所有权清理测试。macOS 不执行 Linux Docker 服务链路；完整 ARM 安装、ABI、数据生成与 400 次查询仍待以后授权验证。
 
 ## 上游参考
 

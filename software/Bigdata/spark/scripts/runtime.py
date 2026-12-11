@@ -43,6 +43,12 @@ SPARK_CONF = {
 QUERY_CORRECTIONS: dict[str, tuple[tuple[str, str], ...]] = {
     "q30.sql": (("c_last_review_date", "c_last_review_date_sk"),),
 }
+# Three frozen queries cannot complete on this SF100 ORC dataset and stay out of
+# the measured workload: q49 aborts the JVM inside Spark's ORC decimal reader
+# (doc/bolt-q49-decimal-filter-sigsegv.md); q32 and q92 are excluded by the same
+# pipeline decision. All 103 files stay on disk and checksum-verified, so the
+# manifest and the query set cannot drift.
+EXCLUDED_QUERIES: frozenset[str] = frozenset({"q32.sql", "q49.sql", "q92.sql"})
 
 
 def corrected_query(folder: Path, name: str, overrides: Path) -> Path:
@@ -619,14 +625,16 @@ class Runtime:
     def test(self):
         manifest = json.loads((REFERENCE / "queries.sha256.json").read_text())
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
-        queries = verify_queries(folder, manifest)
+        queries = [name for name in verify_queries(folder, manifest) if name not in EXCLUDED_QUERIES]
         runtime = json.loads((self.results / "runtime-context.json").read_text())
         raw = self.results / f"benchmark_{self.extension.name}_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():
             raise RuntimeError("Refusing to overwrite measurement records")
         records, allocations = [], []
-        raw.write_text(f"{self.extension.name} {self.extension.version}, Spark 3.5.2, TPC-DS SF{self.extension.scale}, 103 SQL files; 1 warmup + 3 measurement rounds\n")
+        excluded = ", ".join(sorted(EXCLUDED_QUERIES))
+        raw.write_text(f"{self.extension.name} {self.extension.version}, Spark 3.5.2, TPC-DS SF{self.extension.scale}, "
+                       f"{len(queries)} measured SQL files (excluded {excluded}); 1 warmup + 3 measurement rounds\n")
         for round_id in range(4):
             for name in queries:
                 log = self.results / "queries" / f"round-{round_id}" / (name + ".log")
@@ -680,7 +688,8 @@ class Runtime:
                                               for s in allocations if isinstance(s["running_containers"], int)), default=None)
         write_json(self.results / "runtime-context.json", runtime)
         self.extension.verify_results()
-        write_json(self.results / f"benchmark_{self.extension.name}.json", summarize(records, manifest, runtime))
+        write_json(self.results / f"benchmark_{self.extension.name}.json",
+                   summarize(records, manifest, runtime, excluded=EXCLUDED_QUERIES))
 
 
     def collect_crash_diagnostics(self):

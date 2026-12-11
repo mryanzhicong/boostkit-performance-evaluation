@@ -6,7 +6,7 @@
 - Python compileall、Shell bash -n、git diff --check 通过；目录注册与三个手动工作流选项一致。
 - 新增有效配置占位符、原文参数和架构/优化变体早期拒绝测试，相关子集 59 passed。
 - Bolt ARM 发行包已下载并核验 ZIP 内容，包含文档指定 JAR 和 BiSheng 17.0.16；固定完整包 SHA-256。
-- 未执行容器安装、数据生成、412 次 SQL、远程 SSH 或 GitHub Actions；没有性能实测数值。
+- 未执行容器安装、数据生成、400 次 SQL、远程 SSH 或 GitHub Actions；没有性能实测数值。
 - PR 为待运行验证的 Draft，不合并；SF10000、原文资源配置和原生 ABI 仍须未来授权后验证。
 
 ## SF100 与磁盘检查更新
