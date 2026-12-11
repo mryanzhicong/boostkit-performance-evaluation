@@ -27,6 +27,14 @@ MYSQL_DATA_ROOT="${MYSQL_DATA_ROOT:-}"
 MYSQL_PREPARED_STMT_LIMIT=1048576
 MYSQL_IMAGE_ARCHIVE_DIR="${MYSQL_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 MYSQL_CA_ANCHORS_DIR="${MYSQL_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
+# The tuning every variant starts from; copied into the task directory so the
+# server reads it through --defaults-file instead of an implicit /etc/my.cnf.
+MYSQL_CONFIG_TEMPLATE="${SCRIPT_DIR}/scripts/config/mysql-8.0.cnf"
+# Values the server must report after reading that template; the start and test
+# stages fail instead of measuring a server that silently ignored the config.
+MYSQL_EXPECTED_BUFFER_POOL_SIZE=8589934592
+MYSQL_EXPECTED_IO_CAPACITY=20000
+MYSQL_EXPECTED_FLUSH_METHOD="O_DIRECT"
 MYSQL_CONTAINER_IMAGE=""
 MYSQL_CONTAINER_NAME=""
 
@@ -122,6 +130,7 @@ configure_mysql_instance() {
     MYSQL_TMP_DIR="${SERVICE_DIR}/tmp"
     MYSQL_SNAPSHOT_DIR="${SERVICE_DIR}/snapshot"
     MYSQL_CONTAINER_NAME="boostkit-mysql-${EXPECTED_ARCH}-${PERF_RUN_ID}-${instance_id}"
+    MYSQL_CONFIG_FILE="${SERVICE_DIR}/my.cnf"
     MYSQL_PORT="$((MYSQL_BASE_PORT + instance_id - 1))"
     TMPDIR="${MYSQL_TMP_DIR}"
     export TMPDIR
@@ -207,7 +216,8 @@ configure_runtime_paths() {
     export MYSQL_AFOT_WORK_DIR MYSQL_AFOT_SOURCE_DIR MYSQL_AFOT_COMPILER_DIR
     export MYSQL_AFOT_BOOST_DIR MYSQL_AFOT_REPO_DIR MYSQL_AFOT_BUILD_SCRIPT
     export MYSQL_AFOT_RUN_SCRIPT MYSQL_AFOT_CONFIG MYSQL_AFOT_DATASET_DIR
-    export MYSQL_PROFILING_PID_FILE
+    export MYSQL_PROFILING_PID_FILE MYSQL_CONFIG_FILE MYSQL_CONFIG_TEMPLATE
+    export MYSQL_CONTAINER_CPUS MYSQL_SYSBENCH_CPUS MYSQL_NUMA_NODE
 }
 
 initialize_runtime() {
@@ -373,21 +383,58 @@ install_mysql_optimized_container_libraries() {
     }
 }
 
-select_container_cpu_set() {
+# Pin the server and the Sysbench client to two disjoint CPU sets on NUMA
+# node 3, the way the vendor's reference run does (mysqld on one group, the
+# client on the next).  Both stages derive the same split from the topology.
+select_cpu_sets() {
     python3 - <<'PY'
 import os
 from pathlib import Path
 
-node_cpus = []
-for cpu in sorted(os.sched_getaffinity(0)):
-    node_paths = sorted(Path(f"/sys/devices/system/cpu/cpu{cpu}").glob("node[0-9]*"))
-    if node_paths and node_paths[0].name == "node3":
-        node_cpus.append(cpu)
+def node_of(cpu):
+    paths = sorted(Path(f"/sys/devices/system/cpu/cpu{cpu}").glob("node[0-9]*"))
+    return paths[0].name if paths else None
 
-if len(node_cpus) < 8:
+affinity = sorted(os.sched_getaffinity(0))
+node3 = [cpu for cpu in affinity if node_of(cpu) == "node3"]
+if len(node3) < 8:
     raise SystemExit("NUMA node 3 has fewer than eight available CPUs")
-print(",".join(map(str, node_cpus)), 3)
+server = node3[:8]
+rest = node3[8:]
+if len(rest) >= 8:
+    sysbench = rest[:8]
+else:
+    others = [cpu for cpu in affinity if node_of(cpu) != "node3"]
+    if len(others) < 8:
+        raise SystemExit("not enough CPUs outside the server set to pin Sysbench")
+    sysbench = others[:8]
+print(",".join(map(str, server)), ",".join(map(str, sysbench)), "3")
 PY
+}
+
+select_container_cpu_set() {
+    local server_cpus sysbench_cpus numa_node
+    read -r server_cpus sysbench_cpus numa_node < <(select_cpu_sets) || return 1
+    printf '%s %s\n' "${server_cpus}" "${numa_node}"
+}
+
+select_sysbench_cpu_set() {
+    local server_cpus sysbench_cpus numa_node
+    read -r server_cpus sysbench_cpus numa_node < <(select_cpu_sets) || return 1
+    printf '%s\n' "${sysbench_cpus}"
+}
+
+# Write the task-private my.cnf every variant starts from.
+write_mysql_config() {
+    if [[ ! -s "${MYSQL_CONFIG_TEMPLATE}" ]]; then
+        log_message "ERROR: the MySQL tuning template is missing: ${MYSQL_CONFIG_TEMPLATE}"
+        return 40
+    fi
+    mkdir -p "$(dirname "${MYSQL_CONFIG_FILE}")" || return 40
+    cp -f "${MYSQL_CONFIG_TEMPLATE}" "${MYSQL_CONFIG_FILE}" || return 40
+    chmod 0640 "${MYSQL_CONFIG_FILE}" || return 40
+    log_message "MySQL tuning config: ${MYSQL_CONFIG_FILE}"
+    return 0
 }
 
 verify_mysql_image_release() {
@@ -596,7 +643,12 @@ launch_mysql_server() {
     esac
 
     check_mysql_container || return 40
-    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --no-defaults --daemonize \
+    if [[ ! -s "${MYSQL_CONFIG_FILE}" ]]; then
+        log_message "ERROR: the task MySQL config is missing: ${MYSQL_CONFIG_FILE}"
+        return 40
+    fi
+    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
+        "--defaults-file=${MYSQL_CONFIG_FILE}" --daemonize \
         "${user_options[@]}" \
         --basedir="${MYSQL_BASE_DIR}" \
         --datadir="${DATADIR}" \
@@ -615,21 +667,29 @@ launch_mysql_server() {
 
     for attempt in {1..60}; do
         if "${MYSQLADMIN_BIN}" --socket="${SOCKET_PATH}" -u root ping >/dev/null 2>&1; then
+            local tuning_query='SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit, @@GLOBAL.innodb_buffer_pool_size, @@GLOBAL.innodb_io_capacity, @@GLOBAL.innodb_flush_method'
             if [[ "${mode}" == prepare ]]; then
                 server_limits="$("${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root -N \
-                    -e 'SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit')" || {
+                    -e "${tuning_query}")" || {
                     log_message "ERROR: cannot verify MySQL server limits"
                     return 40
                 }
             else
                 server_limits="$(MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
                     "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N \
-                    -e 'SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit')" || {
+                    -e "${tuning_query}")" || {
                     log_message "ERROR: cannot verify MySQL server limits"
                     return 40
                 }
             fi
-            read -r actual_limit actual_connections actual_open_files <<< "${server_limits}"
+            read -r actual_limit actual_connections actual_open_files \
+                actual_buffer_pool actual_io_capacity actual_flush_method <<< "${server_limits}"
+            if [[ "${actual_buffer_pool:-}" != "${MYSQL_EXPECTED_BUFFER_POOL_SIZE}" || \
+                  "${actual_io_capacity:-}" != "${MYSQL_EXPECTED_IO_CAPACITY}" || \
+                  "${actual_flush_method:-}" != "${MYSQL_EXPECTED_FLUSH_METHOD}" ]]; then
+                log_message "ERROR: MySQL did not apply ${MYSQL_CONFIG_FILE}: buffer_pool=${actual_buffer_pool:-?} io_capacity=${actual_io_capacity:-?} flush_method=${actual_flush_method:-?}"
+                return 40
+            fi
             if [[ "${actual_limit}" != "${MYSQL_PREPARED_STMT_LIMIT}" ]]; then
                 log_message "ERROR: MySQL max_prepared_stmt_count is ${actual_limit}, expected ${MYSQL_PREPARED_STMT_LIMIT}"
                 return 40
@@ -640,6 +700,7 @@ launch_mysql_server() {
             fi
             log_message "mysqld is ready on port ${MYSQL_PORT} (socket ${SOCKET_PATH})"
             log_message "verified MySQL limits: max_connections=${actual_connections}, open_files_limit=${actual_open_files}"
+            log_message "verified tuning: buffer_pool=${actual_buffer_pool} io_capacity=${actual_io_capacity} flush_method=${actual_flush_method}"
             return 0
         fi
         sleep 1
@@ -712,6 +773,10 @@ run_sysbench() {
     # server as an rpath; exporting it as well keeps a pre-built client usable
     # when the server tree is moved between runs.
     local -a command_environment=(LUA_PATH="${SYSBENCH_LUA_DIR}/?.lua;;")
+    local -a launch=()
+    if [[ -n "${MYSQL_SYSBENCH_CPUS:-}" ]]; then
+        launch=(taskset -c "${MYSQL_SYSBENCH_CPUS}")
+    fi
     if [[ -n "${MYSQL_BASE_DIR:-}" && -d "${MYSQL_BASE_DIR}/lib" ]]; then
         command_environment+=("LD_LIBRARY_PATH=${MYSQL_BASE_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}")
     fi
@@ -732,7 +797,8 @@ run_sysbench() {
     command+=("${workload_script}" "${action}")
     printf '# %s: oltp_%s %s, threads=%s, time=%s\n' \
         "${label}" "${workload}" "${action}" "${threads}" "${duration}" | tee -a "${raw_output}" "${run_output}"
-    if ! env "${command_environment[@]}" "${command[@]}" 2>&1 \
+    launch+=("${command[@]}")
+    if ! env "${command_environment[@]}" "${launch[@]}" 2>&1 \
         | tee -a "${raw_output}" "${run_output}"; then
         log_message "ERROR: Sysbench ${label} failed"
         return 50

@@ -148,12 +148,14 @@ A-FOT 的 CFGO/BOLT 阶段通过 `CC`/`CXX`/`PATH` 注入编译器 wrapper，构
 
 ### 4. 采样脚本与数据
 
-`scripts/afot/run-percona.sh` 是 A-FOT 的 `run_script`，服务器参数与正式测试的
-benchmark 模式一致（`innodb_flush_log_at_trx_commit=1`、native AIO、binlog），
-并用 `taskset` 固定到正式测试容器实际分到的同一组 8 个 CPU：
+`scripts/afot/run-percona.sh` 是 A-FOT 的 `run_script`，读取与正式测试同一份
+`scripts/config/mysql-8.0.cnf`（启动时复制进采样目录），模式差异只在命令行覆盖
+（`innodb_flush_log_at_trx_commit=1`、native AIO、binlog），并用 `taskset`
+固定到正式测试容器绑定的同一组 8 个 CPU：
 
 ```bash
-taskset -c "${MEASURE_CPUS}" "${MYSQL_INSTALL_PATH}/bin/mysqld" --no-defaults --daemonize \
+taskset -c "${MEASURE_CPUS}" "${MYSQL_INSTALL_PATH}/bin/mysqld" \
+  "--defaults-file=${MYSQL_CONFIG_FILE}" --daemonize \
   --basedir=... --datadir=... --tmpdir=... --socket=... --pid-file=... \
   --port=... --bind-address=127.0.0.1 --max-connections=2048 \
   --max-prepared-stmt-count=1048576 --log-error=... \
@@ -168,14 +170,15 @@ taskset -c "${MEASURE_CPUS}" "${MYSQL_INSTALL_PATH}/bin/mysqld" --no-defaults --
 写入影响下一轮。采样的 Sysbench 命令：
 
 ```bash
-taskset -c "${MEASURE_CPUS}" sysbench --db-driver=mysql \
+taskset -c "${SYSBENCH_CPUS}" sysbench --db-driver=mysql \
   --mysql-host=127.0.0.1 --mysql-port=... --mysql-user=root --mysql-password=... \
   --mysql-db=sbtest --table_size=1000000 --tables=20 --threads=<64|256|512> \
   --time=<300|180> --report-interval=10 <oltp_read_only|oltp_read_write|oltp_write_only>.lua run
 ```
 
 四轮共约 14 分钟：`read_only` 300s@64、`read_only` 180s@64、`read_write`
-180s@256、`write_only` 180s@512。
+180s@256、`write_only` 180s@512。采样的 Sysbench 与正式测试一样固定到 NUMA
+node 3 上不与 mysqld 重叠的 8 个 CPU（`SYSBENCH_CPUS`），客户端不抢占服务端核。
 
 ### 5. A-FOT 配置与执行
 

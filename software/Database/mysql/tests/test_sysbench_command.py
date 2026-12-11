@@ -90,6 +90,39 @@ def test_run_sysbench_exports_the_deployed_client_library(tmp_path: Path) -> Non
     assert f"LD_LIBRARY_PATH={mysql_base}/lib" in completed.stdout
 
 
+def test_run_sysbench_pins_the_client_to_its_cpu_set(tmp_path: Path) -> None:
+    fake_sysbench = tmp_path / "sysbench"
+    fake_sysbench.write_text('#!/bin/sh\nprintf "ARG=%s\\n" "$@"\n', encoding="utf-8")
+    fake_sysbench.chmod(0o755)
+    fake_taskset = tmp_path / "taskset"
+    fake_taskset.write_text(
+        '#!/bin/sh\nprintf "PIN=%s\\n" "$2"\nshift 2\nexec "$@"\n', encoding="utf-8"
+    )
+    fake_taskset.chmod(0o755)
+    results = tmp_path / "results"
+    completed = subprocess.run(
+        [
+            "bash", "-c",
+            'source "$TEST_SCRIPT"; SYSBENCH_BIN="$TEST_BIN"; '
+            'SYSBENCH_LUA_DIR="$TEST_LUA_DIR"; RESULTS_DIR="$TEST_RESULTS_DIR"; '
+            'MYSQL_SYSBENCH_CPUS="300-307"; '
+            'mkdir -p "$RESULTS_DIR/sysbench-runs"; '
+            'run_sysbench read_only 32 1 read_only',
+        ],
+        env=os.environ | {
+            "PATH": f"{tmp_path}:{os.environ['PATH']}",
+            "TEST_SCRIPT": str(COMMON),
+            "TEST_BIN": str(fake_sysbench),
+            "TEST_LUA_DIR": str(tmp_path / "lua"),
+            "TEST_RESULTS_DIR": str(results),
+        },
+        capture_output=True,
+        text=True,
+        check=True,
+    )
+    assert "PIN=300-307" in completed.stdout
+
+
 def test_run_sysbench_rejects_fatal_worker_error_even_when_exit_is_zero(tmp_path: Path) -> None:
     fake_sysbench = tmp_path / "sysbench"
     fake_sysbench.write_text('#!/bin/sh\nprintf "FATAL: error 1040: Too many connections\\n"\n', encoding="utf-8")
@@ -316,8 +349,10 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
     fake_mysqld.chmod(0o755)
     fake_mysql = tmp_path / "mysql"
     fake_mysql.write_text(
-        '#!/bin/sh\nprintf "%s %s %s\\n" "$TEST_EFFECTIVE_LIMIT" '
-        '"$TEST_EFFECTIVE_CONNECTIONS" "$TEST_EFFECTIVE_OPEN_FILES"\n',
+        '#!/bin/sh\nprintf "%s %s %s %s %s %s\\n" "$TEST_EFFECTIVE_LIMIT" '
+        '"$TEST_EFFECTIVE_CONNECTIONS" "$TEST_EFFECTIVE_OPEN_FILES" '
+        '"$TEST_EFFECTIVE_BUFFER_POOL" "$TEST_EFFECTIVE_IO_CAPACITY" '
+        '"$TEST_EFFECTIVE_FLUSH_METHOD"\n',
         encoding="utf-8",
     )
     fake_mysql.chmod(0o755)
@@ -334,11 +369,17 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
         "TEST_EFFECTIVE_LIMIT": "1048576",
         "TEST_EFFECTIVE_CONNECTIONS": "2048",
         "TEST_EFFECTIVE_OPEN_FILES": "65535",
+        "TEST_EFFECTIVE_BUFFER_POOL": "8589934592",
+        "TEST_EFFECTIVE_IO_CAPACITY": "20000",
+        "TEST_EFFECTIVE_FLUSH_METHOD": "O_DIRECT",
         "TEST_ROOT": str(tmp_path),
+        "TEST_CONFIG": str(tmp_path / "my.cnf"),
     }
     command = (
         'source "$TEST_SCRIPT"; MYSQLD_BIN="$TEST_MYSQLD"; MYSQL_BIN="$TEST_MYSQL"; '
         'MYSQLADMIN_BIN="$TEST_MYSQLADMIN"; MYSQL_BASE_DIR="$TEST_ROOT"; '
+        'printf "[mysqld]\\n" > "$TEST_CONFIG"; '
+        'MYSQL_CONFIG_FILE="$TEST_CONFIG"; '
         'DATADIR="$TEST_ROOT/data"; MYSQL_TMP_DIR="$TEST_ROOT/tmp"; '
         'SOCKET_PATH="$TEST_ROOT/mysql.sock"; PID_FILE="$TEST_ROOT/mysql.pid"; '
         'ERR_LOG="$TEST_ROOT/mysql.err"; MYSQL_HOST=127.0.0.1; MYSQL_PORT=3307; '
@@ -350,6 +391,7 @@ def test_mysql_launch_sets_and_checks_prepared_statement_limit(tmp_path: Path, m
         ["bash", "-c", command], env=environment, capture_output=True, text=True
     )
     assert completed.returncode == 0, completed.stderr
+    assert "ARG=--defaults-file=" in completed.stdout
     assert "ARG=--max-prepared-stmt-count=1048576" in completed.stdout
     assert "mysqld is ready" in completed.stdout
     assert "verified MySQL limits: max_connections=2048, open_files_limit=65535" in completed.stdout

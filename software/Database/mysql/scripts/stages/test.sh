@@ -43,6 +43,16 @@ run_mysql_benchmarks() {
     fi
     mkdir -p "${runs_dir}"
     : > "${raw_output}"
+    MYSQL_SYSBENCH_CPUS="$(select_sysbench_cpu_set)" || {
+        log_message "ERROR: cannot select a Sysbench CPU set outside the server CPUs"
+        return 50
+    }
+    export MYSQL_SYSBENCH_CPUS
+    local server_cpus
+    server_cpus="$(docker inspect --format '{{.HostConfig.CpusetCpus}}' "${MYSQL_CONTAINER_NAME}" 2>/dev/null || true)"
+    log_message "CPU pinning: server=${server_cpus:-unavailable} sysbench=${MYSQL_SYSBENCH_CPUS}"
+    printf '# cpu pinning: server=%s sysbench=%s\n' "${server_cpus:-unavailable}" "${MYSQL_SYSBENCH_CPUS}" \
+        | tee -a "${raw_output}" "${RESULTS_DIR}/mysql-benchmark-config.log"
 
     MYSQL_PWD="${MYSQL_PASSWORD}" timeout 300 "${MYSQL_BIN}" \
         "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" \

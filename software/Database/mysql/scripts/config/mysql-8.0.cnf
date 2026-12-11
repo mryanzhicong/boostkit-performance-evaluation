@@ -1,0 +1,84 @@
+# MySQL 8.0.43 tuning used by both variants of this case.
+#
+# Source: the my.cnf in the "Percona-Server-8.0.43-A-FOT" guide, adapted to one
+# 8 CPU / 32 GiB openEuler container with a task-private data directory:
+#   * performance-relevant server settings are kept (8 GiB buffer pool, O_DIRECT,
+#     I/O capacity, redo log size, page cleaners, purge/I-O threads, isolation,
+#     binlog settings, connection limits);
+#   * everything that names a host path, a replication endpoint, an RDS-only
+#     plugin or a removed 8.0 option is dropped (datadir/socket/port/log paths,
+#     report_host/server-id, plugin_load, disabled_storage_engines,
+#     innodb_log_files_in_group, query cache, lower_case_table_names);
+#   * path and mode specific settings stay on the mysqld command line:
+#     --datadir/--socket/--port/--log-error and the prepare-mode / benchmark-mode
+#     overrides of innodb_flush_log_at_trx_commit, native AIO and binlog.
+#
+# MySQL reads this file through --defaults-file; the command line still wins.
+
+[mysqld]
+
+# ---- InnoDB buffer pool and flushing ----
+innodb_buffer_pool_size=8G
+innodb_buffer_pool_instances=8
+innodb_buffer_pool_chunk_size=64M
+innodb_flush_method=O_DIRECT
+innodb_flush_neighbors=0
+innodb_io_capacity=20000
+innodb_io_capacity_max=40000
+innodb_log_file_size=2G
+innodb_log_buffer_size=64M
+innodb_page_cleaners=8
+innodb_max_dirty_pages_pct=75
+innodb_lru_scan_depth=1024
+
+# ---- InnoDB concurrency and maintenance ----
+innodb_thread_concurrency=0
+innodb_spin_wait_delay=6
+innodb_sync_spin_loops=30
+innodb_read_io_threads=4
+innodb_write_io_threads=4
+innodb_purge_threads=4
+innodb_open_files=3000
+innodb_autoinc_lock_mode=2
+innodb_change_buffering=all
+innodb_change_buffer_max_size=25
+innodb_old_blocks_pct=37
+innodb_old_blocks_time=1000
+innodb_adaptive_hash_index=OFF
+innodb_checksum_algorithm=crc32
+innodb_stats_persistent=ON
+innodb_stats_persistent_sample_pages=20
+innodb_print_all_deadlocks=ON
+
+# ---- Connections and statement cache ----
+max_connections=2048
+max_prepared_stmt_count=1048576
+back_log=3000
+table_open_cache=2048
+table_open_cache_instances=16
+thread_cache_size=2048
+open_files_limit=65535
+
+# ---- Transactions and binlog ----
+transaction_isolation=READ-COMMITTED
+binlog_format=ROW
+binlog_row_image=FULL
+sync_binlog=1
+max_binlog_size=500M
+binlog_checksum=CRC32
+
+# ---- Per-session memory ----
+tmp_table_size=2M
+max_heap_table_size=64M
+sort_buffer_size=256K
+join_buffer_size=256K
+read_buffer_size=256K
+read_rnd_buffer_size=256K
+net_buffer_length=16K
+
+# ---- Misc ----
+skip_name_resolve=ON
+performance_schema=OFF
+default_time_zone='+08:00'
+character_set_server=utf8mb3
+collation_server=utf8mb3_general_ci

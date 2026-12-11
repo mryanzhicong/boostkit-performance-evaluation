@@ -16,11 +16,13 @@ start_mysql_instance() {
     rm -rf "${DATADIR}" "${MYSQL_TMP_DIR}"
     mkdir -p "${DATADIR}" "${MYSQL_TMP_DIR}"
 
+    write_mysql_config || return 40
     require_mysql_container || return $?
     if [[ "$(id -u)" -eq 0 ]]; then
         user_options=(--user=root)
     fi
-    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --no-defaults --initialize-insecure \
+    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
+        "--defaults-file=${MYSQL_CONFIG_FILE}" --initialize-insecure \
         "${user_options[@]}" \
         --basedir="${MYSQL_BASE_DIR}" \
         --datadir="${DATADIR}" \
