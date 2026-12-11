@@ -1,0 +1,9 @@
+Doing 256 bits sign CurveSM2 ops for 3s: 9572 256 bits CurveSM2 sign ops in 2.98s 
+Doing 256 bits verify CurveSM2 ops for 3s: 11131 256 bits CurveSM2 verify ops in 2.99s
+version: 3.5.4
+built on: Fri Dec 11 16:36:04 2026 UTC
+options: bn(64,64)
+compiler: gcc -fPIC -pthread -m64 -Wa,--noexecstack -Wall -O3 -DOPENSSL_USE_NODELETE -DL_ENDIAN -DOPENSSL_PIC -DOPENSSL_BUILDING_OPENSSL -DNDEBUG 
+CPUINFO: OPENSSL_ia32cap=0x7efa320b078bffff:0x00415fdef1bf97a9:0x0000002010000010:0x0000000000000000:0x0000000000000000
+                              sign    verify    sign/s verify/s
+ 256 bits SM2 (CurveSM2)   0.0003s   0.0003s   3212.1   3722.7
