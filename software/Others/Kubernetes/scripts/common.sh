@@ -276,12 +276,19 @@ prepare_k3s_binary() {
         return 30
     fi
     tmp="${PERF_WORK_DIR}/${asset}.part"
+    local k3s_url k3s_proxy_url
+    k3s_url="https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}"
+    k3s_proxy_url="https://gh-proxy.test.osinfra.cn/${k3s_url}"
     log "downloading k3s ${UNIXBENCH_K3S_VERSION} (${EXPECTED_ARCH})"
-    with_network_proxy curl -fL --retry 3 --connect-timeout 30 --max-time 1200 \
-        -o "${tmp}" \
-        "https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}" || {
+    if with_network_proxy curl -fL --retry 1 --connect-timeout 30 --max-time 300 \
+        -o "${tmp}" "${k3s_url}"; then
+        :
+    elif with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 600 \
+        -o "${tmp}" "${k3s_proxy_url}"; then
+        :
+    else
         log 'ERROR: unable to download the k3s binary'; rm -f "${tmp}"; return 30
-    }
+    fi
     actual="$(sha256sum "${tmp}")"
     if [[ "${actual%% *}" != "${expected}" ]]; then
         log "ERROR: k3s checksum mismatch (expected ${expected}, got ${actual%% *})"
@@ -551,6 +558,7 @@ prepare_unixbench_pod_image() {
     local archive checksum expected actual image_tar manifest config_path image_ref image_arch tag found
     local archive_url candidate url
     local -a image_urls=(
+        "https://repo.huaweicloud.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
         "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
         "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/docker_img/${EXPECTED_ARCH}/${archive_name}"
     )
