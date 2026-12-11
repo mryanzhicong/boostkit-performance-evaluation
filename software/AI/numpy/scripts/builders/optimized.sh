@@ -7,7 +7,12 @@
 # branch's tip at measurement time.  The test stage keeps the command from the
 # guide (`asv run HEAD~1..HEAD`), which `git rev-list --first-parent` resolves to
 # the tip alone, so ASV builds that commit itself; HEAD~1 is only the range's
-# exclusion end and is recorded as provenance.  This builder therefore:
+# exclusion end and is recorded as provenance.  The builder changes only the
+# container's user space and the measured source: it never writes OS or BIOS
+# knobs (no sysctl, /proc/sys, /sys, CPU governor, THP, hugepage, tuned or
+# BIOS/MSR changes), so the comparison against `variant=base` stays out-of-the-box
+# and the only difference is the NumPy code being measured.  This builder
+# therefore:
 #   1. installs the toolchain and library packages from the openEuler mirror
 #   2. downloads and sha256-verifies the CPython 3.14.10 source archive
 #   3. builds (PGO) and installs that CPython into the work directory
