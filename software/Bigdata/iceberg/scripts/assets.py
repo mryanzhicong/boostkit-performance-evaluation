@@ -121,23 +121,36 @@ def download(work: Path, results: Path, arch: str) -> None:
     records = {}
     for key, (url, algorithm, expected) in (SOURCES | ARCH_SOURCES[arch]).items():
         target = archives / url.rsplit("/", 1)[-1]
-        caches = [Path("/home/runner/software/iceberg/packages") / target.name,
+        # Offline layout agreed for this case: the component root
+        # /home/runner/software/iceberg may hold the archives itself, its packages/
+        # subdirectory is the historical location, and the sibling spark/ cache is
+        # shared. A file name alone is never trusted; the release digest must match.
+        caches = [Path("/home/runner/software/iceberg") / target.name,
+                  Path("/home/runner/software/iceberg/packages") / target.name,
                   Path("/home/runner/software/spark/packages") / target.name]
         if not target.exists():
             cached = next((c for c in caches if c.is_file() and digest(c, algorithm) == expected), None)
             if cached is not None:
+                print(f"[deps] reuse local {key}: {cached}", flush=True)
                 shutil.copyfile(cached, target)
             else:
+                print(f"[deps] {key} is not in the local dependency directory with "
+                      f"{algorithm} {expected}; prefetch {caches[0]} to stay offline", flush=True)
+                stale = [str(c) for c in caches if c.is_file()]
+                if stale:
+                    print(f"[deps] ignored local copies with another digest: {', '.join(stale)}", flush=True)
                 part = target.with_name(target.name + ".part")
-                print(f"[iceberg] downloading {key}: {url}", flush=True)
+                print(f"[deps] downloading {key}: {url}", flush=True)
                 subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
                                 "--max-time", "1800", "-o", str(part), url],
                                check=True, env=os.environ | curl_environment())
                 if digest(part, algorithm) != expected:
-                    raise RuntimeError(f"{key}: checksum mismatch")
+                    raise RuntimeError(f"[deps] {key}: downloaded checksum mismatch; "
+                                       f"prefetch {caches[0]} with {algorithm} {expected}")
                 part.rename(target)
         if digest(target, algorithm) != expected:
-            raise RuntimeError(f"{key}: checksum mismatch")
+            raise RuntimeError(f"[deps] {key}: checksum mismatch for {target}; "
+                               f"prefetch {caches[0]} with {algorithm} {expected}")
         records[key] = {"url": url, "path": str(target), "algorithm": algorithm,
                         "expected": expected, "sha256": digest(target)}
     write_json(results / "sources.json", records)

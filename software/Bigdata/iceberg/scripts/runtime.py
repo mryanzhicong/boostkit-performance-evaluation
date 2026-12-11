@@ -24,6 +24,12 @@ from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
 ICEBERG_DB = "tpcds_iceberg_orc_100"
+# The frozen 103-query set and the Iceberg migration work on the decimal ORC schema.
+# The x86_64 hive-testbench archive bakes DATABASE=tpcds_bin_partitioned_varchar_orc_${SCALE}
+# into tpcds-setup.sh, while its aarch64 counterpart uses the decimal schema, so the
+# generator's own default cannot be trusted: configure_tpcds_setup() rewrites that line to
+# read HIVE_DB_NAME and start() injects this value. Without it the setup script creates the
+# varchar database and every later Hive lookup fails with "Database does not exist".
 ORC_DB = "tpcds_bin_partitioned_decimal_orc_100"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
@@ -98,6 +104,28 @@ def extract_tar(archive: Path, destination: Path) -> Path:
         raise ValueError(f"Expected one distribution directory in {archive.name}")
     return children[0]
 
+def configure_tpcds_setup(script: Path) -> None:
+    """Pin the generated TPC-DS database name instead of trusting the archive default.
+
+    The x86_64 hive-testbench archive ships
+    DATABASE=tpcds_bin_partitioned_varchar_orc_${SCALE}, while the frozen 103-query set,
+    the DDL and this case all address the decimal ORC schema named by ORC_DB. Rewriting
+    the single DATABASE= assignment to read HIVE_DB_NAME (injected by start()) keeps both
+    architectures on one database name; otherwise the generator quietly creates the
+    varchar database and the next Hive lookup fails with "Database does not exist".
+    """
+    setup = script.read_text(encoding="utf-8")
+    if 'DATABASE="${HIVE_DB_NAME:?missing target database}"' in setup:
+        return
+    setup, databases = re.subn(
+        r"(?m)^DATABASE=tpcds_bin_partitioned_(?:decimal|varchar)_\$\{FORMAT\}_\$\{SCALE\}$",
+        'DATABASE="${HIVE_DB_NAME:?missing target database}"',
+        setup,
+    )
+    if databases != 1:
+        raise RuntimeError(f"Unexpected Hive testbench database definition in {script}")
+    script.write_text(setup, encoding="utf-8")
+
 class Runtime:
     def __init__(self):
         self.work = Path(os.environ["PERF_WORK_DIR"])
@@ -141,12 +169,14 @@ class Runtime:
     def command(self, args: list[str], as_user: bool = True) -> list[str]:
         return ["runuser", "-u", self.user, "--", *map(str, args)] if as_user else list(map(str, args))
 
-    def run(self, args, log: str, *, as_user=True, timeout=1800, input=None, cwd=None, check=True):
+    def run(self, args, log: str, *, as_user=True, timeout=1800, input=None, cwd=None, check=True,
+            extra_env=None):
         path = self.results / log
         path.parent.mkdir(parents=True, exist_ok=True)
         print("[iceberg]", log, " ".join(map(str, args[:4])), flush=True)
+        env = self.env if extra_env is None else {**self.env, **extra_env}
         with path.open("a") as out:
-            proc = subprocess.run(self.command(args, as_user), env=self.env,
+            proc = subprocess.run(self.command(args, as_user), env=env,
                                   cwd=cwd or self.home, input=input, text=True,
                                   stdout=out, stderr=subprocess.STDOUT, timeout=timeout)
         if proc.returncode and check:
@@ -281,6 +311,8 @@ class Runtime:
                 machine = 183 if os.environ["EXPECTED_ARCH"] == "aarch64" else 62
                 if header[:4] != b"\x7fELF" or int.from_bytes(header[18:20], "little") != machine:
                     raise RuntimeError(f"Wrong native generator architecture: {binary}")
+        # The archive default is architecture dependent (see ORC_DB); pin it before use.
+        configure_tpcds_setup(bench / "tpcds-setup.sh")
         verify_queries(bench / "spark-queries-tpcds", json.loads((REFERENCE / "queries.sha256.json").read_text()))
         self.environment()
         self.rebuild_dsdgen(bench)
@@ -519,8 +551,24 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600, cwd=bench)
         db = ORC_DB
+        databases = self.run(["hive", "-S", "-e", "show databases;"], "show-databases.log")
+        generated = False
+        if db not in {line.strip() for line in databases.splitlines()}:
+            # The hive-testbench script derives its database from the archive default,
+            # which is the varchar schema on x86_64; HIVE_DB_NAME and the rewritten
+            # DATABASE= line keep this run on ORC_DB (see ORC_DB above).
+            # SF100 generation is the only step that can approach the guard below; the
+            # 12h timeout is a wedged-YARN backstop and never the normal path.
+            self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600,
+                     cwd=bench, extra_env={"DEBUG_SCRIPT": "1", "HIVE_DB_NAME": db})
+            generated = True
+        else:
+            # Reuse the data, following hive/scripts/runtime.py: a database left behind
+            # by a previous start() is trustworthy only together with its dataset.json.
+            print(f"[iceberg] TPC-DS database {db} already exists, skipping tpcds-setup.sh", flush=True)
+            if not (self.results / "dataset.json").is_file():
+                raise RuntimeError(f"TPC-DS database {db} exists without a completed dataset.json; start a new run")
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -545,6 +593,10 @@ class Runtime:
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
                    "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "generated_by_setup_script": generated,
+                   "reuse_conditions": [f"Hive database {db} is present in the metastore",
+                                        "all 24 expected tables exist as ORC with non-zero row counts",
+                                        "this results directory still holds the dataset.json of that run"],
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")

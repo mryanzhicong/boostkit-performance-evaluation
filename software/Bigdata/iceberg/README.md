@@ -22,7 +22,7 @@ Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、�
 |---|---|---|
 | 被测软件 | Iceberg 1.5.0（`iceberg-spark-runtime-3.5_2.12-1.5.0.jar`，Spark 3.5.2 的 Iceberg 数据湖插件）+ Spark 3.5.2（`spark-3.5.2-bin-hadoop3`，原生引擎、未加载 Gluten/Velox/Bolt/OmniOperator/Celeborn），配 Hadoop 3.2.0、Hive 3.1.0、Tez 0.10.0、ZooKeeper 3.4.6、MariaDB（openEuler 24.03 发行源版本）、OpenJDK 8u252-b09 | 全部安装在同一私有容器内，Iceberg bundle 落到 `$SPARK_HOME/jars`，其余解包到 `${PERF_WORK_DIR}/packages/<发行目录>`；版本与 RPM 清单写入 `versions.json`、`rpm-packages.txt` |
 | 测试工具 | TPC-DS 工具包 `hive-testbench-hdp3-arm.zip`（OmniOperatorDebugAgent `tpcds` release，提交 `5bd9edd86452ca27d9d2a34812f34d626168c449`，sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de`）；用其中的 `tpcds-gen/target/`（`dsdgen`/`dsqgen`）、`settings/`、`ddl-tpcds/`、`tpcds-setup.sh` 与 `spark-queries-tpcds/`；计时由自研 `runtime.py` 读取 `spark-sql` 的 `Time taken:` 行完成 | 103 份 SQL 的 SHA-256 冻结在 `scripts/reference/queries.sha256.json`，安装与测量前各校验一次；工具包解包到 `${PERF_WORK_DIR}/packages`，`spark-sql` 在容器内调用 |
-| 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：源表为 ORC + decimal + 分区表，库名 `tpcds_bin_partitioned_decimal_orc_100`（由 `tpcds-setup.sh 100` 现场生成）；被测表为同 24 张表的 Iceberg v2 未分区副本（Parquet 数据文件 + `metadata/` 元数据日志），库名 `tpcds_iceberg_orc_100` | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`iceberg-migration.json`、`ddl/`、`table-counts/`、`data-files.log` |
+| 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：源表为 ORC + decimal + 分区表，库名 `tpcds_bin_partitioned_decimal_orc_100`（由 `tpcds-setup.sh 100` 现场生成；x86_64 的 testbench 归档把 `DATABASE=` 硬编码成 varchar 库名，build 阶段改写成读 `HIVE_DB_NAME`、start 阶段注入本库名，见下文 2.）；被测表为同 24 张表的 Iceberg v2 未分区副本（Parquet 数据文件 + `metadata/` 元数据日志），库名 `tpcds_iceberg_orc_100` | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`iceberg-migration.json`、`ddl/`、`table-counts/`、`data-files.log` |
 | 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取公共目录 `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz` 与其 `.sha256sum`，缺失时下载到 `${PERF_WORK_DIR}`；校验 SHA-256 后 `docker load`，并在 `docker run` 前核对发行版与镜像架构 |
 
 > 内网加速地址 `https://mirrors.tools.huawei.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/` 与官方
@@ -33,9 +33,23 @@ Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、�
 
 ### 1. 获取顺序与校验
 
-三段式：公共离线目录 `/home/runner/software/iceberg/packages/`（同机 Spark 用例的
-`/home/runner/software/spark/packages/` 作为第二命中点）→ 本任务 `${PERF_WORK_DIR}/downloads/`
-→ 官方发布地址。命中缓存的判定标准是**发布校验值逐字相符**，不只看文件名。按架构的包与校验值：
+三段式：先看本地依赖目录 `/home/runner/software/iceberg/`（根目录与 `packages/` 子目录都查），同机
+Spark 用例的 `/home/runner/software/spark/packages/` 作为第三命中点；缺失才下载到本任务
+`${PERF_WORK_DIR}/downloads/`；最后才是官方发布地址。命中缓存的判定标准是**发布校验值逐字相符**，
+不只看文件名：同名但摘要不符的本地副本会被忽略并在日志中报出。每一步都打 `[deps]` 前缀日志
+（复用/下载/忽略/失败各一行）；本地缺失又不允许联网时，日志给出应预置的绝对路径与期望摘要，
+`assets.py download` 以非零状态退出——build 阶段即退出码 30，start 阶段为 40，test 阶段为 50。
+预置只做一次（宿主机 `sudo`，之后 runner 断网也能跑），按下方表格的校验值逐个校验，例如：
+
+```bash
+sudo install -d /home/runner/software/iceberg
+sudo curl -fSL -o /home/runner/software/iceberg/spark-3.5.2-bin-hadoop3.tgz \
+    https://archive.apache.org/dist/spark/spark-3.5.2/spark-3.5.2-bin-hadoop3.tgz
+echo "ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539  /home/runner/software/iceberg/spark-3.5.2-bin-hadoop3.tgz" | sha512sum -c -
+```
+
+JDK 与 TPC-DS 工具包按架构取对应文件（`OpenJDK8U-jdk_{aarch64,x64}_linux_hotspot_8u252b09.tar.gz`、
+`hive-testbench-hdp3-{arm,x86}.zip`），其余归档两架构共用。按架构的包与校验值：
 
 | 组件 | 归档 | 校验算法与发布校验值 | 下载源 |
 |---|---|---|---|
@@ -142,10 +156,18 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
    Hive Metastore（9083）与 HiveServer2（10000），每个服务都等到可连接才继续；NodeManager 注册进
    ResourceManager 后把 `yarn node -list` 的等价快照写进 `yarn-ready.json`。
    日志与 `services/` 快照留在结果目录。
-2. **生成 TPC-DS SF100 数据**：在容器内的工具包目录执行 `bash tpcds-setup.sh 100`，由 `dsdgen` 生成并
-   转换成 ORC（decimal schema），落到私有 HDFS 的 `tpcds_bin_partitioned_decimal_orc_100` 库；
-   随后校验 24 张表齐全、格式为 ORC、每张表行数非零，并把 DDL、文件清单、行数写入结果目录。
-   数据生成上限 12 小时，超时失败。
+2. **生成 TPC-DS SF100 数据**：先 `show databases` 确认源库是否已存在。不存在时在容器内的工具包目录
+   执行 `bash tpcds-setup.sh 100`（`DEBUG_SCRIPT=1`，`HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100`），
+   由 `dsdgen` 生成并转换成 ORC（decimal schema），落到私有 HDFS 的同名库。x86_64 的 testbench 归档把
+   `DATABASE=` 硬编码成 varchar 库名（`tpcds_bin_partitioned_varchar_orc_100`），而冻结的 103 份查询、
+   DDL 与迁移语句都按 decimal schema 写；因此 build 阶段把该行改写成读 `HIVE_DB_NAME`、start 阶段注入
+   本用例的库名，否则会建出 varchar 库、后续每张表都报 `Database does not exist`。
+   库已存在（同一容器内重跑）且结果目录留有上一次的 `dataset.json` 时跳过造数，直接复用并重新校验
+   24 张表齐全、ORC 格式、行数非零，把 DDL、文件清单、行数写入结果目录；库存在但缺 `dataset.json`
+   时直接失败，不把半成品当数据集。`dataset.json` 记录复用条件（库在 metastore、24 表齐全且非空、
+   同目录仍有该文件）与 `generated_by_setup_script` 标志。
+   数据生成上限 12 小时只是 YARN 卡死的兜底，不是正常路径；想彻底免掉这段造数，可参照 Spark 用例的
+   `scripts/prepare_tpcds_cache.py` + `PERF_TPCDS_CACHE`（本用例暂未实现该缓存，仅作为预置方向）。
 3. **补齐 q30 依赖的列**：该工具包把 v2.13 的 DDL 与 v2.4 的查询集配在一起——DDL 里 `customer` 的最后
    一列叫 `c_last_review_date_sk`，而 q30 取的是 `c_last_review_date`。为不改动 103 份已冻结校验值的
    SQL，数据集侧给 `customer` 补出该列并用 `date_dim` 回填真实日期，再用改名把新表换回原表名；
