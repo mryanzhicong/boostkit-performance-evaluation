@@ -49,6 +49,13 @@ jobs:
       SONIC_GO_PROXY: https://repo.huaweicloud.com/repository/goproxy/
     steps:
       - uses: actions/checkout@v4
+      - name: Reclaim stale root-owned workloads
+        run: |
+          sudo pkill -9 -f '48749583257-1' 2>/dev/null || true
+          sudo pkill -9 -f '48668806969-1' 2>/dev/null || true
+          sudo rm -rf /home/runner/boostkit-perf/iceberg/1.5.0/x86_64/48749583257-1
+          sudo rm -rf /home/runner/boostkit-perf/Kubernetes/6.0.1/x86_64/48668806969-1
+          sudo rm -rf /home/runner/boostkit-perf/Kubernetes/6.0.1/x86_64/48748950371-1
       - name: Global cleanup before performance test
         run: bash framework/cleanup_environment.sh --before
       - name: Install framework runtime dependencies from Huawei mirror
