@@ -192,15 +192,24 @@ k3s_kubectl() {
 }
 
 k3s_ctr() {
-    ( cd / && timeout -k 10 180 unixbench_sudo "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    if [[ "$(id -u)" -eq 0 ]]; then
+        ( cd / && timeout -k 10 180 "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    else
+        ( cd / && timeout -k 10 180 sudo -n "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    fi
 }
 
 # Registry pulls must see the proxy; sudo would otherwise drop the proxy
 # variables, so pass them explicitly.
 k3s_ctr_proxy() {
     if [[ -n "${PERF_PROXY:-}" ]]; then
-        ( cd / && timeout -k 10 180 unixbench_sudo env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
-            "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        if [[ "$(id -u)" -eq 0 ]]; then
+            ( cd / && timeout -k 10 180 env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
+                "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        else
+            ( cd / && timeout -k 10 180 sudo -n env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
+                "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        fi
     else
         k3s_ctr "$@"
     fi
