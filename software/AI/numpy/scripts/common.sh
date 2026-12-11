@@ -288,6 +288,7 @@ configure_runtime_paths() {
     export NUMPY_BASELINE_COMMIT ASV_SUITE_COMMIT ASV_VERSION NUMPY_REQUIREMENTS_LOCK
     export NUMPY_PYTHON_SHORT
     export NUMPY_SOURCE_RECORD NUMPY_OPTIMIZED_BRANCH NUMPY_OPTIMIZED_RANGE
+    export NUMPY_LOCAL_ROOT NUMPY_SOURCE_ARCHIVE_DIR NUMPY_SUBMODULE_ARCHIVE_DIR
     export NUMPY_HEAD_BRANCH NUMPY_HEAD_COMMIT NUMPY_HEAD_TREE
     export NUMPY_PARENT_COMMIT NUMPY_PARENT_TREE
 }
@@ -486,6 +487,94 @@ numpy_verify_runtime_payload() {
     log_message "payload verified: CPython ${python_version}, NumPy ${numpy_version}, commit ${commit:0:8} (${NUMPY_EXPECTED_BRANCH:-${PERF_VARIANT}}), ${count} benchmark ids"
 }
 
+# ==============================================================================
+# Local (pre-staged) dependency inputs
+# ==============================================================================
+# Every download in this case is tried from a local path first: a hit that
+# passes its checksum is used as-is, a miss falls back to the configured
+# mirrors, and a fallback that fails too returns 30.  The paths are read-only
+# inputs shared by every run on the runner, so a runner can be pre-staged once
+# and then build and measure without network access.  Every log line about
+# them carries the [deps] prefix.
+NUMPY_LOCAL_ROOT="${NUMPY_LOCAL_ROOT:-/home/runner/software}"
+NUMPY_SOURCE_ARCHIVE_DIR="${NUMPY_SOURCE_ARCHIVE_DIR:-${NUMPY_LOCAL_ROOT}/numpy}"
+NUMPY_WHEELHOUSE_DIR="${NUMPY_WHEELHOUSE_DIR:-}"
+NUMPY_SUBMODULE_ARCHIVE_DIR="${NUMPY_SUBMODULE_ARCHIVE_DIR:-${NUMPY_SOURCE_ARCHIVE_DIR}/submodules}"
+# Names of the pinned archives inside NUMPY_SOURCE_ARCHIVE_DIR.
+NUMPY_LOCAL_NUMPY_ARCHIVE="${NUMPY_SOURCE_ARCHIVE_DIR}/numpy-${NUMPY_BASELINE_COMMIT:0:12}"
+
+numpy_local_arch() {
+    numpy_normalize_arch "${EXPECTED_ARCH:-$(uname -m)}"
+}
+
+# Absolute path of the measurement wheelhouse: every pinned wheel from
+# requirements.lock for this architecture.
+numpy_local_wheelhouse() {
+    if [ -n "${NUMPY_WHEELHOUSE_DIR}" ]; then
+        printf '%s\n' "${NUMPY_WHEELHOUSE_DIR}"
+    else
+        printf '%s\n' "${NUMPY_SOURCE_ARCHIVE_DIR}/wheels/$(numpy_local_arch)"
+    fi
+}
+
+# Print the first pre-staged file that exists, return 1 when none does.
+numpy_local_file() {
+    local file
+    for file in "$@"; do
+        if [ -s "${file}" ]; then
+            printf '%s\n' "${file}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Git bundle (preferred) or directory holding one pre-staged NumPy submodule.
+numpy_local_submodule_source() {
+    local name="$1" candidate
+    for candidate in "${NUMPY_SUBMODULE_ARCHIVE_DIR}/${name}.bundle" \
+        "${NUMPY_SUBMODULE_ARCHIVE_DIR}/${name}"; do
+        if [ -e "${candidate}" ]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Whether this run may write into the shared image archive cache.
+numpy_dir_writable() {
+    local dir="$1" probe
+    [ -n "${dir}" ] || return 1
+    mkdir -p "${dir}" 2>/dev/null || return 1
+    probe="${dir}/.write-probe.$$"
+    if ( : > "${probe}" ) 2>/dev/null; then
+        rm -f "${probe}"
+        return 0
+    fi
+    return 1
+}
+
+# Returns 0 when the local wheelhouse may be used, 1 when it is absent and 30
+# when its optional SHA256SUMS manifest does not match the wheels on disk.
+numpy_verify_local_wheelhouse() {
+    local dir="$1" manifest
+    [ -d "${dir}" ] || return 1
+    for manifest in "${dir}/SHA256SUMS" "${dir}/sha256sums"; do
+        if [ -s "${manifest}" ]; then
+            if numpy_container_exec bash -c \
+                "cd '${dir}' && sha256sum -c '$(basename "${manifest}")'" >/dev/null 2>&1; then
+                log_message "[deps] verified the local wheelhouse against ${manifest}"
+                return 0
+            fi
+            log_message "ERROR: [deps] local wheelhouse checksum mismatch: ${manifest} (regenerate with: cd ${dir} && sha256sum *.whl > SHA256SUMS)"
+            return 30
+        fi
+    done
+    log_message "[deps] WARNING: local wheelhouse has no SHA256SUMS manifest: ${dir}"
+    return 0
+}
+
 # The private openEuler container runtime (generated block) follows below.  Do
 # not hand edit it: regenerate with adaptation/scripts/add-container-block.py.
 
@@ -557,12 +646,33 @@ prepare_numpy_container_image() {
     arch="$(numpy_normalize_arch "${EXPECTED_ARCH}")"
     archive_name="openEuler-docker.${arch}.tar.xz"
     image_url="https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${arch}/${archive_name}"
-    mkdir -p "${NUMPY_IMAGE_ARCHIVE_DIR}" "${PERF_WORK_DIR}" || return 30
+    mkdir -p "${PERF_WORK_DIR}" || return 30
+    mkdir -p "${NUMPY_IMAGE_ARCHIVE_DIR}" 2>/dev/null || true
     archive="${NUMPY_IMAGE_ARCHIVE_DIR}/${archive_name}"
     checksum="${archive}.sha256sum"
-    if [ ! -s "${archive}" ]; then
-        log_message "downloading openEuler container image archive: ${image_url}"
+    if [ -s "${archive}" ]; then
+        log_message "[deps] using the pre-staged container image archive ${archive}"
+        if [ ! -s "${checksum}" ]; then
+            log_message "[deps] fetching the missing checksum for the pre-staged archive: ${image_url}.sha256sum"
+            numpy_with_proxy curl -fSL --retry 3 --connect-timeout 30 \
+                -o "${checksum}.part" "${image_url}.sha256sum" || true
+            if [ -s "${checksum}.part" ]; then
+                mv -f "${checksum}.part" "${checksum}" || return 30
+            else
+                rm -f "${checksum}.part" || true
+            fi
+        fi
+    elif numpy_dir_writable "${NUMPY_IMAGE_ARCHIVE_DIR}"; then
+        # The archive is a shared cache: download it straight into it so every
+        # later run on this runner starts from the local copy.
+        log_message "[deps] no container image archive at ${archive}; downloading it once into the shared cache: ${image_url}"
+        numpy_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}.part" "${image_url}" || return 30
+        mv -f "${archive}.part" "${archive}" || return 30
+        numpy_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum" || return 30
+    else
+        log_message "[deps] WARNING: the shared cache ${NUMPY_IMAGE_ARCHIVE_DIR} is not writable, downloading ${archive_name} into ${PERF_WORK_DIR} for this run only"
         archive="${PERF_WORK_DIR}/${archive_name}"
+        checksum="${archive}.sha256sum"
         numpy_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}.part" "${image_url}" || return 30
         mv -f "${archive}.part" "${archive}" || return 30
         numpy_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum" || return 30
@@ -573,7 +683,7 @@ prepare_numpy_container_image() {
             return 30
         }
     else
-        log_message "WARNING: no checksum file next to ${archive}; relying on the pinned path only"
+        log_message "WARNING: no checksum file next to ${archive}; relying on the pinned path only (pre-stage ${archive}.sha256sum to verify it)"
     fi
     log_message "loading verified openEuler container image: ${archive}"
     load_output="$(docker load --input "${archive}")" || return 30
@@ -636,6 +746,22 @@ start_numpy_container() {
         }
         cert_mount+=(--mount "type=bind,source=${NUMPY_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly")
     fi
+    # Read-only local dependency inputs: the pre-staged archives, the submodule
+    # bundles and the measurement wheelhouse are mounted at their host paths, so
+    # the builder reads them from inside the container without any download.
+    # Directories that do not exist are skipped, which keeps a runner without
+    # pre-staged inputs unchanged.
+    local -a local_mounts=()
+    local local_dir seen_mount=" "
+    for local_dir in "${NUMPY_SOURCE_ARCHIVE_DIR}" "${NUMPY_SUBMODULE_ARCHIVE_DIR}" "$(numpy_local_wheelhouse)"; do
+        [ -d "${local_dir}" ] || continue
+        case "${seen_mount}" in
+            *" ${local_dir} "*) continue ;;
+        esac
+        seen_mount="${seen_mount}${local_dir} "
+        local_mounts+=(--mount "type=bind,source=${local_dir},target=${local_dir},readonly")
+        log_message "[deps] mounting the read-only local dependency directory ${local_dir}"
+    done
     mkdir -p "${NUMPY_CONTAINER_HOME}" || return 40
     log_message "starting private container ${NUMPY_CONTAINER_NAME} (host network, shared work and result directories)"
     docker run --detach --name "${NUMPY_CONTAINER_NAME}" \
@@ -648,7 +774,8 @@ start_numpy_container() {
         --mount "type=bind,source=${SCRIPT_DIR},target=${SCRIPT_DIR}${case_dir_mount_suffix}" \
         --mount type=bind,source=/etc/passwd,target=/etc/passwd,readonly \
         --mount type=bind,source=/etc/group,target=/etc/group,readonly \
-        "${cert_mount[@]}" "${NUMPY_CONTAINER_EXTRA_ARGS[@]}" \
+        "${cert_mount[@]}" ${local_mounts[@]+"${local_mounts[@]}"} \
+        "${NUMPY_CONTAINER_EXTRA_ARGS[@]}" \
         "${NUMPY_CONTAINER_IMAGE}" sleep infinity >/dev/null || return 40
     if [ -n "${PERF_PROXY:-}" ]; then
         docker exec --user 0 "${NUMPY_CONTAINER_NAME}" update-ca-trust extract || {

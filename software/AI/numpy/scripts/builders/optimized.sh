@@ -86,13 +86,29 @@ numpy_install_container_packages() {
     log_message "container toolchain is ready"
 }
 
+numpy_copy_local_cpython_source() {
+    local source="$1"
+    if [ ! -s "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" ]; then
+        numpy_container_exec mkdir -p "${PERF_WORK_DIR}/cpython-source" || return 30
+        numpy_container_exec cp -- "${source}" \
+            "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" > /dev/null 2>&1 || {
+            log_message "ERROR: [deps] cannot copy ${source} into ${PERF_WORK_DIR}/cpython-source"
+            return 30
+        }
+    fi
+    log_message "[deps] using the pre-staged CPython archive ${source}"
+}
 numpy_acquire_cpython_source() {
-    local log url
+    local log url local_archive
     log="$(numpy_build_log_dir)/cpython-download.log"
     mkdir -p "${PY_SRC_DIR%/*}"
-    if [ -s "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" ]; then
+    if local_archive="$(numpy_local_file "${NUMPY_SOURCE_ARCHIVE_DIR}/${PYTHON_TARBALL}")"; then
+        numpy_copy_local_cpython_source "${local_archive}" || return $?
+    elif [ -s "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" ]; then
         log_message "reusing the already downloaded CPython archive"
     else
+        log_message "[deps] no pre-staged CPython archive at ${NUMPY_SOURCE_ARCHIVE_DIR}/${PYTHON_TARBALL}"
+        numpy_container_exec mkdir -p "${PERF_WORK_DIR}/cpython-source" || return 30
         : > "${log}"
         for url in "${PYTHON_URLS[@]}"; do
             log_message "downloading ${url}"
@@ -108,14 +124,14 @@ numpy_acquire_cpython_source() {
         done
     fi
     numpy_container_exec test -s "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" || {
-        log_message "ERROR: could not download the CPython ${PYTHON_VERSION} source archive"
+        log_message "ERROR: could not download the CPython ${PYTHON_VERSION} source archive; pre-stage it at ${NUMPY_SOURCE_ARCHIVE_DIR}/${PYTHON_TARBALL} (sha256 ${PYTHON_SHA256}, ${PYTHON_BYTES} bytes)"
         return 30
     }
     local actual size
     actual="$(numpy_container_exec sha256sum "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}" | cut -d' ' -f1)"
     size="$(numpy_container_exec stat -c '%s' "${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}")"
     if [ "${actual}" != "${PYTHON_SHA256}" ] || [ "${size}" != "${PYTHON_BYTES}" ]; then
-        log_message "ERROR: CPython archive mismatch (sha256 ${actual}, ${size} bytes)"
+        log_message "ERROR: CPython archive mismatch (sha256 ${actual}, ${size} bytes; expected ${PYTHON_SHA256}, ${PYTHON_BYTES} bytes) - replace ${NUMPY_SOURCE_ARCHIVE_DIR}/${PYTHON_TARBALL} or delete ${PERF_WORK_DIR}/cpython-source/${PYTHON_TARBALL}"
         return 30
     fi
     log_message "CPython ${PYTHON_VERSION} archive verified (sha256 ${PYTHON_SHA256})"
@@ -180,7 +196,7 @@ numpy_build_cpython_runtime() {
 }
 
 numpy_create_measurement_venv() {
-    local log index host installed
+    local log index host installed wheelhouse_status local_wheelhouse
     log="$(numpy_build_log_dir)/pip-install.log"
     if ! numpy_container_exec test -x "${VENV_PY}"; then
         log_message "creating the measurement virtual environment"
@@ -199,7 +215,34 @@ numpy_create_measurement_venv() {
     fi
     : > "${log}"
     installed=0
+    # Local wheelhouse first: a complete wheel set for this architecture means
+    # the measurement venv never touches a package index.  A wheelhouse that
+    # cannot satisfy requirements.lock is a fallback, not a failure, so a
+    # partial mirror of the pins does not break a runner that still has network.
+    local_wheelhouse="$(numpy_local_wheelhouse)"
+    local wheelhouse_status
+    numpy_verify_local_wheelhouse "${local_wheelhouse}"
+    wheelhouse_status=$?
+    case "${wheelhouse_status}" in
+        0)
+            log_message "[deps] installing the pinned measurement wheels from the local wheelhouse ${local_wheelhouse}"
+            if numpy_container_exec "${VENV_PY}" -m pip install --no-cache-dir \
+                --retries 3 --timeout 60 --no-index --find-links "${local_wheelhouse}" \
+                -r "${NUMPY_REQUIREMENTS_LOCK}" >> "${log}" 2>&1; then
+                installed=1
+            else
+                log_message "[deps] WARNING: the local wheelhouse ${local_wheelhouse} cannot satisfy ${NUMPY_REQUIREMENTS_LOCK}; falling back to the package indexes"
+            fi
+            ;;
+        30)
+            return 30
+            ;;
+        *)
+            log_message "[deps] no pre-staged wheelhouse at ${local_wheelhouse}; installing from the package indexes"
+            ;;
+    esac
     for index in "${NUMPY_PIP_INDEXES[@]}"; do
+        [ "${installed}" -eq 1 ] && break
         host="$(printf '%s\n' "${index}" | sed -E 's#^https?://([^/]+)/.*#\1#')"
         log_message "installing the pinned measurement wheels from ${host}"
         if numpy_container_exec "${VENV_PY}" -m pip install --no-cache-dir \
@@ -210,7 +253,7 @@ numpy_create_measurement_venv() {
         fi
     done
     if [ "${installed}" -ne 1 ]; then
-        log_message "ERROR: could not install the pinned measurement wheels, see build/pip-install.log"
+        log_message "ERROR: could not install the pinned measurement wheels from either the pre-staged wheelhouse $(numpy_local_wheelhouse) or the package indexes, see build/pip-install.log"
         tail -30 "${log}" || true
         return 30
     fi
@@ -291,9 +334,10 @@ numpy_github_reachable() {
 }
 
 numpy_init_submodules() {
-    local log mirror submodule installed
+    local log mirror submodule installed bundle url
     local -a needed=()
     local -a failed=()
+    local -a remaining=()
     log="$(numpy_build_log_dir)/git-submodules.log"
     needed=("${NUMPY_SUBMODULES[@]}")
     local already=1
@@ -308,6 +352,37 @@ numpy_init_submodules() {
         return 0
     fi
     : > "${log}"
+    # Pre-staged submodules first: each bundle (or same-named git directory)
+    # under ${NUMPY_SUBMODULE_ARCHIVE_DIR} is wired in with a url.insteadOf
+    # rewrite, so `git submodule update` clones from it and checks out the
+    # gitlink commit exactly as if it had come from the network.  Only the
+    # paths without a pre-staged source fall through to the mirror pass.
+    remaining=()
+    for submodule in "${needed[@]}"; do
+        if numpy_container_exec test -f "${NUMPY_REPO_DIR}/${submodule}/.git"; then
+            continue
+        fi
+        if ! bundle="$(numpy_local_submodule_source "${submodule}")"; then
+            remaining+=("${submodule}")
+            continue
+        fi
+        url="$(numpy_container_exec git -C "${NUMPY_REPO_DIR}" \
+            config -f .gitmodules --get "submodule.${submodule}.url" 2>/dev/null || true)"
+        if [ -n "${url}" ] && numpy_container_exec git -C "${NUMPY_REPO_DIR}" \
+            -c "url.${bundle}.insteadOf=${url}" \
+            submodule update --init -- "${submodule}" >> "${log}" 2>&1; then
+            log_message "[deps] initialised ${submodule} from the pre-staged ${bundle}"
+            continue
+        fi
+        log_message "[deps] WARNING: cannot initialise ${submodule} from the pre-staged ${bundle} (expected commit in ${bundle}); falling back to the network"
+        numpy_container_exec rm -rf "${NUMPY_REPO_DIR}/${submodule}" || true
+        remaining+=("${submodule}")
+    done
+    if [ "${#remaining[@]}" -eq 0 ]; then
+        log_message "NumPy submodules are ready (${#needed[@]} paths, all from pre-staged bundles)"
+        return 0
+    fi
+    needed=("${remaining[@]}")
     local direct_ok=0
     if numpy_github_reachable; then
         direct_ok=1
@@ -337,9 +412,9 @@ numpy_init_submodules() {
             log_message "NumPy submodules are ready (${#needed[@]} paths)"
             return 0
         fi
-        log_message "mirror ${mirror:-direct} could not fetch: ${failed[*]}"
+        log_message "mirror ${mirror:-direct} could not fetch: ${failed[*]-}"
     done
-    log_message "ERROR: cannot initialise NumPy submodules: ${failed[*]}"
+    log_message "ERROR: cannot initialise NumPy submodules: ${failed[*]-}"
     tail -20 "${log}" || true
     return 30
 }
