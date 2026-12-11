@@ -74,20 +74,72 @@ python3 framework/run_case.py --case software/Media/libavif/case.yaml --version 
 LIBAVIF_SAMPLES=5 ./libavif_test.sh --keep-workdir
 ```
 
-## 素材
+<a id="素材"></a>
+## 本地依赖（离线预置）
 
-镜像里不含测试素材。运行机需在下列任一位置提供三段 YUV：
+镜像里不含测试素材，`fixtures/media.json` 只登记文件名、字节数与摘要。**素材是团队归档，
+没有公开 URL，本用例不提供下载**（这是"不联网"的唯一例外）：运行机必须先把三段 YUV
+预置到本地目录，流水线只做"先查本地 → 缺一件就失败"，不做任何素材下载。
 
-| 文件（主名） | 可接受别名 | 字节 |
-| --- | --- | --- |
-| `BQTerrace_1920x1080_60-dianbo.yuv` | `BQTerrace_1920x1080_60.yuv` | 1,866,240,000 |
-| `Film2012_1920x1080_25_8bit_8Mbps.yuv` | — | 4,665,600,000 |
-| `messi_1920x1080_25_1000.yuv` | — | 3,110,400,000 |
+### 查找顺序
 
-查找顺序：`LIBAVIF_MEDIA_DIR` > `/home/runner/software/media/video` > `/home/test/Test/video`。
-harness 按 `filename` → `alternate_filenames` 顺序解析，全部缺失时报错并列出所有候选文件名。
-素材在测试阶段只读挂载进容器 `/media-input`，仓库里只提交 `fixtures/media.json` 中的清单
-（文件名、别名、字节数、帧数），**不再提交或校验摘要**。
+1. 环境变量 `LIBAVIF_MEDIA_DIR`（非空时优先；目录本身不存在也算缺失，不再回退）；
+2. `/home/runner/software/libavif/media`（本组件约定位置）；
+3. `/home/runner/software/libavif/video`；
+4. `/home/runner/software/media/video`（历史共享目录）；
+5. `/home/test/Test/video`（素材机历史位置）。
+
+候选目录不仅要存在，还必须**同时包含下表三件套**（BQTerrace 主名或别名任一即可），
+否则视为缺失。解析成功后该目录只读挂载进容器 `/media-input`；harness 按
+`filename` → `alternate_filenames` 顺序再解析一次，与宿主校验口径一致。
+
+### 三件套（合计约 9.0 GiB，9,642,240,000 字节）
+
+| 文件（运行机归档名） | 别名（同字节、同 sha256） | 字节 | sha256 |
+| --- | --- | --- | --- |
+| `BQTerrace_1920x1080_60.yuv` | `BQTerrace_1920x1080_60-dianbo.yuv` | 1,866,240,000 | `5677e7ef3806d99d899d80157d69a1b875d99b089ce62a781c4f2ac6ea4d07a7` |
+| `Film2012_1920x1080_25_8bit_8Mbps.yuv` | — | 4,665,600,000 | `27d9bc94719516e6224efa0a46abbd64c53c610b7a802ef83b045260d006a1fc` |
+| `messi_1920x1080_25_1000.yuv` | — | 3,110,400,000 | `1097fcd4c6590e9affa93be5ed0b679f4d8c1366bdfa29381fa594f54b253c1b` |
+
+两个 BQTerrace 名字是同一份字节（1866240000 B 恰好是 600 帧 1080p I420），
+`fixtures/media.json` 里主名取上游的 `-dianbo` 名、别名取运行机旧名，两者都接受。
+
+### 预置命令（在 121.37.54.42 上执行）
+
+```bash
+# 素材源：从素材机已有副本复制（x264/video 与 media/video 都可能有）
+ASSET_SRC=/home/runner/software/x264/video
+
+sudo mkdir -p /home/runner/software/libavif/media
+sudo install -m0644 "${ASSET_SRC}/BQTerrace_1920x1080_60.yuv" \
+    /home/runner/software/libavif/media/BQTerrace_1920x1080_60.yuv
+sudo install -m0644 "${ASSET_SRC}/Film2012_1920x1080_25_8bit_8Mbps.yuv" \
+    /home/runner/software/libavif/media/Film2012_1920x1080_25_8bit_8Mbps.yuv
+sudo install -m0644 "${ASSET_SRC}/messi_1920x1080_25_1000.yuv" \
+    /home/runner/software/libavif/media/messi_1920x1080_25_1000.yuv
+
+# BQTerrace 用上游名同样可以（同字节），例如素材机只归档了 -dianbo 名时：
+# sudo install -m0644 "${ASSET_SRC}/BQTerrace_1920x1080_60-dianbo.yuv" \
+#     /home/runner/software/libavif/media/BQTerrace_1920x1080_60-dianbo.yuv
+
+# 或直接软链到约定目录（宿主校验用 -f，软链可用）
+sudo ln -sf "${ASSET_SRC}/messi_1920x1080_25_1000.yuv" \
+    /home/runner/software/libavif/media/messi_1920x1080_25_1000.yuv
+
+# 预置后比对摘要（上表三行）
+sha256sum /home/runner/software/libavif/media/*.yuv
+```
+
+### 缺失行为
+
+构建（`build`）、启动（`start`）、测试（`test`）三个阶段共用同一个解析函数：目录或三件套
+缺任何一件都以**退出码 40** 失败，日志带 `[deps]` 前缀逐条列出缺失文件、应放路径
+（`/home/runner/software/libavif/media/`）、逐个 `sudo install -m0644 ...` 命令，并指向
+本文档（`README.md#素材`）。本用例不会联网下载素材。
+
+源码包与容器镜像同样先查本地：`/home/runner/software/libavif/downloads/`（libavif/AOM
+两个源码包，见「构建产物」）和 `/home/runner/software/openEuler-24.03-LTS-SP4/`
+（容器镜像），本地缺失时才走网络。
 
 ## 构建产物
 
