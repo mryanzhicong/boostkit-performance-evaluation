@@ -41,7 +41,7 @@ build_unixbench_base() {
         log "ERROR: requested ${SOFTWARE_VERSION}, source reports ${actual_version}"; return 40;
     }
     log 'building upstream UnixBench inside the reference pod without source patches'
-    pod_exec make -C "${CONTAINER_RUN_DIR}" -j "${UNIXBENCH_VCPUS}" || return 40
+    pod_exec timeout 900 make -C "${CONTAINER_RUN_DIR}" -j "${UNIXBENCH_VCPUS}" || return 40
     pod_exec test -x "${CONTAINER_RUN_DIR}/pgms/dhry2reg" || {
         log 'ERROR: UnixBench build is incomplete'; return 40;
     }
