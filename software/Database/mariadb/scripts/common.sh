@@ -45,7 +45,7 @@ MARIADB_LUAJIT_SHA256="${MARIADB_LUAJIT_SHA256:-6e5fec07750add912e7c3eae0c194d24
 MARIADB_SYSBENCH_URL="${MARIADB_SYSBENCH_URL:-https://gh-proxy.com/https://github.com/akopytov/sysbench/archive/refs/tags/1.0.20.tar.gz}"
 MARIADB_LUAJIT_URL="${MARIADB_LUAJIT_URL:-https://gh-proxy.com/https://github.com/LuaJIT/LuaJIT/archive/c6ffc141a8762b41703f9287d63d93622a13dd8f.tar.gz}"
 MARIADB_SOURCE_ARCHIVE="mariadb-11.8.10.tar.gz"
-MARIADB_SOURCE_URL="${MARIADB_SOURCE_URL:-https://archive.mariadb.org/mariadb-11.8.10/source/mariadb-11.8.10.tar.gz}"
+MARIADB_SOURCE_URL="${MARIADB_SOURCE_URL:-https://mirrors.tuna.tsinghua.edu.cn/mariadb/mariadb-11.8.10/source/mariadb-11.8.10.tar.gz}"
 MARIADB_SOURCE_SHA256="${MARIADB_SOURCE_SHA256:-77d62a86477d5b836da960f5228eb4e13458692ab775f2ad95d55fd4a4d3b117}"
 MARIADB_CONTAINER_IMAGE=""
 MARIADB_CONTAINER_NAME=""
@@ -463,12 +463,22 @@ acquire_mariadb_source_archive() {
         log_message "WARNING: offline MariaDB archive failed SHA-256 verification, falling back to upstream download"
     fi
     log_message "downloading ${MARIADB_SOURCE_ARCHIVE} from ${MARIADB_SOURCE_URL}"
-    with_network_proxy curl -fSL --retry 3 --connect-timeout 30 \
-        -o "${temp_archive}" "${MARIADB_SOURCE_URL}" || {
+    local source_url downloaded_source=false
+    for source_url in "${MARIADB_SOURCE_URL}" \
+        "https://archive.mariadb.org/mariadb-11.8.10/source/mariadb-11.8.10.tar.gz"; do
+        [[ -n "${source_url}" ]] || continue
+        log_message "downloading ${MARIADB_SOURCE_ARCHIVE} from ${source_url}"
+        if with_network_proxy curl -fSL --retry 2 --connect-timeout 30 --max-time 900 \
+            -o "${temp_archive}" "${source_url}"; then
+            downloaded_source=true
+            break
+        fi
         rm -f -- "${temp_archive}"
+    done
+    if [[ "${downloaded_source}" != true ]]; then
         log_message "ERROR: failed to download ${MARIADB_SOURCE_ARCHIVE}"
         return 30
-    }
+    fi
     if ! verify_mariadb_source_archive "${temp_archive}"; then
         rm -f -- "${temp_archive}"
         log_message "ERROR: downloaded MariaDB archive failed SHA-256 verification (expected ${MARIADB_SOURCE_SHA256})"
