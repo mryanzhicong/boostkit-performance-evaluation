@@ -277,7 +277,7 @@ prepare_k3s_binary() {
     fi
     tmp="${PERF_WORK_DIR}/${asset}.part"
     log "downloading k3s ${UNIXBENCH_K3S_VERSION} (${EXPECTED_ARCH})"
-    with_network_proxy curl -fL --retry 3 --connect-timeout 30 \
+    with_network_proxy curl -fL --retry 3 --connect-timeout 30 --max-time 1200 \
         -o "${tmp}" \
         "https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}" || {
         log 'ERROR: unable to download the k3s binary'; rm -f "${tmp}"; return 30
@@ -566,7 +566,7 @@ prepare_unixbench_pod_image() {
         archive="${PERF_WORK_DIR}/${archive_name}"
         for url in "${image_urls[@]}"; do
             log "downloading openEuler image archive: ${url}"
-            if with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${url}"; then
+            if with_network_proxy curl -fSL --retry 3 --connect-timeout 30 --max-time 1800 -o "${archive}" "${url}"; then
                 archive_url="${url}"
                 break
             fi
@@ -579,7 +579,7 @@ prepare_unixbench_pod_image() {
         checksum="${archive}.sha256sum"
     elif [[ -n "${archive_url}" ]]; then
         checksum="${PERF_WORK_DIR}/${archive_name}.sha256sum"
-        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${archive_url}.sha256sum" || return 30
+        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 --max-time 120 -o "${checksum}" "${archive_url}.sha256sum" || return 30
     else
         checksum="$(ls "${archive%/*}/${archive_name}.sha256sum" 2>/dev/null || true)"
         [[ -n "${checksum}" ]] || { log 'ERROR: openEuler image checksum file is missing'; return 30; }
