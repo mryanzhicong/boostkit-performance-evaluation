@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -285,6 +286,90 @@ def test_manifest_digests_match_the_reference_material() -> None:
     assert videos["BQTerrace"]["rgb_sha256"] == "65cbb4131d78152b2a8b9a326b1b7f8822f2eb137e4641866d9430f1485f9def"
     assert videos["Film2012"]["frame0_sha256"] == "ac6f75f3f5e725f4e1589f94dfb5428c963a665bc1b1bbde4b499adc380bdb22"
     assert videos["messi"]["rgb_sha256"] == "31c0b0e13543cefe0f6d47f2c363ac639a8065bb2762226fe421c87568123a0a"
+
+
+def test_manifest_pins_the_reference_whole_file_digests() -> None:
+    videos = manifest_document()["videos"]
+    assert videos["BQTerrace"]["sha256"] == (
+        "5677e7ef3806d99d899d80157d69a1b875d99b089ce62a781c4f2ac6ea4d07a7"
+    )
+    assert videos["Film2012"]["sha256"] == (
+        "27d9bc94719516e6224efa0a46abbd64c53c610b7a802ef83b045260d006a1fc"
+    )
+    assert videos["messi"]["sha256"] == (
+        "1097fcd4c6590e9affa93be5ed0b679f4d8c1366bdfa29381fa594f54b253c1b"
+    )
+
+
+def _run_with_common(snippet: str, **environment: str) -> subprocess.CompletedProcess:
+    """Source scripts/common.sh and run a snippet against it, offline."""
+    return subprocess.run(
+        ["bash", "--noprofile", "--norc", "-c", f'source "$1"; {snippet}', "bash", str(COMMON)],
+        env={**os.environ, "OPENCV_BUILD_JOBS": "1", **environment},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_media_directories_prefer_the_component_local_archive() -> None:
+    text = COMMON.read_text(encoding="utf-8")
+    local = text.index('"/home/runner/software/opencv/media"')
+    local_video = text.index('"/home/runner/software/opencv/video"')
+    legacy = text.index('"/home/runner/software/media/video"')
+    material = text.index('"/home/test/Test/video"')
+    assert local < local_video < legacy < material
+
+
+def test_media_resolution_accepts_a_complete_directory(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    media.mkdir()
+    for name in (
+        "BQTerrace_1920x1080_60.yuv",
+        "Film2012_1920x1080_25_8bit_8Mbps.yuv",
+        "messi_1920x1080_25_1000.yuv",
+    ):
+        (media / name).write_bytes(b"\0")
+    result = _run_with_common(
+        'rc=0; opencv_resolve_media || rc=$?; printf "rc=%s media=%s\\n" "$rc" "${OPENCV_MEDIA_DIR}"',
+        OPENCV_MEDIA_DIR=str(media),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"rc=0 media={media}" in result.stdout
+    assert "[deps] media directory (OPENCV_MEDIA_DIR)" in result.stdout
+
+
+def test_media_resolution_lists_every_missing_file_and_returns_40(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    media.mkdir()
+    # Only the libavif alias is present: opencv accepts the primary name alone.
+    (media / "BQTerrace_1920x1080_60-dianbo.yuv").write_bytes(b"\0")
+    result = _run_with_common(
+        'rc=0; opencv_resolve_media || rc=$?; printf "rc=%s\\n" "$rc"',
+        OPENCV_MEDIA_DIR=str(media),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "rc=40" in result.stdout
+    for name in (
+        "BQTerrace_1920x1080_60.yuv",
+        "Film2012_1920x1080_25_8bit_8Mbps.yuv",
+        "messi_1920x1080_25_1000.yuv",
+    ):
+        assert f"[deps] MISSING: {name}" in result.stdout, name
+    assert "install -m0644" in result.stdout
+    assert "/home/runner/software/opencv/media" in result.stdout
+    assert "README.md#素材" in result.stdout
+
+
+def test_media_resolution_rejects_a_missing_override_directory(tmp_path: Path) -> None:
+    result = _run_with_common(
+        'rc=0; opencv_resolve_media || rc=$?; printf "rc=%s\\n" "$rc"',
+        OPENCV_MEDIA_DIR=str(tmp_path / "absent"),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "rc=40" in result.stdout
+    assert "OPENCV_MEDIA_DIR is not a directory" in result.stdout
+    assert "README.md#素材" in result.stdout
 
 
 # ---------------------------------------------------------------------------
