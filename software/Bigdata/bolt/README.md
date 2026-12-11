@@ -25,8 +25,8 @@
 本次只执行本地静态和单元检查，以下命令留待另行授权后在 **Linux aarch64** 使用。本 PR 不提供已测结论；x86_64 明确拒绝执行，避免错误使用 ARM 包。
 
 1. 安装宿主 Docker、Python 3.9+、curl、GNU coreutils、Bash 4+；不得替换宿主 Java/Hadoop/Hive。
-2. 按 assets.json 将离线文件放到 `/home/runner/software/bolt/packages`，或通过 PERF_ASSET_DIR 指向同样布局的只读来源目录。具备公开地址的资产自动下载并核验；无公开地址的资产必须使用文档附件。
-3. 原始附件来源为当前任务提供的 `大数据/` 目录；不要提交 JAR/so 或 SF100 数据到 Git。离线文件包括：无必需离线文件。
+2. 按 [本地依赖（离线预置）](#本地依赖离线预置) 把离线文件放到 `/home/runner/software/bolt/packages` 与 `/home/runner/software/spark/packages`（Spark 公共包），或通过 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 指向同样布局的只读来源目录。具备公开地址的资产自动下载并核验；无公开地址的资产（`bolt_arm.zip`、`conan-sources/`、`native/libhdfs.so.0.0.0`）必须提前预置。
+3. 原始附件来源为当前任务提供的 `大数据/` 目录；不要提交 JAR/so 或 SF100 数据到 Git。离线文件并非可选项：逐文件清单、预置命令、校验脚本见[本地依赖（离线预置）](#本地依赖离线预置)与[Spark 侧离线包](#spark-侧离线包)。
 4. CPU/内存预检仍要求 ≥64 可用 CPU、≥416GiB 可用内存。磁盘仅记录工作目录和结果目录所在文件系统的剩余空间，不设置最低容量、不因空间偏少拦截。实际写入出现磁盘不足时本阶段失败，停止后续测试并尽力保留已有日志和清理资源。
 
 ```bash
@@ -38,20 +38,88 @@ bash software/Bigdata/bolt/bolt_test.sh \
 
 独立入口设置 24 小时总超时；单查询 30 分钟，超时、失败、样本不足即停止。只创建本任务私有容器与网络，服务数据在 `/home/runner/boostkit-perf/bolt/` 内；结果必须在工作目录外。终止与正常退出均收集证据、停止并删除容器和网络；工作目录清理后保留结果目录。
 
-## 离线依赖预置（可选）
+## 本地依赖（离线预置）
 
-构建阶段的 Clang 与 Conan 依赖默认从外网下载（GitHub 及其镜像），网络抖动会让数小时的
-构建在中途失败。可提前把文件放到 `$PERF_ASSET_DIR`（默认 `/home/runner/software/bolt/packages`，
-与 `assets.json` 的离线包同一目录），`scripts/build_native.sh` 会先校验 sha256 再直接使用，
-缺失的条目才回落到在线下载：
+流水线失败常因缺少离线依赖，因此所有依赖获取都遵循同一顺序：**先确认本地是否已有
+依赖，没有才下载**。两个目录是只读输入，脚本只读不写（校验通过的文件复制到
+`${PERF_WORK_DIR}/downloads` 或本次的 Conan 缓存）：
 
-- `llvm/LLVM-22.1.8-Linux-ARM64.tar.xz`：Clang 22 工具链；
-- `conan-sources/<sha256>`：Conan 依赖的源码归档，文件名就是 Conan 期望的源包 sha256。
-- `native/libhdfs.so.0.0.0`：Bolt 原生读 HDFS 用的 JNI 客户端。Apache Hadoop 3.2.0 二进制包
-  不带该库（只有 libhadoop/libnativetask），缺失时安装阶段会退回到 openEuler 的 `libhdfs` 包；
-  两者都在本栈的 HDFS（3.2.0）上验证过 connect + 读取。
-  从一次成功构建的 conan 缓存导出：
-  `bash software/Bigdata/bolt/scripts/export_conan_sources.sh <conan-home> <dest>`。
+| 目录 | 内容 | 覆盖方式 |
+|---|---|---|
+| `/home/runner/software/bolt/packages` | 本组件离线包（LLVM、Conan 源码、libhdfs、tzdata/tzcode、`bolt_arm.zip`） | `PERF_ASSET_DIR`，默认值已写入脚本 |
+| `/home/runner/software/spark/packages` | Spark 侧公共包（Spark/Hadoop/Hive/Tez/ZooKeeper/JDBC/JDK/TPC-DS） | `PERF_SPARK_PACKAGES`，默认 `/home/runner/software/spark/packages` |
+
+判定与失败约定：
+
+1. **本地命中**：文件存在，且按该资产既有算法（sha256 / sha512 / sha1，逐字一致）校验通过；
+   直接使用，不联网。日志：`[deps] using pre-downloaded <name> from <path>`。
+2. **本地缺失**：下载到 `${PERF_WORK_DIR}/downloads`（Conan 用 `PERF_WORK_DIR/conan-home`），
+   校验后使用。日志：`[deps] downloading <name> from <url>`。
+3. **本地存在但摘要不符**：打印带绝对路径与期望摘要的 `[deps] WARNING`，回落到下载；
+   不静默使用错误内容，也不改写共享目录。
+4. **下载或校验仍失败**：退出码 **30**，`[deps] ERROR` 给出"应预置的绝对路径 + 期望摘要"，
+   例如 `stage a verified copy at /home/runner/software/spark/packages/<file> with sha256 <digest>`。
+
+目录一次建好，之后可设为只读（`sudo chmod -R a-w`）。在 121.37.54.42 上预置的示例
+（以 Spark 公共包的 Hadoop 为例；其余文件同理，算法换成对应 `sha512sum` / `sha1sum`）：
+
+```bash
+sudo install -d -m 0755 /home/runner/software/bolt/packages /home/runner/software/spark/packages
+sudo curl -fSL --retry 3 --connect-timeout 20 \
+  -o /home/runner/software/spark/packages/hadoop-3.2.0.tar.gz \
+  https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz
+echo "226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64  /home/runner/software/spark/packages/hadoop-3.2.0.tar.gz" \
+  | sudo sha256sum -c -
+```
+
+本组件离线包（`/home/runner/software/bolt/packages`，Bolt 只支持 aarch64）：
+
+| 文件 | 架构 | 来源 | 校验 |
+|---|---|---|---|
+| `llvm/LLVM-22.1.8-Linux-ARM64.tar.xz` | aarch64 | [llvm-project releases](https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-Linux-ARM64.tar.xz) | sha256 `805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34` |
+| `conan-sources/<sha256>` | aarch64 | 成功构建后 `scripts/export_conan_sources.sh <conan-home> <dest>` 导出；文件名即 Conan 期望的源包 sha256 | 文件名与内容 sha256 一致 |
+| `native/libhdfs.so.0.0.0` | aarch64 | openEuler `libhdfs` RPM（`/usr/lib64/libhdfs.so.0.0.0`）或自建 Hadoop 的 `lib/native` | 仅检查存在性 |
+| `bolt_arm.zip` | aarch64 | [gitcode bolt release](https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/bolt/bolt_arm.zip) | sha256 `5e960a81a86ed3fc365e5d518b2248fc97edff984f67dbad60972533fab4c349` |
+| `tzdata2025b.tar.gz` | aarch64 | [IANA](https://ftp.iana.org/tz/releases/tzdata2025b.tar.gz) | sha256 `11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474` |
+| `tzcode2025b.tar.gz` | aarch64 | [IANA](https://ftp.iana.org/tz/releases/tzcode2025b.tar.gz) | sha256 `05f8fedb3525ee70d49c87d3fae78a8a0dbae4fe87aa565c65cda9948ae135ec` |
+
+`scripts/build_native.sh` 另外优先使用 `${PERF_ASSET_DIR}/conan-center-index.git`（裸仓库，或含
+`.git` 的目录）：存在且含目标 ref 时用 `file://` 本地克隆替代上游 GitHub 克隆，否则保留原在线行为。
+必须走 `file://`——纯本地路径克隆会硬链接对象，后面的 libiberty 补丁会写穿只读资产目录。
+
+批量核对（无网机器上先跑这一条；退出码 0 表示全部就绪，1 表示仍有缺失/不符）：
+
+```bash
+python3 software/Bigdata/bolt/scripts/check_offline_assets.py                # 本机架构
+python3 software/Bigdata/bolt/scripts/check_offline_assets.py --arch x86_64  # 只看 Spark 公共包的 x86 文件
+python3 software/Bigdata/bolt/scripts/check_offline_assets.py --json         # CI 消费
+```
+
+脚本逐个打印 `ok / missing / mismatch / skipped`，每个问题附一行 `[deps] fix: stage …（绝对路径，期望摘要，来源 URL）`。
+路径可用 `--asset-dir` / `--spark-packages` 或 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 覆盖。
+
+### Spark 侧离线包
+
+Spark 侧公共包位于 `/home/runner/software/spark/packages`（`PERF_SPARK_PACKAGES` 可改），
+由 `spark/scripts/assets.py` 的 `SOURCES` / `ARCH_SOURCES` 固定来源与摘要；命中时打印
+`[deps] using pre-downloaded <name> from <path>`，不联网。Bolt 适配只用 aarch64 行，
+x86_64 行供 Spark 公共包的其他适配使用。
+
+| 文件 | 架构 | 来源 | 校验 |
+|---|---|---|---|
+| `spark-3.5.2-bin-hadoop3.tgz` | 公共 | [archive.apache.org spark 3.5.2](https://archive.apache.org/dist/spark/spark-3.5.2/spark-3.5.2-bin-hadoop3.tgz) | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` |
+| `hadoop-3.2.0.tar.gz` | 公共 | [archive.apache.org hadoop 3.2.0](https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz) | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` |
+| `apache-hive-3.1.0-bin.tar.gz` | 公共 | [archive.apache.org hive 3.1.0](https://archive.apache.org/dist/hive/hive-3.1.0/apache-hive-3.1.0-bin.tar.gz) | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` |
+| `apache-tez-0.10.0-bin.tar.gz` | 公共 | [archive.apache.org tez 0.10.0](https://archive.apache.org/dist/tez/0.10.0/apache-tez-0.10.0-bin.tar.gz) | sha512 `bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e` |
+| `zookeeper-3.4.6.tar.gz` | 公共 | [archive.apache.org zookeeper 3.4.6](https://archive.apache.org/dist/zookeeper/zookeeper-3.4.6/zookeeper-3.4.6.tar.gz) | sha1 `2a9e53f5990dfe0965834a525fbcad226bf93474` |
+| `mysql-connector-java-5.1.49.jar` | 公共 | [Maven Central](https://repo.maven.apache.org/maven2/mysql/mysql-connector-java/5.1.49/mysql-connector-java-5.1.49.jar) | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` |
+| `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | aarch64 | [AdoptOpenJDK jdk8u252-b09](https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz) | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` |
+| `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | x86_64 | [AdoptOpenJDK jdk8u252-b09](https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz) | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` |
+| `hive-testbench-hdp3-arm.zip` | aarch64 | [gitcode tpcds release](https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-arm.zip) | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` |
+| `hive-testbench-hdp3-x86.zip` | x86_64 | [gitcode tpcds release](https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-x86.zip) | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` |
+
+ZooKeeper 3.4.6 与 JDBC 5.1.49 的上游只发布 SHA-1，沿用原校验算法、不改写摘要。
+把文件放齐后，用上面的 `check_offline_assets.py` 一次性核对两个目录。
 
 如需连已编译的 Conan 依赖包一起复用，把 `BOLT_CONAN_HOME` 指向 runner 上的持久目录；
 默认仍在本次工作目录内，随工作目录清理。预置文件只影响构建耗时，不改变任何测量口径。

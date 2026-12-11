@@ -15,3 +15,22 @@
 - 磁盘只记录，不设硬性容量拦截；运行时每 10 秒及阶段结束采样文件系统空间，采样日志写满不另行触发阈值停止。实际业务写入错误仍返回失败并执行清理。
 - 本轮本地检查：132 项通过，5 项已有平台测试精确排除；新增低磁盘不拦截、CPU 检查保留和磁盘日志写满容错测试。
 - 未启动 Action、未部署服务器或执行性能测试。
+
+## 无网/离线验收
+
+1. 运行清单核对（默认读 `/home/runner/software/{bolt,spark}/packages`，可用 `--asset-dir` /
+   `--spark-packages` 或 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 覆盖）：
+
+   ```bash
+   python3 software/Bigdata/bolt/scripts/check_offline_assets.py
+   # CI 需要结构化结果时：
+   python3 software/Bigdata/bolt/scripts/check_offline_assets.py --json
+   ```
+
+2. 退出码 0 表示两个目录逐文件就绪；退出码 1 表示仍有缺件或不符。每个问题打印一行
+   `[deps] fix: stage <tree>/<file> at <绝对路径> (<算法> <期望摘要>[, from <URL>])`，
+   按该行把文件放到对应目录即可；`[deps] fix:` 后面就是修复路径，不要再猜目录名。
+3. 修复后重跑同一条命令。`skipped` 表示该架构不适用（如 x86_64 视图下的 Bolt 条目），
+   不计为失败。全部通过后，构建脚本会以 `[deps] using pre-downloaded …` 使用预置文件、不联网。
+4. 本地没有该脚本、但构建失败并出现退出码 30 时，日志中 `[deps] ERROR` 行同样给出应预置的
+   绝对路径与期望摘要；按它预置后重试即可。

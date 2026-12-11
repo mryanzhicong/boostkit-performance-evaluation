@@ -30,6 +30,9 @@ export PATH="${LLVM_PREFIX}/bin:${PATH}"
 
 say() { printf '[bolt-source] %s\n' "$*"; }
 fail() { printf '[bolt-source] ERROR: %s\n' "$*" >&2; exit 1; }
+# Missing/incorrect offline dependency: the pipeline reserves exit code 30 for it
+# and the message names the absolute path plus the pinned digest to stage.
+fail_deps() { printf '[deps] ERROR: %s\n' "$*" >&2; exit 30; }
 
 mkdir -p "$DOWNLOADS" "$CONAN_HOME_DIR" "$RESULTS"
 
@@ -67,8 +70,11 @@ if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
     if [[ -f "${ASSET_DIR}/llvm/${name}" ]] && \
             echo "${LLVM_SHA256}  ${ASSET_DIR}/llvm/${name}" | sha256sum -c - >/dev/null 2>&1; then
         cp -f "${ASSET_DIR}/llvm/${name}" "$tarball"
-        say "using pre-downloaded ${name} from ${ASSET_DIR}/llvm"
+        printf '[deps] using pre-downloaded %s from %s\n' "$name" "${ASSET_DIR}/llvm"
         llvm_ready=1
+    elif [[ -f "${ASSET_DIR}/llvm/${name}" ]]; then
+        printf '[deps] WARNING: %s has a different sha256, expected %s; downloading instead\n' \
+            "${ASSET_DIR}/llvm/${name}" "$LLVM_SHA256" >&2
     fi
     if [[ "$llvm_ready" -eq 0 ]]; then
         candidates=(
@@ -91,8 +97,10 @@ if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
                 fi
             fi
         done
-        [[ -n "$best" ]] || fail "no LLVM mirror is reachable"
+        [[ -n "$best" ]] || fail_deps \
+            "no LLVM mirror is reachable; stage ${ASSET_DIR}/llvm/${name} with sha256 ${LLVM_SHA256}"
         say "downloading ${name} from ${best} (${best_speed} B/s)"
+        printf '[deps] downloading %s from %s\n' "$name" "$best"
         downloaded=0
         for attempt in 1 2 3 4 5 6; do
             if curl -fSL --http1.1 --connect-timeout 20 --max-time 3600 \
@@ -103,10 +111,11 @@ if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
             say "download interrupted (attempt ${attempt}); resuming"
             sleep 5
         done
-        [[ "$downloaded" -eq 1 ]] || fail "cannot download the LLVM ${LLVM_VERSION} toolchain"
+        [[ "$downloaded" -eq 1 ]] || fail_deps \
+            "cannot download the LLVM ${LLVM_VERSION} toolchain; stage ${ASSET_DIR}/llvm/${name} with sha256 ${LLVM_SHA256}"
     fi
-    echo "${LLVM_SHA256}  ${tarball}" | sha256sum -c - \
-        || fail "LLVM ${LLVM_VERSION} checksum mismatch"
+    echo "${LLVM_SHA256}  ${tarball}" | sha256sum -c - >/dev/null 2>&1 || fail_deps \
+        "LLVM ${LLVM_VERSION} checksum mismatch; stage ${ASSET_DIR}/llvm/${name} with sha256 ${LLVM_SHA256}"
     mkdir -p "$LLVM_PREFIX"
     tar -xJf "$tarball" -C "$LLVM_PREFIX" --strip-components=1 \
         || fail "cannot extract the LLVM toolchain"
@@ -148,8 +157,36 @@ BOLT_SHA="$(git -C "$SRC" rev-parse HEAD)"
 say "bolt source commit ${BOLT_SHA}"
 
 # 5. Bolt's patched Conan recipe index (provided by the repository itself).
+# Upstream install-bolt-deps.sh removes the checkout and clones conan-center-index
+# from GitHub on every run. A pre-seeded ${ASSET_DIR}/conan-center-index.git (bare
+# clone, or a directory that contains .git) removes that dependency on the network.
+# The clone goes through file:// on purpose: a plain local-path clone hardlinks
+# objects, so the libiberty patch below would write into the read-only asset tree.
+cci_local=""
+for candidate in "${ASSET_DIR}/conan-center-index.git" "${ASSET_DIR}/conan-center-index"; do
+    if [[ -e "$candidate" ]] && git -C "$candidate" rev-parse --git-dir >/dev/null 2>&1; then
+        cci_local="$candidate"
+        break
+    fi
+done
 say "installing the Bolt Conan recipe index"
-"${SRC}/scripts/install-bolt-deps.sh" || fail "cannot configure the Bolt Conan recipe index"
+if [[ -n "$cci_local" ]]; then
+    cci_ref="$(git -C "$SRC" describe --exact-match --tags HEAD 2>/dev/null || true)"
+    cci_ref="${cci_ref:-main}"
+    if git -C "$cci_local" rev-parse --verify --quiet "refs/heads/${cci_ref}" >/dev/null \
+            || git -C "$cci_local" rev-parse --verify --quiet "refs/tags/${cci_ref}" >/dev/null; then
+        say "using pre-downloaded conan-center-index (${cci_ref}) from ${cci_local}"
+        printf '[deps] using pre-downloaded conan-center-index (%s) from %s\n' "$cci_ref" "$cci_local"
+        "${SRC}/scripts/install-bolt-deps.sh" --branch "$cci_ref" \
+            --repository "file://${cci_local}" \
+            || fail "cannot configure the Bolt Conan recipe index"
+    else
+        say "pre-downloaded ${cci_local} has no ${cci_ref} ref; cloning from upstream"
+        "${SRC}/scripts/install-bolt-deps.sh" || fail "cannot configure the Bolt Conan recipe index"
+    fi
+else
+    "${SRC}/scripts/install-bolt-deps.sh" || fail "cannot configure the Bolt Conan recipe index"
+fi
 
 # libiberty comes from the GCC tarball and relies on headers that GCC includes
 # implicitly; Clang 22 rejects those sources without the explicit includes.

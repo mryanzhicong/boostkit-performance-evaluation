@@ -151,3 +151,48 @@ def test_corrected_query_rewrites_only_the_executed_copy(tmp_path):
     assert (folder / 'q30.sql').read_text() == original
     # Queries without a correction are executed straight from the frozen folder.
     assert runtime.corrected_query(folder, 'q1.sql', tmp_path / 'overrides') == folder / 'q1.sql'
+
+
+def test_offline_asset_checker_classifies_entries(tmp_path):
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import check_offline_assets as checker
+
+    payload = b'pinned-package'
+    (tmp_path / 'pkg.bin').write_bytes(payload)
+    digest = hashlib.sha256(payload).hexdigest()
+    asset = checker.Asset('pkg.bin', 'sha256', digest, ('aarch64',), 'https://example.invalid/pkg.bin')
+    found = checker.record_for('bolt', asset, tmp_path, 'aarch64')
+    assert found['status'] == 'ok' and found['actual'] == digest
+    assert checker.record_for('bolt', asset, tmp_path, 'x86_64')['status'] == 'skipped'
+    assert checker.record_for('bolt', asset, tmp_path / 'absent', 'aarch64')['status'] == 'missing'
+    wrong = checker.Asset('pkg.bin', 'sha256', '0' * 64, ('aarch64',))
+    assert checker.record_for('bolt', wrong, tmp_path, 'aarch64')['status'] == 'mismatch'
+    exists_only = checker.Asset('pkg.bin', None, None, ('aarch64',))
+    assert checker.record_for('bolt', exists_only, tmp_path, 'aarch64')['status'] == 'ok'
+
+
+def test_offline_asset_checker_validates_conan_source_names(tmp_path):
+    sys.path.insert(0, str(ROOT / 'scripts'))
+    import check_offline_assets as checker
+
+    digest = hashlib.sha256(b'source').hexdigest()
+    sources = tmp_path / 'conan-sources'
+    sources.mkdir()
+    (sources / digest).write_bytes(b'source')
+    assert checker.conan_records(tmp_path, 'aarch64')[0]['status'] == 'ok'
+    (sources / 'not-a-digest').write_bytes(b'x')
+    records = checker.conan_records(tmp_path, 'aarch64')
+    assert [r['status'] for r in records if r['name'] != 'conan-sources'] == ['mismatch']
+    assert checker.conan_records(tmp_path, 'x86_64')[0]['status'] == 'skipped'
+
+
+def test_offline_asset_checker_json_and_exit_code(tmp_path):
+    script = ROOT / 'scripts/check_offline_assets.py'
+    done = subprocess.run(
+        [sys.executable, str(script), '--arch', 'aarch64', '--json',
+         '--asset-dir', str(tmp_path / 'bolt'), '--spark-packages', str(tmp_path / 'spark')],
+        capture_output=True, text=True)
+    assert done.returncode == 1
+    report = json.loads(done.stdout)
+    assert report['ok'] is False and report['problems'] > 0
+    assert all(item['status'] in ('missing', 'skipped') for item in report['items'])

@@ -35,7 +35,9 @@ def validate_asset(path: Path, spec: dict) -> None:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
             h.update(block)
     if h.hexdigest() != spec["digest"]:
-        raise ValueError(f"Extension asset checksum mismatch: {path.name}")
+        raise ValueError(
+            f"Extension asset checksum mismatch: {path.name} (expected {algorithm} "
+            f"{spec['digest']}; stage a verified copy at {path})")
 
 
 def prepare_assets(work: Path, results: Path, arch: str) -> dict:
@@ -58,17 +60,30 @@ def prepare_assets(work: Path, results: Path, arch: str) -> dict:
         target.parent.mkdir(parents=True, exist_ok=True)
         if not target.exists():
             source = cache / relative
+            invalid = None
             if source.is_file():
-                validate_asset(source, spec)
-                shutil.copyfile(source, target)
-            elif spec.get("url"):
-                part = target.with_name(target.name + ".part")
-                subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
-                                "--max-time", "1800", "-o", str(part), spec["url"]], check=True)
-                validate_asset(part, spec)
-                part.rename(target)
-            else:
-                raise FileNotFoundError(f"Stage document asset at {source}; see adapter README")
+                try:
+                    validate_asset(source, spec)
+                except ValueError as error:
+                    invalid = error
+                else:
+                    print(f"[deps] using pre-downloaded {relative} from {source}", flush=True)
+                    shutil.copyfile(source, target)
+            if not target.exists():
+                if spec.get("url"):
+                    if invalid is not None:
+                        print(f"[deps] WARNING: {invalid}; downloading instead",
+                              file=sys.stderr, flush=True)
+                    part = target.with_name(target.name + ".part")
+                    print(f"[deps] downloading {relative} from {spec['url']}", flush=True)
+                    subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
+                                    "--max-time", "1800", "-o", str(part), spec["url"]], check=True)
+                    validate_asset(part, spec)
+                    part.rename(target)
+                elif invalid is not None:
+                    raise invalid
+                else:
+                    raise FileNotFoundError(f"Stage document asset at {source}; see adapter README")
         validate_asset(target, spec)
         records["extension_" + key] = spec | {"path": str(target), "sha256": sha256(target)}
     (results / "extension-sources.json").write_text(json.dumps(records, indent=2) + "\n")
@@ -178,16 +193,22 @@ class Extension:
             return
         cache = Path(os.environ.get("PERF_ASSET_DIR", f"/home/runner/software/{self.name}/packages"))
         source = cache / "native" / target.name
-        if not source.is_file():
+        if source.is_file():
+            print(f"[deps] using pre-downloaded {target.name} from {source}", flush=True)
+        else:
             # openEuler packages the same client for aarch64; it was verified
             # against this stack's NameNode (connect + read) before wiring in.
+            print(f"[deps] {target.name} not staged at {source}; "
+                  "trying the openEuler libhdfs RPM", flush=True)
             subprocess.run(["dnf", "install", "-y", "libhdfs"],
                            capture_output=True, text=True, check=False)
             source = Path("/usr/lib64") / target.name
         if not source.is_file():
             raise RuntimeError(
-                f"{target.name} is unavailable: stage it under {cache}/native/ "
-                "or install the openEuler libhdfs package")
+                f"{target.name} is unavailable; provide one of:\n"
+                f"  1) pre-downloaded file: {cache}/native/{target.name} (read-only PERF_ASSET_DIR)\n"
+                f"  2) installed RPM: /usr/lib64/{target.name} (from the openEuler libhdfs RPM)\n"
+                f"  3) dnf package: dnf install -y libhdfs")
         native.mkdir(parents=True, exist_ok=True)
         shutil.copy2(source, target)
         link = native / "libhdfs.so"

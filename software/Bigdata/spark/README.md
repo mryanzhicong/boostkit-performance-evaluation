@@ -23,7 +23,11 @@
 安装包 URL、可信发布校验值在 scripts/assets.py 中固定。下载后先验证发布校验值，
 再记录各包 SHA-256 到 sources.json。旧版本 ZooKeeper、JDBC 的上游发布校验为 SHA-1，
 明确保留该事实。Hadoop SHA-256来自官方 .mds，其他 Apache 校验来自相邻发布校验文件。
-优先复用 /home/runner/software/spark/packages/ 中校验相符的同名包；否则下载到本任务工作目录。
+优先复用 /home/runner/software/spark/packages/（可用 PERF_SPARK_PACKAGES 覆盖）中校验相符的同名包，
+命中时日志为 `[deps] using pre-downloaded <name> from <path>`；缺失时下载到本任务工作目录，
+下载或校验失败以退出码 30 结束。逐文件清单与预置命令见
+[bolt 的本地依赖（离线预置）](../bolt/README.md#本地依赖离线预置)与
+[Spark 侧离线包](../bolt/README.md#spark-侧离线包)。
 
 TPC-DS ARM 包为 hive-testbench-hdp3-arm.zip，SHA-256：
 

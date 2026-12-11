@@ -12,6 +12,10 @@ import sys
 APACHE = "https://archive.apache.org/dist/"
 GITCODE = "https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/"
 JDK = "https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/"
+# Read-only dependency root shared by every Bigdata component. Files are copied
+# into the per-run work directory after verification; this tree is never written.
+# PERF_SPARK_PACKAGES overrides it when the packages are staged elsewhere.
+LOCAL_PACKAGES = Path(os.environ.get("PERF_SPARK_PACKAGES", "/home/runner/software/spark/packages"))
 SOURCES = {
     "spark": (APACHE + "spark/spark-3.5.2/spark-3.5.2-bin-hadoop3.tgz", "sha512",
               "ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539"),
@@ -40,6 +44,11 @@ ARCH_SOURCES = {
                   "7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee"),
     },
 }
+
+def fail_deps(message: str) -> None:
+    """Abort with the pipeline's dependency exit code and a stageable fix."""
+    print(f"[deps] ERROR: {message}", file=sys.stderr, flush=True)
+    raise SystemExit(30)
 
 def digest(path: Path, algorithm: str = "sha256") -> str:
     h = hashlib.new(algorithm)
@@ -86,29 +95,51 @@ def preflight(work: Path, results: Path) -> None:
         raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
 
 def download(work: Path, results: Path, arch: str) -> None:
+    """Use a verified pre-downloaded package before touching the network.
+
+    Order per asset: local cache (exists + pinned digest) -> download into the
+    work directory -> fail with exit code 30 naming the absolute path to stage
+    and the expected digest. Local verification never writes to the cache.
+    """
     archives = work / "downloads"
     archives.mkdir(exist_ok=True)
     records = {}
     for key, (url, algorithm, expected) in (SOURCES | ARCH_SOURCES[arch]).items():
         target = archives / url.rsplit("/", 1)[-1]
-        cached = Path("/home/runner/software/spark/packages") / target.name
+        cached = LOCAL_PACKAGES / target.name
         if not target.exists():
-            if cached.is_file() and digest(cached, algorithm) == expected:
+            local_digest = digest(cached, algorithm) if cached.is_file() else None
+            if local_digest == expected:
+                print(f"[deps] using pre-downloaded {target.name} from {cached}", flush=True)
                 shutil.copyfile(cached, target)
             else:
+                if local_digest is not None:
+                    print(f"[deps] WARNING: {cached} has {algorithm} {local_digest}, "
+                          f"expected {expected}; downloading instead", file=sys.stderr, flush=True)
                 part = target.with_name(target.name + ".part")
-                print(f"[spark] downloading {key}: {url}", flush=True)
-                subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
-                                "--max-time", "1800", "-o", str(part), url], check=True)
+                print(f"[deps] downloading {target.name} from {url}", flush=True)
+                try:
+                    subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
+                                    "--max-time", "1800", "-o", str(part), url], check=True)
+                except subprocess.CalledProcessError as error:
+                    fail_deps(f"cannot download {target.name}: {error}; stage a verified copy at "
+                              f"{cached} with {algorithm} {expected}")
                 if digest(part, algorithm) != expected:
-                    raise RuntimeError(f"{key}: checksum mismatch")
+                    part.unlink(missing_ok=True)
+                    fail_deps(f"{target.name}: downloaded checksum mismatch; expected {algorithm} "
+                              f"{expected}; stage a verified copy at {cached}")
                 part.rename(target)
-        if digest(target, algorithm) != expected:
-            raise RuntimeError(f"{key}: checksum mismatch")
+        actual = digest(target, algorithm)
+        if actual != expected:
+            fail_deps(f"{target.name}: {target} has {algorithm} {actual}, expected {expected}; "
+                      f"stage a verified copy at {cached}")
         records[key] = {"url": url, "path": str(target), "algorithm": algorithm,
                         "expected": expected, "sha256": digest(target)}
     from extension import prepare_assets
-    records.update(prepare_assets(work, results, arch))
+    try:
+        records.update(prepare_assets(work, results, arch))
+    except (FileNotFoundError, RuntimeError, ValueError, subprocess.CalledProcessError) as error:
+        fail_deps(str(error))
     write_json(results / "sources.json", records)
     write_json(work / "sources.json", records)
 
