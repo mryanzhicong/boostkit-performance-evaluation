@@ -317,6 +317,10 @@ QUERY_SESSION_OVERRIDES["query72"] = {"hive.tez.dynamic.partition.pruning": "tru
 # finishes in 508 s.
 QUERY_TIMEOUT_OVERRIDES: dict[str, int] = {
     "query64": 7200,
+    # query72 spends most of its runtime in DAG initialization on the container stack (the
+    # first task does not report before ~10 minutes), so a 30 minute budget cuts it twice
+    # before it can reach the reducers. The measured run is 508 s.
+    "query72": 3600,
 }
 
 # A query that stays below this progress percentage without moving is treated as stalled:
@@ -324,6 +328,23 @@ QUERY_TIMEOUT_OVERRIDES: dict[str, int] = {
 # 39 s when retried. Progress above the ceiling is the long tail of a heavy DAG (query64 sat
 # at 65.8%, query72 at 74.4%) and must be left to the per-query timeout instead.
 STALL_PROGRESS_CEILING = 5.0
+
+# A frozen DAG is a stall at any progress level once it has not moved for this long. query64
+# spent two hours at the same progress in a container run while the wider per-query budget
+# waited for it; a warmed retry then finished in 60 s, so hanging on is pure waste.
+STALL_FLAT_SECONDS = 1800
+
+# Queries whose DAG initialization legitimately stays below STALL_PROGRESS_CEILING for longer
+# than a couple of minutes: query72 needs ~10 minutes there on the container stack and was
+# killed twice by the initialization rule. A stalled DAG is still caught by STALL_FLAT_SECONDS.
+QUERY_INIT_STALL_OVERRIDES: dict[str, int] = {
+    "query72": 0,
+}
+
+
+def dag_init_stall_seconds(sqlname: str, default: int) -> int:
+    """Per-query DAG-initialization stall window; 0 disables the below-ceiling rule."""
+    return int(QUERY_INIT_STALL_OVERRIDES.get(sqlname, default))
 
 
 def ownership_commands(work: Path, results: Path, runtime_dir: Path, uid: int, gid: int) -> list[list[str]]:
@@ -394,6 +415,7 @@ class HiveRuntime:
         self.query_timeout = int(os.environ.get("HIVE_QUERY_TIMEOUT_SECONDS", "1800"))
         self.query_retries = int(os.environ.get("HIVE_QUERY_RETRIES", "1"))
         self.dag_init_stall_seconds = int(os.environ.get("HIVE_DAG_INIT_STALL_SECONDS", "600"))
+        self.dag_flat_stall_seconds = int(os.environ.get("HIVE_DAG_FLAT_STALL_SECONDS", "1800"))
         self.datagen_timeout = int(os.environ.get("HIVE_DATA_GEN_TIMEOUT_SECONDS", "28800"))
         self.start_timeout = int(os.environ.get("HIVE_START_TIMEOUT_SECONDS", "600"))
 
@@ -572,6 +594,11 @@ class HiveRuntime:
     ) -> bool:
         """True when a query stays below STALL_PROGRESS_CEILING without any progress."""
         return (progress or 0.0) < STALL_PROGRESS_CEILING and idle_seconds >= threshold_seconds
+
+    @staticmethod
+    def is_flat_stall(idle_seconds: float, threshold_seconds: int) -> bool:
+        """True when a DAG has not moved at all for a long time, whatever its progress level."""
+        return idle_seconds >= threshold_seconds
 
     def _query_app(self, sqlname: str) -> dict[str, Any] | None:
         """Active YARN application of a benchmark query (its Tez session is named HIVE-<query>)."""
@@ -1424,7 +1451,13 @@ class HiveRuntime:
                         last_progress = progress
                         last_change = time.monotonic()
                         continue
-                    if not self.is_low_progress_stall(progress, idle_seconds, self.dag_init_stall_seconds):
+                    init_window = dag_init_stall_seconds(sqlname, self.dag_init_stall_seconds)
+                    stalled_now = init_window > 0 and self.is_low_progress_stall(
+                        progress, idle_seconds, init_window
+                    )
+                    if not stalled_now:
+                        stalled_now = self.is_flat_stall(idle_seconds, self.dag_flat_stall_seconds)
+                    if not stalled_now:
                         continue
                     stalled.set()
                     stall_app["id"] = str(app.get("id") or "")
@@ -1450,7 +1483,7 @@ class HiveRuntime:
                 rc = 125
                 err_handle.write(
                     "\n[hive] ERROR: DAG made no progress for "
-                    f"{self.dag_init_stall_seconds}s at initialization; the query was killed\n"
+                    f"{self.dag_flat_stall_seconds}s; the query was killed\n"
                 )
         return {
             "rc": rc,
@@ -1496,7 +1529,7 @@ class HiveRuntime:
             if not retryable or attempt > self.query_retries:
                 break
             if outcome["stalled"]:
-                reason = "DAG initialization stall"
+                reason = "DAG stall"
             elif outcome["timed_out"]:
                 reason = "timeout"
             else:

@@ -260,7 +260,7 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
     assert len(rt.PTF_QUERY_NAMES) == 9
 
     assert rt.query_timeout_seconds("query64", 1800) == 7200
-    assert rt.query_timeout_seconds("query72", 1800) == 1800
+    assert rt.query_timeout_seconds("query72", 1800) == 3600
     assert rt.query_timeout_seconds("query1", 1800) == 1800
     assert rt.query_timeout_seconds("query1", 900) == 900
 
@@ -289,6 +289,14 @@ def test_query_overrides_separate_problem_queries_from_the_base_parameter_set() 
     assert rt.HiveRuntime.is_low_progress_stall(3.2, 900, 600) is True
     assert rt.HiveRuntime.is_low_progress_stall(65.8, 3600, 600) is False
     assert rt.HiveRuntime.is_low_progress_stall(None, 700, 600) is True
+
+    # query72 needs ~10 minutes in DAG initialization on the container stack, so its
+    # below-ceiling rule is disabled; a DAG that truly freezes is still caught at any level
+    # once it has not moved for STALL_FLAT_SECONDS.
+    assert rt.dag_init_stall_seconds("query72", 600) == 0
+    assert rt.dag_init_stall_seconds("query1", 600) == 600
+    assert rt.HiveRuntime.is_flat_stall(1800, 1800) is True
+    assert rt.HiveRuntime.is_flat_stall(1799, 1800) is False
 
 
 def test_query_record_reports_applied_budget_and_attempts() -> None:
