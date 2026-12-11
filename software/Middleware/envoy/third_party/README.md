@@ -112,7 +112,10 @@ repository mapping 时会触发约 114 个外部归档的下载，Blue Runner �
 处理方式与 KAE 一致：**在能访问 GitHub 的机器上先把归档下载到本地，再入库**。
 入库后 Runner 直接使用检出目录里的文件，不再联网取这些归档。
 
-- 目录：`third_party/bazel-distdir/`（目录不存在或为空时构建照常联网下载）。
+- 位置：脚本优先用 `${ENVOY_BAZEL_DISTDIR}`，默认是流水线机上的只读离线目录
+  `${ENVOY_OFFLINE_DIR}/bazel-distdir/`（即 `/home/runner/software/envoy/bazel-distdir/`，
+  存在时），否则退回仓库内 `third_party/bazel-distdir/`。把全量归档放在离线目录，
+  就能在不改仓库的前提下跳过联网；目录不存在或为空时构建照常联网下载。
 - **文件名必须等于归档 URL 的最后一段**（`basename(url)`），这是 bazel
   `--distdir` 的查找方式；内容再按 `repository_locations.bzl` 里的 sha256 校验。
   文件名对但哈希不符时 bazel 会忽略该文件并回退到联网下载，不会用错内容。

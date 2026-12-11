@@ -12,6 +12,16 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 PERF_GITHUB_DOWNLOAD_PROXY="${PERF_GITHUB_DOWNLOAD_PROXY:-}"
 
 K6_VERSION="2.2.0"
+# Offline dependency policy shared by every Envoy builder:
+#   1. Look for the asset in ENVOY_OFFLINE_DIR first.  The directory is a
+#      read-only input owned by the pipeline (`/home/runner/software/envoy`):
+#      scripts copy out of it and never write into it.  A file there is usable
+#      only when its sha256 matches the pinned value byte for byte.
+#   2. When it is absent, download into PERF_WORK_DIR (or the persistent bazel
+#      cache), verify the digest, and use the verified copy.
+#   3. When both paths fail, exit 30 and log the absolute path the pipeline must
+#      pre-place plus the expected sha256, so a failed run is actionable.
+# Every decision is logged with the `[deps]` prefix (see log_deps).
 ENVOY_OFFLINE_DIR="${ENVOY_OFFLINE_DIR:-/home/runner/software/envoy}"
 ENVOY_IMAGE_ARCHIVE_DIR="${ENVOY_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 ENVOY_CA_ANCHORS_DIR="${ENVOY_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
@@ -28,6 +38,18 @@ ENVOY_CONTAINER_CPU_RESERVED="${ENVOY_CONTAINER_CPU_RESERVED:-4}"
 # outside the per-run work dir and accumulates it across runs.
 ENVOY_BAZEL_CACHE_DIR="${ENVOY_BAZEL_CACHE_DIR:-/home/runner/boostkit-perf-cache/envoy-bazel}"
 ENVOY_BAZEL_CACHE_MOUNT="${ENVOY_BAZEL_CACHE_MOUNT:-/opt/envoy-bazel-cache}"
+# Bazel external archives can be served entirely from a local distdir (files
+# named after `basename(url)`, the layout bazel expects).  The offline directory
+# may carry the full ~1.5 GB set; when it does the optimized build copies it
+# into the container instead of fetching, so no network is needed at all.  Fall
+# back to the small vendored directory in the checkout.
+if [[ -z "${ENVOY_BAZEL_DISTDIR:-}" ]]; then
+    if [[ -d "${ENVOY_OFFLINE_DIR}/bazel-distdir" ]]; then
+        ENVOY_BAZEL_DISTDIR="${ENVOY_OFFLINE_DIR}/bazel-distdir"
+    else
+        ENVOY_BAZEL_DISTDIR="${SCRIPT_DIR}/third_party/bazel-distdir"
+    fi
+fi
 
 INSTALL_DIR=""
 ENVOY_BIN=""
@@ -43,6 +65,24 @@ STANDALONE_CLEANUP_DONE="${STANDALONE_CLEANUP_DONE:-0}"
 
 log_message() {
     printf '[envoy] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
+}
+
+# One prefix for every dependency decision, so `grep '\[deps\]'` answers "was
+# this run offline or did it download?" without reading the whole stage log.
+log_deps() {
+    log_message "[deps] $*"
+}
+
+# Actionable hint printed when an asset could neither be found in the offline
+# directory nor downloaded: the operator pre-places it there and verifies the
+# pinned digest.  The directory is read-only to the scripts on purpose.
+envoy_offline_hint() {
+    local name="$1" expected_sha256="${2:-}"
+    if [[ -n "${expected_sha256}" ]]; then
+        log_message "[deps] put ${name} into ${ENVOY_OFFLINE_DIR}/ and verify its sha256 (expected ${expected_sha256})"
+    else
+        log_message "[deps] put ${name} into ${ENVOY_OFFLINE_DIR}/ and verify its sha256"
+    fi
 }
 
 normalize_architecture() {
@@ -286,11 +326,13 @@ prepare_envoy_container_image() {
         return 30
     fi
     if [[ -s "${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}" ]]; then
+        # Same local-first rule as the Envoy assets: the image archive is a
+        # read-only pre-provisioned input next to (not inside) the offline dir.
         archive="${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}"
-        log_message "using local openEuler image archive: ${archive}"
+        log_deps "using pre-downloaded ${archive_name} from ${archive}"
     else
         archive="${PERF_WORK_DIR}/${archive_name}"
-        log_message "downloading openEuler image archive: ${image_url}"
+        log_deps "downloading ${archive_name} from ${image_url} (not found at ${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name})"
         curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${image_url}" || return 30
     fi
     if [[ -s "${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum" ]]; then

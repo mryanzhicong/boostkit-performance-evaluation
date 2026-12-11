@@ -63,6 +63,7 @@ openssl engine -t -c kae          # 期望 (kae) uadk hardware engine support [ 
 # docker cp 进容器后直接调用，避免 bazelisk 在容器内静默下载 ~56 MB。
 # third_party/bazel-distdir 非空时，构建会先把它 docker cp 到
 # /opt/envoy-build/distdir；下面的 --distdir 让已入库的归档不再联网。
+# （优先用 ENVOY_BAZEL_DISTDIR：默认离线目录的 bazel-distdir/，没有才用仓库内副本）
 # --experimental_downloader_config 把 github.com 的依赖改写走 GitHub 代理。
 docker exec --user 0 -w /opt/envoy-build/envoy-1.38.6 "${ENVOY_CONTAINER_NAME}" \
   bazel build --config=openssl --jobs=3 --local_ram_resources=6144 \
@@ -78,21 +79,32 @@ docker exec --user 0 "${ENVOY_CONTAINER_NAME}" bash -c \
 docker exec --user 0 "${ENVOY_CONTAINER_NAME}" chown -R "$(id -u):$(id -g)" "${PERF_WORK_DIR}"
 ```
 
+### 依赖获取（本地优先）
+
+`optimized` 的取依赖规则与基础版一致：先查只读离线目录
+`/home/runner/software/envoy/`（`ENVOY_OFFLINE_DIR`），文件存在且 sha256 与脚本
+固定值一致就直接使用、不联网；没有才下载到 `PERF_WORK_DIR`（或持久 bazel cache）
+并校验；两者都失败时以 **30** 结束，日志给出应预置的绝对路径和期望摘要。逐文件
+清单与预置命令见 [README.md 的「本地依赖（离线预置）」](README.md#本地依赖离线预置)。
+
 另外几项只影响**取依赖**、不改变编译产物的处理：
 
-- **Bazel 二进制预置**：宿主侧按 `.bazelversion` 从
+- **Bazel 二进制预置**：宿主侧先查 `${ENVOY_OFFLINE_DIR}/bazel-<版本>-linux-arm64`
+  （aarch64 的实际文件名），命中即 `install -m0755` 到工作目录并校验 sha256；
+  未命中才按 `.bazelversion` 从
   `https://repo.huaweicloud.com/bazel/<版本>/bazel-<版本>-linux-arm64`
   （`ENVOY_BAZEL_BINARY_BASE_URL` 可覆盖）下载并校验 sha256
   （7.7.1/aarch64 固定值见脚本 `ENVOY_BAZEL_BINARY_SHA256`），再 `docker cp`
   为容器内 `/usr/local/bin/bazel` 直接调用。此前由 bazelisk 在容器内下载，
   Runner 上只有 ~11–27 KB/s 且非 TTY 下**完全无输出**，会被 stall 看门狗误杀；
-  bazelisk 仅作为取不到二进制的兜底路径保留。
+  bazelisk 仅作为取不到二进制的兜底路径保留（先查
+  `${ENVOY_OFFLINE_DIR}/bazelisk-linux-arm64`，未命中固定从 v1.25.0 下载）。
 - **GitHub 代理重写**：`--experimental_downloader_config` 生成的
   `/opt/envoy-build/bazel-downloader.cfg` 把 `github.com` / `codeload.github.com`
   改写到 `ENVOY_GITHUB_PROXY`（默认 `https://gh-proxy.test.osinfra.cn`，与
   checkout 使用的是同一个），其余主机保持 bazel 默认直连。Runner 直连
   github.com 会 `Connect timed out`，走代理实测 MB/s 级。
-- `third_party/bazel-distdir/` 非空时 `docker cp` 进容器并加 `--distdir`，已入库的归档不再联网；
+- `ENVOY_BAZEL_DISTDIR` 指向的目录非空时 `docker cp` 进容器并加 `--distdir`，已入库的归档不再联网；该变量默认取离线目录 `bazel-distdir/`（`${ENVOY_OFFLINE_DIR}/bazel-distdir/`，存在时），否则退回仓库内 `third_party/bazel-distdir/`，也可显式指定；
 - bazel 的 **repository cache 挂载到容器外**：宿主机
   `/home/runner/boostkit-perf-cache/envoy-bazel` → 容器 `/opt/envoy-bazel-cache`。
   Runner 到 GitHub 的吞吐不稳定（实测 46 MB 的 Envoy 归档花了 20 分钟），

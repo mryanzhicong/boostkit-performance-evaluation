@@ -30,6 +30,73 @@ test、stop 四个阶段，独立入口和 Framework 使用同一批阶段函数
 | TLS 证书 | 本次任务在宿主机用 OpenSSL 生成的自签名证书 | `${PERF_WORK_DIR}/runtime/tls.crt`、`tls.key` |
 | 结果解析 | 仓库内 `run_k6_benchmark.py`，在宿主机执行并汇总 | `${PERF_WORK_DIR}/reference/` 与 `${RESULTS_DIR}` |
 
+## 本地依赖（离线预置）
+
+流水线失败常发生在“取依赖”这一步：Blue runner 直连 `github.com` 会随机超时，
+`releases.bazel.build` 只有 ~11–27 KB/s。因此脚本统一按**先本地、后下载**的顺序
+取依赖，每一处决定都写一行 `[deps]` 日志。
+
+**本地依赖根**：`/home/runner/software`；本组件的离线目录是 `ENVOY_OFFLINE_DIR`
+（默认 `/home/runner/software/envoy/`，可用环境变量覆盖）。该目录是**只读输入**：
+脚本只从里面复制，从不写入，也不会把它挂载进容器。
+
+**查找顺序**（`scripts/builders/base.sh` 的 `copy_or_download_verified_file`，
+以及 `scripts/builders/optimized.sh` 的各个暂存函数）：
+
+1. **本地**：`${ENVOY_OFFLINE_DIR}/<文件名>` 存在且 sha256 与脚本固定值**逐字一致**
+   → 直接使用，**不联网**。文件存在但摘要不符时立即以 30 失败，并打印本地路径、
+   期望摘要、实际摘要；不会静默改成下载，避免误用一个坏文件。
+2. **本次任务缓存**：没有本地文件时下载到 `PERF_WORK_DIR`（`build/`、`tools/` 等）
+   或既有持久缓存 `ENVOY_BAZEL_CACHE_DIR`，校验后使用。
+3. **上游 URL**：前两者都没有时按官方地址下载，下载后同样校验 sha256。
+
+两条失败路径都以**退出码 30** 结束，并在日志给出应预置的**绝对路径 + 期望摘要**：
+
+```text
+[envoy] ... [deps] downloading envoy-1.38.6-linux-aarch_64 from https://... (not found at /home/runner/software/envoy/envoy-1.38.6-linux-aarch_64)
+[envoy] ... ERROR: download failed: https://...
+[envoy] ... [deps] put envoy-1.38.6-linux-aarch_64 into /home/runner/software/envoy/ and verify its sha256 (expected e90eff41...)
+```
+
+下表是脚本查找的**逐文件清单**，文件名必须完全一致：
+
+| 依赖 | 本地文件名（`${ENVOY_OFFLINE_DIR}/`） | sha256 | 来源 / 说明 |
+|---|---|---|---|
+| Envoy x86_64 | `envoy-1.38.6-linux-x86_64` | `9b68557ccb2ef587c0374bfca75b01966ca3c6b59d96663fd7557b496e0c7ad1` | [Envoy v1.38.6 Release](https://github.com/envoyproxy/envoy/releases/tag/v1.38.6) |
+| Envoy aarch64 | `envoy-1.38.6-linux-aarch_64` | `e90eff416e94eaa8b5812196d17918635e8dc0b0e12d11ef7e0fee2c0a6bdca7` | 同上 |
+| k6 x86_64 | `k6-v2.2.0-linux-amd64.tar.gz` | `b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d` | [k6 v2.2.0 Release](https://github.com/grafana/k6/releases/tag/v2.2.0) |
+| k6 aarch64 | `k6-v2.2.0-linux-arm64.tar.gz` | `4ecd64cadcc792402d16293836115480419c4447c032858f564852d98f1bf54c` | 同上 |
+| Envoy 源码 | `envoy-v1.38.6.tar.gz` | 需补（脚本当前做非空/≥1 MB 大小检查） | <https://github.com/envoyproxy/envoy/archive/refs/tags/v1.38.6.tar.gz> |
+| Bazel 7.7.1 | `bazel-7.7.1-linux-arm64`（aarch64 的实际文件名，不是 `-aarch64`） | `71df04ec724f1b577f1f47ec9a6b81d13f39683f6c3215cacf45fdaf40b2c5c1` | 字节与 <https://releases.bazel.build/7.7.1/release/bazel-7.7.1-linux-arm64> 一致，可从 <https://repo.huaweicloud.com/bazel/7.7.1/bazel-7.7.1-linux-arm64> 快速获取 |
+| bazelisk（兜底） | `bazelisk-linux-arm64` | 无固定值（按发布页核对） | 固定在 v1.25.0：<https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-arm64> |
+| KAE 源码（兜底，可选） | `KAE-kae2.tar.gz` | 无固定值（按发布页核对） | 主路径用入库的 `third_party/KAE-kae2/`；仅当该目录缺失时才查这里，再退回 <https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz> |
+| Bazel 外部仓库 | `bazel-distdir/`（目录） | 由 bazel 按 `repository_locations.bzl` 校验 | 全量约 1.5 GB，文件名必须是 `basename(url)`；目录存在时 `ENVOY_BAZEL_DISTDIR` 默认指向它，否则用仓库内的 `third_party/bazel-distdir/` |
+
+镜像与代理证书不在本目录，但同样是“先本地、后下载”的预置输入：
+
+- 容器镜像：`/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz`
+  与同名 `.sha256sum`（`ENVOY_IMAGE_ARCHIVE_DIR` 可覆盖）；缺失时下载到 `PERF_WORK_DIR`。
+- 代理 CA：`/home/runner/software/anchors/`（`ENVOY_CA_ANCHORS_DIR` 可覆盖），只在
+  设置 `PERF_PROXY` 时挂载进容器。
+
+### 预置命令（流水线服务器 121.37.54.42）
+
+```bash
+sudo install -d -m0755 /home/runner/software/envoy
+
+# 逐文件：下载 → 校验 → 落到离线目录（<file> 为上表文件名，<url> 为来源地址）
+sudo curl -fL -o "/home/runner/software/envoy/<file>" "<url>"
+echo "<sha256>  /home/runner/software/envoy/<file>" | sudo sha256sum -c -
+
+# bazel-distdir 是目录：文件名必须等于 basename(url)，全量约 1.5 GB
+sudo install -d -m0755 /home/runner/software/envoy/bazel-distdir
+sudo curl -fL -o "/home/runner/software/envoy/bazel-distdir/$(basename "<url>")" "<url>"
+```
+
+没有固定 sha256 的条目（Envoy 源码 tarball、bazelisk、KAE 归档）预置后请把实际
+sha256 补进本节，便于复现；脚本对它们做大小下限检查（Envoy 源码与 KAE ≥ 1 MB，
+Bazel 二进制 ≥ 10 MB 且必须是 ELF）。
+
 ## Envoy 获取、构建与容器启动
 
 本用例不编译 Envoy 源码，直接使用官方 Release 二进制。获取顺序固定为：
