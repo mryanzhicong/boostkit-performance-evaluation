@@ -6,8 +6,11 @@ jobs:
     runs-on: [self-hosted, PERF_RUNNER_X86_64]
     timeout-minutes: 10
     steps:
-      - name: Remove stale k3s workload from canceled run
+      - name: Remove stale root-owned workloads
         run: |
-          sudo pkill -9 -f '48668806969-1/k3s' || true
+          sudo pkill -9 -f '48749583257-1' || true
+          sudo pkill -9 -f '48668806969-1' || true
+          sudo rm -rf /home/runner/boostkit-perf/iceberg/1.5.0/x86_64/48749583257-1
           sudo rm -rf /home/runner/boostkit-perf/Kubernetes/6.0.1/x86_64/48668806969-1
-          echo "stale k3s workload removed"
+          sudo rm -rf /home/runner/boostkit-perf/Kubernetes/6.0.1/x86_64/48748950371-1
+          echo "stale root-owned workloads removed"
