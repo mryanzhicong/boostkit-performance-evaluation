@@ -188,7 +188,7 @@ k3s_cmd() {
 }
 
 k3s_kubectl() {
-    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" kubectl --kubeconfig "${UNIXBENCH_K3S_KUBECONFIG}" "$@" )
+    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" kubectl --request-timeout=60s --kubeconfig "${UNIXBENCH_K3S_KUBECONFIG}" "$@" )
 }
 
 k3s_ctr() {
@@ -1072,7 +1072,7 @@ verify_unixbench_pod_os() {
 
 install_unixbench_pod_packages() {
     log 'installing UnixBench build and runtime packages inside the reference pod'
-    pod_exec_root dnf install -y --setopt=install_weak_deps=False \
+    pod_exec_root timeout 1200 dnf install -y --setopt=install_weak_deps=False \
         gcc make perl perl-Time-HiRes tar gzip coreutils findutils procps-ng \
         sed gawk grep util-linux || {
         log 'ERROR: pod build dependencies failed'; return 30
