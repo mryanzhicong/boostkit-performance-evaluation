@@ -192,14 +192,14 @@ k3s_kubectl() {
 }
 
 k3s_ctr() {
-    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    ( cd / && timeout -k 10 180 unixbench_sudo "${UNIXBENCH_K3S_BIN}" ctr "$@" )
 }
 
 # Registry pulls must see the proxy; sudo would otherwise drop the proxy
 # variables, so pass them explicitly.
 k3s_ctr_proxy() {
     if [[ -n "${PERF_PROXY:-}" ]]; then
-        ( cd / && unixbench_sudo env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
+        ( cd / && timeout -k 10 180 unixbench_sudo env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
             "${UNIXBENCH_K3S_BIN}" ctr "$@" )
     else
         k3s_ctr "$@"
@@ -527,9 +527,9 @@ prepare_unixbench_pause_image() {
         }
     else
         log "pulling the k3s sandbox image from the public mirror ${mirror}"
-        if ! timeout 180 k3s_ctr_proxy -n k8s.io images pull "${mirror}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+        if ! k3s_ctr_proxy -n k8s.io images pull "${mirror}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
             log "WARN: mirror pull of ${mirror} failed; trying ${ref} directly"
-            if timeout 120 k3s_ctr_proxy -n k8s.io images pull "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+            if k3s_ctr_proxy -n k8s.io images pull "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
                 :
             fi
         fi
