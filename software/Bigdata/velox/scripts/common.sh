@@ -136,19 +136,26 @@ prepare_velox_container_image() {
     if [ ! -s "${archive}" ]; then
         log_message "downloading openEuler container image archive: ${image_url}"
         archive="${PERF_WORK_DIR}/${archive_name}"
+        # Keep the checksum next to the archive it describes: the previous order
+        # computed this path before moving the archive to PERF_WORK_DIR, so a
+        # first download never found its .sha256sum and skipped verification.
+        checksum="${archive}.sha256sum"
         velox_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}.part" "${image_url}" || return 30
         mv -f "${archive}.part" "${archive}" || return 30
-        velox_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum" || return 30
+        if ! velox_with_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${image_url}.sha256sum"; then
+            rm -f "${checksum}"
+            log_message "WARNING: no published checksum at ${image_url}.sha256sum; ${archive} cannot be verified"
+        fi
     fi
     if [ -s "${checksum}" ]; then
         ( cd "$(dirname "${archive}")" && sha256sum -c "$(basename "${checksum}")" ) >/dev/null || {
-            log_message "ERROR: container image checksum mismatch: ${archive}"
+            log_message "ERROR: container image checksum mismatch: ${archive} against ${checksum}"
             return 30
         }
     else
-        log_message "WARNING: no checksum file next to ${archive}; relying on the pinned path only"
+        log_message "WARNING: no checksum file ${checksum}; loading ${archive} without SHA-256 verification"
     fi
-    log_message "loading verified openEuler container image: ${archive}"
+    log_message "loading openEuler container image: ${archive}"
     load_output="$(docker load --input "${archive}")" || return 30
     VELOX_CONTAINER_IMAGE="$(printf '%s\n' "${load_output}" | sed -nE 's/^Loaded image( ID)?: (.+)$/\2/p' | tail -n 1)"
     if [ -z "${VELOX_CONTAINER_IMAGE}" ] || ! docker image inspect "${VELOX_CONTAINER_IMAGE}" >/dev/null 2>&1; then
