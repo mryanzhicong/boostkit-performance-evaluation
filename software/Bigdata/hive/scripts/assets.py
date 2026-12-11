@@ -304,6 +304,7 @@ def download_all(work: Path, results: Path, arch: str) -> None:
             for cached in search_cached_file(filename, offline_dir):
                 if digest(cached, algorithm) == expected:
                     print(f"[hive] using cached {key}: {cached}", flush=True)
+                    print(f"[deps] reuse local {key}: {cached}", flush=True)
                     shutil.copyfile(cached, target)
                     source_used = str(cached)
                     break

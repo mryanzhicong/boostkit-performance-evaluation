@@ -20,6 +20,87 @@
 
 以上软件包均优先从本地缓存目录读取（依次检查 `${HIVE_OFFLINE_DIR}` 默认 `/home/runner/software/hive`、`${HIVE_OFFLINE_DIR}/packages`、`/home/runner/software/{zookeeper,hadoop,tez,jdk,tpcds}` 与 `/home/runner/software/spark/packages`），校验通过才命中，缺失时再从上游地址下载到 `${PERF_WORK_DIR}/downloads/` 并做摘要校验，全部来源与摘要记入 `${RESULTS_DIR}/sources.json`。
 
+## 本地依赖（离线预置）
+
+依赖目录是只读输入：`/home/runner/software/hive/`（根目录）与 `/home/runner/software/hive/packages/`
+两处等价，命中判定为**文件名相同且发布摘要逐字相符**，只靠文件名不算命中；命中时打印
+`[deps] reuse local <组件>: <绝对路径>`，缺失时打印下载地址并在失败时给出台账要求的预置路径与期望
+摘要，`scripts/assets.py download` 以非零退出，`base.sh` 随之返回退出码 30。
+Runner `121.37.54.42` 上一次预置即可（之后 build 全程不联网），按架构取对应文件：
+
+| 项目 | 文件名 | 来源 URL | 算法·摘要 | 预置位置 |
+|---|---|---|---|---|
+| Apache Hadoop | `hadoop-3.2.0.tar.gz` | https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `/home/runner/software/hive/` |
+| Apache Hive | `apache-hive-3.1.0-bin.tar.gz` | https://archive.apache.org/dist/hive/hive-3.1.0/apache-hive-3.1.0-bin.tar.gz | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | 同上 |
+| Apache Tez | `apache-tez-0.10.0-bin.tar.gz` | https://repo.huaweicloud.com/apache/tez/0.10.0/apache-tez-0.10.0-bin.tar.gz （备 `archive.apache.org`） | sha512 `bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e` | 同上 |
+| Apache ZooKeeper | `apache-zookeeper-3.6.2-bin.tar.gz` | https://repo.huaweicloud.com/apache/zookeeper/zookeeper-3.6.2/apache-zookeeper-3.6.2-bin.tar.gz （备 `archive.apache.org`） | sha256 `476f6fce10f9528e3a4ad00e6cd1714563f602dd4924db78e506c0df28fea1e5` | 同上 |
+| OpenJDK 8（aarch64） | `OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz` | https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz | sha256 `536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453` | `/home/runner/software/hive/`（或 `/home/runner/software/jdk/`） |
+| OpenJDK 8（x86_64） | `OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz` | https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz | sha256 `2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862` | 同上 |
+| MySQL Connector/J | `mysql-connector-java-5.1.49.jar` | https://repo1.maven.org/maven2/mysql/mysql-connector-java/5.1.49/mysql-connector-java-5.1.49.jar | sha1 `cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5` | 同上 |
+| snappy-java（Tez 跨架构） | `snappy-java-1.1.10.5.jar` | https://repo1.maven.org/maven2/org/xerial/snappy/snappy-java/1.1.10.5/snappy-java-1.1.10.5.jar | sha1 `ac605269f3598506196e469f1fb0d7ed5c55059e` | 同上 |
+| hive-testbench（aarch64） | `hive-testbench-hdp3-arm.zip` | https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-arm.zip | sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de` | `/home/runner/software/hive/`（或 `/home/runner/software/tpcds/`） |
+| hive-testbench（x86_64） | `hive-testbench-hdp3-x86.zip` | https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-x86.zip | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上 |
+| 容器基础镜像 | `openEuler-docker.<arch>.tar.xz` + 同名 `.sha256sum` | https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/ | 以随归档发布的 `.sha256sum` 为准 | `/home/runner/software/openEuler-24.03-LTS-SP4/` |
+| Apache Spark | —（**非本用例依赖**） | 不下载 | — | 仅 `/home/runner/software/spark/packages` 作为同机共用缓存被探测 |
+
+预置命令（宿主机执行一次；已存在则 `curl -f` 直接失败，不会截断既有文件）：
+
+```bash
+sudo install -d -m 0755 /home/runner/software/hive /home/runner/software/openEuler-24.03-LTS-SP4
+cd /home/runner/software/hive
+
+# 两个架构都预置，Runner 只取自己那份；也可只放对应架构
+sudo curl -fSL --retry 3 -O https://archive.apache.org/dist/hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz
+sudo curl -fSL --retry 3 -O https://archive.apache.org/dist/hive/hive-3.1.0/apache-hive-3.1.0-bin.tar.gz
+sudo curl -fSL --retry 3 -O https://repo.huaweicloud.com/apache/tez/0.10.0/apache-tez-0.10.0-bin.tar.gz
+sudo curl -fSL --retry 3 -O https://repo.huaweicloud.com/apache/zookeeper/zookeeper-3.6.2/apache-zookeeper-3.6.2-bin.tar.gz
+sudo curl -fSL --retry 3 -O https://repo1.maven.org/maven2/mysql/mysql-connector-java/5.1.49/mysql-connector-java-5.1.49.jar
+sudo curl -fSL --retry 3 -O https://repo1.maven.org/maven2/org/xerial/snappy/snappy-java/1.1.10.5/snappy-java-1.1.10.5.jar
+sudo curl -fSL --retry 3 -O https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-arm.zip
+sudo curl -fSL --retry 3 -O https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/hive-testbench-hdp3-x86.zip
+sudo curl -fSL --retry 3 -O https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz
+sudo curl -fSL --retry 3 -O https://github.com/AdoptOpenJDK/openjdk8-binaries/releases/download/jdk8u252-b09/OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz
+
+# 校验（算法与上表一致；任一行 FAILED 即中止预置）
+sha256sum -c <<'EOF'
+226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64  hadoop-3.2.0.tar.gz
+f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e  apache-hive-3.1.0-bin.tar.gz
+476f6fce10f9528e3a4ad00e6cd1714563f602dd4924db78e506c0df28fea1e5  apache-zookeeper-3.6.2-bin.tar.gz
+536bf397d98174b376da9ed49d2f659d65c7310318d8211444f4b7ba7c15e453  OpenJDK8U-jdk_aarch64_linux_hotspot_8u252b09.tar.gz
+2b59b5282ff32bce7abba8ad6b9fde34c15a98f949ad8ae43e789bbd78fc8862  OpenJDK8U-jdk_x64_linux_hotspot_8u252b09.tar.gz
+11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de  hive-testbench-hdp3-arm.zip
+7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee  hive-testbench-hdp3-x86.zip
+EOF
+sha512sum -c <<'EOF'
+bfdd65d031bf92b078237e6653c3a918eec18641981b17461c7d1faeefcfae9c84ab3bee64622bc15f1e5c647e292e3aa0df004fd6da2cf1f85caad91b94755e  apache-tez-0.10.0-bin.tar.gz
+EOF
+sha1sum -c <<'EOF'
+cf76d2e4c9c3782a85c15c87bec5772b34ffd0e5  mysql-connector-java-5.1.49.jar
+ac605269f3598506196e469f1fb0d7ed5c55059e  snappy-java-1.1.10.5.jar
+EOF
+
+# 基础镜像：连同官方 .sha256sum 一起放到同一目录，再按文件名校验后 docker load
+sudo curl -fSL -O https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/openEuler-docker.aarch64.tar.xz
+sudo curl -fSL -O https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/openEuler-docker.aarch64.tar.xz.sha256sum
+cd /home/runner/software/openEuler-24.03-LTS-SP4 && sha256sum -c openEuler-docker.aarch64.tar.xz.sha256sum
+```
+
+**联网点与离线替代**。整条流水线只有两处会出网：①`scripts/assets.py download` 访问上表 URL；
+②容器内 `dnf install -y python3 mariadb-server mariadb procps-ng util-linux coreutils findutils tar
+gzip unzip xz which hostname shadow iproute make gcc libaio openssl-libs zlib`（MariaDB 服务端与客户端
+就在这里安装，`schematool -initSchema` 只是本地建表，不联网；源已换到 `repo.huaweicloud.com/openeuler`
+或内网 `mirrors.tools.huawei.com`）。`docker load` 用本地归档，不出网。完全离线的两种做法：
+
+1. **预装镜像（推荐）**：把上面 dnf 清单与 MariaDB 打进 Runner 自建镜像，并在镜像里用
+   `createrepo_c` 生成 `file:///opt/rpm-repo` 本地仓库替换 `/etc/yum.repos.d/openEuler.repo`，
+   这样 build 阶段的 `dnf install` 也不出网，脚本无需改动（镜像同样按 `.sha256sum` 预置到
+   `/home/runner/software/openEuler-24.03-LTS-SP4/`）。
+2. **本地 RPM 目录**：把同一批 RPM 预置到 `/home/runner/software/hive/rpms/`，容器起来后在
+   `dnf install` 之前执行 `dnf -y --disablerepo='*' install /home/runner/software/hive/rpms/*.rpm`
+   （依赖不全时退回 `rpm -Uvh --nodeps`）。当前 Hive 的 `base.sh` 只走 dnf、没有本地回退分支，
+   该目录需要人工挂载并在 build 前执行；Celeborn 用例已实现同类回退，可作为后续对齐的模板。
+
+
 ## 构建与容器
 
 构建前，`scripts/assets.py preflight` 在宿主机校验可用 CPU（≥ 64）、可用内存（≥ 256 GiB）和 `${PERF_WORK_DIR}` 可用磁盘（SF=100、1 副本要求 ≥ 200 GiB），并将结果写入 `preflight.json`。同时依据 `/sys/devices/system/node/node*/cpulist` 自动解析 NUMA 绑核方案：aarch64 默认取 1 个 NUMA 节点（`HIVE_NUMA_NODES=1`，如 Kunpeng 950 单节点 96 核/384 GiB 解析为 `--cpuset-cpus=0-63 --cpuset-mems=0`）；x86_64 默认取 2 个 NUMA 节点（`HIVE_NUMA_NODES=2`，如 EPYC 9654 每节点 48 核/192 GiB 在 node 0 与 node 1 各均分取前 32 核并设置 `--cpuset-mems=0-1`）。如需显式指定，可通过环境变量 `HIVE_CPUSET`、`HIVE_MEMSET` 覆盖。
@@ -110,9 +191,9 @@ HIVE_DB_NAME=tpcds_bin_partitioned_decimal_orc_100 DEBUG_SCRIPT=1 bash -e tpcds-
 - **全局关闭动态分区裁剪**：`hive.tez.dynamic.partition.pruning=false`。开启时 `query14` 卡死在 DAG 初始化（AM 线程停在 `HiveSplitGenerator → DynamicPartitionPruner → LinkedBlockingQueue.take`，YARN 侧 0% 进度、只剩 AM 容器），关闭后同一 SQL 约 160 秒完成。
 - **窗口函数查询统一调整 reducer 规模**：对 `query36`、`query44`、`query49`、`query51`、`query53`、`query63`、`query67`、`query70`、`query86` 追加 `hive.exec.reducers.bytes.per.reducer=4294967296`。默认参数下这些 PTF 查询的reducer 会分到空哈希分区，`PTFRowContainer.first()` 抛空指针（`query53` 在 CRC aarch64 Runner、`query63` 在 Blue aarch64 Runner 上先后复现）；减少 reducer 数量后各自约 34/27 秒完成，结果集不变。构建阶段会核对 SQL 集合中带 `over (` 的查询与 `PTF_QUERY_NAMES` 一致，不一致直接失败。
 - **`query72` 单独重新开启 DPP**：`query72` 关闭 DPP 时会长时间停在 74.4%（64 vCore 下超过 35 分钟），开启 DPP 后同一 SQL 508 秒完成，因此该条在全局关闭 DPP 之后再单独覆盖为 `true`（后写的 `--hiveconf` 生效），`query14` 仍保持关闭。
-- **单条超时覆盖**：`query64` 的 cross product 计划在冷缓存 64 vCore 上曾跑到 68 分钟仍停在 65.8%，单条预算放宽到 7200 秒（`QUERY_TIMEOUT_OVERRIDES`）；热缓存下实测 72 秒，预算只作兜底。`query72` 在开启 DPP 后已有 508 秒实测，回到默认 1800 秒。
+- **单条超时覆盖**：`query64` 的 cross product 计划在冷缓存 64 vCore 上曾跑到 68 分钟仍停在 65.8%，单条预算放宽到 7200 秒（`QUERY_TIMEOUT_OVERRIDES`）；热缓存下实测 72 秒，预算只作兜底。`query72` 在容器栈上 DAG 初始化本身就要约 10 分钟（首个任务上报前），508 秒是 64 vCore 本地实测，单条预算放宽到 3600 秒。
 
-客户端同时监视当前查询的 Tez 会话：若 YARN 显示进度一直是 0% 且只有一个 AM 容器并持续 `HIVE_DAG_INIT_STALL_SECONDS`（默认 600 秒），判定为 DAG 初始化卡死，杀掉该查询后按 `HIVE_QUERY_RETRIES`（默认 1）重试一次；除超时与卡死外，查询本身失败（非 0 返回码，例如 PTF 空分区 NPE 这类依赖调度结果的偶发失败）同样重试一次。`timings.jsonl` 的 `attempts` / `stalled` 字段记录实际重试次数。每条 SQL 的完整命令（含上述覆盖项）如下：
+客户端同时监视当前查询的 Tez 会话：若 YARN 显示进度一直低于 5% 且在 `HIVE_DAG_INIT_STALL_SECONDS`（默认 600 秒）内没有推进，判定为 DAG 初始化卡死；若进度在任意水平上连续 `HIVE_DAG_FLAT_STALL_SECONDS`（默认 1800 秒）没有推进，同样判定为卡死。卡死会杀掉该查询后按 `HIVE_QUERY_RETRIES`（默认 1）重试一次；除超时与卡死外，查询本身失败（非 0 返回码，例如 PTF 空分区 NPE 这类依赖调度结果的偶发失败）同样重试一次。`query72` 的 DAG 初始化在容器栈上会长时间停在 5% 以下（实测约 10 分钟），因此只有它关闭 5% 规则、只受 1800 秒冻结规则约束（`QUERY_INIT_STALL_OVERRIDES`）。`timings.jsonl` 的 `attempts` / `stalled` 字段记录实际重试次数。每条 SQL 的完整命令（含上述覆盖项）如下：
 
 ```bash
 hive --database tpcds_bin_partitioned_decimal_orc_100 \
