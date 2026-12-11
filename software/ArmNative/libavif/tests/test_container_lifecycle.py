@@ -287,10 +287,11 @@ def test_media_manifest_declares_three_videos_and_six_scenarios() -> None:
     videos = document["videos"]
     assert set(videos) == {"BQTerrace", "Film2012", "messi"}
     for name, video in videos.items():
-        assert set(video) == {"filename", "alternate_filenames", "bytes", "frames"}, name
+        assert {"filename", "alternate_filenames", "bytes", "frames"} <= set(video), name
         assert video["filename"].endswith(".yuv"), name
         assert isinstance(video["alternate_filenames"], list), name
         assert video["bytes"] == video["frames"] * 1920 * 1080 * 3 // 2, name
+        assert re.fullmatch(r"[0-9a-f]{64}", video["sha256"]), name
     scenarios = document["scenarios"]
     assert len(scenarios) == 6
     assert [scenario["name"] for scenario in scenarios] == [
@@ -315,6 +316,87 @@ def test_manifest_uses_the_upstream_filename_and_a_runner_alias() -> None:
     assert videos["messi"]["filename"] == "messi_1920x1080_25_1000.yuv"
     for video in videos.values():
         assert video["alternate_filenames"] != [video["filename"]]
+
+
+def test_manifest_pins_the_reference_media_digests() -> None:
+    videos = manifest_document()["videos"]
+    assert videos["BQTerrace"]["sha256"] == (
+        "5677e7ef3806d99d899d80157d69a1b875d99b089ce62a781c4f2ac6ea4d07a7"
+    )
+    assert videos["Film2012"]["sha256"] == (
+        "27d9bc94719516e6224efa0a46abbd64c53c610b7a802ef83b045260d006a1fc"
+    )
+    assert videos["messi"]["sha256"] == (
+        "1097fcd4c6590e9affa93be5ed0b679f4d8c1366bdfa29381fa594f54b253c1b"
+    )
+
+
+def _run_with_common(snippet: str, **environment: str) -> subprocess.CompletedProcess:
+    """Source scripts/common.sh and run a snippet against it, offline."""
+    return subprocess.run(
+        ["bash", "--noprofile", "--norc", "-c", f'source "$1"; {snippet}', "bash", str(COMMON)],
+        env={**os.environ, "LIBAVIF_BUILD_JOBS": "8", **environment},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+
+
+def test_media_directories_prefer_the_component_local_archive() -> None:
+    text = COMMON.read_text(encoding="utf-8")
+    local = text.index('"/home/runner/software/libavif/media"')
+    local_video = text.index('"/home/runner/software/libavif/video"')
+    legacy = text.index('"/home/runner/software/media/video"')
+    material = text.index('"/home/test/Test/video"')
+    assert local < local_video < legacy < material
+
+
+def test_media_resolution_accepts_a_complete_directory(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    media.mkdir()
+    # BQTerrace is accepted through its alias, the other two by primary name.
+    for name in (
+        "BQTerrace_1920x1080_60.yuv",
+        "Film2012_1920x1080_25_8bit_8Mbps.yuv",
+        "messi_1920x1080_25_1000.yuv",
+    ):
+        (media / name).write_bytes(b"\0")
+    result = _run_with_common(
+        'rc=0; libavif_resolve_media || rc=$?; printf "rc=%s media=%s\\n" "$rc" "${LIBAVIF_MEDIA_DIR}"',
+        LIBAVIF_MEDIA_DIR=str(media),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert f"rc=0 media={media}" in result.stdout
+    assert "[deps] media directory (LIBAVIF_MEDIA_DIR)" in result.stdout
+
+
+def test_media_resolution_lists_every_missing_file_and_returns_40(tmp_path: Path) -> None:
+    media = tmp_path / "media"
+    media.mkdir()
+    (media / "BQTerrace_1920x1080_60.yuv").write_bytes(b"\0")
+    result = _run_with_common(
+        'rc=0; libavif_resolve_media || rc=$?; printf "rc=%s\\n" "$rc"',
+        LIBAVIF_MEDIA_DIR=str(media),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "rc=40" in result.stdout
+    for name in ("Film2012_1920x1080_25_8bit_8Mbps.yuv", "messi_1920x1080_25_1000.yuv"):
+        assert f"[deps] MISSING: {name}" in result.stdout, name
+    assert "BQTerrace_1920x1080_60-dianbo.yuv" not in result.stdout
+    assert "install -m0644" in result.stdout
+    assert "/home/runner/software/libavif/media" in result.stdout
+    assert "README.md#素材" in result.stdout
+
+
+def test_media_resolution_rejects_a_missing_override_directory(tmp_path: Path) -> None:
+    result = _run_with_common(
+        'rc=0; libavif_resolve_media || rc=$?; printf "rc=%s\\n" "$rc"',
+        LIBAVIF_MEDIA_DIR=str(tmp_path / "absent"),
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "rc=40" in result.stdout
+    assert "LIBAVIF_MEDIA_DIR is not a directory" in result.stdout
+    assert "README.md#素材" in result.stdout
 
 
 # ---------------------------------------------------------------------------

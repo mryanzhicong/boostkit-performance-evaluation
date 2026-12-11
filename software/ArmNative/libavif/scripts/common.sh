@@ -72,12 +72,28 @@ LIBAVIF_OPT_AOM_PATCH_BYTES="12129"
 
 # ------------------------------------------------------------------------------
 # Open-box media (archived on the runners, never committed to git).
+# The archive has no public URL, so the three YUV files can only be pre-seeded on
+# the runner: nothing is downloaded here.  The component-local directory is the
+# contracted location, the legacy shared video directories stay as fallbacks, and
+# a non-empty LIBAVIF_MEDIA_DIR still wins over both.
 # ------------------------------------------------------------------------------
 LIBAVIF_MEDIA_JSON="${SCRIPT_DIR}/fixtures/media.json"
 LIBAVIF_MEDIA_CONTAINER_DIR="/media-input"
+LIBAVIF_LOCAL_MEDIA_DIR="/home/runner/software/libavif/media"
+LIBAVIF_LOCAL_VIDEO_DIR="/home/runner/software/libavif/video"
 LIBAVIF_DEFAULT_MEDIA_DIRS=(
+    "${LIBAVIF_LOCAL_MEDIA_DIR}"
+    "${LIBAVIF_LOCAL_VIDEO_DIR}"
     "/home/runner/software/media/video"
     "/home/test/Test/video"
+)
+# Mirrors the "videos" block of fixtures/media.json (primary name, then accepted
+# aliases, tab separated).  Only used when the host has no python3 to read the
+# manifest; the runner always has one, this just keeps the check offline.
+LIBAVIF_MEDIA_FALLBACK_NAMES=(
+    $'BQTerrace_1920x1080_60-dianbo.yuv\tBQTerrace_1920x1080_60.yuv'
+    "Film2012_1920x1080_25_8bit_8Mbps.yuv"
+    "messi_1920x1080_25_1000.yuv"
 )
 LIBAVIF_BUILD_JOBS="${LIBAVIF_BUILD_JOBS:-$(nproc)}"
 LIBAVIF_CONTAINER_DEPS=(
@@ -205,6 +221,7 @@ configure_runtime_paths() {
     export LIBAVIF_OPT_LIBAVIF_PATCH_BYTES LIBAVIF_OPT_AOM_PATCH_FILE LIBAVIF_OPT_AOM_PATCH_SHA256
     export LIBAVIF_OPT_AOM_PATCH_BYTES LIBAVIF_OPT_PROBE_SHA256
     export LIBAVIF_BUILD_JOBS LIBAVIF_MEDIA_JSON LIBAVIF_MEDIA_CONTAINER_DIR
+    export LIBAVIF_LOCAL_MEDIA_DIR LIBAVIF_LOCAL_VIDEO_DIR
 }
 
 initialize_runtime() {
@@ -214,30 +231,104 @@ initialize_runtime() {
 }
 
 # ------------------------------------------------------------------------------
-# Media discovery: env override, then the runner archive, then the material
-# machine location.  Shared by the build (early fail-fast) and test stages.
+# Media discovery: env override, then the component-local archive, then the
+# legacy runner/material-machine locations.  Shared by the build (early
+# fail-fast) and test stages.  A directory only counts when every manifest input
+# is present, so a stale/empty mount fails here (exit code 40) instead of in the
+# container mid-run.
 # ------------------------------------------------------------------------------
-libavif_resolve_media() {
-    local candidate
-    if [[ -n "${LIBAVIF_MEDIA_DIR}" ]] && [[ -d "${LIBAVIF_MEDIA_DIR}" ]]; then
-        export LIBAVIF_MEDIA_DIR
-        log_message "open-box media directory: ${LIBAVIF_MEDIA_DIR}"
+
+# Emit one line per manifest video: primary filename, then accepted aliases,
+# tab separated.  fixtures/media.json is the single source of truth; the alias
+# rule is "first name that exists wins", matching the harness resolve_video().
+libavif_media_requirements() {
+    local entry
+    if command -v python3 >/dev/null 2>&1 && [[ -f "${LIBAVIF_MEDIA_JSON}" ]]; then
+        python3 - "${LIBAVIF_MEDIA_JSON}" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    document = json.load(stream)
+for video in document["videos"].values():
+    names = [video["filename"], *video.get("alternate_filenames", [])]
+    print("\t".join(names))
+PY
         return 0
     fi
-    for candidate in "${LIBAVIF_DEFAULT_MEDIA_DIRS[@]}"; do
-        if [[ -d "${candidate}" ]]; then
-            LIBAVIF_MEDIA_DIR="${candidate}"
-            break
-        fi
+    for entry in "${LIBAVIF_MEDIA_FALLBACK_NAMES[@]}"; do
+        printf '%s\n' "${entry}"
     done
-    if [[ -z "${LIBAVIF_MEDIA_DIR}" ]] || [[ ! -d "${LIBAVIF_MEDIA_DIR}" ]]; then
-        log_message "ERROR: open-box media directory is missing; set LIBAVIF_MEDIA_DIR"
-        log_message "       checked: ${LIBAVIF_DEFAULT_MEDIA_DIRS[*]}"
-        log_message "       expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+}
+
+# Existence only: hashing 9 GiB on every stage would cost more than the run.
+libavif_check_media_files() {
+    local directory="$1"
+    local group name present required=0
+    local -a names=() missing=()
+    while IFS= read -r group; do
+        [[ -n "${group}" ]] || continue
+        required=$((required + 1))
+        IFS=$'\t' read -r -a names <<< "${group}"
+        present=""
+        for name in "${names[@]}"; do
+            if [[ -f "${directory}/${name}" ]]; then
+                present="${name}"
+                break
+            fi
+        done
+        if [[ -z "${present}" ]]; then
+            missing+=("${names[0]}")
+            log_message "[deps] MISSING: ${names[0]}"
+            if [[ "${#names[@]}" -gt 1 ]]; then
+                log_message "[deps]          accepted aliases: ${names[*]:1}"
+            fi
+            log_message "[deps]          place it at ${LIBAVIF_LOCAL_MEDIA_DIR}/${names[0]}"
+            log_message "[deps]          sudo install -m0644 <source>/${names[0]} ${LIBAVIF_LOCAL_MEDIA_DIR}/"
+        fi
+    done < <(libavif_media_requirements)
+    if [[ "${required}" -eq 0 ]]; then
+        log_message "[deps] ERROR: no media requirements could be read from ${LIBAVIF_MEDIA_JSON}"
+        return 30
+    fi
+    if [[ "${#missing[@]}" -ne 0 ]]; then
+        log_message "[deps] ERROR: ${#missing[@]} of the ${required} open-box YUV inputs are missing from ${directory}"
+        log_message "[deps]        media is only pre-seeded, never downloaded;"
+        log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for sizes and sha256"
         return 40
     fi
+    return 0
+}
+
+libavif_resolve_media() {
+    local candidate
+    if [[ -n "${LIBAVIF_MEDIA_DIR}" ]]; then
+        log_message "[deps] media directory (LIBAVIF_MEDIA_DIR): ${LIBAVIF_MEDIA_DIR}"
+        if [[ ! -d "${LIBAVIF_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: LIBAVIF_MEDIA_DIR is not a directory: ${LIBAVIF_MEDIA_DIR}"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置)"
+            return 40
+        fi
+    else
+        for candidate in "${LIBAVIF_DEFAULT_MEDIA_DIRS[@]}"; do
+            if [[ -d "${candidate}" ]]; then
+                LIBAVIF_MEDIA_DIR="${candidate}"
+                break
+            fi
+        done
+        if [[ -z "${LIBAVIF_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: open-box media directory is missing; set LIBAVIF_MEDIA_DIR"
+            log_message "[deps]        checked: ${LIBAVIF_DEFAULT_MEDIA_DIRS[*]}"
+            log_message "[deps]        expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for the install commands"
+            return 40
+        fi
+        log_message "[deps] media directory: ${LIBAVIF_MEDIA_DIR}"
+    fi
+    libavif_check_media_files "${LIBAVIF_MEDIA_DIR}" || return $?
     export LIBAVIF_MEDIA_DIR
-    log_message "open-box media directory: ${LIBAVIF_MEDIA_DIR}"
 }
 
 libavif_require_host_tools() {
