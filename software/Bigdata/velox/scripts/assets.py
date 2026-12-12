@@ -46,11 +46,11 @@ STAGED_CACHES = [VELOX_STAGED_DIR]
 STAGED_SOURCE_DIRS = [Path(p) for p in
                       os.environ.get("VELOX_STAGED_SOURCE_DIRS",
                                      "/home/build/gluten/package/target").split(":") if p]
-STAGED_SOURCE_URLS = [u for u in
+STAGED_SOURCE_URLS = [u.strip() for u in
                       os.environ.get("VELOX_STAGED_SOURCE_URLS",
                                      "https://github.com/mryanzhicong/boostkit-performance-evaluation/"
-                                     "releases/download/perf-assets").split(":")
-                      if u]
+                                     "releases/download/perf-assets").split(",")
+                      if u.strip()]
 ARCH_STAGED = {
     "aarch64": {
         "velox_bundle": ("gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar",
