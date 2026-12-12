@@ -1,0 +1,31 @@
+[netty] [2026-12-12 11:17:25] build Netty 4.2.21.Final for x86_64 (run 48924142424-1)
+[netty] [2026-12-12 11:17:25] prepare and verify Netty JARs, Bombardier and openEuler image
+[netty] [2026-12-12 11:17:25] downloading https://repo.maven.apache.org/maven2/io/netty/netty-buffer/4.2.21.Final/netty-buffer-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:26] downloading https://repo.maven.apache.org/maven2/io/netty/netty-codec-base/4.2.21.Final/netty-codec-base-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:29] downloading https://repo.maven.apache.org/maven2/io/netty/netty-codec-compression/4.2.21.Final/netty-codec-compression-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:32] downloading https://repo.maven.apache.org/maven2/io/netty/netty-codec-http/4.2.21.Final/netty-codec-http-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:35] downloading https://repo.maven.apache.org/maven2/io/netty/netty-common/4.2.21.Final/netty-common-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:36] downloading https://repo.maven.apache.org/maven2/io/netty/netty-handler/4.2.21.Final/netty-handler-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:37] downloading https://repo.maven.apache.org/maven2/io/netty/netty-resolver/4.2.21.Final/netty-resolver-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:38] downloading https://repo.maven.apache.org/maven2/io/netty/netty-transport/4.2.21.Final/netty-transport-4.2.21.Final.jar
+[netty] [2026-12-12 11:17:39] downloading https://github.com/codesenberg/bombardier/releases/download/v2.0.2/bombardier-linux-amd64
+[netty] [2026-12-12 11:22:39] downloading https://gh-proxy.test.osinfra.cn/https://github.com/codesenberg/bombardier/releases/download/v2.0.2/bombardier-linux-amd64
+[netty] [2026-12-12 11:22:43] build container boostkit-netty-x86_64-48924142424-1 (d31365e6b45a044140ab7697def0423cd089f6406cd0448210fcd711af4b446a)
+[netty] [2026-12-12 11:22:43] container nofile limits: soft=65535 hard=65535
+[netty] [2026-12-12 11:22:43] install OpenJDK 17 and curl in the container
+[netty] [2026-12-12 11:23:34] compile the benchmark server in the container
+[netty] [2026-12-12 11:23:35] verified Netty version 4.2.21.Final
+[netty] [2026-12-12 11:23:35] start Netty server in container d31365e6b45a044140ab7697def0423cd089f6406cd0448210fcd711af4b446a
+[netty] [2026-12-12 11:23:37] Netty is ready at http://127.0.0.1:8080/benchmark/payload
+[netty] [2026-12-12 11:23:37] test formal workload in container d31365e6b45a044140ab7697def0423cd089f6406cd0448210fcd711af4b446a
+[netty] [2026-12-12 11:23:37] run warmup-c1: concurrency=1, requests=2000
+[netty] [2026-12-12 11:23:37] complete warmup-c1
+[netty] [2026-12-12 11:23:37] run formal-c1: concurrency=1, requests=20000
+[netty] [2026-12-12 11:23:38] complete formal-c1
+[netty] [2026-12-12 11:23:38] run warmup-c32: concurrency=32, requests=2000
+[netty] [2026-12-12 11:23:38] complete warmup-c32
+[netty] [2026-12-12 11:23:38] run formal-c32: concurrency=32, requests=20000
+[netty] [2026-12-12 11:23:39] complete formal-c32
+[netty] [2026-12-12 11:23:39] validate Bombardier results
+[netty] [2026-12-12 11:23:39] stop Netty container d31365e6b45a044140ab7697def0423cd089f6406cd0448210fcd711af4b446a
+[netty] [2026-12-12 11:23:41] removed Netty container d31365e6b45a044140ab7697def0423cd089f6406cd0448210fcd711af4b446a
