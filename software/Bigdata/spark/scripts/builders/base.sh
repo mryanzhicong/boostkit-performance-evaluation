@@ -50,6 +50,13 @@ build_spark_base() {
         mkdir -p "$PERF_TPCDS_CACHE"
         mounts+=(--mount "type=bind,source=$PERF_TPCDS_CACHE,target=$PERF_TPCDS_CACHE")
     fi
+    # Pre-staged extension assets (Clang tarballs, Conan source archives,
+    # libhdfs, the Bolt/Gluten bundle) live under /home/runner/software; the
+    # in-container build verifies them against their pinned digests, so expose
+    # the tree read-only rather than re-downloading gigabytes per run.
+    if [[ -d /home/runner/software ]]; then
+        mounts+=(--mount "type=bind,source=/home/runner/software,target=/home/runner/software,readonly")
+    fi
     docker run --detach --name "$SPARK_CONTAINER" --hostname server1 --network "$network" \
         --label "boostkit.spark.run-id=$PERF_RUN_ID" \
         --ulimit "nofile=1048576:1048576" \

@@ -25,7 +25,7 @@
 本次只执行本地静态和单元检查，以下命令留待另行授权后在 **Linux aarch64 / x86_64** 使用。两个架构各自固定自己的 Gluten/Bolt 包与 Clang 工具链，运行时按容器架构选择；不会把 ARM 包用到 x86 上。
 
 1. 安装宿主 Docker、Python 3.9+、curl、GNU coreutils、Bash 4+；不得替换宿主 Java/Hadoop/Hive。
-2. 按 [本地依赖（离线预置）](#本地依赖离线预置) 把离线文件放到 `/home/runner/software/bolt/packages` 与 `/home/runner/software/spark/packages`（Spark 公共包），或通过 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 指向同样布局的只读来源目录。具备公开地址的资产自动下载并核验；无公开地址的资产（`bolt_arm.zip`、`conan-sources/`、`native/libhdfs.so.0.0.0`）必须提前预置。
+2. 按 [本地依赖（离线预置）](#本地依赖离线预置) 把离线文件放到 `/home/runner/software/bolt/packages` 与 `/home/runner/software/spark/packages`（Spark 公共包），或通过 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 指向同样布局的只读来源目录。具备公开地址的资产（两个架构的 `bolt_*.zip`、Clang、tzdata/tzcode、Spark 公共包）自动下载并核验；无公开地址的资产（`conan-sources/`、`native/libhdfs.so.0.0.0`）必须提前预置。runner 上的 `/home/runner/software` 会以只读方式挂进构建容器，因此预置文件在容器内同样可见，构建会直接复用并按固定 sha256 校验，不再重复下载。
 3. 原始附件来源为当前任务提供的 `大数据/` 目录；不要提交 JAR/so 或 SF100 数据到 Git。离线文件并非可选项：逐文件清单、预置命令、校验脚本见[本地依赖（离线预置）](#本地依赖离线预置)与[Spark 侧离线包](#spark-侧离线包)。
 4. CPU/内存预检仍要求 ≥64 可用 CPU、≥416GiB 可用内存。磁盘仅记录工作目录和结果目录所在文件系统的剩余空间，不设置最低容量、不因空间偏少拦截。实际写入出现磁盘不足时本阶段失败，停止后续测试并尽力保留已有日志和清理资源。
 
