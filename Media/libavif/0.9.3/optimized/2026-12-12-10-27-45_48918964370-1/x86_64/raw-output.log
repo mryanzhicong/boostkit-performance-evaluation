@@ -1,0 +1,31 @@
+[libavif] [2026-12-12 10:26:16] [deps] media directory: /home/runner/software/libavif/media
+[libavif] [2026-12-12 10:26:16] container payload verified: Version: 0.9.3 (aom [enc/dec]:v3.2.0)
+[libavif] [2026-12-12 10:26:16] encode scenarios: 6, warmups=1, samples=20, statistic=mean, no CPU/memory pinning
+CPU affinity: unbound; allowed cpus: 384
+source mode: aarch64-patched
+native encoding threads: 8 (declared); 1 warm-up(s) + 20 timed samples per scenario
+media input BQTerrace: BQTerrace_1920x1080_60-dianbo.yuv
+prepared BQTerrace: BQTerrace.png (sha256 876ed491d59c)
+media input Film2012: Film2012_1920x1080_25_8bit_8Mbps.yuv
+prepared Film2012: Film2012.png (sha256 2274fd1b7c25)
+media input messi: messi_1920x1080_25_1000.yuv
+prepared messi: messi.png (sha256 1933cba6ba82)
+scenario                   iterations       ms/image status
+BQTerrace_qp20_c8                  20     171.768867     OK
+BQTerrace_qp32_c8                  20     147.125531     OK
+Film2012_qp20_c8                   20     113.247679     OK
+Film2012_qp32_c8                   20      97.484083     OK
+messi_qp20_c8                      20     158.894476     OK
+messi_qp32_c8                      20     141.501932     OK
+Result: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Media/libavif/0.9.3/x86_64/48918964370-1/result_bench-libavif.csv
+Read ms_per_image (milliseconds per image); lower is better.
+LIBAVIF_BENCH_COMPLETE
+[libavif] [2026-12-12 10:26:39] validating the reference CSV and building benchmark_libavif.json
+[libavif] BQTerrace_qp20_c8          mean=171.768867 ms/image
+[libavif] BQTerrace_qp32_c8          mean=147.125531 ms/image
+[libavif] Film2012_qp20_c8           mean=113.247679 ms/image
+[libavif] Film2012_qp32_c8           mean=97.484083 ms/image
+[libavif] messi_qp20_c8              mean=158.894476 ms/image
+[libavif] messi_qp32_c8              mean=141.501932 ms/image
+[libavif] normalized 6 scenarios over 20 samples each (no pinning)
+[libavif] [2026-12-12 10:26:39] benchmark result written: /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Media/libavif/0.9.3/x86_64/48918964370-1/benchmark_libavif.json

@@ -1,0 +1,51 @@
+{
+  "actual_version": "0.9.3",
+  "architecture": "x86_64",
+  "codec": "aom",
+  "codec_version": "3.2.0",
+  "container_image": "openeuler-24.03-lts-sp4:latest",
+  "optimization": {
+    "kind": "none-on-this-architecture",
+    "patches": [
+      {
+        "applied": false,
+        "applies_to": "libavif-0.9.3",
+        "architecture_guard": "__aarch64__ && __ARM_NEON",
+        "file": "libavif-0.9.3-aarch64-rgb8-yuv420-png-fast-read.patch"
+      },
+      {
+        "applied": false,
+        "applies_to": "aom-3.2.0",
+        "architecture_guard": "__aarch64__ && __ARM_NEON",
+        "file": "aom-3.2.0-aarch64-lifecycle-deblock.patch"
+      }
+    ],
+    "reason": "both libavif/aom patches are aarch64-only; x86_64 builds the upstream stock source",
+    "tuned_paths_effective": false
+  },
+  "parameters": {
+    "patched": false,
+    "samples": 20,
+    "source_mode": "upstream-stock",
+    "statistic": "mean",
+    "variant": "optimized",
+    "warmups": 1
+  },
+  "run_id": "48918964370-1",
+  "software": "libavif",
+  "source": {
+    "aom": "aom-3.2.0",
+    "aom_archive_sha256": "34132ae827c469a223fe5fbb0e42ac342539649cf2b97764c9912d7333d79169",
+    "builder": "scripts/builders/base.sh::build_libavif_base",
+    "libavif_archive_sha256": "bcd9a1f57f982a9615eb7e2faf87236dc88eb1d0c886f3471c7440ead605060d",
+    "mode": "upstream-stock",
+    "upstream": "libavif-0.9.3"
+  },
+  "toolchain": {
+    "aom_c_flags": "-Ofast -ffp-contract=off -fPIC",
+    "build_type": "Release",
+    "libavif_c_flags": "-O3 -ffp-contract=off"
+  },
+  "variant": "optimized",
+  "version": "0.9.3"
+}
