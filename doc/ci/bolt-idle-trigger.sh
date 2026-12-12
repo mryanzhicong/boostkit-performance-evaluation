@@ -21,6 +21,7 @@
 #   REPO=owner/repo BRANCH=codex/adapter-bolt-spark-3.5.2 ARCH=x86_64
 #   VARIANT=base COOLDOWN_HOURS=6 WORKFLOW=performance-test-blue.yml
 #   STATE_DIR=/opt/ci-bolt/state DISABLE_FILE=<state dir>/disabled
+#   DRY_RUN=1 -> print the decision and the payload, never dispatch
 set -uo pipefail
 
 [[ -r /opt/ci-bolt/config ]] && . /opt/ci-bolt/config
@@ -45,6 +46,7 @@ die() { log "ERROR: $*"; exit 1; }
 TOKEN="$(tr -d '[:space:]' < "$TOKEN_FILE")"
 [[ -n "$TOKEN" ]] || die "empty token in $TOKEN_FILE"
 mkdir -p "$STATE_DIR"
+DRY_RUN="${DRY_RUN:-0}"
 if [[ -e "$DISABLE_FILE" ]]; then
     log "disabled by $DISABLE_FILE; nothing to do"
     exit 0
@@ -106,6 +108,10 @@ print(json.dumps({
 }))
 PY
 )" || die "cannot build dispatch payload"
+if [[ "$DRY_RUN" != "0" ]]; then
+    log "dry run: would dispatch ${WORKFLOW} on ${BRANCH} with ${payload}"
+    exit 0
+fi
 api -X POST -H 'Content-Type: application/json' --data "$payload" \
     "${API}/actions/workflows/${WORKFLOW}/dispatches" ||
     die "dispatch failed for ${SOFTWARE} ${VERSION} ${ARCH} ${VARIANT}"
