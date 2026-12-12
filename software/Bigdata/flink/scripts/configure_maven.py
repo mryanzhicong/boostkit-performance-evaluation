@@ -13,6 +13,18 @@ from urllib.parse import unquote, urlsplit
 def main() -> int:
     target = Path(sys.argv[1])
     root = ET.Element("settings", xmlns="http://maven.apache.org/SETTINGS/1.0.0")
+    # x86 Runner 直连 repo.maven.apache.org 只有几十 B/s，1.3 GB 级的 Flink 依赖会
+    # 跑 1.5 小时后在 icu4j 上断流。默认改走华为云 Maven 镜像；可用
+    # PERF_MAVEN_MIRROR="" 关闭，或显式指定别的镜像。
+    mirror_url = os.environ.get(
+        "PERF_MAVEN_MIRROR", "https://repo.huaweicloud.com/repository/maven"
+    ).strip()
+    if mirror_url:
+        mirrors = ET.SubElement(root, "mirrors")
+        mirror = ET.SubElement(mirrors, "mirror")
+        ET.SubElement(mirror, "id").text = "boostkit-central-mirror"
+        ET.SubElement(mirror, "mirrorOf").text = "central"
+        ET.SubElement(mirror, "url").text = mirror_url
     proxy_url = os.environ.get("PERF_PROXY", "")
     if proxy_url:
         parsed = urlsplit(proxy_url)
