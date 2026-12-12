@@ -126,6 +126,7 @@ class Runtime:
         self.sources = json.loads((self.work / "sources.json").read_text())
         self.paths = json.loads(self.state.read_text()) if self.state.exists() else {}
         self.user = self.paths.get("user", "bench")
+        self.dataset_db = ORC_DB
         self.env = os.environ.copy()
         self.env.update({"HOME": str(self.home), "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8",
                          "NO_PROXY": "localhost,127.0.0.1,server1", "no_proxy": "localhost,127.0.0.1,server1"})
@@ -564,6 +565,31 @@ class Runtime:
                     "orc_database": ORC_DB, "container_network": "bridge",
                     "container_resource_limits": "none", "hadoop_user": self.user})
 
+    def detect_dataset_database(self) -> str:
+        """The bundled testbench names its ORC schema after the DDL flavour.
+
+        The aarch64 bundle ships the decimal DDL and creates
+        tpcds_bin_partitioned_decimal_orc_<scale>; the x86_64 bundle ships the
+        varchar one. Both load the same 24 tables.
+        """
+        listing = self.run(["hive", "-S", "-e", "show databases;"], "databases.log")
+        pattern = re.compile(r"(?m)^(?P<db>tpcds_bin_partitioned_[a-z]+_orc_100)$")
+        names = sorted({match.group("db") for match in pattern.finditer(listing)})
+        if ORC_DB in names:
+            database = ORC_DB
+        elif len(names) == 1:
+            database = names[0]
+            print(f"[velox] dataset database {database} (testbench DDL flavour)", flush=True)
+        else:
+            raise RuntimeError(f"Cannot determine the TPC-DS database, found: {names}")
+        self.dataset_db = database
+        context_path = self.results / "runtime-context.json"
+        context = json.loads(context_path.read_text())
+        if context.get("orc_database") != database:
+            context["orc_database"] = database
+            context_path.write_text(json.dumps(context, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
+        return database
+
     def start(self):
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         self.env["JMXDISABLE"] = "true"
@@ -634,7 +660,7 @@ class Runtime:
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
         self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600, cwd=bench)
-        db = ORC_DB
+        db = self.detect_dataset_database()
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -657,8 +683,9 @@ class Runtime:
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
+        flavoured = "decimal" if "decimal" in db else "varchar"
         write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
-                   "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "schema": flavoured, "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
@@ -740,7 +767,7 @@ class Runtime:
                 log = self.results / "queries" / f"round-{round_id}" / (name + ".log")
                 log.parent.mkdir(parents=True, exist_ok=True)
                 args = self.velox_arguments(["--name", f"velox-tpcds-r{round_id}-{name}",
-                                            "--database", ORC_DB, "-f", str(folder / name)])
+                                            "--database", self.dataset_db, "-f", str(folder / name)])
                 print(f"[velox] round={round_id} query={name}", flush=True)
                 row = {"query": name, "round": round_id, "phase": "warmup" if round_id == 0 else "measurement",
                        "command": args, "status": "failed"}

@@ -83,7 +83,8 @@ def summarize(records: list[dict], manifest: dict, runtime: dict) -> dict:
             "row_counts": [groups[name][r]["row_count"] for r in range(4)],
         }
     return {"software": "velox", "version": "1.3.0", "results": metrics,
-            "parameters": {"scale_factor": 100, "format": "orc", "schema": "decimal",
+            "parameters": {"scale_factor": 100, "format": "orc",
+                           "schema": "decimal" if "decimal" in runtime["orc_database"] else "varchar",
                            "query_count": 103, "warmup_rounds": 1, "measurement_rounds": 3,
                            "query_manifest": manifest, "resource_profile": runtime["resource_profile"],
                            "spark_conf": runtime["spark_conf"], "velox_conf": runtime["velox_conf"],
