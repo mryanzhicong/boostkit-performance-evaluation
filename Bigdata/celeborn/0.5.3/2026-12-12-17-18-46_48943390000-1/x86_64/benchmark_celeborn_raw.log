@@ -1,0 +1,2668 @@
+=== Celeborn service state ===
+{
+  "celeborn": {
+    "client_jar": "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/apache-celeborn-0.5.3-bin/spark/celeborn-client-spark-3-shaded_2.12-0.5.3.jar",
+    "master": {
+      "endpoint": "server1:9097",
+      "heap": "4g",
+      "http_port": 9098,
+      "recorded": "Master started"
+    },
+    "shuffle_manager": "org.apache.spark.shuffle.celeborn.SparkShuffleManager",
+    "storage_dirs": [
+      {
+        "device_id": 2097,
+        "path": "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1"
+      },
+      {
+        "device_id": 2097,
+        "path": "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2"
+      }
+    ],
+    "version": "0.5.3",
+    "worker": {
+      "count": 1,
+      "heap": "4g",
+      "http_port": 9099,
+      "off_heap": "8g",
+      "recorded": "Register worker successfully"
+    }
+  },
+  "java_home": "/usr/lib/jvm/java-1.8.0-openjdk-1.8.0.512.b09-1.oe2403sp4.x86_64/jre",
+  "spark": {
+    "driver_memory": "24g",
+    "master": "local[*]",
+    "shuffle_partitions": 200,
+    "version": "3.5.2"
+  },
+  "workload": {
+    "scale_factor": 3,
+    "statements": 99,
+    "tpcds_kit_commit": "1b7fb7529edae091684201fab142d956d6afd881"
+  }
+}
+
+=== workload manifest ===
+{
+  "scale_factor": 3.0,
+  "statements": [
+    {
+      "name": "query1.sql",
+      "sha256": "91a6e4180089da3a292d9912b8179b410407cc2e8cc334b2e6d8a5cc1c152ae5"
+    },
+    {
+      "name": "query2.sql",
+      "sha256": "e50b7be750d21102fd975422fa15e9b39531298d9bab3740cbac31fcb69c5f9a"
+    },
+    {
+      "name": "query3.sql",
+      "sha256": "6fde47f2f70ac97a80dca9fc499c22b673a2e91e0dcb331057ab100526be2cb9"
+    },
+    {
+      "name": "query4.sql",
+      "sha256": "f05b30ef320bc7e3b4fca85a010f4add7c627a092c6cfbec0ef161c0572ed1e2"
+    },
+    {
+      "name": "query5.sql",
+      "sha256": "f23228f3fe7812d7beea88992d0a3690a5883aef4fdefd4f8f0df4d9026e390f"
+    },
+    {
+      "name": "query6.sql",
+      "sha256": "1c6cdf17d0c1aaafdb29fb2b6f0570e9436f8ed9af0fb7e60743f4b9a7e49599"
+    },
+    {
+      "name": "query7.sql",
+      "sha256": "e5138182e88ce75d9a58497b9c4d5e891f88e95c0aa35b327891924aaaf253aa"
+    },
+    {
+      "name": "query8.sql",
+      "sha256": "754df716d3dc65fb30210a0829b5c4433a875334ae6836d79614902dbcf1cfe0"
+    },
+    {
+      "name": "query9.sql",
+      "sha256": "3e6022f29c625959b0ff34134ac04632d9a4b6e98c5267cab0e374f5b0a95227"
+    },
+    {
+      "name": "query10.sql",
+      "sha256": "415df23d841ece156cea562402b6392ea248cc03a012af095da32574bfc00a08"
+    },
+    {
+      "name": "query11.sql",
+      "sha256": "3d6bd84e6ef15da793b2b5b9fcacfa3b78fff811f928a5eb38b0ebd71ec6b9ad"
+    },
+    {
+      "name": "query12.sql",
+      "sha256": "57fa9437dde7b2cff932b09eb2c0cfe128bc71deea36c7e18be076656082ad42"
+    },
+    {
+      "name": "query13.sql",
+      "sha256": "ed3e82c456a41549a222348e93a5a07094360b4ecc46f977e13339a3779135ac"
+    },
+    {
+      "name": "query14.sql",
+      "sha256": "efc0638a7a6c1b5028c4da3a70d24a7b0d1d1ba15e1fbeda3ae3b181202e7e51"
+    },
+    {
+      "name": "query15.sql",
+      "sha256": "229bfbf8bee0d39c2f64e94d43c49627d5bbd7b98b019ad154991f908fd0e697"
+    },
+    {
+      "name": "query16.sql",
+      "sha256": "eb0fff347d3047528f7b7f60582b5d12533caf2899a2e2475c0e77de02e48c6b"
+    },
+    {
+      "name": "query17.sql",
+      "sha256": "632aecd310162b8ee74e95d9c8680c725391445df9141fbd8914be04cd4f464d"
+    },
+    {
+      "name": "query18.sql",
+      "sha256": "3fb652cf5519013a37cb6f3bfdfa141b32c0bf0c60f4ff7f48e26e33a1521ab3"
+    },
+    {
+      "name": "query19.sql",
+      "sha256": "1ed568795c0af6840f499fe26785949d5516e4cd68c8ff1a6afb2da411198100"
+    },
+    {
+      "name": "query20.sql",
+      "sha256": "28c6e9091cb0a6dccab48d0c82c87df66766a38c0249e333d77e7e54b494ac14"
+    },
+    {
+      "name": "query21.sql",
+      "sha256": "7533b72193118fec24810a3b2e4e25835ac6bf8327201e65468571ac311b06f8"
+    },
+    {
+      "name": "query22.sql",
+      "sha256": "d2111814c6272a6992a65daaac86c825821c4b2c533f47498951503681a8cc7b"
+    },
+    {
+      "name": "query23.sql",
+      "sha256": "8b7249e359fdd42634a2d73a5a7d39d0017e7ecde9d170594e22bdc98d2c1353"
+    },
+    {
+      "name": "query24.sql",
+      "sha256": "5621085c27e932e9fc65fdc95467a3fada72382cf2b1112f993d630e3d42a00a"
+    },
+    {
+      "name": "query25.sql",
+      "sha256": "7f7cb650df0c3a9453c485b50c94411fd733a9a09bfb85b5e5dcf1176c327b91"
+    },
+    {
+      "name": "query26.sql",
+      "sha256": "3d2ff625f4e778473454e35300204c85055337d93c18f824bf7a761b06bbe80e"
+    },
+    {
+      "name": "query27.sql",
+      "sha256": "2df2cdc3d7a2e8fed4c05b95839d255781e72db05bd26d38cac706959cc77257"
+    },
+    {
+      "name": "query28.sql",
+      "sha256": "2ae3ff54b5d86dbf611c3e4d407e21db0c8eafbfd8c45a23f4597bccccba3cbb"
+    },
+    {
+      "name": "query29.sql",
+      "sha256": "039392ec52e3ebe898ac3a4743e62c85906ffea3195219cc097eab6052cc45e1"
+    },
+    {
+      "name": "query30.sql",
+      "sha256": "168cd53f1dff4975a08f53b759968d087a7f1579e4590ab24d8f7f3d5c3b4c58"
+    },
+    {
+      "name": "query31.sql",
+      "sha256": "c93f1f1e03d6d305a8ffd1fd77b4638d574cccef64ce575d976f19b9becb6a81"
+    },
+    {
+      "name": "query32.sql",
+      "sha256": "ceff6298772daee1b36b53be0ee13d56f94a9e93c0de3b5656b714b32ee79688"
+    },
+    {
+      "name": "query33.sql",
+      "sha256": "957d64f8adbe5854a93b71c71cd19df14e196a9861a6b4a8e7d80223119b0ff4"
+    },
+    {
+      "name": "query34.sql",
+      "sha256": "37f788c31f9f5b32057579e85eec87ee702d9a1021372096f8a8129a1a3af102"
+    },
+    {
+      "name": "query35.sql",
+      "sha256": "fd3cf73fe576022f930df4dc63503727073fbb6ebe2b4b5fbe97a69711c2e801"
+    },
+    {
+      "name": "query36.sql",
+      "sha256": "ba423ab4b0a9c9d9ebc4b9be0c50a8d029820812c8e9d7e46d289a5e3e9b286a"
+    },
+    {
+      "name": "query37.sql",
+      "sha256": "3ed7f785fcbfca944c1e00dcdc6c3eea8513e2c3c02324d750592314671eb0b5"
+    },
+    {
+      "name": "query38.sql",
+      "sha256": "4aab3e0140da2446e1645e78894227d7d62c5484cbcc92f0e6c2967612343d80"
+    },
+    {
+      "name": "query39.sql",
+      "sha256": "c7cfa9e51d0bad2ced4f9fca423e87e64f9820dfb03f47fe43cab1e71c6d5c44"
+    },
+    {
+      "name": "query40.sql",
+      "sha256": "37eb6cce20e14a6b6bdf5c169949014366accce3a439d8fc62ea77dbee34fcc4"
+    },
+    {
+      "name": "query41.sql",
+      "sha256": "c6ec1d2bf6cf9e673c34e8b3ebe874381d14acff297b216f7bf49663b19b401a"
+    },
+    {
+      "name": "query42.sql",
+      "sha256": "8d317a361dfc3a0a572ec7f0b6f9e7a4ded49f4d5d1cd41c8fa79a32d1e259bb"
+    },
+    {
+      "name": "query43.sql",
+      "sha256": "744935ab98791bb4929f95c868f6e5e2c4180a4b0895b498a98854f643ec4585"
+    },
+    {
+      "name": "query44.sql",
+      "sha256": "b31fe152b1d47bc1183f493399c362ca29a317728c953e011577bad2925b111a"
+    },
+    {
+      "name": "query45.sql",
+      "sha256": "43538239cd60321e25dc2bb11a1313a21bce47c67ae9e59f48173e3da0ab3dae"
+    },
+    {
+      "name": "query46.sql",
+      "sha256": "9daf388333e5d5fad7c5c867b74dc2079be6f5df94af1818646d7a90b91c5dca"
+    },
+    {
+      "name": "query47.sql",
+      "sha256": "604c0441693ff2a6b8b75d61dff5b68e5dcc7473a75824439ddf97e51ec0540b"
+    },
+    {
+      "name": "query48.sql",
+      "sha256": "595d506a5b5e03d24f6391f2c13e32a4380c5ddd4a4e7316bc24750fac3c238f"
+    },
+    {
+      "name": "query49.sql",
+      "sha256": "7fd318ce4974882b82f374b3c5bfa9555ea582ddf3bda55e857a2da7d5df5724"
+    },
+    {
+      "name": "query50.sql",
+      "sha256": "a222091e891235e2eac4cf65a1f277006d526beac0db4a23138382375db0e739"
+    },
+    {
+      "name": "query51.sql",
+      "sha256": "f230919abf2e4510ab51405460da5ed41a1d5e2a5c80ecb661c3f6b0bdfc08e6"
+    },
+    {
+      "name": "query52.sql",
+      "sha256": "78d9bdfe84351b63fdd4149d67fc6671ab5c08c72cab43033ded7759697d46a7"
+    },
+    {
+      "name": "query53.sql",
+      "sha256": "335768d98a46ad8af8428d0506acc122c17a63d8aaf1e2fb1dbc08a3da4ef48b"
+    },
+    {
+      "name": "query54.sql",
+      "sha256": "eb94ecda0e5cb3b93ea1846cb268afa94e0a5a397694bde23933e32663a62761"
+    },
+    {
+      "name": "query55.sql",
+      "sha256": "367ced965a6281e1ebcf7abd87c20d1ac1cf299dd666cb0a385c40bfb62fb377"
+    },
+    {
+      "name": "query56.sql",
+      "sha256": "6f3abe949a90d62151092ca8d216ac20ab6b20411059e3811f320effd4a0f51c"
+    },
+    {
+      "name": "query57.sql",
+      "sha256": "ade3246ef7e34d8bf4fdd3edb8ac34eeb1ea5023527ca2ded9cdff345332bd25"
+    },
+    {
+      "name": "query58.sql",
+      "sha256": "78a2e97fea540c91a90da98603bd76a73e7f6b60d30058929912ba090837fb45"
+    },
+    {
+      "name": "query59.sql",
+      "sha256": "aebd9f1141a204a14f7fc38d0caf9fb02d0d0718b70426dda2ca78fc59b4e17b"
+    },
+    {
+      "name": "query60.sql",
+      "sha256": "0a965ae3bf563f7756d1fe48af301edd2d92d913369c2b7df15c85f174e579bc"
+    },
+    {
+      "name": "query61.sql",
+      "sha256": "c77383623da2d80d2a87af830ecafdb5fcb7ba9ff917650c18b7ff1440234f37"
+    },
+    {
+      "name": "query62.sql",
+      "sha256": "29fab0e9da1efce49c3c7b0debbb4baac12683510d59f020f957bd426cb73883"
+    },
+    {
+      "name": "query63.sql",
+      "sha256": "c7041dc26a6534f4a6acf9419cc7229352252b37d50df9bc10516afdd2d46168"
+    },
+    {
+      "name": "query64.sql",
+      "sha256": "d3f93f5c164cb41ddb8ca53de7ff30ff3990994fad5c43577c1fa88f5b84d88d"
+    },
+    {
+      "name": "query65.sql",
+      "sha256": "a7112725b08dbdb6bffa8c5821f6601b4155ab8dc14eb71972e715cdfecb91e5"
+    },
+    {
+      "name": "query66.sql",
+      "sha256": "b09b1f0fd71df31fb067b2b9d1d2c8d68d8f3abf6dd9041fb08489b5ad99d9eb"
+    },
+    {
+      "name": "query67.sql",
+      "sha256": "6a83d428aa3d23a744229e1e84d07a417944d44aa7db0782b55a1193a6b01080"
+    },
+    {
+      "name": "query68.sql",
+      "sha256": "ee1be1d6e8acc938027fe0a217d2610e42bb46fb6a014e218d48036d2d582e4d"
+    },
+    {
+      "name": "query69.sql",
+      "sha256": "38031ded7eeecf4a5c77f1820c9602bb52c6e922f772236d3098ce857f9fc12a"
+    },
+    {
+      "name": "query70.sql",
+      "sha256": "2ec5d1a2d97bb4d2153d9bac47067bbd723c169c33c4e54213cf84b3288f39b1"
+    },
+    {
+      "name": "query71.sql",
+      "sha256": "5d5cf41689281ecf15586bc51fb3148d39782c24e8f13eafddc6c201ea4c34e6"
+    },
+    {
+      "name": "query72.sql",
+      "sha256": "6afc28fb7a6300172ef42cbf25bf8c0926f7b52b94d0ad017baa520dc6ecf804"
+    },
+    {
+      "name": "query73.sql",
+      "sha256": "fea73580ee82cfcc329d740a25adc7d823ebf988ad5331198cfb48d38100f050"
+    },
+    {
+      "name": "query74.sql",
+      "sha256": "132dd4d3a61bfa26577071f555761e8b8ca951ac90e51027dec8e4149af30e12"
+    },
+    {
+      "name": "query75.sql",
+      "sha256": "6f9cebd0adcb0e9ebd5d067ab104be2cf001276fc7d29f25987e536c6c26f91a"
+    },
+    {
+      "name": "query76.sql",
+      "sha256": "82708dfce1936d3df07d9cfc6ba3e9623983ac61e801bdd1ba3da16ba1a5f34f"
+    },
+    {
+      "name": "query77.sql",
+      "sha256": "41cdb19544d7411cec997cca61eb0b847c2fc619af993c6908cb88a2913e8b51"
+    },
+    {
+      "name": "query78.sql",
+      "sha256": "105cd4ca4c4d70c8fa90256c6b72b6b42cc6b2d7bf23245379144d5a2dcb1cf5"
+    },
+    {
+      "name": "query79.sql",
+      "sha256": "eba96a1583f69fd72d237e96c057a72e4f1e72c161f69c4fafe76da880be7b68"
+    },
+    {
+      "name": "query80.sql",
+      "sha256": "2068f4c3bea89b94139bdc5b41fb2069f6070087a677f5e0c4f0e3d89d2d31f7"
+    },
+    {
+      "name": "query81.sql",
+      "sha256": "ee516de84e82d0b7fd92a53c672337f97e5041efac493f02cdccf0cdde345ef4"
+    },
+    {
+      "name": "query82.sql",
+      "sha256": "f01250f62e6dfe8a6f4b22c952940af72189d8876fc15fb04c97b32e0a1278e7"
+    },
+    {
+      "name": "query83.sql",
+      "sha256": "d055e7139826af5b9b305db08fbcd64fdab7f93df08af7780c54bd80021b7e28"
+    },
+    {
+      "name": "query84.sql",
+      "sha256": "3c47ce21f5c1e68bd5276271059436171e9f18f41c83aca8ffcff79bb4e56b70"
+    },
+    {
+      "name": "query85.sql",
+      "sha256": "98b566b5b9143dec2b839f6f87d1c41871e77bde5eceb2bccf40c57ff96a2743"
+    },
+    {
+      "name": "query86.sql",
+      "sha256": "8daecc31485151ba21e04f104d56275d6ab02c210607be3aaa390474ff59879a"
+    },
+    {
+      "name": "query87.sql",
+      "sha256": "3d101074ad7c4035d91339a095672c8d8cf0fbe6bab9fe14290d35fad9b08bb0"
+    },
+    {
+      "name": "query88.sql",
+      "sha256": "3bb7685df01051567ca085a943d1a8a8c4c0e89e4d36f79f2e937edbcdf04323"
+    },
+    {
+      "name": "query89.sql",
+      "sha256": "fa92636d0bcad74034267da504dfd9a1685dde069bc86e5c664471b83204f49c"
+    },
+    {
+      "name": "query90.sql",
+      "sha256": "97caf9c47d63d4da12e38679f30ca6f359b4de5c93e94738f0dd282fcda47198"
+    },
+    {
+      "name": "query91.sql",
+      "sha256": "f3c142fd70f81afbf5b79f45fc7c0f3c09e1357e83772c4e442be06033ead923"
+    },
+    {
+      "name": "query92.sql",
+      "sha256": "b5f055dbcb536533186c25044d4583639c2322d3a5bd24d1280bebc0cd5babb7"
+    },
+    {
+      "name": "query93.sql",
+      "sha256": "32ee43abc48be362174ccf2c93d78b1f038bc510e84584a0852bc2bb2056563f"
+    },
+    {
+      "name": "query94.sql",
+      "sha256": "fa4aa37c4bff04eec3b06cb3fe6f94c2930c31ee0ac8641f8ed536347b8153eb"
+    },
+    {
+      "name": "query95.sql",
+      "sha256": "7f559cd513ea0e053fd60f5cba6332f4dfd824a604b357599f07265a3dd60c09"
+    },
+    {
+      "name": "query96.sql",
+      "sha256": "74fb9d4342b00d6bf127f2ea50d322feaac026b4aa965574f4849f75d230ef47"
+    },
+    {
+      "name": "query97.sql",
+      "sha256": "2048a3af3e82991a1adec52769622611a3223ec95b05515600a27216b25f16f6"
+    },
+    {
+      "name": "query98.sql",
+      "sha256": "59a40685e7a7543985d1fc8a5fab32c11bd1030e85b44a9e61819a14e3195dbc"
+    },
+    {
+      "name": "query99.sql",
+      "sha256": "4aed6ee45ecc4bd628c8f62ef5fe1661edc1eaf544104d856331db36a903e45b"
+    }
+  ],
+  "tables": [
+    {
+      "columns": [
+        "ss_sold_date_sk",
+        "ss_sold_time_sk",
+        "ss_item_sk",
+        "ss_customer_sk",
+        "ss_cdemo_sk",
+        "ss_hdemo_sk",
+        "ss_addr_sk",
+        "ss_store_sk",
+        "ss_promo_sk",
+        "ss_ticket_number",
+        "ss_quantity",
+        "ss_wholesale_cost",
+        "ss_list_price",
+        "ss_sales_price",
+        "ss_ext_discount_amt",
+        "ss_ext_sales_price",
+        "ss_ext_wholesale_cost",
+        "ss_ext_list_price",
+        "ss_ext_tax",
+        "ss_coupon_amt",
+        "ss_net_paid",
+        "ss_net_paid_inc_tax",
+        "ss_net_profit"
+      ],
+      "name": "store_sales"
+    },
+    {
+      "columns": [
+        "sr_returned_date_sk",
+        "sr_return_time_sk",
+        "sr_item_sk",
+        "sr_customer_sk",
+        "sr_cdemo_sk",
+        "sr_hdemo_sk",
+        "sr_addr_sk",
+        "sr_store_sk",
+        "sr_reason_sk",
+        "sr_ticket_number",
+        "sr_return_quantity",
+        "sr_return_amt",
+        "sr_return_tax",
+        "sr_return_amt_inc_tax",
+        "sr_fee",
+        "sr_return_ship_cost",
+        "sr_refunded_cash",
+        "sr_reversed_charge",
+        "sr_store_credit",
+        "sr_net_loss"
+      ],
+      "name": "store_returns"
+    },
+    {
+      "columns": [
+        "cs_sold_date_sk",
+        "cs_sold_time_sk",
+        "cs_ship_date_sk",
+        "cs_bill_customer_sk",
+        "cs_bill_cdemo_sk",
+        "cs_bill_hdemo_sk",
+        "cs_bill_addr_sk",
+        "cs_ship_customer_sk",
+        "cs_ship_cdemo_sk",
+        "cs_ship_hdemo_sk",
+        "cs_ship_addr_sk",
+        "cs_call_center_sk",
+        "cs_catalog_page_sk",
+        "cs_ship_mode_sk",
+        "cs_warehouse_sk",
+        "cs_item_sk",
+        "cs_promo_sk",
+        "cs_order_number",
+        "cs_quantity",
+        "cs_wholesale_cost",
+        "cs_list_price",
+        "cs_sales_price",
+        "cs_ext_discount_amt",
+        "cs_ext_sales_price",
+        "cs_ext_wholesale_cost",
+        "cs_ext_list_price",
+        "cs_ext_tax",
+        "cs_coupon_amt",
+        "cs_ext_ship_cost",
+        "cs_net_paid",
+        "cs_net_paid_inc_tax",
+        "cs_net_paid_inc_ship",
+        "cs_net_paid_inc_ship_tax",
+        "cs_net_profit"
+      ],
+      "name": "catalog_sales"
+    },
+    {
+      "columns": [
+        "cr_returned_date_sk",
+        "cr_returned_time_sk",
+        "cr_item_sk",
+        "cr_refunded_customer_sk",
+        "cr_refunded_cdemo_sk",
+        "cr_refunded_hdemo_sk",
+        "cr_refunded_addr_sk",
+        "cr_returning_customer_sk",
+        "cr_returning_cdemo_sk",
+        "cr_returning_hdemo_sk",
+        "cr_returning_addr_sk",
+        "cr_call_center_sk",
+        "cr_catalog_page_sk",
+        "cr_ship_mode_sk",
+        "cr_warehouse_sk",
+        "cr_reason_sk",
+        "cr_order_number",
+        "cr_return_quantity",
+        "cr_return_amount",
+        "cr_return_tax",
+        "cr_return_amt_inc_tax",
+        "cr_fee",
+        "cr_return_ship_cost",
+        "cr_refunded_cash",
+        "cr_reversed_charge",
+        "cr_store_credit",
+        "cr_net_loss"
+      ],
+      "name": "catalog_returns"
+    },
+    {
+      "columns": [
+        "ws_sold_date_sk",
+        "ws_sold_time_sk",
+        "ws_ship_date_sk",
+        "ws_item_sk",
+        "ws_bill_customer_sk",
+        "ws_bill_cdemo_sk",
+        "ws_bill_hdemo_sk",
+        "ws_bill_addr_sk",
+        "ws_ship_customer_sk",
+        "ws_ship_cdemo_sk",
+        "ws_ship_hdemo_sk",
+        "ws_ship_addr_sk",
+        "ws_web_page_sk",
+        "ws_web_site_sk",
+        "ws_ship_mode_sk",
+        "ws_warehouse_sk",
+        "ws_promo_sk",
+        "ws_order_number",
+        "ws_quantity",
+        "ws_wholesale_cost",
+        "ws_list_price",
+        "ws_sales_price",
+        "ws_ext_discount_amt",
+        "ws_ext_sales_price",
+        "ws_ext_wholesale_cost",
+        "ws_ext_list_price",
+        "ws_ext_tax",
+        "ws_coupon_amt",
+        "ws_ext_ship_cost",
+        "ws_net_paid",
+        "ws_net_paid_inc_tax",
+        "ws_net_paid_inc_ship",
+        "ws_net_paid_inc_ship_tax",
+        "ws_net_profit"
+      ],
+      "name": "web_sales"
+    },
+    {
+      "columns": [
+        "wr_returned_date_sk",
+        "wr_returned_time_sk",
+        "wr_item_sk",
+        "wr_refunded_customer_sk",
+        "wr_refunded_cdemo_sk",
+        "wr_refunded_hdemo_sk",
+        "wr_refunded_addr_sk",
+        "wr_returning_customer_sk",
+        "wr_returning_cdemo_sk",
+        "wr_returning_hdemo_sk",
+        "wr_returning_addr_sk",
+        "wr_web_page_sk",
+        "wr_reason_sk",
+        "wr_order_number",
+        "wr_return_quantity",
+        "wr_return_amt",
+        "wr_return_tax",
+        "wr_return_amt_inc_tax",
+        "wr_fee",
+        "wr_return_ship_cost",
+        "wr_refunded_cash",
+        "wr_reversed_charge",
+        "wr_account_credit",
+        "wr_net_loss"
+      ],
+      "name": "web_returns"
+    },
+    {
+      "columns": [
+        "inv_date_sk",
+        "inv_item_sk",
+        "inv_warehouse_sk",
+        "inv_quantity_on_hand"
+      ],
+      "name": "inventory"
+    },
+    {
+      "columns": [
+        "s_store_sk",
+        "s_store_id",
+        "s_rec_start_date",
+        "s_rec_end_date",
+        "s_closed_date_sk",
+        "s_store_name",
+        "s_number_employees",
+        "s_floor_space",
+        "s_hours",
+        "s_manager",
+        "s_market_id",
+        "s_geography_class",
+        "s_market_desc",
+        "s_market_manager",
+        "s_division_id",
+        "s_division_name",
+        "s_company_id",
+        "s_company_name",
+        "s_street_number",
+        "s_street_name",
+        "s_street_type",
+        "s_suite_number",
+        "s_city",
+        "s_county",
+        "s_state",
+        "s_zip",
+        "s_country",
+        "s_gmt_offset",
+        "s_tax_percentage"
+      ],
+      "name": "store"
+    },
+    {
+      "columns": [
+        "cc_call_center_sk",
+        "cc_call_center_id",
+        "cc_rec_start_date",
+        "cc_rec_end_date",
+        "cc_closed_date_sk",
+        "cc_open_date_sk",
+        "cc_name",
+        "cc_class",
+        "cc_employees",
+        "cc_sq_ft",
+        "cc_hours",
+        "cc_manager",
+        "cc_mkt_id",
+        "cc_mkt_class",
+        "cc_mkt_desc",
+        "cc_market_manager",
+        "cc_division",
+        "cc_division_name",
+        "cc_company",
+        "cc_company_name",
+        "cc_street_number",
+        "cc_street_name",
+        "cc_street_type",
+        "cc_suite_number",
+        "cc_city",
+        "cc_county",
+        "cc_state",
+        "cc_zip",
+        "cc_country",
+        "cc_gmt_offset",
+        "cc_tax_percentage"
+      ],
+      "name": "call_center"
+    },
+    {
+      "columns": [
+        "cp_catalog_page_sk",
+        "cp_catalog_page_id",
+        "cp_start_date_sk",
+        "cp_end_date_sk",
+        "cp_department",
+        "cp_catalog_number",
+        "cp_catalog_page_number",
+        "cp_description",
+        "cp_type"
+      ],
+      "name": "catalog_page"
+    },
+    {
+      "columns": [
+        "web_site_sk",
+        "web_site_id",
+        "web_rec_start_date",
+        "web_rec_end_date",
+        "web_name",
+        "web_open_date_sk",
+        "web_close_date_sk",
+        "web_class",
+        "web_manager",
+        "web_mkt_id",
+        "web_mkt_class",
+        "web_mkt_desc",
+        "web_market_manager",
+        "web_company_id",
+        "web_company_name",
+        "web_street_number",
+        "web_street_name",
+        "web_street_type",
+        "web_suite_number",
+        "web_city",
+        "web_county",
+        "web_state",
+        "web_zip",
+        "web_country",
+        "web_gmt_offset",
+        "web_tax_percentage"
+      ],
+      "name": "web_site"
+    },
+    {
+      "columns": [
+        "wp_web_page_sk",
+        "wp_web_page_id",
+        "wp_rec_start_date",
+        "wp_rec_end_date",
+        "wp_creation_date_sk",
+        "wp_access_date_sk",
+        "wp_autogen_flag",
+        "wp_customer_sk",
+        "wp_url",
+        "wp_type",
+        "wp_char_count",
+        "wp_link_count",
+        "wp_image_count",
+        "wp_max_ad_count"
+      ],
+      "name": "web_page"
+    },
+    {
+      "columns": [
+        "w_warehouse_sk",
+        "w_warehouse_id",
+        "w_warehouse_name",
+        "w_warehouse_sq_ft",
+        "w_street_number",
+        "w_street_name",
+        "w_street_type",
+        "w_suite_number",
+        "w_city",
+        "w_county",
+        "w_state",
+        "w_zip",
+        "w_country",
+        "w_gmt_offset"
+      ],
+      "name": "warehouse"
+    },
+    {
+      "columns": [
+        "c_customer_sk",
+        "c_customer_id",
+        "c_current_cdemo_sk",
+        "c_current_hdemo_sk",
+        "c_current_addr_sk",
+        "c_first_shipto_date_sk",
+        "c_first_sales_date_sk",
+        "c_salutation",
+        "c_first_name",
+        "c_last_name",
+        "c_preferred_cust_flag",
+        "c_birth_day",
+        "c_birth_month",
+        "c_birth_year",
+        "c_birth_country",
+        "c_login",
+        "c_email_address",
+        "c_last_review_date_sk"
+      ],
+      "name": "customer"
+    },
+    {
+      "columns": [
+        "ca_address_sk",
+        "ca_address_id",
+        "ca_street_number",
+        "ca_street_name",
+        "ca_street_type",
+        "ca_suite_number",
+        "ca_city",
+        "ca_county",
+        "ca_state",
+        "ca_zip",
+        "ca_country",
+        "ca_gmt_offset",
+        "ca_location_type"
+      ],
+      "name": "customer_address"
+    },
+    {
+      "columns": [
+        "cd_demo_sk",
+        "cd_gender",
+        "cd_marital_status",
+        "cd_education_status",
+        "cd_purchase_estimate",
+        "cd_credit_rating",
+        "cd_dep_count",
+        "cd_dep_employed_count",
+        "cd_dep_college_count"
+      ],
+      "name": "customer_demographics"
+    },
+    {
+      "columns": [
+        "d_date_sk",
+        "d_date_id",
+        "d_date",
+        "d_month_seq",
+        "d_week_seq",
+        "d_quarter_seq",
+        "d_year",
+        "d_dow",
+        "d_moy",
+        "d_dom",
+        "d_qoy",
+        "d_fy_year",
+        "d_fy_quarter_seq",
+        "d_fy_week_seq",
+        "d_day_name",
+        "d_quarter_name",
+        "d_holiday",
+        "d_weekend",
+        "d_following_holiday",
+        "d_first_dom",
+        "d_last_dom",
+        "d_same_day_ly",
+        "d_same_day_lq",
+        "d_current_day",
+        "d_current_week",
+        "d_current_month",
+        "d_current_quarter",
+        "d_current_year"
+      ],
+      "name": "date_dim"
+    },
+    {
+      "columns": [
+        "hd_demo_sk",
+        "hd_income_band_sk",
+        "hd_buy_potential",
+        "hd_dep_count",
+        "hd_vehicle_count"
+      ],
+      "name": "household_demographics"
+    },
+    {
+      "columns": [
+        "i_item_sk",
+        "i_item_id",
+        "i_rec_start_date",
+        "i_rec_end_date",
+        "i_item_desc",
+        "i_current_price",
+        "i_wholesale_cost",
+        "i_brand_id",
+        "i_brand",
+        "i_class_id",
+        "i_class",
+        "i_category_id",
+        "i_category",
+        "i_manufact_id",
+        "i_manufact",
+        "i_size",
+        "i_formulation",
+        "i_color",
+        "i_units",
+        "i_container",
+        "i_manager_id",
+        "i_product_name"
+      ],
+      "name": "item"
+    },
+    {
+      "columns": [
+        "ib_income_band_sk",
+        "ib_lower_bound",
+        "ib_upper_bound"
+      ],
+      "name": "income_band"
+    },
+    {
+      "columns": [
+        "p_promo_sk",
+        "p_promo_id",
+        "p_start_date_sk",
+        "p_end_date_sk",
+        "p_item_sk",
+        "p_cost",
+        "p_response_target",
+        "p_promo_name",
+        "p_channel_dmail",
+        "p_channel_email",
+        "p_channel_catalog",
+        "p_channel_tv",
+        "p_channel_radio",
+        "p_channel_press",
+        "p_channel_event",
+        "p_channel_demo",
+        "p_channel_details",
+        "p_purpose",
+        "p_discount_active"
+      ],
+      "name": "promotion"
+    },
+    {
+      "columns": [
+        "r_reason_sk",
+        "r_reason_id",
+        "r_reason_desc"
+      ],
+      "name": "reason"
+    },
+    {
+      "columns": [
+        "sm_ship_mode_sk",
+        "sm_ship_mode_id",
+        "sm_type",
+        "sm_code",
+        "sm_carrier",
+        "sm_contract"
+      ],
+      "name": "ship_mode"
+    },
+    {
+      "columns": [
+        "t_time_sk",
+        "t_time_id",
+        "t_time",
+        "t_hour",
+        "t_minute",
+        "t_second",
+        "t_am_pm",
+        "t_shift",
+        "t_sub_shift",
+        "t_meal_time"
+      ],
+      "name": "time_dim"
+    }
+  ],
+  "tpcds_kit_commit": "1b7fb7529edae091684201fab142d956d6afd881"
+}
+
+=== dataset ===
+{
+  "files": 55,
+  "path": "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/data/tpcds-3",
+  "scale_factor": 3.0,
+  "tables": [
+    {
+      "bytes": 1171823744,
+      "files": 1,
+      "name": "store_sales"
+    },
+    {
+      "bytes": 98811664,
+      "files": 1,
+      "name": "store_returns"
+    },
+    {
+      "bytes": 891966716,
+      "files": 1,
+      "name": "catalog_sales"
+    },
+    {
+      "bytes": 64610990,
+      "files": 1,
+      "name": "catalog_returns"
+    },
+    {
+      "bytes": 443767851,
+      "files": 1,
+      "name": "web_sales"
+    },
+    {
+      "bytes": 29674043,
+      "files": 1,
+      "name": "web_returns"
+    },
+    {
+      "bytes": 547911667,
+      "files": 16,
+      "name": "inventory"
+    },
+    {
+      "bytes": 8309,
+      "files": 1,
+      "name": "store"
+    },
+    {
+      "bytes": 3109,
+      "files": 1,
+      "name": "call_center"
+    },
+    {
+      "bytes": 1620074,
+      "files": 1,
+      "name": "catalog_page"
+    },
+    {
+      "bytes": 9273,
+      "files": 1,
+      "name": "web_site"
+    },
+    {
+      "bytes": 8572,
+      "files": 1,
+      "name": "web_page"
+    },
+    {
+      "bytes": 710,
+      "files": 1,
+      "name": "warehouse"
+    },
+    {
+      "bytes": 24762720,
+      "files": 1,
+      "name": "customer"
+    },
+    {
+      "bytes": 10260456,
+      "files": 1,
+      "name": "customer_address"
+    },
+    {
+      "bytes": 78739296,
+      "files": 16,
+      "name": "customer_demographics"
+    },
+    {
+      "bytes": 10244389,
+      "files": 1,
+      "name": "date_dim"
+    },
+    {
+      "bytes": 144453,
+      "files": 1,
+      "name": "household_demographics"
+    },
+    {
+      "bytes": 10104270,
+      "files": 1,
+      "name": "item"
+    },
+    {
+      "bytes": 308,
+      "files": 1,
+      "name": "income_band"
+    },
+    {
+      "bytes": 42305,
+      "files": 1,
+      "name": "promotion"
+    },
+    {
+      "bytes": 1364,
+      "files": 1,
+      "name": "reason"
+    },
+    {
+      "bytes": 1093,
+      "files": 1,
+      "name": "ship_mode"
+    },
+    {
+      "bytes": 5021380,
+      "files": 1,
+      "name": "time_dim"
+    }
+  ],
+  "total_bytes": 3389538918
+}
+
+=== warehouse load ===
+{
+  "scale_factor": "3",
+  "tables": [
+    {
+      "files": 1,
+      "name": "store_sales",
+      "rows": 8639377
+    },
+    {
+      "files": 1,
+      "name": "store_returns",
+      "rows": 862834
+    },
+    {
+      "files": 1,
+      "name": "catalog_sales",
+      "rows": 4319367
+    },
+    {
+      "files": 1,
+      "name": "catalog_returns",
+      "rows": 432000
+    },
+    {
+      "files": 1,
+      "name": "web_sales",
+      "rows": 2160165
+    },
+    {
+      "files": 1,
+      "name": "web_returns",
+      "rows": 215477
+    },
+    {
+      "files": 16,
+      "name": "inventory",
+      "rows": 28188000
+    },
+    {
+      "files": 1,
+      "name": "store",
+      "rows": 32
+    },
+    {
+      "files": 1,
+      "name": "call_center",
+      "rows": 10
+    },
+    {
+      "files": 1,
+      "name": "catalog_page",
+      "rows": 11718
+    },
+    {
+      "files": 1,
+      "name": "web_site",
+      "rows": 32
+    },
+    {
+      "files": 1,
+      "name": "web_page",
+      "rows": 90
+    },
+    {
+      "files": 1,
+      "name": "warehouse",
+      "rows": 6
+    },
+    {
+      "files": 1,
+      "name": "customer",
+      "rows": 188000
+    },
+    {
+      "files": 1,
+      "name": "customer_address",
+      "rows": 94000
+    },
+    {
+      "files": 16,
+      "name": "customer_demographics",
+      "rows": 1920800
+    },
+    {
+      "files": 1,
+      "name": "date_dim",
+      "rows": 73049
+    },
+    {
+      "files": 1,
+      "name": "household_demographics",
+      "rows": 7200
+    },
+    {
+      "files": 1,
+      "name": "item",
+      "rows": 36000
+    },
+    {
+      "files": 1,
+      "name": "income_band",
+      "rows": 20
+    },
+    {
+      "files": 1,
+      "name": "promotion",
+      "rows": 344
+    },
+    {
+      "files": 1,
+      "name": "reason",
+      "rows": 37
+    },
+    {
+      "files": 1,
+      "name": "ship_mode",
+      "rows": 20
+    },
+    {
+      "files": 1,
+      "name": "time_dim",
+      "rows": 86400
+    }
+  ],
+  "warehouse": "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/warehouse/tpcds-3"
+}
+
+=== per-sample shuffle evidence ===
+{
+  "application_id": "local-1797064888844",
+  "sample": 1,
+  "shuffle_bytes": 940572472,
+  "storage_bytes_after_stop": 940572472
+}
+{
+  "application_id": "local-1797065239807",
+  "sample": 2,
+  "shuffle_bytes": 2164576346,
+  "storage_bytes_after_stop": 2164576346
+}
+{
+  "application_id": "local-1797065574242",
+  "sample": 3,
+  "shuffle_bytes": 1701191109,
+  "storage_bytes_after_stop": 1701191109
+}
+{
+  "application_id": "local-1797065933842",
+  "sample": 4,
+  "shuffle_bytes": 2224917029,
+  "storage_bytes_after_stop": 2224917029
+}
+{
+  "application_id": "local-1797066272402",
+  "sample": 5,
+  "shuffle_bytes": 2129528096,
+  "storage_bytes_after_stop": 2129528096
+}
+{
+  "application_id": "local-1797066593315",
+  "sample": 6,
+  "shuffle_bytes": 2207173030,
+  "storage_bytes_after_stop": 2207173030
+}
+
+=== per-sample statement records ===
+
+--- sample1 ---
+{"application_id": "local-1797064888844", "record": "application", "sample": 1, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 12.037784}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 3.221509}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 2.072615}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 8.64521}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 3.846428}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 2.593521}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 1.677145}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 3.226632}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 4.057083}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 4.137238}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 5.452147}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 1.577354}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 1.943475}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 10.266204}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.908658}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 2.073035}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 3.061855}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 2.396897}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 2.423005}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 1.792107}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 2.249284}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 1.871249}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 7.546792}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 9.882337}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 2.7057}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 1.913071}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 1.327336}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 10.682531}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 3.695943}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.394285}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 6.585563}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 2.080085}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 2.536391}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 2.347479}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 3.917682}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 1.175029}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 3.672658}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 2.868901}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 4.438815}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 2.910803}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.802696}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 0.849772}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 2.071822}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.074832}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 1.904928}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 2.282899}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 3.30973}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 0.942446}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 2.625388}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 4.260546}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 3.517661}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 1.800509}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 2.935718}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 2.838192}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 0.800821}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 2.4795}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 2.931066}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 2.323817}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 2.470896}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 2.948994}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 3.312136}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.584256}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 1.321919}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 10.07449}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 2.949044}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 3.797243}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 4.30477}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 3.035486}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 3.593568}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 3.642872}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 2.064378}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 6.163554}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 2.357011}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 3.695985}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 4.326405}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 1.139828}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 16.02025}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 6.855608}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 1.917774}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 7.267615}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.349379}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 2.79266}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.435545}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.677877}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.152071}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.766416}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 5.939475}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 7.766302}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 1.494155}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.798713}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.175744}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 0.828121}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 4.383761}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 1.902633}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 4.661971}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 1.791426}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.441024}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 1.710205}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 1.974629}
+{"bytes": 940572472, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797064888844", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797064888844"], "files": 14222, "record": "shuffle_usage", "sample": 1}
+{"application_id": "local-1797064888844", "record": "summary", "sample": 1, "seconds": 336.869316, "statements": 99}
+
+--- sample2 ---
+{"application_id": "local-1797065239807", "record": "application", "sample": 2, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 11.871605}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 3.236127}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 2.203894}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 11.629278}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 3.09461}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 3.956128}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 3.630584}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 1.977061}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 3.065586}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 3.49558}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 5.047417}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 1.712099}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 1.350276}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 10.241618}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.788067}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 2.643935}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 2.506809}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 2.532956}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 1.05424}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 2.105493}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 2.80681}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 1.617982}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 7.806475}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 7.204273}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 2.761364}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 2.034528}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 1.391337}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 6.892323}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 2.517926}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.361767}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 6.571125}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 1.670062}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 2.765005}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 1.131009}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 3.636427}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 1.813687}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 3.55038}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 2.914435}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 5.076043}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 1.026694}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.747707}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 0.562594}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 0.421049}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.034988}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 1.471803}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 2.259629}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 3.323141}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 0.921308}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 2.401253}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 4.49409}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 3.132103}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 0.819439}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 1.302128}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 3.065972}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 0.647178}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 2.463749}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 3.694749}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 2.708869}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 2.431983}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 2.864804}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 4.633979}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.998679}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 2.095543}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 6.784016}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 3.02473}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 3.850961}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 2.85391}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 1.394191}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 3.941208}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 4.433285}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 1.126295}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 6.305007}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 1.22715}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 4.241336}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 3.552501}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 0.995749}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 15.671474}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 10.379509}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 1.952709}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 5.647525}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.230379}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 2.56277}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.481078}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.702475}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.161116}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.862467}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 5.342187}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 8.597298}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 1.340348}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.906352}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.16102}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 1.402915}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 3.809373}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 1.665149}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 4.480806}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 1.85757}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.343533}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 2.349927}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 1.173023}
+{"bytes": 2164576346, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797065239807", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797065239807"], "files": 37494, "record": "shuffle_usage", "sample": 2}
+{"application_id": "local-1797065239807", "record": "summary", "sample": 2, "seconds": 320.019634, "statements": 99}
+
+--- sample3 ---
+{"application_id": "local-1797065574242", "record": "application", "sample": 3, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 12.378802}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 3.298945}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 1.242827}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 10.816919}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 2.971862}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 3.674837}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 3.078561}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 3.371236}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 4.106953}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 3.585689}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 5.794119}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 1.368478}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 2.178091}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 10.318454}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.705194}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 2.000331}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 3.047912}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 2.983432}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 2.747075}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 1.9555}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 3.250733}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 3.328115}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 7.767897}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 7.769632}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 3.580171}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 2.31141}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 1.537375}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 8.725757}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 3.254865}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.404063}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 6.650634}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 1.927149}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 3.12686}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 1.218772}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 3.568995}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 3.840155}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 2.272357}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 2.797328}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 4.939907}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 3.250582}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.777643}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 0.93842}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 0.40313}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.022213}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 2.176024}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 1.879131}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 4.639733}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 1.598425}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 2.675979}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 3.861512}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 3.643761}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 0.909309}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 1.265176}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 2.796027}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 0.623943}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 2.885949}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 3.346096}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 4.011721}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 2.623991}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 3.092626}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 3.786555}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.883437}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 1.232968}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 8.016593}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 2.291534}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 4.731165}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 4.517635}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 1.816234}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 3.685332}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 4.877094}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 1.561443}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 6.207007}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 1.765036}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 4.669736}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 4.128237}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 1.271845}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 15.869542}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 8.692307}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 2.044206}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 5.722242}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.410375}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 3.102624}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.49166}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.668035}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.134782}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.770472}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 6.005294}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 7.849385}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 2.76402}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.743388}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.180734}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 1.750537}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 3.262032}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 2.005546}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 5.100956}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 2.85265}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.211846}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 2.883913}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 1.867007}
+{"bytes": 1701191109, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797065574242", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797065574242"], "files": 21284, "record": "shuffle_usage", "sample": 3}
+{"application_id": "local-1797065574242", "record": "summary", "sample": 3, "seconds": 345.162596, "statements": 99}
+
+--- sample4 ---
+{"application_id": "local-1797065933842", "record": "application", "sample": 4, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 12.202}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 2.874795}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 1.294522}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 9.573931}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 3.745381}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 3.948408}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 2.976584}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 3.685347}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 4.078295}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 4.443972}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 6.215446}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 1.725412}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 1.969248}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 10.556826}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.827695}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 1.968632}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 2.799267}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 2.187209}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 2.365813}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 1.958954}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 3.004153}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 1.232307}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 7.023173}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 6.29316}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 2.877621}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 2.447013}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 1.690701}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 5.328653}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 3.014515}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.675578}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 6.385888}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 1.988984}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 2.768193}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 1.257585}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 4.086602}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 2.304514}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 3.73125}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 3.368873}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 4.291026}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 2.958804}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.751499}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 2.750042}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 0.965065}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.018741}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 1.993097}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 1.74749}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 3.001003}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 1.781037}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 2.597179}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 3.065664}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 2.571786}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 1.053149}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 3.072663}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 2.992472}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 0.851434}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 3.164207}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 1.931607}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 2.895917}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 2.150503}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 2.365448}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 4.085039}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.402372}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 1.946799}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 5.780602}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 3.11528}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 4.087795}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 4.336681}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 1.306693}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 4.359485}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 2.372691}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 1.637045}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 5.826811}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 1.251453}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 4.094548}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 4.776382}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 1.684815}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 16.690795}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 8.088108}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 2.581429}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 4.837267}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.254025}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 2.816367}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.414113}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.693726}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.116285}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.739734}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 3.091831}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 7.849087}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 2.42448}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.704479}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.155738}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 1.460597}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 4.12391}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 1.675033}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 4.899952}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 2.516483}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.955837}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 1.86542}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 1.191504}
+{"bytes": 2224917029, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797065933842", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797065933842"], "files": 39295, "record": "shuffle_usage", "sample": 4}
+{"application_id": "local-1797065933842", "record": "summary", "sample": 4, "seconds": 324.077909, "statements": 99}
+
+--- sample5 ---
+{"application_id": "local-1797066272402", "record": "application", "sample": 5, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 13.083092}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 2.809127}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 1.975548}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 8.900901}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 3.904632}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 3.327804}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 2.567606}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 2.223366}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 4.023791}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 3.132763}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 4.881321}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 1.563005}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 1.755248}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 10.06715}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.467679}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 1.991784}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 3.681451}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 2.262893}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 1.250405}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 1.208596}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 1.91072}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 2.131929}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 9.321379}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 5.875068}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 2.798201}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 1.570646}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 2.226445}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 5.873122}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 3.1056}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.37195}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 4.170238}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 1.7356}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 2.348307}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 1.059175}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 4.633532}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 1.747937}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 3.50646}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 2.40664}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 3.589843}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 1.352703}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.793022}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 1.19427}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 0.456911}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.026837}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 1.901561}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 1.255327}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 2.665009}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 0.869113}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 3.128003}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 3.104368}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 3.484081}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 0.734713}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 1.279833}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 3.065531}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 2.095778}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 2.39277}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 3.145734}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 2.406242}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 2.280692}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 2.235237}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 2.372011}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.876337}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 1.100175}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 6.207922}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 2.826371}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 3.371233}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 3.846136}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 1.192564}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 2.991104}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 3.668724}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 1.770795}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 6.373658}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 1.225611}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 3.796938}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 3.759487}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 1.034946}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 16.639994}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 11.018984}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 2.105786}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 5.475996}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.384185}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 1.661475}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.440125}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.667905}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.294711}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.698557}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 3.639335}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 5.542578}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 1.255506}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.709263}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.104115}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 1.55817}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 3.786774}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 1.68827}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 6.586292}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 2.235202}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.73526}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 2.939402}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 1.600491}
+{"bytes": 2129528096, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797066272402", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797066272402"], "files": 33892, "record": "shuffle_usage", "sample": 5}
+{"application_id": "local-1797066272402", "record": "summary", "sample": 5, "seconds": 306.533119, "statements": 99}
+
+--- sample6 ---
+{"application_id": "local-1797066593315", "record": "application", "sample": 6, "statements": 99}
+{"index": 1, "name": "query1.sql", "record": "statement", "rows": 0, "seconds": 13.022265}
+{"index": 2, "name": "query2.sql", "record": "statement", "rows": 2513, "seconds": 2.493627}
+{"index": 3, "name": "query3.sql", "record": "statement", "rows": 31, "seconds": 0.799783}
+{"index": 4, "name": "query4.sql", "record": "statement", "rows": 86, "seconds": 8.442011}
+{"index": 5, "name": "query5.sql", "record": "statement", "rows": 100, "seconds": 2.732725}
+{"index": 6, "name": "query6.sql", "record": "statement", "rows": 50, "seconds": 3.045178}
+{"index": 7, "name": "query7.sql", "record": "statement", "rows": 100, "seconds": 2.520009}
+{"index": 8, "name": "query8.sql", "record": "statement", "rows": 0, "seconds": 3.298299}
+{"index": 9, "name": "query9.sql", "record": "statement", "rows": 1, "seconds": 3.438697}
+{"index": 10, "name": "query10.sql", "record": "statement", "rows": 23, "seconds": 3.47896}
+{"index": 11, "name": "query11.sql", "record": "statement", "rows": 100, "seconds": 4.898155}
+{"index": 12, "name": "query12.sql", "record": "statement", "rows": 100, "seconds": 0.907438}
+{"index": 13, "name": "query13.sql", "record": "statement", "rows": 1, "seconds": 1.429767}
+{"index": 14, "name": "query14.sql", "record": "statement", "rows": 100, "seconds": 8.777724}
+{"index": 15, "name": "query15.sql", "record": "statement", "rows": 100, "seconds": 2.442234}
+{"index": 16, "name": "query16.sql", "record": "statement", "rows": 1, "seconds": 1.497731}
+{"index": 17, "name": "query17.sql", "record": "statement", "rows": 4, "seconds": 2.931263}
+{"index": 18, "name": "query18.sql", "record": "statement", "rows": 100, "seconds": 1.346312}
+{"index": 19, "name": "query19.sql", "record": "statement", "rows": 100, "seconds": 1.223691}
+{"index": 20, "name": "query20.sql", "record": "statement", "rows": 100, "seconds": 1.856719}
+{"index": 21, "name": "query21.sql", "record": "statement", "rows": 100, "seconds": 2.647757}
+{"index": 22, "name": "query22.sql", "record": "statement", "rows": 100, "seconds": 1.902807}
+{"index": 23, "name": "query23.sql", "record": "statement", "rows": 1, "seconds": 6.808402}
+{"index": 24, "name": "query24.sql", "record": "statement", "rows": 1, "seconds": 6.876904}
+{"index": 25, "name": "query25.sql", "record": "statement", "rows": 0, "seconds": 2.502851}
+{"index": 26, "name": "query26.sql", "record": "statement", "rows": 100, "seconds": 2.154373}
+{"index": 27, "name": "query27.sql", "record": "statement", "rows": 0, "seconds": 2.587261}
+{"index": 28, "name": "query28.sql", "record": "statement", "rows": 1, "seconds": 6.52257}
+{"index": 29, "name": "query29.sql", "record": "statement", "rows": 4, "seconds": 2.84899}
+{"index": 30, "name": "query30.sql", "record": "statement", "rows": 100, "seconds": 1.419716}
+{"index": 31, "name": "query31.sql", "record": "statement", "rows": 195, "seconds": 4.395577}
+{"index": 32, "name": "query32.sql", "record": "statement", "rows": 1, "seconds": 1.909279}
+{"index": 33, "name": "query33.sql", "record": "statement", "rows": 100, "seconds": 2.829931}
+{"index": 34, "name": "query34.sql", "record": "statement", "rows": 0, "seconds": 1.713341}
+{"index": 35, "name": "query35.sql", "record": "statement", "rows": 100, "seconds": 4.259525}
+{"index": 36, "name": "query36.sql", "record": "statement", "rows": 100, "seconds": 1.369467}
+{"index": 37, "name": "query37.sql", "record": "statement", "rows": 1, "seconds": 3.896252}
+{"index": 38, "name": "query38.sql", "record": "statement", "rows": 1, "seconds": 2.539217}
+{"index": 39, "name": "query39.sql", "record": "statement", "rows": 375, "seconds": 3.83732}
+{"index": 40, "name": "query40.sql", "record": "statement", "rows": 100, "seconds": 2.262105}
+{"index": 41, "name": "query41.sql", "record": "statement", "rows": 18, "seconds": 0.762958}
+{"index": 42, "name": "query42.sql", "record": "statement", "rows": 10, "seconds": 0.672366}
+{"index": 43, "name": "query43.sql", "record": "statement", "rows": 0, "seconds": 2.414425}
+{"index": 44, "name": "query44.sql", "record": "statement", "rows": 0, "seconds": 1.062819}
+{"index": 45, "name": "query45.sql", "record": "statement", "rows": 26, "seconds": 1.371946}
+{"index": 46, "name": "query46.sql", "record": "statement", "rows": 100, "seconds": 2.289633}
+{"index": 47, "name": "query47.sql", "record": "statement", "rows": 100, "seconds": 3.397454}
+{"index": 48, "name": "query48.sql", "record": "statement", "rows": 1, "seconds": 0.844413}
+{"index": 49, "name": "query49.sql", "record": "statement", "rows": 33, "seconds": 2.53849}
+{"index": 50, "name": "query50.sql", "record": "statement", "rows": 17, "seconds": 2.97053}
+{"index": 51, "name": "query51.sql", "record": "statement", "rows": 100, "seconds": 3.453785}
+{"index": 52, "name": "query52.sql", "record": "statement", "rows": 100, "seconds": 1.50638}
+{"index": 53, "name": "query53.sql", "record": "statement", "rows": 49, "seconds": 0.933504}
+{"index": 54, "name": "query54.sql", "record": "statement", "rows": 0, "seconds": 2.597993}
+{"index": 55, "name": "query55.sql", "record": "statement", "rows": 100, "seconds": 0.821526}
+{"index": 56, "name": "query56.sql", "record": "statement", "rows": 100, "seconds": 2.889162}
+{"index": 57, "name": "query57.sql", "record": "statement", "rows": 100, "seconds": 3.299401}
+{"index": 58, "name": "query58.sql", "record": "statement", "rows": 1, "seconds": 2.72079}
+{"index": 59, "name": "query59.sql", "record": "statement", "rows": 100, "seconds": 1.898456}
+{"index": 60, "name": "query60.sql", "record": "statement", "rows": 100, "seconds": 2.817829}
+{"index": 61, "name": "query61.sql", "record": "statement", "rows": 1, "seconds": 4.439219}
+{"index": 62, "name": "query62.sql", "record": "statement", "rows": 100, "seconds": 1.617414}
+{"index": 63, "name": "query63.sql", "record": "statement", "rows": 100, "seconds": 2.303521}
+{"index": 64, "name": "query64.sql", "record": "statement", "rows": 7, "seconds": 5.814226}
+{"index": 65, "name": "query65.sql", "record": "statement", "rows": 100, "seconds": 3.093864}
+{"index": 66, "name": "query66.sql", "record": "statement", "rows": 6, "seconds": 3.704401}
+{"index": 67, "name": "query67.sql", "record": "statement", "rows": 100, "seconds": 3.931747}
+{"index": 68, "name": "query68.sql", "record": "statement", "rows": 0, "seconds": 1.356797}
+{"index": 69, "name": "query69.sql", "record": "statement", "rows": 0, "seconds": 3.220663}
+{"index": 70, "name": "query70.sql", "record": "statement", "rows": 4, "seconds": 3.599942}
+{"index": 71, "name": "query71.sql", "record": "statement", "rows": 3283, "seconds": 1.751864}
+{"index": 72, "name": "query72.sql", "record": "statement", "rows": 100, "seconds": 5.405045}
+{"index": 73, "name": "query73.sql", "record": "statement", "rows": 0, "seconds": 1.38612}
+{"index": 74, "name": "query74.sql", "record": "statement", "rows": 100, "seconds": 3.719412}
+{"index": 75, "name": "query75.sql", "record": "statement", "rows": 100, "seconds": 3.799502}
+{"index": 76, "name": "query76.sql", "record": "statement", "rows": 100, "seconds": 1.311734}
+{"index": 77, "name": "query77.sql", "record": "statement", "rows": 73, "seconds": 15.896531}
+{"index": 78, "name": "query78.sql", "record": "statement", "rows": 100, "seconds": 9.839537}
+{"index": 79, "name": "query79.sql", "record": "statement", "rows": 100, "seconds": 2.037641}
+{"index": 80, "name": "query80.sql", "record": "statement", "rows": 100, "seconds": 8.830298}
+{"index": 81, "name": "query81.sql", "record": "statement", "rows": 100, "seconds": 1.258389}
+{"index": 82, "name": "query82.sql", "record": "statement", "rows": 2, "seconds": 2.165792}
+{"index": 83, "name": "query83.sql", "record": "statement", "rows": 100, "seconds": 1.149}
+{"index": 84, "name": "query84.sql", "record": "statement", "rows": 100, "seconds": 0.637122}
+{"index": 85, "name": "query85.sql", "record": "statement", "rows": 10, "seconds": 2.019379}
+{"index": 86, "name": "query86.sql", "record": "statement", "rows": 100, "seconds": 1.373935}
+{"index": 87, "name": "query87.sql", "record": "statement", "rows": 1, "seconds": 4.957735}
+{"index": 88, "name": "query88.sql", "record": "statement", "rows": 1, "seconds": 8.113712}
+{"index": 89, "name": "query89.sql", "record": "statement", "rows": 100, "seconds": 1.093367}
+{"index": 90, "name": "query90.sql", "record": "statement", "rows": 1, "seconds": 0.699094}
+{"index": 91, "name": "query91.sql", "record": "statement", "rows": 5, "seconds": 1.229575}
+{"index": 92, "name": "query92.sql", "record": "statement", "rows": 1, "seconds": 1.090349}
+{"index": 93, "name": "query93.sql", "record": "statement", "rows": 0, "seconds": 4.102012}
+{"index": 94, "name": "query94.sql", "record": "statement", "rows": 1, "seconds": 1.54752}
+{"index": 95, "name": "query95.sql", "record": "statement", "rows": 1, "seconds": 4.483269}
+{"index": 96, "name": "query96.sql", "record": "statement", "rows": 1, "seconds": 2.725598}
+{"index": 97, "name": "query97.sql", "record": "statement", "rows": 1, "seconds": 2.334982}
+{"index": 98, "name": "query98.sql", "record": "statement", "rows": 5344, "seconds": 1.662409}
+{"index": 99, "name": "query99.sql", "record": "statement", "rows": 100, "seconds": 0.962313}
+{"bytes": 2207173030, "directories": ["/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-1/celeborn-worker/shuffle_data/local-1797066593315", "/home/runner/boostkit-perf/celeborn/0.5.3/x86_64/48943390000-1/celeborn/storage-2/celeborn-worker/shuffle_data/local-1797066593315"], "files": 38495, "record": "shuffle_usage", "sample": 6}
+{"application_id": "local-1797066593315", "record": "summary", "sample": 6, "seconds": 307.813704, "statements": 99}
+
+=== spark log excerpts ===
+
+--- sample1 ---
+error lines:
+26/12/12 16:45:52 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 16:47:06 INFO Executor: Finished task 106.0 in stage 930.0 (TID 134184). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 31.0 in stage 930.0 (TID 134133) in 73 ms on 192.168.20.22 (executor driver) (150/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 148.0 in stage 930.0 (TID 134208) in 71 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 176.0 in stage 930.0 (TID 134229) in 71 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 16:47:06 INFO Executor: Finished task 169.0 in stage 930.0 (TID 134223). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 106.0 in stage 930.0 (TID 134184) in 72 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 16:47:06 INFO Executor: Finished task 101.0 in stage 930.0 (TID 134179). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 104.0 in stage 930.0 (TID 134182). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 101.0 in stage 930.0 (TID 134179) in 72 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 104.0 in stage 930.0 (TID 134182) in 72 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 169.0 in stage 930.0 (TID 134223) in 71 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 16:47:06 INFO Executor: Finished task 9.0 in stage 930.0 (TID 134116). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 58.0 in stage 930.0 (TID 134150). 8772 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 45.0 in stage 930.0 (TID 134140). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 9.0 in stage 930.0 (TID 134116) in 74 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 16:47:06 INFO Executor: Finished task 196.0 in stage 930.0 (TID 134244). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 58.0 in stage 930.0 (TID 134150) in 74 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 45.0 in stage 930.0 (TID 134140) in 74 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 196.0 in stage 930.0 (TID 134244) in 72 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 16:47:06 INFO Executor: Finished task 162.0 in stage 930.0 (TID 134217). 8740 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 167.0 in stage 930.0 (TID 134221). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 162.0 in stage 930.0 (TID 134217) in 72 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 167.0 in stage 930.0 (TID 134221) in 72 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 16:47:06 INFO Executor: Finished task 128.0 in stage 930.0 (TID 134197). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 190.0 in stage 930.0 (TID 134238). 8622 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 2.0 in stage 930.0 (TID 134110). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 133.0 in stage 930.0 (TID 134198). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 128.0 in stage 930.0 (TID 134197) in 73 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 2.0 in stage 930.0 (TID 134110) in 74 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 190.0 in stage 930.0 (TID 134238) in 72 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 133.0 in stage 930.0 (TID 134198) in 73 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 16:47:06 INFO Executor: Finished task 186.0 in stage 930.0 (TID 134235). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 26.0 in stage 930.0 (TID 134129). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 6.0 in stage 930.0 (TID 134113). 8978 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 186.0 in stage 930.0 (TID 134235) in 72 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 16:47:06 INFO Executor: Finished task 83.0 in stage 930.0 (TID 134167). 8606 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 26.0 in stage 930.0 (TID 134129) in 74 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 6.0 in stage 930.0 (TID 134113) in 75 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 83.0 in stage 930.0 (TID 134167) in 74 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 75 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 16:47:06 INFO Executor: Finished task 23.0 in stage 930.0 (TID 134127). 8622 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 59.0 in stage 930.0 (TID 134151). 8614 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 171.0 in stage 930.0 (TID 134225). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 117.0 in stage 930.0 (TID 134190). 8740 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 23.0 in stage 930.0 (TID 134127) in 75 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 171.0 in stage 930.0 (TID 134225) in 73 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 16:47:06 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 59.0 in stage 930.0 (TID 134151) in 75 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 117.0 in stage 930.0 (TID 134190) in 74 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 16:47:06 INFO Executor: Finished task 138.0 in stage 930.0 (TID 134202). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 75 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 16:47:06 INFO Executor: Finished task 94.0 in stage 930.0 (TID 134175). 8740 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 138.0 in stage 930.0 (TID 134202) in 74 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 16:47:06 INFO Executor: Finished task 161.0 in stage 930.0 (TID 134216). 8732 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 161.0 in stage 930.0 (TID 134216) in 73 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 94.0 in stage 930.0 (TID 134175) in 74 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 16:47:06 INFO Executor: Finished task 8.0 in stage 930.0 (TID 134115). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 33.0 in stage 930.0 (TID 134135). 8713 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 157.0 in stage 930.0 (TID 134215). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 91.0 in stage 930.0 (TID 134172). 8740 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 8.0 in stage 930.0 (TID 134115) in 75 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 33.0 in stage 930.0 (TID 134135) in 75 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 16:47:06 INFO Executor: Finished task 77.0 in stage 930.0 (TID 134161). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 157.0 in stage 930.0 (TID 134215) in 73 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 91.0 in stage 930.0 (TID 134172) in 74 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 77.0 in stage 930.0 (TID 134161) in 74 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 16:47:06 INFO Executor: Finished task 80.0 in stage 930.0 (TID 134164). 8879 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 80.0 in stage 930.0 (TID 134164) in 75 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 16:47:06 INFO Executor: Finished task 168.0 in stage 930.0 (TID 134222). 8756 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 135.0 in stage 930.0 (TID 134199). 8724 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 168.0 in stage 930.0 (TID 134222) in 74 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 16:47:06 INFO Executor: Finished task 113.0 in stage 930.0 (TID 134188). 8863 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 1.0 in stage 930.0 (TID 134109). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 70.0 in stage 930.0 (TID 134155). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 135.0 in stage 930.0 (TID 134199) in 75 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 113.0 in stage 930.0 (TID 134188) in 75 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 16:47:06 INFO Executor: Finished task 123.0 in stage 930.0 (TID 134193). 8871 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 1.0 in stage 930.0 (TID 134109) in 77 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 70.0 in stage 930.0 (TID 134155) in 76 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 74 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 16:47:06 INFO Executor: Finished task 88.0 in stage 930.0 (TID 134169). 8903 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 123.0 in stage 930.0 (TID 134193) in 75 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 16:47:06 INFO Executor: Finished task 124.0 in stage 930.0 (TID 134194). 8748 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 88.0 in stage 930.0 (TID 134169) in 75 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 124.0 in stage 930.0 (TID 134194) in 75 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 16:47:06 INFO Executor: Finished task 105.0 in stage 930.0 (TID 134183). 8847 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 155.0 in stage 930.0 (TID 134213). 8863 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 46.0 in stage 930.0 (TID 134141). 9018 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 105.0 in stage 930.0 (TID 134183) in 76 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 155.0 in stage 930.0 (TID 134213) in 75 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 16:47:06 INFO Executor: Finished task 194.0 in stage 930.0 (TID 134242). 8895 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 46.0 in stage 930.0 (TID 134141) in 77 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 16:47:06 INFO Executor: Finished task 166.0 in stage 930.0 (TID 134220). 8863 bytes result sent to driver
+26/12/12 16:47:06 INFO Executor: Finished task 25.0 in stage 930.0 (TID 134128). 9208 bytes result sent to driver
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 194.0 in stage 930.0 (TID 134242) in 75 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 25.0 in stage 930.0 (TID 134128) in 77 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 16:47:06 INFO TaskSetManager: Finished task 166.0 in stage 930.0 (TID 134220) in 75 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 16:47:06 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 16:47:06 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.084 s
+26/12/12 16:47:06 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 16:47:06 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 16:47:06 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 1.815724 s
+[celeborn] sample 1 query99.sql: 1.975s rows=100
+[celeborn] sample 1 stored 940572472 shuffle bytes in 14222 files
+26/12/12 16:47:06 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 16:47:06 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 16:47:06 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 16:47:06 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797064888844
+26/12/12 16:47:06 INFO ApplicationHeartbeater: Unregister Application local-1797064888844 with response status: SUCCESS
+26/12/12 16:47:06 INFO MemoryStore: MemoryStore cleared
+26/12/12 16:47:06 INFO BlockManager: BlockManager stopped
+26/12/12 16:47:06 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 16:47:06 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 16:47:06 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 16:47:06 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 16:47:06 INFO ShutdownHookManager: Deleting directory /tmp/spark-9792e3ba-2abc-448e-9767-bd24f8b5f28b
+26/12/12 16:47:06 INFO ShutdownHookManager: Deleting directory /tmp/spark-c44547ba-d9c6-470c-a436-1f425fa252de
+26/12/12 16:47:06 INFO ShutdownHookManager: Deleting directory /tmp/spark-9792e3ba-2abc-448e-9767-bd24f8b5f28b/pyspark-4e9c05a7-4385-44ad-8304-fa98b058170d
+
+--- sample2 ---
+error lines:
+26/12/12 16:51:26 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 16:52:40 INFO Executor: Finished task 45.0 in stage 930.0 (TID 134140). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 79.0 in stage 930.0 (TID 134163). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 21.0 in stage 930.0 (TID 134126) in 79 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 45.0 in stage 930.0 (TID 134140) in 79 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 79.0 in stage 930.0 (TID 134163) in 78 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 16:52:40 INFO Executor: Finished task 74.0 in stage 930.0 (TID 134159). 8590 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 74.0 in stage 930.0 (TID 134159) in 78 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 16:52:40 INFO Executor: Finished task 7.0 in stage 930.0 (TID 134114). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 8.0 in stage 930.0 (TID 134115). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 7.0 in stage 930.0 (TID 134114) in 79 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 16:52:40 INFO Executor: Finished task 31.0 in stage 930.0 (TID 134133). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 8.0 in stage 930.0 (TID 134115) in 79 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 16:52:40 INFO Executor: Finished task 28.0 in stage 930.0 (TID 134131). 8630 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 55.0 in stage 930.0 (TID 134148). 8590 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 31.0 in stage 930.0 (TID 134133) in 79 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 28.0 in stage 930.0 (TID 134131) in 79 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 55.0 in stage 930.0 (TID 134148) in 78 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 16:52:40 INFO Executor: Finished task 4.0 in stage 930.0 (TID 134112). 8622 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 174.0 in stage 930.0 (TID 134227). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 72.0 in stage 930.0 (TID 134157). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 4.0 in stage 930.0 (TID 134112) in 80 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 16:52:40 INFO Executor: Finished task 196.0 in stage 930.0 (TID 134244). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 174.0 in stage 930.0 (TID 134227) in 78 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 72.0 in stage 930.0 (TID 134157) in 79 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 196.0 in stage 930.0 (TID 134244) in 77 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 16:52:40 INFO Executor: Finished task 127.0 in stage 930.0 (TID 134196). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 127.0 in stage 930.0 (TID 134196) in 78 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 16:52:40 INFO Executor: Finished task 154.0 in stage 930.0 (TID 134212). 8630 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 80 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 16:52:40 INFO Executor: Finished task 18.0 in stage 930.0 (TID 134124). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 154.0 in stage 930.0 (TID 134212) in 78 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 16:52:40 INFO Executor: Finished task 165.0 in stage 930.0 (TID 134219). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 39.0 in stage 930.0 (TID 134137). 8756 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 18.0 in stage 930.0 (TID 134124) in 80 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 16:52:40 INFO Executor: Finished task 94.0 in stage 930.0 (TID 134175). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 70.0 in stage 930.0 (TID 134155). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 165.0 in stage 930.0 (TID 134219) in 78 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 16:52:40 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 157.0 in stage 930.0 (TID 134215). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 39.0 in stage 930.0 (TID 134137) in 80 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 16:52:40 INFO Executor: Finished task 195.0 in stage 930.0 (TID 134243). 8764 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 94.0 in stage 930.0 (TID 134175) in 79 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 70.0 in stage 930.0 (TID 134155) in 79 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 79 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 16:52:40 INFO Executor: Finished task 96.0 in stage 930.0 (TID 134176). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 157.0 in stage 930.0 (TID 134215) in 78 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 16:52:40 INFO Executor: Finished task 89.0 in stage 930.0 (TID 134170). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 102.0 in stage 930.0 (TID 134180). 8622 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 195.0 in stage 930.0 (TID 134243) in 77 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 16:52:40 INFO Executor: Finished task 170.0 in stage 930.0 (TID 134224). 8713 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 111.0 in stage 930.0 (TID 134187). 8713 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 96.0 in stage 930.0 (TID 134176) in 80 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 89.0 in stage 930.0 (TID 134170) in 80 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 102.0 in stage 930.0 (TID 134180) in 80 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 111.0 in stage 930.0 (TID 134187) in 80 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 16:52:40 INFO Executor: Finished task 81.0 in stage 930.0 (TID 134165). 8756 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 58.0 in stage 930.0 (TID 134150). 8772 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 170.0 in stage 930.0 (TID 134224) in 79 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 16:52:40 INFO Executor: Finished task 43.0 in stage 930.0 (TID 134139). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 81.0 in stage 930.0 (TID 134165) in 80 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 16:52:40 INFO Executor: Finished task 173.0 in stage 930.0 (TID 134226). 8614 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 58.0 in stage 930.0 (TID 134150) in 80 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 43.0 in stage 930.0 (TID 134139) in 81 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 16:52:40 INFO Executor: Finished task 142.0 in stage 930.0 (TID 134205). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 173.0 in stage 930.0 (TID 134226) in 79 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 16:52:40 INFO Executor: Finished task 171.0 in stage 930.0 (TID 134225). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 142.0 in stage 930.0 (TID 134205) in 79 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 171.0 in stage 930.0 (TID 134225) in 79 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 16:52:40 INFO Executor: Finished task 3.0 in stage 930.0 (TID 134111). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 103.0 in stage 930.0 (TID 134181). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 3.0 in stage 930.0 (TID 134111) in 81 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 103.0 in stage 930.0 (TID 134181) in 80 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 16:52:40 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 198.0 in stage 930.0 (TID 134245). 8724 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 33.0 in stage 930.0 (TID 134135). 8713 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 80 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 16:52:40 INFO Executor: Finished task 162.0 in stage 930.0 (TID 134217). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 1.0 in stage 930.0 (TID 134109). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 198.0 in stage 930.0 (TID 134245) in 79 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 33.0 in stage 930.0 (TID 134135) in 82 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 162.0 in stage 930.0 (TID 134217) in 80 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 16:52:40 INFO Executor: Finished task 77.0 in stage 930.0 (TID 134161). 8748 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 1.0 in stage 930.0 (TID 134109) in 82 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 16:52:40 INFO Executor: Finished task 19.0 in stage 930.0 (TID 134125). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 82.0 in stage 930.0 (TID 134166). 8740 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 176.0 in stage 930.0 (TID 134229). 8724 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 77.0 in stage 930.0 (TID 134161) in 81 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 16:52:40 INFO Executor: Finished task 191.0 in stage 930.0 (TID 134239). 8962 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 123.0 in stage 930.0 (TID 134193). 8871 bytes result sent to driver
+26/12/12 16:52:40 INFO Executor: Finished task 194.0 in stage 930.0 (TID 134242). 8895 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 19.0 in stage 930.0 (TID 134125) in 82 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 82.0 in stage 930.0 (TID 134166) in 81 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 16:52:40 INFO Executor: Finished task 80.0 in stage 930.0 (TID 134164). 8879 bytes result sent to driver
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 176.0 in stage 930.0 (TID 134229) in 80 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 191.0 in stage 930.0 (TID 134239) in 79 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 123.0 in stage 930.0 (TID 134193) in 80 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 194.0 in stage 930.0 (TID 134242) in 79 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 16:52:40 INFO TaskSetManager: Finished task 80.0 in stage 930.0 (TID 134164) in 81 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 16:52:40 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 16:52:40 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.086 s
+26/12/12 16:52:40 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 16:52:40 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 16:52:40 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 1.053632 s
+[celeborn] sample 2 query99.sql: 1.173s rows=100
+[celeborn] sample 2 stored 2164576346 shuffle bytes in 37494 files
+26/12/12 16:52:40 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 16:52:40 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 16:52:40 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 16:52:40 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797065239807
+26/12/12 16:52:40 INFO ApplicationHeartbeater: Unregister Application local-1797065239807 with response status: SUCCESS
+26/12/12 16:52:40 INFO MemoryStore: MemoryStore cleared
+26/12/12 16:52:40 INFO BlockManager: BlockManager stopped
+26/12/12 16:52:40 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 16:52:40 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 16:52:40 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 16:52:41 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 16:52:41 INFO ShutdownHookManager: Deleting directory /tmp/spark-eef1a3fc-35cd-43d7-b532-6ad82305efc1
+26/12/12 16:52:41 INFO ShutdownHookManager: Deleting directory /tmp/spark-6711cb8b-0752-4365-8541-45b294c86034/pyspark-c1aac992-e839-414c-865e-bc49a3947d32
+26/12/12 16:52:41 INFO ShutdownHookManager: Deleting directory /tmp/spark-6711cb8b-0752-4365-8541-45b294c86034
+
+--- sample3 ---
+error lines:
+26/12/12 16:57:21 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 60.0 in stage 930.0 (TID 134152) in 76 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 16:58:39 INFO Executor: Finished task 52.0 in stage 930.0 (TID 134145). 8622 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 52.0 in stage 930.0 (TID 134145) in 77 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 16:58:39 INFO Executor: Finished task 93.0 in stage 930.0 (TID 134174). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 154.0 in stage 930.0 (TID 134212). 8630 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 14.0 in stage 930.0 (TID 134120). 8724 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 28.0 in stage 930.0 (TID 134131). 8630 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 47.0 in stage 930.0 (TID 134142). 8590 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 21.0 in stage 930.0 (TID 134126). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 93.0 in stage 930.0 (TID 134174) in 76 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 154.0 in stage 930.0 (TID 134212) in 75 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 16:58:39 INFO Executor: Finished task 190.0 in stage 930.0 (TID 134238). 8622 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 28.0 in stage 930.0 (TID 134131) in 77 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 14.0 in stage 930.0 (TID 134120) in 77 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 21.0 in stage 930.0 (TID 134126) in 77 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 47.0 in stage 930.0 (TID 134142) in 77 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 190.0 in stage 930.0 (TID 134238) in 74 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 16:58:39 INFO Executor: Finished task 175.0 in stage 930.0 (TID 134228). 8606 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 175.0 in stage 930.0 (TID 134228) in 76 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 16:58:39 INFO Executor: Finished task 106.0 in stage 930.0 (TID 134184). 8606 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 107.0 in stage 930.0 (TID 134185). 8756 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 59.0 in stage 930.0 (TID 134151). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 106.0 in stage 930.0 (TID 134184) in 77 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 16:58:39 INFO Executor: Finished task 100.0 in stage 930.0 (TID 134178). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 59.0 in stage 930.0 (TID 134151) in 77 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 107.0 in stage 930.0 (TID 134185) in 77 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 100.0 in stage 930.0 (TID 134178) in 77 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 16:58:39 INFO Executor: Finished task 176.0 in stage 930.0 (TID 134229). 8724 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 79.0 in stage 930.0 (TID 134163). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 166.0 in stage 930.0 (TID 134220). 8863 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 16.0 in stage 930.0 (TID 134122). 8614 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 79.0 in stage 930.0 (TID 134163) in 77 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 176.0 in stage 930.0 (TID 134229) in 76 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 16:58:39 INFO Executor: Finished task 69.0 in stage 930.0 (TID 134154). 8740 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 166.0 in stage 930.0 (TID 134220) in 76 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 16.0 in stage 930.0 (TID 134122) in 78 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 69.0 in stage 930.0 (TID 134154) in 77 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 16:58:39 INFO Executor: Finished task 198.0 in stage 930.0 (TID 134245). 8724 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 150.0 in stage 930.0 (TID 134209). 8622 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 198.0 in stage 930.0 (TID 134245) in 76 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 16:58:39 INFO Executor: Finished task 114.0 in stage 930.0 (TID 134189). 8606 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 150.0 in stage 930.0 (TID 134209) in 77 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 16:58:39 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 114.0 in stage 930.0 (TID 134189) in 78 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 16:58:39 INFO Executor: Finished task 90.0 in stage 930.0 (TID 134171). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 43.0 in stage 930.0 (TID 134139). 8740 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 77 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 16:58:39 INFO Executor: Finished task 31.0 in stage 930.0 (TID 134133). 8740 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 90.0 in stage 930.0 (TID 134171) in 78 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 43.0 in stage 930.0 (TID 134139) in 79 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 16:58:39 INFO Executor: Finished task 195.0 in stage 930.0 (TID 134243). 8764 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 48.0 in stage 930.0 (TID 134143). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 31.0 in stage 930.0 (TID 134133) in 79 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 195.0 in stage 930.0 (TID 134243) in 76 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 16:58:39 INFO Executor: Finished task 124.0 in stage 930.0 (TID 134194). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 48.0 in stage 930.0 (TID 134143) in 79 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 124.0 in stage 930.0 (TID 134194) in 77 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 16:58:39 INFO Executor: Finished task 157.0 in stage 930.0 (TID 134215). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 178.0 in stage 930.0 (TID 134230). 8756 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 157.0 in stage 930.0 (TID 134215) in 78 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 79 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 178.0 in stage 930.0 (TID 134230) in 78 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 16:58:39 INFO Executor: Finished task 25.0 in stage 930.0 (TID 134128). 9208 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 3.0 in stage 930.0 (TID 134111). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 138.0 in stage 930.0 (TID 134202). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 25.0 in stage 930.0 (TID 134128) in 80 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 16:58:39 INFO Executor: Finished task 81.0 in stage 930.0 (TID 134165). 8756 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 3.0 in stage 930.0 (TID 134111) in 81 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 16:58:39 INFO Executor: Finished task 170.0 in stage 930.0 (TID 134224). 8713 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 138.0 in stage 930.0 (TID 134202) in 78 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 81.0 in stage 930.0 (TID 134165) in 79 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 80 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 16:58:39 INFO Executor: Finished task 155.0 in stage 930.0 (TID 134213). 8863 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 161.0 in stage 930.0 (TID 134216). 8732 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 170.0 in stage 930.0 (TID 134224) in 78 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 155.0 in stage 930.0 (TID 134213) in 78 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 161.0 in stage 930.0 (TID 134216) in 78 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 16:58:39 INFO Executor: Finished task 113.0 in stage 930.0 (TID 134188). 8863 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 135.0 in stage 930.0 (TID 134199). 8724 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 113.0 in stage 930.0 (TID 134188) in 80 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 16:58:39 INFO Executor: Finished task 103.0 in stage 930.0 (TID 134181). 8740 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 80.0 in stage 930.0 (TID 134164). 8879 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 135.0 in stage 930.0 (TID 134199) in 79 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 103.0 in stage 930.0 (TID 134181) in 80 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 80.0 in stage 930.0 (TID 134164) in 80 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 16:58:39 INFO Executor: Finished task 11.0 in stage 930.0 (TID 134117). 8863 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 11.0 in stage 930.0 (TID 134117) in 81 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 16:58:39 INFO Executor: Finished task 123.0 in stage 930.0 (TID 134193). 8871 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 191.0 in stage 930.0 (TID 134239). 8962 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 6.0 in stage 930.0 (TID 134113). 8978 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 88.0 in stage 930.0 (TID 134169). 8903 bytes result sent to driver
+26/12/12 16:58:39 INFO Executor: Finished task 125.0 in stage 930.0 (TID 134195). 8855 bytes result sent to driver
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 123.0 in stage 930.0 (TID 134193) in 80 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 191.0 in stage 930.0 (TID 134239) in 78 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 88.0 in stage 930.0 (TID 134169) in 80 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 6.0 in stage 930.0 (TID 134113) in 81 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 16:58:39 INFO TaskSetManager: Finished task 125.0 in stage 930.0 (TID 134195) in 79 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 16:58:39 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 16:58:39 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.085 s
+26/12/12 16:58:39 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 16:58:39 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 16:58:39 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 1.744643 s
+[celeborn] sample 3 query99.sql: 1.867s rows=100
+[celeborn] sample 3 stored 1701191109 shuffle bytes in 21284 files
+26/12/12 16:58:40 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 16:58:40 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 16:58:40 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 16:58:40 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797065574242
+26/12/12 16:58:40 INFO ApplicationHeartbeater: Unregister Application local-1797065574242 with response status: SUCCESS
+26/12/12 16:58:40 INFO MemoryStore: MemoryStore cleared
+26/12/12 16:58:40 INFO BlockManager: BlockManager stopped
+26/12/12 16:58:40 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 16:58:40 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 16:58:40 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 16:58:40 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 16:58:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-a4516749-61ef-4935-a62e-c7998b9b7a57/pyspark-ecf982e0-a8c7-46db-ba3f-f728a61aca31
+26/12/12 16:58:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-a4516749-61ef-4935-a62e-c7998b9b7a57
+26/12/12 16:58:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-233ff001-489f-4a85-8ae3-7ea3ef946fb5
+
+--- sample4 ---
+error lines:
+26/12/12 17:03:05 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 21.0 in stage 930.0 (TID 134126) in 77 ms on 192.168.20.22 (executor driver) (150/200)
+26/12/12 17:04:18 INFO Executor: Finished task 18.0 in stage 930.0 (TID 134124). 8614 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 32.0 in stage 930.0 (TID 134134). 8590 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 111.0 in stage 930.0 (TID 134187) in 76 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 139.0 in stage 930.0 (TID 134203) in 76 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 17:04:18 INFO Executor: Finished task 192.0 in stage 930.0 (TID 134240). 8582 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 18.0 in stage 930.0 (TID 134124) in 79 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 32.0 in stage 930.0 (TID 134134) in 78 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 17:04:18 INFO Executor: Finished task 151.0 in stage 930.0 (TID 134210). 8614 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 192.0 in stage 930.0 (TID 134240) in 75 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 151.0 in stage 930.0 (TID 134210) in 76 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 17:04:18 INFO Executor: Finished task 54.0 in stage 930.0 (TID 134147). 8606 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 7.0 in stage 930.0 (TID 134114). 8614 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 167.0 in stage 930.0 (TID 134221). 8606 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 190.0 in stage 930.0 (TID 134238). 8622 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 7.0 in stage 930.0 (TID 134114) in 79 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 54.0 in stage 930.0 (TID 134147) in 78 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 17:04:18 INFO Executor: Finished task 176.0 in stage 930.0 (TID 134229). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 60.0 in stage 930.0 (TID 134152). 8606 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 167.0 in stage 930.0 (TID 134221) in 76 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 17:04:18 INFO Executor: Finished task 186.0 in stage 930.0 (TID 134235). 8606 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 190.0 in stage 930.0 (TID 134238) in 75 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 176.0 in stage 930.0 (TID 134229) in 75 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 60.0 in stage 930.0 (TID 134152) in 78 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 186.0 in stage 930.0 (TID 134235) in 75 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 17:04:18 INFO Executor: Finished task 150.0 in stage 930.0 (TID 134209). 8622 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 55.0 in stage 930.0 (TID 134148). 8590 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 150.0 in stage 930.0 (TID 134209) in 76 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 17:04:18 INFO Executor: Finished task 28.0 in stage 930.0 (TID 134131). 8630 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 55.0 in stage 930.0 (TID 134148) in 78 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 17:04:18 INFO Executor: Finished task 94.0 in stage 930.0 (TID 134175). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 28.0 in stage 930.0 (TID 134131) in 78 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 94.0 in stage 930.0 (TID 134175) in 78 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 17:04:18 INFO Executor: Finished task 39.0 in stage 930.0 (TID 134137). 8756 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 14.0 in stage 930.0 (TID 134120). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 39.0 in stage 930.0 (TID 134137) in 79 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 17:04:18 INFO Executor: Finished task 195.0 in stage 930.0 (TID 134243). 8764 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 14.0 in stage 930.0 (TID 134120) in 80 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 195.0 in stage 930.0 (TID 134243) in 76 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 17:04:18 INFO Executor: Finished task 82.0 in stage 930.0 (TID 134166). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 178.0 in stage 930.0 (TID 134230). 8756 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 82.0 in stage 930.0 (TID 134166) in 78 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 17:04:18 INFO Executor: Finished task 103.0 in stage 930.0 (TID 134181). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 178.0 in stage 930.0 (TID 134230) in 76 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 103.0 in stage 930.0 (TID 134181) in 78 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 17:04:18 INFO Executor: Finished task 48.0 in stage 930.0 (TID 134143). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 58.0 in stage 930.0 (TID 134150). 8772 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 48.0 in stage 930.0 (TID 134143) in 79 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 58.0 in stage 930.0 (TID 134150) in 79 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 17:04:18 INFO Executor: Finished task 19.0 in stage 930.0 (TID 134125). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 19.0 in stage 930.0 (TID 134125) in 81 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 17:04:18 INFO Executor: Finished task 43.0 in stage 930.0 (TID 134139). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 187.0 in stage 930.0 (TID 134236). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 43.0 in stage 930.0 (TID 134139) in 80 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 17:04:18 INFO Executor: Finished task 107.0 in stage 930.0 (TID 134185). 8756 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 187.0 in stage 930.0 (TID 134236) in 77 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 107.0 in stage 930.0 (TID 134185) in 79 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 17:04:18 INFO Executor: Finished task 157.0 in stage 930.0 (TID 134215). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 9.0 in stage 930.0 (TID 134116). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 31.0 in stage 930.0 (TID 134133). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 122.0 in stage 930.0 (TID 134192). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 117.0 in stage 930.0 (TID 134190). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 157.0 in stage 930.0 (TID 134215) in 78 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 9.0 in stage 930.0 (TID 134116) in 81 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 17:04:18 INFO Executor: Finished task 171.0 in stage 930.0 (TID 134225). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 198.0 in stage 930.0 (TID 134245). 8724 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 69.0 in stage 930.0 (TID 134154). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 122.0 in stage 930.0 (TID 134192) in 79 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 80 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 117.0 in stage 930.0 (TID 134190) in 79 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 31.0 in stage 930.0 (TID 134133) in 80 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 171.0 in stage 930.0 (TID 134225) in 78 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 17:04:18 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 81.0 in stage 930.0 (TID 134165). 8756 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 69.0 in stage 930.0 (TID 134154) in 80 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 198.0 in stage 930.0 (TID 134245) in 77 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 17:04:18 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 80 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 17:04:18 INFO Executor: Finished task 88.0 in stage 930.0 (TID 134169). 8903 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 81.0 in stage 930.0 (TID 134165) in 80 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 78 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 17:04:18 INFO Executor: Finished task 77.0 in stage 930.0 (TID 134161). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 142.0 in stage 930.0 (TID 134205). 8748 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 170.0 in stage 930.0 (TID 134224). 8713 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 11.0 in stage 930.0 (TID 134117). 8863 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 77.0 in stage 930.0 (TID 134161) in 81 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 88.0 in stage 930.0 (TID 134169) in 80 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 170.0 in stage 930.0 (TID 134224) in 79 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 142.0 in stage 930.0 (TID 134205) in 79 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 17:04:18 INFO Executor: Finished task 194.0 in stage 930.0 (TID 134242). 8895 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 11.0 in stage 930.0 (TID 134117) in 82 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 17:04:18 INFO Executor: Finished task 191.0 in stage 930.0 (TID 134239). 8962 bytes result sent to driver
+26/12/12 17:04:18 INFO Executor: Finished task 125.0 in stage 930.0 (TID 134195). 8855 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 194.0 in stage 930.0 (TID 134242) in 78 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 191.0 in stage 930.0 (TID 134239) in 78 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 17:04:18 INFO Executor: Finished task 25.0 in stage 930.0 (TID 134128). 9208 bytes result sent to driver
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 125.0 in stage 930.0 (TID 134195) in 79 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 17:04:18 INFO TaskSetManager: Finished task 25.0 in stage 930.0 (TID 134128) in 81 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 17:04:18 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 17:04:18 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.085 s
+26/12/12 17:04:18 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 17:04:18 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 17:04:18 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 1.068172 s
+[celeborn] sample 4 query99.sql: 1.192s rows=100
+[celeborn] sample 4 stored 2224917029 shuffle bytes in 39295 files
+26/12/12 17:04:18 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 17:04:18 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 17:04:18 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 17:04:18 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797065933842
+26/12/12 17:04:18 INFO ApplicationHeartbeater: Unregister Application local-1797065933842 with response status: SUCCESS
+26/12/12 17:04:18 INFO MemoryStore: MemoryStore cleared
+26/12/12 17:04:18 INFO BlockManager: BlockManager stopped
+26/12/12 17:04:18 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 17:04:18 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 17:04:19 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 17:04:19 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 17:04:19 INFO ShutdownHookManager: Deleting directory /tmp/spark-9b9833ad-9baa-45cc-9bee-a36b26cd5670
+26/12/12 17:04:19 INFO ShutdownHookManager: Deleting directory /tmp/spark-9b9833ad-9baa-45cc-9bee-a36b26cd5670/pyspark-be064111-40c6-463f-9b76-57896d0656c6
+26/12/12 17:04:19 INFO ShutdownHookManager: Deleting directory /tmp/spark-5fda9c54-c902-42aa-8f86-1594e6d01b41
+
+--- sample5 ---
+error lines:
+26/12/12 17:08:24 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 17:09:39 INFO Executor: Finished task 25.0 in stage 930.0 (TID 134128). 9208 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 21.0 in stage 930.0 (TID 134126) in 80 ms on 192.168.20.22 (executor driver) (150/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 148.0 in stage 930.0 (TID 134208) in 78 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 17:09:39 INFO Executor: Finished task 190.0 in stage 930.0 (TID 134238). 8622 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 137.0 in stage 930.0 (TID 134201) in 78 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 17:09:39 INFO Executor: Finished task 165.0 in stage 930.0 (TID 134219). 8614 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 135.0 in stage 930.0 (TID 134199). 8724 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 25.0 in stage 930.0 (TID 134128) in 79 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 190.0 in stage 930.0 (TID 134238) in 77 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 165.0 in stage 930.0 (TID 134219) in 78 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 17:09:39 INFO Executor: Finished task 1.0 in stage 930.0 (TID 134109). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 135.0 in stage 930.0 (TID 134199) in 78 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 17:09:39 INFO Executor: Finished task 49.0 in stage 930.0 (TID 134144). 8614 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 105.0 in stage 930.0 (TID 134183). 8847 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 1.0 in stage 930.0 (TID 134109) in 80 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 17:09:39 INFO Executor: Finished task 147.0 in stage 930.0 (TID 134207). 8598 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 49.0 in stage 930.0 (TID 134144) in 79 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 105.0 in stage 930.0 (TID 134183) in 78 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 147.0 in stage 930.0 (TID 134207) in 78 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 17:09:39 INFO Executor: Finished task 180.0 in stage 930.0 (TID 134231). 8713 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 151.0 in stage 930.0 (TID 134210). 8614 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 81.0 in stage 930.0 (TID 134165). 8756 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 180.0 in stage 930.0 (TID 134231) in 78 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 151.0 in stage 930.0 (TID 134210) in 79 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 81.0 in stage 930.0 (TID 134165) in 80 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 17:09:39 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 80 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 17:09:39 INFO Executor: Finished task 101.0 in stage 930.0 (TID 134179). 8614 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 77.0 in stage 930.0 (TID 134161). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 141.0 in stage 930.0 (TID 134204). 8614 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 80 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 101.0 in stage 930.0 (TID 134179) in 79 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 77.0 in stage 930.0 (TID 134161) in 80 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 141.0 in stage 930.0 (TID 134204) in 79 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 17:09:39 INFO Executor: Finished task 125.0 in stage 930.0 (TID 134195). 8855 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 161.0 in stage 930.0 (TID 134216). 8732 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 125.0 in stage 930.0 (TID 134195) in 79 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 17:09:39 INFO Executor: Finished task 124.0 in stage 930.0 (TID 134194). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 170.0 in stage 930.0 (TID 134224). 8713 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 161.0 in stage 930.0 (TID 134216) in 79 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 17:09:39 INFO Executor: Finished task 171.0 in stage 930.0 (TID 134225). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 124.0 in stage 930.0 (TID 134194) in 80 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 170.0 in stage 930.0 (TID 134224) in 80 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 171.0 in stage 930.0 (TID 134225) in 80 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 17:09:39 INFO Executor: Finished task 157.0 in stage 930.0 (TID 134215). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 19.0 in stage 930.0 (TID 134125). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 70.0 in stage 930.0 (TID 134155). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 157.0 in stage 930.0 (TID 134215) in 80 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 19.0 in stage 930.0 (TID 134125) in 82 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 17:09:39 INFO Executor: Finished task 90.0 in stage 930.0 (TID 134171). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 70.0 in stage 930.0 (TID 134155) in 81 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 17:09:39 INFO Executor: Finished task 187.0 in stage 930.0 (TID 134236). 8724 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 107.0 in stage 930.0 (TID 134185). 8756 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 90.0 in stage 930.0 (TID 134171) in 81 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 17:09:39 INFO Executor: Finished task 123.0 in stage 930.0 (TID 134193). 8871 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 187.0 in stage 930.0 (TID 134236) in 79 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 107.0 in stage 930.0 (TID 134185) in 80 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 123.0 in stage 930.0 (TID 134193) in 80 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 17:09:39 INFO Executor: Finished task 111.0 in stage 930.0 (TID 134187). 8713 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 194.0 in stage 930.0 (TID 134242). 8895 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 109.0 in stage 930.0 (TID 134186). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 111.0 in stage 930.0 (TID 134187) in 80 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 194.0 in stage 930.0 (TID 134242) in 79 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 17:09:39 INFO Executor: Finished task 122.0 in stage 930.0 (TID 134192). 8724 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 109.0 in stage 930.0 (TID 134186) in 80 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 122.0 in stage 930.0 (TID 134192) in 80 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 17:09:39 INFO Executor: Finished task 3.0 in stage 930.0 (TID 134111). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 168.0 in stage 930.0 (TID 134222). 8756 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 3.0 in stage 930.0 (TID 134111) in 83 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 17:09:39 INFO Executor: Finished task 43.0 in stage 930.0 (TID 134139). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 168.0 in stage 930.0 (TID 134222) in 81 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 43.0 in stage 930.0 (TID 134139) in 82 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 17:09:39 INFO Executor: Finished task 48.0 in stage 930.0 (TID 134143). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 142.0 in stage 930.0 (TID 134205). 8748 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 48.0 in stage 930.0 (TID 134143) in 82 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 17:09:39 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 142.0 in stage 930.0 (TID 134205) in 81 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 17:09:39 INFO Executor: Finished task 46.0 in stage 930.0 (TID 134141). 9018 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 80 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 17:09:39 INFO Executor: Finished task 94.0 in stage 930.0 (TID 134175). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 162.0 in stage 930.0 (TID 134217). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 46.0 in stage 930.0 (TID 134141) in 82 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 17:09:39 INFO Executor: Finished task 155.0 in stage 930.0 (TID 134213). 8863 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 113.0 in stage 930.0 (TID 134188). 8863 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 117.0 in stage 930.0 (TID 134190). 8740 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 94.0 in stage 930.0 (TID 134175) in 82 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 17:09:39 INFO Executor: Finished task 80.0 in stage 930.0 (TID 134164). 8879 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 155.0 in stage 930.0 (TID 134213) in 81 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 17:09:39 INFO Executor: Finished task 166.0 in stage 930.0 (TID 134220). 8863 bytes result sent to driver
+26/12/12 17:09:39 INFO Executor: Finished task 191.0 in stage 930.0 (TID 134239). 8962 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 162.0 in stage 930.0 (TID 134217) in 81 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 113.0 in stage 930.0 (TID 134188) in 81 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 117.0 in stage 930.0 (TID 134190) in 81 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 17:09:39 INFO Executor: Finished task 6.0 in stage 930.0 (TID 134113). 8978 bytes result sent to driver
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 80.0 in stage 930.0 (TID 134164) in 82 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 166.0 in stage 930.0 (TID 134220) in 82 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 191.0 in stage 930.0 (TID 134239) in 81 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 17:09:39 INFO TaskSetManager: Finished task 6.0 in stage 930.0 (TID 134113) in 84 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 17:09:39 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 17:09:39 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.087 s
+26/12/12 17:09:39 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 17:09:39 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 17:09:39 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 1.461508 s
+[celeborn] sample 5 query99.sql: 1.600s rows=100
+[celeborn] sample 5 stored 2129528096 shuffle bytes in 33892 files
+26/12/12 17:09:39 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 17:09:39 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 17:09:39 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 17:09:39 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797066272402
+26/12/12 17:09:39 INFO ApplicationHeartbeater: Unregister Application local-1797066272402 with response status: SUCCESS
+26/12/12 17:09:39 INFO MemoryStore: MemoryStore cleared
+26/12/12 17:09:39 INFO BlockManager: BlockManager stopped
+26/12/12 17:09:39 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 17:09:39 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 17:09:39 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 17:09:40 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 17:09:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-27fb1f73-60fe-4b6b-b61d-809ef971a355
+26/12/12 17:09:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-df5370e1-b56f-45a2-a58c-ee2958757b84
+26/12/12 17:09:40 INFO ShutdownHookManager: Deleting directory /tmp/spark-df5370e1-b56f-45a2-a58c-ee2958757b84/pyspark-9c350847-ccd2-42c9-bcf7-f7656ec01f0d
+
+--- sample6 ---
+error lines:
+26/12/12 17:13:46 ERROR AsyncEventQueue: Dropping event from queue appStatus. This likely means one of the listeners is too slow and cannot keep up with the rate at which tasks are being started by the scheduler.
+last 120 lines:
+26/12/12 17:15:01 INFO Executor: Finished task 79.0 in stage 930.0 (TID 134163). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 92.0 in stage 930.0 (TID 134173). 8598 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 170.0 in stage 930.0 (TID 134224). 8713 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 28.0 in stage 930.0 (TID 134131). 8630 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 79.0 in stage 930.0 (TID 134163) in 77 ms on 192.168.20.22 (executor driver) (151/200)
+26/12/12 17:15:01 INFO Executor: Finished task 122.0 in stage 930.0 (TID 134192). 8724 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 4.0 in stage 930.0 (TID 134112) in 78 ms on 192.168.20.22 (executor driver) (152/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 170.0 in stage 930.0 (TID 134224) in 76 ms on 192.168.20.22 (executor driver) (153/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 92.0 in stage 930.0 (TID 134173) in 77 ms on 192.168.20.22 (executor driver) (154/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 28.0 in stage 930.0 (TID 134131) in 78 ms on 192.168.20.22 (executor driver) (155/200)
+26/12/12 17:15:01 INFO Executor: Finished task 7.0 in stage 930.0 (TID 134114). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 187.0 in stage 930.0 (TID 134236). 8724 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 102.0 in stage 930.0 (TID 134180). 8622 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 122.0 in stage 930.0 (TID 134192) in 76 ms on 192.168.20.22 (executor driver) (156/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 7.0 in stage 930.0 (TID 134114) in 78 ms on 192.168.20.22 (executor driver) (157/200)
+26/12/12 17:15:01 INFO Executor: Finished task 43.0 in stage 930.0 (TID 134139). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 102.0 in stage 930.0 (TID 134180) in 77 ms on 192.168.20.22 (executor driver) (158/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 187.0 in stage 930.0 (TID 134236) in 75 ms on 192.168.20.22 (executor driver) (159/200)
+26/12/12 17:15:01 INFO Executor: Finished task 135.0 in stage 930.0 (TID 134199). 8724 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 43.0 in stage 930.0 (TID 134139) in 78 ms on 192.168.20.22 (executor driver) (160/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 135.0 in stage 930.0 (TID 134199) in 77 ms on 192.168.20.22 (executor driver) (161/200)
+26/12/12 17:15:01 INFO Executor: Finished task 49.0 in stage 930.0 (TID 134144). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 23.0 in stage 930.0 (TID 134127). 8622 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 49.0 in stage 930.0 (TID 134144) in 79 ms on 192.168.20.22 (executor driver) (162/200)
+26/12/12 17:15:01 INFO Executor: Finished task 18.0 in stage 930.0 (TID 134124). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 23.0 in stage 930.0 (TID 134127) in 79 ms on 192.168.20.22 (executor driver) (163/200)
+26/12/12 17:15:01 INFO Executor: Finished task 184.0 in stage 930.0 (TID 134233). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 18.0 in stage 930.0 (TID 134124) in 79 ms on 192.168.20.22 (executor driver) (164/200)
+26/12/12 17:15:01 INFO Executor: Finished task 104.0 in stage 930.0 (TID 134182). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 184.0 in stage 930.0 (TID 134233) in 77 ms on 192.168.20.22 (executor driver) (165/200)
+26/12/12 17:15:01 INFO Executor: Finished task 91.0 in stage 930.0 (TID 134172). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 37.0 in stage 930.0 (TID 134136). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 104.0 in stage 930.0 (TID 134182) in 78 ms on 192.168.20.22 (executor driver) (166/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 91.0 in stage 930.0 (TID 134172) in 78 ms on 192.168.20.22 (executor driver) (167/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 37.0 in stage 930.0 (TID 134136) in 79 ms on 192.168.20.22 (executor driver) (168/200)
+26/12/12 17:15:01 INFO Executor: Finished task 117.0 in stage 930.0 (TID 134190). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 196.0 in stage 930.0 (TID 134244). 8614 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 161.0 in stage 930.0 (TID 134216). 8732 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 195.0 in stage 930.0 (TID 134243). 8764 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 117.0 in stage 930.0 (TID 134190) in 77 ms on 192.168.20.22 (executor driver) (169/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 196.0 in stage 930.0 (TID 134244) in 76 ms on 192.168.20.22 (executor driver) (170/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 161.0 in stage 930.0 (TID 134216) in 77 ms on 192.168.20.22 (executor driver) (171/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 195.0 in stage 930.0 (TID 134243) in 77 ms on 192.168.20.22 (executor driver) (172/200)
+26/12/12 17:15:01 INFO Executor: Finished task 111.0 in stage 930.0 (TID 134187). 8713 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 111.0 in stage 930.0 (TID 134187) in 79 ms on 192.168.20.22 (executor driver) (173/200)
+26/12/12 17:15:01 INFO Executor: Finished task 163.0 in stage 930.0 (TID 134218). 8622 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 162.0 in stage 930.0 (TID 134217). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 31.0 in stage 930.0 (TID 134133). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 163.0 in stage 930.0 (TID 134218) in 78 ms on 192.168.20.22 (executor driver) (174/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 162.0 in stage 930.0 (TID 134217) in 78 ms on 192.168.20.22 (executor driver) (175/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 31.0 in stage 930.0 (TID 134133) in 80 ms on 192.168.20.22 (executor driver) (176/200)
+26/12/12 17:15:01 INFO Executor: Finished task 1.0 in stage 930.0 (TID 134109). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 180.0 in stage 930.0 (TID 134231). 8713 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 103.0 in stage 930.0 (TID 134181). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 1.0 in stage 930.0 (TID 134109) in 80 ms on 192.168.20.22 (executor driver) (177/200)
+26/12/12 17:15:01 INFO Executor: Finished task 3.0 in stage 930.0 (TID 134111). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 107.0 in stage 930.0 (TID 134185). 8756 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 180.0 in stage 930.0 (TID 134231) in 78 ms on 192.168.20.22 (executor driver) (178/200)
+26/12/12 17:15:01 INFO Executor: Finished task 9.0 in stage 930.0 (TID 134116). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 171.0 in stage 930.0 (TID 134225). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 103.0 in stage 930.0 (TID 134181) in 79 ms on 192.168.20.22 (executor driver) (179/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 107.0 in stage 930.0 (TID 134185) in 79 ms on 192.168.20.22 (executor driver) (180/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 9.0 in stage 930.0 (TID 134116) in 80 ms on 192.168.20.22 (executor driver) (181/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 3.0 in stage 930.0 (TID 134111) in 80 ms on 192.168.20.22 (executor driver) (182/200)
+26/12/12 17:15:01 INFO Executor: Finished task 94.0 in stage 930.0 (TID 134175). 8740 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 171.0 in stage 930.0 (TID 134225) in 79 ms on 192.168.20.22 (executor driver) (183/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 94.0 in stage 930.0 (TID 134175) in 80 ms on 192.168.20.22 (executor driver) (184/200)
+26/12/12 17:15:01 INFO Executor: Finished task 138.0 in stage 930.0 (TID 134202). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 8.0 in stage 930.0 (TID 134115). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 138.0 in stage 930.0 (TID 134202) in 79 ms on 192.168.20.22 (executor driver) (185/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 8.0 in stage 930.0 (TID 134115) in 81 ms on 192.168.20.22 (executor driver) (186/200)
+26/12/12 17:15:01 INFO Executor: Finished task 166.0 in stage 930.0 (TID 134220). 8863 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 176.0 in stage 930.0 (TID 134229). 8724 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 166.0 in stage 930.0 (TID 134220) in 79 ms on 192.168.20.22 (executor driver) (187/200)
+26/12/12 17:15:01 INFO Executor: Finished task 77.0 in stage 930.0 (TID 134161). 8748 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 57.0 in stage 930.0 (TID 134149). 8724 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 176.0 in stage 930.0 (TID 134229) in 79 ms on 192.168.20.22 (executor driver) (188/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 77.0 in stage 930.0 (TID 134161) in 80 ms on 192.168.20.22 (executor driver) (189/200)
+26/12/12 17:15:01 INFO Executor: Finished task 6.0 in stage 930.0 (TID 134113). 8978 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 105.0 in stage 930.0 (TID 134183). 8847 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 57.0 in stage 930.0 (TID 134149) in 80 ms on 192.168.20.22 (executor driver) (190/200)
+26/12/12 17:15:01 INFO Executor: Finished task 168.0 in stage 930.0 (TID 134222). 8756 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 80.0 in stage 930.0 (TID 134164). 8879 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 105.0 in stage 930.0 (TID 134183) in 81 ms on 192.168.20.22 (executor driver) (191/200)
+26/12/12 17:15:01 INFO Executor: Finished task 11.0 in stage 930.0 (TID 134117). 8863 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 6.0 in stage 930.0 (TID 134113) in 82 ms on 192.168.20.22 (executor driver) (192/200)
+26/12/12 17:15:01 INFO Executor: Finished task 194.0 in stage 930.0 (TID 134242). 8895 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 168.0 in stage 930.0 (TID 134222) in 80 ms on 192.168.20.22 (executor driver) (193/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 80.0 in stage 930.0 (TID 134164) in 81 ms on 192.168.20.22 (executor driver) (194/200)
+26/12/12 17:15:01 INFO Executor: Finished task 88.0 in stage 930.0 (TID 134169). 8903 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 11.0 in stage 930.0 (TID 134117) in 82 ms on 192.168.20.22 (executor driver) (195/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 194.0 in stage 930.0 (TID 134242) in 79 ms on 192.168.20.22 (executor driver) (196/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 88.0 in stage 930.0 (TID 134169) in 81 ms on 192.168.20.22 (executor driver) (197/200)
+26/12/12 17:15:01 INFO Executor: Finished task 191.0 in stage 930.0 (TID 134239). 8962 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 25.0 in stage 930.0 (TID 134128). 9208 bytes result sent to driver
+26/12/12 17:15:01 INFO Executor: Finished task 46.0 in stage 930.0 (TID 134141). 9018 bytes result sent to driver
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 191.0 in stage 930.0 (TID 134239) in 79 ms on 192.168.20.22 (executor driver) (198/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 25.0 in stage 930.0 (TID 134128) in 82 ms on 192.168.20.22 (executor driver) (199/200)
+26/12/12 17:15:01 INFO TaskSetManager: Finished task 46.0 in stage 930.0 (TID 134141) in 82 ms on 192.168.20.22 (executor driver) (200/200)
+26/12/12 17:15:01 INFO TaskSchedulerImpl: Removed TaskSet 930.0, whose tasks have all completed, from pool 
+26/12/12 17:15:01 INFO DAGScheduler: ResultStage 930 (collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112) finished in 0.086 s
+26/12/12 17:15:01 INFO DAGScheduler: Job 523 is finished. Cancelling potential speculative or zombie tasks for this job
+26/12/12 17:15:01 INFO TaskSchedulerImpl: Killing all running tasks in stage 930: Stage finished
+26/12/12 17:15:01 INFO DAGScheduler: Job 523 finished: collect at /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/Bigdata/celeborn/scripts/workload/run_queries.py:112, took 0.811210 s
+[celeborn] sample 6 query99.sql: 0.962s rows=100
+[celeborn] sample 6 stored 2207173030 shuffle bytes in 38495 files
+26/12/12 17:15:02 INFO SparkContext: SparkContext is stopping with exitCode 0.
+26/12/12 17:15:02 INFO MapOutputTrackerMasterEndpoint: MapOutputTrackerMasterEndpoint stopped!
+26/12/12 17:15:02 WARN ShuffleClientImpl: Shuffle client has been shutdown!
+26/12/12 17:15:02 INFO ApplicationHeartbeater: Stop Application heartbeat local-1797066593315
+26/12/12 17:15:02 INFO ApplicationHeartbeater: Unregister Application local-1797066593315 with response status: SUCCESS
+26/12/12 17:15:02 INFO MemoryStore: MemoryStore cleared
+26/12/12 17:15:02 INFO BlockManager: BlockManager stopped
+26/12/12 17:15:02 INFO BlockManagerMaster: BlockManagerMaster stopped
+26/12/12 17:15:02 INFO OutputCommitCoordinator$OutputCommitCoordinatorEndpoint: OutputCommitCoordinator stopped!
+26/12/12 17:15:02 INFO SparkContext: Successfully stopped SparkContext
+26/12/12 17:15:02 INFO ShutdownHookManager: Shutdown hook called
+26/12/12 17:15:02 INFO ShutdownHookManager: Deleting directory /tmp/spark-1024a8d6-05a4-4684-927e-5eca08bbe3a2
+26/12/12 17:15:02 INFO ShutdownHookManager: Deleting directory /tmp/spark-6e6fe875-4cb1-4d5a-bcf3-79bb9b1c4710
+26/12/12 17:15:02 INFO ShutdownHookManager: Deleting directory /tmp/spark-6e6fe875-4cb1-4d5a-bcf3-79bb9b1c4710/pyspark-27ea58a4-49b6-4262-a1aa-c69be0cfe1a1
