@@ -483,6 +483,26 @@ mysql_afot_bootstrap_build() {
     log_message "bootstrap server: $("$(mysql_afot_bootstrap_dir)/bin/mysqld" --version 2>/dev/null)"
 }
 
+mysql_afot_clear_stray_servers() {
+    local pids pid waited=0
+    while :; do
+        pids="$(ps -eo pid=,args= | awk '/[m]ysqld/ && /boostkit-perf\/mysql/ {print $1}' | tr '\n' ' ')"
+        if [[ -z "${pids// /}" ]]; then
+            return 0
+        fi
+        (( waited == 0 )) && log_message "warning: stray mysqld still running after dataset preparation: ${pids}"
+        for pid in ${pids}; do
+            kill -9 "${pid}" 2>/dev/null || true
+        done
+        sleep 2
+        waited=$((waited + 2))
+        if (( waited >= 120 )); then
+            log_message "ERROR: cannot stop the leftover mysqld processes: ${pids}"
+            return 40
+        fi
+    done
+}
+
 mysql_afot_prepare_dataset() {
     local bootstrap_dir log="${RESULTS_DIR}/build/profile-dataset.log"
     bootstrap_dir="$(mysql_afot_bootstrap_dir)"
@@ -499,8 +519,10 @@ mysql_afot_prepare_dataset() {
         log_message "ERROR: failed to prepare the profiling dataset (see ${log})"
         return 40
     fi
+    mysql_afot_clear_stray_servers || return 40
     if pgrep -x mysqld >/dev/null 2>&1; then
         log_message "ERROR: a mysqld is still running after dataset preparation; A-FOT refuses to start with one present"
+        ps -eo pid=,args= | awk '/[m]ysqld/ {print}' | tee -a "${log}" >&2
         return 40
     fi
     rm -rf -- "${bootstrap_dir}" || return 30

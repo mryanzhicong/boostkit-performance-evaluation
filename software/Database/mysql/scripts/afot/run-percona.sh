@@ -56,8 +56,21 @@ fail() {
     exit 1
 }
 
+mysqld_pids() {
+    # The pid file is removed early during a clean shutdown, so also look for
+    # the process by the data directory it was started with.
+    local pids=""
+    if [[ -s "${pid_file}" ]] && kill -0 "$(cat "${pid_file}")" 2>/dev/null; then
+        pids="$(cat "${pid_file}")"
+    fi
+    pids="${pids} $(pgrep -f -- "--datadir=${data_dir}" 2>/dev/null || true)"
+    printf '%s\n' "${pids}"
+}
+
 server_is_running() {
-    [[ -s "${pid_file}" ]] && kill -0 "$(cat "${pid_file}")" 2>/dev/null
+    local -a pids
+    read -r -a pids <<< "$(mysqld_pids)"
+    (( ${#pids[@]} > 0 ))
 }
 
 wait_for_server() {
@@ -92,8 +105,11 @@ stop_server() {
             sleep 1
             waited=$((waited + 1))
             if (( waited >= 120 )); then
+                local pid
                 log_error "mysqld did not stop within 120s; sending SIGKILL"
-                kill -9 "$(cat "${pid_file}")" 2>/dev/null || true
+                for pid in $(mysqld_pids); do
+                    kill -9 "${pid}" 2>/dev/null || true
+                done
                 break
             fi
         done
