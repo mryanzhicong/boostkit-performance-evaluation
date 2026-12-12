@@ -25,11 +25,16 @@ def test_document_profile_and_sql_command(monkeypatch, tmp_path):
 
 def test_asset_lock_has_complete_digests():
     specs = json.loads((ROOT / 'assets.json').read_text())
-    assert specs
+    entries = []
     for item in specs.values():
+        entries.extend([item] if 'filename' in item else list(item.values()))
+    assert entries
+    for item in entries:
         assert len(item['digest']) == hashlib.new(item['algorithm']).digest_size*2
         assert not Path(item['filename']).is_absolute() and '..' not in Path(item['filename']).parts
         assert not any(bad in item['filename'] for bad in ('_bak', 'runerror', '_slow'))
+    # The Bolt bundle is published per machine; both supported machines are pinned.
+    assert set(specs['bundle']) == {'aarch64', 'x86_64'}
 
 def test_entry_usage_does_not_start_services():
     p = subprocess.run(['bash', str(ROOT / (ROOT.name+'_test.sh')), '--help'], capture_output=True, text=True)
@@ -63,13 +68,12 @@ def test_effective_configuration_has_no_unexpanded_paths(monkeypatch, tmp_path):
         assert actual['spark.memory.offHeap.size'] == '35g'
         assert actual['spark.gluten.sql.columnar.backend.lib'] == ROOT.name
 
-def test_x86_and_optimized_fail_before_services():
+def test_optimized_variant_fails_before_services():
     import os
     adapter = ROOT / 'scripts/adapter.sh'
-    for architecture, variant, expected in [('x86_64','base',20), ('aarch64','optimized',10)]:
-        p = subprocess.run(['bash','-c',f'source "{adapter}"; configure_runtime_paths'],
-            env=os.environ | {'EXPECTED_ARCH':architecture,'PERF_VARIANT':variant}, capture_output=True, text=True)
-        assert p.returncode == expected
+    p = subprocess.run(['bash','-c',f'source "{adapter}"; configure_runtime_paths'],
+        env=os.environ | {'EXPECTED_ARCH':'aarch64','PERF_VARIANT':'optimized'}, capture_output=True, text=True)
+    assert p.returncode == 10
 
 def test_prewarm_seeds_verified_local_sources(tmp_path):
     sys.path.insert(0, str(ROOT / 'scripts'))
@@ -183,7 +187,8 @@ def test_offline_asset_checker_validates_conan_source_names(tmp_path):
     (sources / 'not-a-digest').write_bytes(b'x')
     records = checker.conan_records(tmp_path, 'aarch64')
     assert [r['status'] for r in records if r['name'] != 'conan-sources'] == ['mismatch']
-    assert checker.conan_records(tmp_path, 'x86_64')[0]['status'] == 'skipped'
+    assert checker.conan_records(tmp_path, 'x86_64')[0]['status'] == 'ok'
+    assert checker.conan_records(tmp_path / 'absent', 'x86_64')[0]['status'] == 'missing'
 
 
 def test_offline_asset_checker_json_and_exit_code(tmp_path):

@@ -17,6 +17,28 @@ REPO_REF="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["sou
 LLVM_VERSION="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["source"]["llvm_version"])' "$ADAPTER/profile.json")"
 
 LLVM_PREFIX="/opt/clang-${LLVM_VERSION}"
+TARGET_ARCH="$(uname -m)"
+case "$TARGET_ARCH" in
+    aarch64|arm64) TARGET_ARCH=aarch64 ;;
+    x86_64|amd64) TARGET_ARCH=x86_64 ;;
+    *) echo "[bolt-source] ERROR: unsupported build architecture: ${TARGET_ARCH}" >&2; exit 1 ;;
+esac
+if [[ -n "${EXPECTED_ARCH:-}" && "${EXPECTED_ARCH}" != "${TARGET_ARCH}" ]]; then
+    echo "[bolt-source] ERROR: container is ${TARGET_ARCH} but the job targets ${EXPECTED_ARCH}" >&2
+    exit 1
+fi
+case "$TARGET_ARCH" in
+    aarch64)
+        LLVM_NAME="LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+        LLVM_SHA256="805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34"
+        CONAN_ARCH=armv8
+        ;;
+    x86_64)
+        LLVM_NAME="LLVM-${LLVM_VERSION}-Linux-X64.tar.xz"
+        LLVM_SHA256="df0e1ecf16caf3489a272a5eea4eec9b0d82878f6477fa309504f918a0006384"
+        CONAN_ARCH=x86_64
+        ;;
+esac
 SRC="${WORK}/bolt-source"
 DOWNLOADS="${WORK}/downloads"
 # Reuse a persistent Conan cache to keep built dependencies between runs; the
@@ -59,9 +81,8 @@ command -v git >/dev/null || fail "git is missing"
 say "cmake $(cmake --version | head -1) / ninja $(ninja --version)"
 
 # 2. Clang 22 binary toolchain (upstream requires Clang 22; openEuler ships older).
-LLVM_SHA256="805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34"
 if [[ ! -x "${LLVM_PREFIX}/bin/clang" ]]; then
-    name="LLVM-${LLVM_VERSION}-Linux-ARM64.tar.xz"
+    name="${LLVM_NAME}"
     tarball="${DOWNLOADS}/${name}"
     release="https://github.com/llvm/llvm-project/releases/download/llvmorg-${LLVM_VERSION}/${name}"
     # Probe every mirror first: the lab mirror is fast, the release CDN is not,
@@ -218,7 +239,7 @@ if ! python3 "${SRC}/scripts/configure-conan-profile.py" --compiler clang-22; th
     write_profile() {
         cat > "$1" <<PROFILE
 [settings]
-arch=armv8
+arch=${CONAN_ARCH}
 build_type=Release
 compiler=clang
 compiler.cppstd=gnu23
@@ -238,7 +259,7 @@ conan profile show -pr:h host-profile > "${RESULTS}/bolt-source-conan-profile.lo
 # Build them with the distribution GCC; Clang 22 is only needed for Bolt itself.
 cat > "${CONAN_HOME}/profiles/build-profile" <<PROFILE
 [settings]
-arch=armv8
+arch=${CONAN_ARCH}
 build_type=Release
 compiler=gcc
 compiler.cppstd=gnu17
@@ -260,10 +281,16 @@ if [[ -d "$GCC_LIBDIR" && -f "${GCC_LIBDIR}/crtbeginS.o" ]]; then
     for profile in host-profile build-profile; do
         file="${CONAN_HOME}/profiles/${profile}"
         [[ -f "$file" ]] || continue
-        # Pin the baseline ISA: on SVE-capable hosts Bolt's mixed NEON/SVE batch
-        # code fails to compile, while the NEON path is what upstream CI covers.
-        sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}','-march=armv8-a']|" "$file"
-        sed -i "s|^tools\.build:cflags=.*|tools.build:cflags=['-march=armv8-a']|" "$file"
+        # Pin the baseline ISA on aarch64: on SVE-capable hosts Bolt's mixed
+        # NEON/SVE batch code fails to compile, while the NEON path is what
+        # upstream CI covers. x86_64 keeps the toolchain's default ISA.
+        if [[ "$TARGET_ARCH" == "aarch64" ]]; then
+            sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}','-march=armv8-a']|" "$file"
+            sed -i "s|^tools\.build:cflags=.*|tools.build:cflags=['-march=armv8-a']|" "$file"
+        else
+            sed -i "s|^tools\.build:cxxflags=.*|tools.build:cxxflags=['--gcc-install-dir=${GCC_LIBDIR}']|" "$file"
+            sed -i "s|^tools\.build:cflags=.*|tools.build:cflags=[]|" "$file"
+        fi
     done
     say "gcc runtime libraries: ${GCC_LIBDIR}"
 fi
@@ -276,7 +303,7 @@ python3 "${ADAPTER}/scripts/prewarm_sources.py" "${prewarm_args[@]}" || say "sou
 # A stale in-flight marker makes Conan discard a complete source backup.
 rm -f "${CONAN_HOME}"/source-backup/s/*.dirty
 
-say "building Bolt (release, spark compatible, no JIT)"
+say "building Bolt for ${TARGET_ARCH} (release, spark compatible, no JIT)"
 started="$(date -u '+%Y-%m-%dT%H:%M:%SZ')"
 cd "$SRC"
 NUM_THREADS="$(nproc)" make conan_build BUILD_TYPE=Release \

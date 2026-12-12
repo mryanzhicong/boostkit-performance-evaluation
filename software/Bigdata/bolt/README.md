@@ -6,7 +6,7 @@
 
 本轮把 Bolt 的获取方式从"只解压预编译包"扩展为"从上游源码编译"：
 
-- 构建阶段在任务容器内执行 [scripts/build_native.sh](scripts/build_native.sh)：安装 Clang 22（LLVM 22.1.8 ARM64 官方二进制）、Conan 2、cmake/ninja，克隆 `https://github.com/bytedance/bolt.git`（上游默认分支是 `main`，仓库没有 `master`；可在 profile.json 的 `source.ref` 调整），再执行 `make conan_build BUILD_TYPE=Release CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False"`。
+- 构建阶段在任务容器内执行 [scripts/build_native.sh](scripts/build_native.sh)：按容器架构安装 Clang 22（LLVM 22.1.8 官方二进制：aarch64 用 ARM64、x86_64 用 X64）、Conan 2、cmake/ninja，克隆 `https://github.com/bytedance/bolt.git`（上游默认分支是 `main`，仓库没有 `master`；可在 profile.json 的 `source.ref` 调整），再执行 `make conan_build BUILD_TYPE=Release CONAN_OPTIONS="-o bolt/*:spark_compatible=True -o bolt/*:enable_jit=False"`。
 - 关闭 JIT 是为了不额外拉取 llvm-core 依赖；Spark 兼容模式保持打开。
 - 产物与证据写入 `bolt-source-build.json`（仓库、commit、Clang/Conan 版本、起止时间、原生库列表）。
 - 本轮 TPC-DS 仍使用 assets.json 固定的 Gluten 包：Spark 需要 Gluten jar + libgluten.so，只换 Bolt 原生库无法被 Spark 加载；把 TPC-DS 切到源码产物（bolt master + apache/gluten main）是后续步骤。
@@ -22,7 +22,7 @@
 
 ## 准备与执行（当前不要启动）
 
-本次只执行本地静态和单元检查，以下命令留待另行授权后在 **Linux aarch64** 使用。本 PR 不提供已测结论；x86_64 明确拒绝执行，避免错误使用 ARM 包。
+本次只执行本地静态和单元检查，以下命令留待另行授权后在 **Linux aarch64 / x86_64** 使用。两个架构各自固定自己的 Gluten/Bolt 包与 Clang 工具链，运行时按容器架构选择；不会把 ARM 包用到 x86 上。
 
 1. 安装宿主 Docker、Python 3.9+、curl、GNU coreutils、Bash 4+；不得替换宿主 Java/Hadoop/Hive。
 2. 按 [本地依赖（离线预置）](#本地依赖离线预置) 把离线文件放到 `/home/runner/software/bolt/packages` 与 `/home/runner/software/spark/packages`（Spark 公共包），或通过 `PERF_ASSET_DIR` / `PERF_SPARK_PACKAGES` 指向同样布局的只读来源目录。具备公开地址的资产自动下载并核验；无公开地址的资产（`bolt_arm.zip`、`conan-sources/`、`native/libhdfs.so.0.0.0`）必须提前预置。
@@ -72,16 +72,20 @@ echo "226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64  /home/ru
   | sudo sha256sum -c -
 ```
 
-本组件离线包（`/home/runner/software/bolt/packages`，Bolt 只支持 aarch64）：
+本组件离线包（`/home/runner/software/bolt/packages`，按架构各取所需）：
 
 | 文件 | 架构 | 来源 | 校验 |
 |---|---|---|---|
 | `llvm/LLVM-22.1.8-Linux-ARM64.tar.xz` | aarch64 | [llvm-project releases](https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-Linux-ARM64.tar.xz) | sha256 `805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34` |
-| `conan-sources/<sha256>` | aarch64 | 成功构建后 `scripts/export_conan_sources.sh <conan-home> <dest>` 导出；文件名即 Conan 期望的源包 sha256 | 文件名与内容 sha256 一致 |
-| `native/libhdfs.so.0.0.0` | aarch64 | openEuler `libhdfs` RPM（`/usr/lib64/libhdfs.so.0.0.0`）或自建 Hadoop 的 `lib/native` | 仅检查存在性 |
+| `llvm/LLVM-22.1.8-Linux-X64.tar.xz` | x86_64 | [llvm-project releases](https://github.com/llvm/llvm-project/releases/download/llvmorg-22.1.8/LLVM-22.1.8-Linux-X64.tar.xz) | sha256 `df0e1ecf16caf3489a272a5eea4eec9b0d82878f6477fa309504f918a0006384` |
+| `conan-sources/<sha256>` | 两架构共用 | 成功构建后 `scripts/export_conan_sources.sh <conan-home> <dest>` 导出；文件名即 Conan 期望的源包 sha256（源码包与架构无关） | 文件名与内容 sha256 一致 |
+| `native/libhdfs.so.0.0.0` | 两架构共用 | openEuler `libhdfs` RPM（`/usr/lib64/libhdfs.so.0.0.0`，各架构自装）或自建 Hadoop 的 `lib/native` | 仅检查存在性 |
 | `bolt_arm.zip` | aarch64 | [gitcode bolt release](https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/bolt/bolt_arm.zip) | sha256 `5e960a81a86ed3fc365e5d518b2248fc97edff984f67dbad60972533fab4c349` |
-| `tzdata2025b.tar.gz` | aarch64 | [IANA](https://ftp.iana.org/tz/releases/tzdata2025b.tar.gz) | sha256 `11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474` |
-| `tzcode2025b.tar.gz` | aarch64 | [IANA](https://ftp.iana.org/tz/releases/tzcode2025b.tar.gz) | sha256 `05f8fedb3525ee70d49c87d3fae78a8a0dbae4fe87aa565c65cda9948ae135ec` |
+| `bolt_x86.zip` | x86_64 | [gitcode bolt release](https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/bolt/bolt_x86.zip) | sha256 `9963daef76b8597236b1808c2fc19908f77484e924edcfe8c5df89764febd168` |
+| `tzdata2025b.tar.gz` | 两架构共用 | [IANA](https://ftp.iana.org/tz/releases/tzdata2025b.tar.gz) | sha256 `11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474` |
+| `tzcode2025b.tar.gz` | 两架构共用 | [IANA](https://ftp.iana.org/tz/releases/tzcode2025b.tar.gz) | sha256 `05f8fedb3525ee70d49c87d3fae78a8a0dbae4fe87aa565c65cda9948ae135ec` |
+
+`assets.json` 的 `bundle` 按架构分组（`aarch64` / `x86_64`），运行时按容器架构取包并校验，缺项直接失败，不会跨架构替换。
 
 `scripts/build_native.sh` 另外优先使用 `${PERF_ASSET_DIR}/conan-center-index.git`（裸仓库，或含
 `.git` 的目录）：存在且含目标 ref 时用 `file://` 本地克隆替代上游 GitHub 克隆，否则保留原在线行为。
@@ -91,7 +95,7 @@ echo "226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64  /home/ru
 
 ```bash
 python3 software/Bigdata/bolt/scripts/check_offline_assets.py                # 本机架构
-python3 software/Bigdata/bolt/scripts/check_offline_assets.py --arch x86_64  # 只看 Spark 公共包的 x86 文件
+python3 software/Bigdata/bolt/scripts/check_offline_assets.py --arch x86_64  # 只检查 x86_64 需要的文件
 python3 software/Bigdata/bolt/scripts/check_offline_assets.py --json         # CI 消费
 ```
 

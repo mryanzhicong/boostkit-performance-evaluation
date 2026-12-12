@@ -46,11 +46,25 @@ def test_offline_assets_and_architecture(tmp_path, monkeypatch):
     for p in (cache, work, results):
         p.mkdir()
     (cache / "test.jar").write_bytes(b"fixed")
-    (root / "assets.json").write_text(json.dumps({"jar": {"filename": "test.jar", "digest": hashlib.sha256(b"fixed").hexdigest()}}))
+    digest = hashlib.sha256(b"fixed").hexdigest()
     monkeypatch.setenv("PERF_ASSET_DIR", str(cache))
-    with pytest.raises(ValueError, match="aarch64"):
+    # Entries without an architecture map are shared by every supported machine.
+    (root / "assets.json").write_text(json.dumps({"jar": {"filename": "test.jar", "digest": digest}}))
+    assert prepare_assets(work, results, "x86_64")["extension_jar"]["sha256"] == digest
+    assert prepare_assets(work, results, "aarch64")["extension_jar"]["sha256"] == digest
+    # Per-architecture entries resolve to the requested machine only.
+    (cache / "test-arm.zip").write_bytes(b"arm")
+    (cache / "test-x86.zip").write_bytes(b"x86")
+    (root / "assets.json").write_text(json.dumps({"bundle": {
+        "aarch64": {"filename": "test-arm.zip", "digest": hashlib.sha256(b"arm").hexdigest()},
+        "x86_64": {"filename": "test-x86.zip", "digest": hashlib.sha256(b"x86").hexdigest()}}}))
+    assert prepare_assets(work, results, "x86_64")["extension_bundle"]["filename"] == "test-x86.zip"
+    assert prepare_assets(work, results, "aarch64")["extension_bundle"]["filename"] == "test-arm.zip"
+    # A machine without an entry fails closed instead of borrowing another one.
+    (root / "assets.json").write_text(json.dumps({"bundle": {
+        "aarch64": {"filename": "test-arm.zip", "digest": hashlib.sha256(b"arm").hexdigest()}}}))
+    with pytest.raises(ValueError, match="x86_64"):
         prepare_assets(work, results, "x86_64")
-    assert prepare_assets(work, results, "aarch64")["extension_jar"]["sha256"] == hashlib.sha256(b"fixed").hexdigest()
 
 
 def test_resource_and_database_profile(tmp_path, monkeypatch):
@@ -76,9 +90,15 @@ def test_migration_rejects_loss_failures_duplicates_and_missing_tables(tmp_path,
         validate_migration(p, {"a", "b"})
 
 
-def test_native_library_rejects_wrong_elf(tmp_path):
+def test_native_library_rejects_wrong_elf(tmp_path, monkeypatch):
     p = tmp_path / "libtest.so"
     p.write_bytes(b"\x7fELF\x02\x01" + bytes(12) + (62).to_bytes(2, "little"))
+    check_elf(p, 62)
+    with pytest.raises(ValueError, match="architecture"):
+        check_elf(p, 183)
+    monkeypatch.setenv("EXPECTED_ARCH", "x86_64")
+    check_elf(p)
+    monkeypatch.setenv("EXPECTED_ARCH", "aarch64")
     with pytest.raises(ValueError, match="architecture"):
         check_elf(p)
 

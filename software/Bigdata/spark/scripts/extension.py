@@ -40,19 +40,29 @@ def validate_asset(path: Path, spec: dict) -> None:
             f"{spec['digest']}; stage a verified copy at {path})")
 
 
+def arch_spec(spec: dict, arch: str) -> dict:
+    """Resolve a per-architecture asset entry into the spec for one architecture."""
+    if "filename" in spec:
+        return spec
+    try:
+        return spec[arch]
+    except KeyError:
+        raise ValueError(
+            f"Asset is not published for {arch} (entries: {', '.join(sorted(spec))})") from None
+
+
 def prepare_assets(work: Path, results: Path, arch: str) -> dict:
     cfg = adapter_config()
     if not cfg:
         return {}
-    if arch != "aarch64":
-        raise ValueError("These document-pinned native adapters currently support only aarch64")
     root = Path(os.environ["PERF_ADAPTER_DIR"])
     manifest = json.loads((root / "assets.json").read_text())
     cache = Path(os.environ.get("PERF_ASSET_DIR", f"/home/runner/software/{cfg['name']}/packages"))
     dest = work / "extension-assets"
     dest.mkdir(exist_ok=True)
     records = {}
-    for key, spec in manifest.items():
+    for key, entry in manifest.items():
+        spec = arch_spec(entry, arch)
         relative = Path(spec["filename"])
         if relative.is_absolute() or ".." in relative.parts:
             raise ValueError("Unsafe extension asset path")
@@ -90,7 +100,13 @@ def prepare_assets(work: Path, results: Path, arch: str) -> dict:
     return records
 
 
-def check_elf(path: Path, machine: int = 183) -> None:
+def native_machine() -> int:
+    """ELF e_machine of the target: AArch64 (183) or x86-64 (62)."""
+    return 183 if os.environ.get("EXPECTED_ARCH") == "aarch64" else 62
+
+
+def check_elf(path: Path, machine: int | None = None) -> None:
+    machine = native_machine() if machine is None else machine
     with path.open("rb") as stream:
         header = stream.read(20)
     if header[:4] != b"\x7fELF" or header[5] != 1 or int.from_bytes(header[18:20], "little") != machine:

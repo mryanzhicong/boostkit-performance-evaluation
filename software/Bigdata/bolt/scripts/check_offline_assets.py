@@ -52,20 +52,26 @@ BOLT_ASSETS = (
     Asset("llvm/LLVM-22.1.8-Linux-ARM64.tar.xz", "sha256",
           "805efad2bb91cb4967fa569e0881d10c0f69c04461cf671cccbae19f547acc34",
           ("aarch64",), LLVM + "LLVM-22.1.8-Linux-ARM64.tar.xz", "Clang 22 toolchain"),
+    Asset("llvm/LLVM-22.1.8-Linux-X64.tar.xz", "sha256",
+          "df0e1ecf16caf3489a272a5eea4eec9b0d82878f6477fa309504f918a0006384",
+          ("x86_64",), LLVM + "LLVM-22.1.8-Linux-X64.tar.xz", "Clang 22 toolchain"),
     # Apache Hadoop 3.2.0 omits libhdfs; Bolt reads HDFS through it. The file is
     # copied from here, or from /usr/lib64 after installing the openEuler RPM,
     # so a digest lock would also pin unrelated distribution rebuilds.
-    Asset("native/libhdfs.so.0.0.0", None, None, ("aarch64",),
+    Asset("native/libhdfs.so.0.0.0", None, None, ("aarch64", "x86_64"),
           "dnf install -y libhdfs", "JNI HDFS client (any verified build)"),
     Asset("bolt_arm.zip", "sha256",
           "5e960a81a86ed3fc365e5d518b2248fc97edff984f67dbad60972533fab4c349",
           ("aarch64",), GITCODE + "bolt/bolt_arm.zip", "Gluten/Bolt bundle"),
+    Asset("bolt_x86.zip", "sha256",
+          "9963daef76b8597236b1808c2fc19908f77484e924edcfe8c5df89764febd168",
+          ("x86_64",), GITCODE + "bolt/bolt_x86.zip", "Gluten/Bolt bundle"),
     Asset("tzdata2025b.tar.gz", "sha256",
           "11810413345fc7805017e27ea9fa4885fd74cd61b2911711ad038f5d28d71474",
-          ("aarch64",), IANA + "tzdata2025b.tar.gz", "IANA data"),
+          ("aarch64", "x86_64"), IANA + "tzdata2025b.tar.gz", "IANA data"),
     Asset("tzcode2025b.tar.gz", "sha256",
           "05f8fedb3525ee70d49c87d3fae78a8a0dbae4fe87aa565c65cda9948ae135ec",
-          ("aarch64",), IANA + "tzcode2025b.tar.gz", "IANA code"),
+          ("aarch64", "x86_64"), IANA + "tzcode2025b.tar.gz", "IANA code"),
 )
 
 SPARK_ASSETS = (
@@ -154,11 +160,8 @@ def conan_records(root: Path, arch: str) -> list[dict]:
     """conan-sources holds one archive per sha256; the name is the checksum."""
     base = {"tree": "bolt", "name": "conan-sources", "path": str(root / "conan-sources"),
             "algorithm": "sha256", "expected": "<sha256>", "actual": "",
-            "archs": ["aarch64"], "url": "", "note": "Conan source archives",
+            "archs": ["aarch64", "x86_64"], "url": "", "note": "Conan source archives",
             "status": "ok", "detail": ""}
-    if arch != "aarch64":
-        base.update(status="skipped", detail="Bolt is aarch64-only")
-        return [base]
     directory = Path(base["path"])
     if not directory.is_dir():
         base.update(status="missing", detail="directory is not staged")
@@ -177,7 +180,7 @@ def conan_records(root: Path, arch: str) -> list[dict]:
     for path in archives:
         item = {"tree": "bolt", "name": f"conan-sources/{path.name}", "path": str(path),
                 "algorithm": "sha256", "expected": path.name, "actual": "",
-                "archs": ["aarch64"], "url": "", "note": "Conan source archive",
+                "archs": ["aarch64", "x86_64"], "url": "", "note": "Conan source archive",
                 "status": "ok", "detail": ""}
         if not SHA256_NAME.fullmatch(path.name):
             item.update(status="mismatch", detail="file name is not a sha256")
