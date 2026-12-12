@@ -124,6 +124,7 @@ def test_timeout_preserves_failure_and_stops_later_queries(tmp_path, monkeypatch
     r = object.__new__(module.Runtime)
     r.results, r.home, r.env = tmp_path, tmp_path, {}
     r.paths = {"tpcds": str(tmp_path), "velox_jar": str(tmp_path / "bundle.jar")}
+    r.dataset_db = module.ORC_DB
     r.command = lambda args: args
     r.allocation_monitor = lambda stop, samples: None
     (tmp_path / "runtime-context.json").write_text(json.dumps(RUNTIME_CONTEXT))
