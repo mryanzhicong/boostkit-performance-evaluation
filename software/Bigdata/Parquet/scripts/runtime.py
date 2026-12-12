@@ -23,11 +23,8 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
-# 本分支的 TPC-DS 数据集使用 Parquet（ORC 版本保留在 codex/adapter-spark-3.5.2 分支）。
-# 测试工具包的 tpcds-setup.sh 用 FORMAT 同时决定 DDL 的 ``stored as ${FILE}``
-# 和库名 ``tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}``，因此只传
-# FORMAT=parquet 即可，不需要改写工具包里的 DDL。
-DATASET_FORMAT = "parquet"
+# 鏈垎鏀殑 TPC-DS 鏁版嵁闆嗕娇鐢?Parquet锛圤RC 鐗堟湰淇濈暀鍦?codex/adapter-spark-3.5.2 鍒嗘敮锛夈€?# 娴嬭瘯宸ュ叿鍖呯殑 tpcds-setup.sh 鐢?FORMAT 鍚屾椂鍐冲畾 DDL 鐨?``stored as ${FILE}``
+# 鍜屽簱鍚?``tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}``锛屽洜姝ゅ彧浼?# FORMAT=parquet 鍗冲彲锛屼笉闇€瑕佹敼鍐欏伐鍏峰寘閲岀殑 DDL銆?DATASET_FORMAT = "parquet"
 DATASET_SCALE = 100
 DATASET_DB = f"tpcds_bin_partitioned_decimal_{DATASET_FORMAT}_{DATASET_SCALE}"
 SPARK_CONF = {
@@ -495,7 +492,7 @@ class Runtime:
         generated = self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
                               timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
         match = re.search(r"Data loaded into database (\S+)", generated)
-        db = match.group(1) if match else DATASET_DB
+        db = match.group(1).rstrip(".") if match else DATASET_DB
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
