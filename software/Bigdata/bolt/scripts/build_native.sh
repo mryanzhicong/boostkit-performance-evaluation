@@ -65,7 +65,8 @@ export no_proxy="${no_proxy:-localhost,127.0.0.1,::1},gh-proxy.test.osinfra.cn,m
 export NO_PROXY="$no_proxy"
 packages=(git cmake ninja-build python3-pip autoconf automake libtool \
     bison flex perl-IPC-Cmd patch wget xz zlib-devel libcurl-devel \
-    openssl-devel lz4-devel zstd-devel libatomic libstdc++-static)
+    openssl-devel lz4-devel zstd-devel libatomic libstdc++-static \
+    libquadmath-devel)
 if ! dnf install -y "${packages[@]}"; then
     say "bulk package install failed; retrying package by package"
     for package in "${packages[@]}"; do
