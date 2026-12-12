@@ -43,7 +43,7 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 | Gluten/Velox bundle（aarch64） | `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox 内部件，离线 runner 不可下载，由运维预置到上述公共目录，构建时只做校验与复制 |
 | Velox 第三方 native 库（aarch64） | `velox-deps-aarch64-openEuler_24.03.tar.gz` | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 同上（onebox `lib64/` 目录，238 个 soname） |
 | Boost 1.84.0 源码（补 `libvelox.so` 的 soname，两架构共用） | `boost-1.84.0.tar.gz` | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release；命中公共目录缓存时直接复制，容器内只编 `atomic/thread/system/regex/program_options/filesystem/context` 七个库 |
-| Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 同一内部件的 x86_64 变体（centos_7 构建，原生库随包） |
+| Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `e7d87a17670286cb4821e077fd46774c2fb68cece2ea323949cec41e9e5aa2dc` | 运维构建产物，放在流水线构建机 `121.37.54.238:8700:/home/build/gluten/package/target/`；已镜像到仓库 release `perf-assets`，离线 runner 直连 GitHub 下载，校验值不符即失败 |
 | Spark | `spark-3.5.2-bin-hadoop3.tgz` | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org/dist/spark/spark-3.5.2/` |
 | Hadoop | `hadoop-3.2.0.tar.gz` | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org/dist/hadoop/common/hadoop-3.2.0/` |
 | Hive | `apache-hive-3.1.0-bin.tar.gz` | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `archive.apache.org/dist/hive/hive-3.1.0/` |
@@ -56,8 +56,9 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 | TPC-DS（x86_64） | `hive-testbench-hdp3-x86.zip` | sha256 `7248c0f9d3d4dfe8435cd6e8137c2023ed8008dcf9bc2d55ff7f2427699b81ee` | 同上（x86_64 变体，仅消费其中的 DDL 与查询文本） |
 
 ZooKeeper 3.4.6 与 MySQL Connector/J 5.1.49 的上游只发布 SHA-1，这里保留该事实并在 `sources.json`
-里记录算法，其余包使用 SHA-256/SHA-512。Gluten/Velox 的两个内部件不联网下载：预置件缺失或校验不符时
-构建阶段立即报错（提示把文件放进 `/home/runner/software/velox/packages/`），不会退化到公共 x86_64 包。
+里记录算法，其余包使用 SHA-256/SHA-512。Gluten/Velox 的两个内部件优先命中公共目录缓存；缺失时先尝试本机镜像目录
+（`VELOX_STAGED_SOURCE_DIRS`，默认 `/home/build/gluten/package/target`），再回落到仓库 release
+`perf-assets` 下载，校验值不符即失败，不会退化到公共 x86_64 包。
 Boost 1.84.0 是公开归档，但离线 runner 直连 GitHub release 只有几十 KB/s，因此同样预置在上述公共目录；
 缓存缺失时才会回落到 `github.com/boostorg/boost` 的 1.84.0 release 下载路径。
 以下是实际命令形态（`${PERF_WORK_DIR}` 由 `PERF_WORK_DIR` 环境变量或默认值
