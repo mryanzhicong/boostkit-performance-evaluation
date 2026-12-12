@@ -40,6 +40,17 @@ SOURCES = {
 # the bundle carries and then links the in-container Boost 1.84 build).
 VELOX_STAGED_DIR = Path("/home/runner/software/velox/packages")
 STAGED_CACHES = [VELOX_STAGED_DIR]
+# The operator keeps the prebuilt bundle on the pipeline server instead of the
+# offline runner cache. Copy it into the staging cache (and verify the digest)
+# before the build stage, so x86_64 runs do not depend on a manual pre-stage.
+STAGED_SOURCE_DIRS = [Path(p) for p in
+                      os.environ.get("VELOX_STAGED_SOURCE_DIRS",
+                                     "/home/build/gluten/package/target").split(":") if p]
+STAGED_SOURCE_URLS = [u for u in
+                      os.environ.get("VELOX_STAGED_SOURCE_URLS",
+                                     "https://github.com/mryanzhicong/boostkit-performance-evaluation/"
+                                     "releases/download/perf-assets").split(":")
+                      if u]
 ARCH_STAGED = {
     "aarch64": {
         "velox_bundle": ("gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar",
@@ -49,7 +60,7 @@ ARCH_STAGED = {
     },
     "x86_64": {
         "velox_bundle": ("gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar", "sha256",
-                         "176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118"),
+                         "e7d87a17670286cb4821e077fd46774c2fb68cece2ea323949cec41e9e5aa2dc"),
     },
 }
 ARCH_SOURCES = {
@@ -99,6 +110,81 @@ def fail(message: str) -> RuntimeError:
     """Log a [deps] failure line and return the exception to raise."""
     print(f"[deps] ERROR: {message}", flush=True)
     return RuntimeError(message)
+
+
+# Pipeline builds publish the bundle on a build server that only speaks SSH; the
+# runner copies it with its own identity when no cached copy exists.
+STAGED_SOURCE_SCP = [s for s in
+                     os.environ.get("VELOX_STAGED_SOURCE_SCP",
+                                    "build@121.37.54.238:8700:/home/build/gluten/package/target"
+                                    ).split(";") if s]
+
+
+def _scp_fetch(spec: str, filename: str, target: Path) -> bool:
+    head, _, base = spec.rpartition(":")
+    user_host, _, port = head.partition(":")
+    if not user_host:
+        return False
+    remote = f"{user_host}:{base.rstrip('/')}/{filename}"
+    cmd = ["scp", "-B", "-o", "StrictHostKeyChecking=no", "-o", "ConnectTimeout=20"]
+    if port:
+        cmd += ["-P", port]
+    cmd += [remote, str(target)]
+    print(f"[deps] fetching {filename}: {remote}", flush=True)
+    return subprocess.run(cmd, check=False).returncode == 0
+
+
+def stage_external(key: str, filename: str, algorithm: str, expected: str, target: Path):
+    """Copy the pinned bundle from the pipeline server into the staging cache."""
+    for directory in STAGED_SOURCE_DIRS:
+        candidate = directory / filename
+        if not candidate.is_file():
+            continue
+        actual = digest(candidate, algorithm)
+        if actual != expected:
+            raise fail(f"{key}: checksum mismatch for {candidate}: {algorithm} expected "
+                       f"{expected}, got {actual}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(candidate, target)
+        return ("local", str(candidate))
+    for base in STAGED_SOURCE_URLS:
+        url = base.rstrip("/") + "/" + filename
+        part = target.with_name(target.name + ".part")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        print(f"[deps] fetching {key}: {url}", flush=True)
+        try:
+            subprocess.run(["curl", "-fSL", "--retry", "2", "--connect-timeout", "15",
+                            "--max-time", "1800", "-o", str(part), url], check=True)
+        except subprocess.CalledProcessError:
+            if part.exists():
+                part.unlink()
+            print(f"[deps] {key}: {url} not reachable", flush=True)
+            continue
+        actual = digest(part, algorithm)
+        if actual != expected:
+            if part.exists():
+                part.unlink()
+            raise fail(f"{key}: checksum mismatch for {url}: {algorithm} expected "
+                       f"{expected}, got {actual}")
+        part.rename(target)
+        return ("url", url)
+    for spec in STAGED_SOURCE_SCP:
+        part = target.with_name(target.name + ".part")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        if not _scp_fetch(spec, filename, part):
+            if part.exists():
+                part.unlink()
+            continue
+        actual = digest(part, algorithm)
+        if actual != expected:
+            if part.exists():
+                part.unlink()
+            raise fail(f"{key}: checksum mismatch from {spec}: {algorithm} expected "
+                       f"{expected}, got {actual}")
+        part.rename(target)
+        return ("scp", spec)
+    return None
+
 
 def download(work: Path, results: Path, arch: str) -> None:
     archives = work / "downloads"
@@ -150,13 +236,14 @@ def download(work: Path, results: Path, arch: str) -> None:
         elif target_ok:
             print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
         else:
-            raise fail(
-                f"{key}: missing {expected_path}: expected {algorithm}={expected}; "
-                "the Huawei onebox package has no public download URL, it must be pre-staged")
-        actual = digest(target, algorithm)
-        if actual != expected:
-            raise fail(f"{key}: checksum mismatch for {target}: {algorithm} expected "
-                       f"{expected}, got {actual}; the pre-staged file {expected_path} must be replaced")
+            source = stage_external(key, filename, algorithm, expected, target)
+            if source is None:
+                raise fail(
+                    f"{key}: missing {expected_path}: expected {algorithm}={expected}; "
+                    "the Huawei onebox package has no public download URL, it must be pre-staged "
+                    f"(tried {', '.join(str(d) for d in STAGED_SOURCE_DIRS)} and "
+                    f"{', '.join(STAGED_SOURCE_URLS) or 'no URL'})")
+            print(f"[deps] staged {key} from {source[0]}: {source[1]}", flush=True)
         records[key] = {"url": None, "staged": True, "path": str(target), "algorithm": algorithm,
                         "expected": expected, "sha256": digest(target)}
     write_json(results / "sources.json", records)
