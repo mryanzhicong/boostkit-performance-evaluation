@@ -1,0 +1,1924 @@
+{
+  "software": "diskann",
+  "category": "AI",
+  "version": "0.7.0",
+  "architecture": "x86_64",
+  "run_id": "49067035372-1",
+  "status": "passed",
+  "cleanup_status": "passed",
+  "build_info": {
+    "recorded_at": "2026-12-13T13:31:35Z",
+    "category": "AI",
+    "software": "diskann",
+    "requested_version": "0.7.0",
+    "actual_version": "0.7.0",
+    "architecture": "x86_64",
+    "run_id": "49067035372-1"
+  },
+  "parameters": {
+    "build_variant": {
+      "variant": "base",
+      "benchmark": "build_disk_index + search_disk_index",
+      "dataset": "SIFT1M (sift-128-euclidean)",
+      "points": 1000000,
+      "dimensions": 128,
+      "queries": 10000,
+      "k": 10,
+      "l_values": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        100
+      ],
+      "beamwidth": 4,
+      "build_threads": 16,
+      "search_threads": 8,
+      "reps": 5,
+      "warmups": 1,
+      "index": {
+        "R": 64,
+        "L": 100,
+        "M": 1,
+        "QD": 64,
+        "search_DRAM_budget_gb": 0.5
+      }
+    },
+    "benchmark_result": {
+      "k": 10,
+      "l_values": [
+        10,
+        20,
+        30,
+        40,
+        50,
+        100
+      ],
+      "reps": 5,
+      "warmups": 1,
+      "statistic": "median"
+    }
+  },
+  "parameter_signature": "ee2b088c6bd6f5528c99bb293a0e455b3a909f761416701de63642db724e46a0",
+  "test_tools": {
+    "diskann": {
+      "version": "0.7.0"
+    },
+    "diskann_kunpeng_patch": {
+      "version": "1.0.0"
+    },
+    "sift1m": {
+      "version": "sift-128-euclidean"
+    }
+  },
+  "system_info": {
+    "collected_at": "2026-12-13T13:19:14Z",
+    "architecture": "x86_64",
+    "platform": "openEuler 24.03 (LTS-SP3)",
+    "kernel": "6.6.0-132.0.0.111.oe2403sp3.x86_64",
+    "cpu_model": "AMD EPYC 9654 96-Core Processor",
+    "cpu_count": 384,
+    "python_version": "3.11.6",
+    "gcc_version": "12.3.1",
+    "glibc_version": "glibc 2.38",
+    "numa": "available: 8 nodes (0-7)\nnode 0 cpus: 0 1 2 3 4 5 6 7 8 9 10 11 12 13 14 15 16 17 18 19 20 21 22 23 192 193 194 195 196 197 198 199 200 201 202 203 204 205 206 207 208 209 210 211 212 213 214 215\nnode 0 size: 128122 MB\nnode 0 free: 109707 MB\nnode 1 cpus: 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 216 217 218 219 220 221 222 223 224 225 226 227 228 229 230 231 232 233 234 235 236 237 238 239\nnode 1 size: 129011 MB\nnode 1 free: 125009 MB\nnode 2 cpus: 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 69 70 71 240 241 242 243 244 245 246 247 248 249 250 251 252 253 254 255 256 257 258 259 260 261 262 263\nnode 2 size: 128969 MB\nnode 2 free: 120609 MB\nnode 3 cpus: 72 73 74 75 76 77 78 79 80 81 82 83 84 85 86 87 88 89 90 91 92 93 94 95 264 265 266 267 268 269 270 271 272 273 274 275 276 277 278 279 280 281 282 283 284 285 286 287\nnode 3 size: 129011 MB\nnode 3 free: 40648 MB\nnode 4 cpus: 96 97 98 99 100 101 102 103 104 105 106 107 108 109 110 111 112 113 114 115 116 117 118 119 288 289 290 291 292 293 294 295 296 297 298 299 300 301 302 303 304 305 306 307 308 309 310 311\nnode 4 size: 129011 MB\nnode 4 free: 112771 MB\nnode 5 cpus: 120 121 122 123 124 125 126 127 128 129 130 131 132 133 134 135 136 137 138 139 140 141 142 143 312 313 314 315 316 317 318 319 320 321 322 323 324 325 326 327 328 329 330 331 332 333 334 335\nnode 5 size: 129011 MB\nnode 5 free: 119561 MB\nnode 6 cpus: 144 145 146 147 148 149 150 151 152 153 154 155 156 157 158 159 160 161 162 163 164 165 166 167 336 337 338 339 340 341 342 343 344 345 346 347 348 349 350 351 352 353 354 355 356 357 358 359\nnode 6 size: 129011 MB\nnode 6 free: 120322 MB\nnode 7 cpus: 168 169 170 171 172 173 174 175 176 177 178 179 180 181 182 183 184 185 186 187 188 189 190 191 360 361 362 363 364 365 366 367 368 369 370 371 372 373 374 375 376 377 378 379 380 381 382 383\nnode 7 size: 128943 MB\nnode 7 free: 95575 MB\nnode distances:\nnode   0   1   2   3   4   5   6   7 \n  0:  10  12  12  12  32  32  32  32 \n  1:  12  10  12  12  32  32  32  32 \n  2:  12  12  10  12  32  32  32  32 \n  3:  12  12  12  10  32  32  32  32 \n  4:  32  32  32  32  10  12  12  12 \n  5:  32  32  32  32  12  10  12  12 \n  6:  32  32  32  32  12  12  10  12 \n  7:  32  32  32  32  12  12  12  10"
+  },
+  "runtime_before": {
+    "collected_at": "2026-12-13T13:19:14Z",
+    "memory": "total        used        free      shared  buff/cache   available\nMem:     1081181351936 13831024640 885214535680  2958495744 190431510528 1067350327296\nSwap:     4294963200     1048576  4293914624",
+    "cpu_governor": "performance"
+  },
+  "runtime_after": {
+    "collected_at": "2026-12-13T13:37:43Z",
+    "memory": "total        used        free      shared  buff/cache   available\nMem:     1081181351936 13375213568 882954551296  2961178624 193149497344 1067806138368\nSwap:     4294963200     1048576  4293914624",
+    "cpu_governor": "performance"
+  },
+  "sources": {
+    "build_variant": {
+      "variant": "base",
+      "architecture": "x86_64",
+      "version": "0.7.0",
+      "run_id": "49067035372-1",
+      "container_image": "openeuler-24.03-lts-sp4:latest",
+      "compiler": "12.3.1",
+      "fast_diskann": false,
+      "patches": {
+        "0002-diskann_0.7.0-optimize-eqv.patch": "48cd19dc127e1a09d185445978897cb969f32d1ff0b064603c93114ebe09b022"
+      },
+      "archives": {
+        "DiskANN-0.7.0.tar.gz": "e3a969542c16bbaa60da4a97ef6ee69da384a83571a28e4d0531fa0ed950c9de",
+        "sift-128-euclidean.hdf5": "dd6f0a6ed6b7ebb8934680f861a33ed01ff33991eaee4fd60914d854a0ca5984"
+      },
+      "parameters": {
+        "variant": "base",
+        "benchmark": "build_disk_index + search_disk_index",
+        "dataset": "SIFT1M (sift-128-euclidean)",
+        "points": 1000000,
+        "dimensions": 128,
+        "queries": 10000,
+        "k": 10,
+        "l_values": [
+          10,
+          20,
+          30,
+          40,
+          50,
+          100
+        ],
+        "beamwidth": 4,
+        "build_threads": 16,
+        "search_threads": 8,
+        "reps": 5,
+        "warmups": 1,
+        "index": {
+          "R": 64,
+          "L": 100,
+          "M": 1,
+          "QD": 64,
+          "search_DRAM_budget_gb": 0.5
+        }
+      },
+      "binaries": {
+        "build_disk_index": {
+          "path": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/build/apps/build_disk_index",
+          "sha256": "6c0265dd11b6e4af366fb1bf7d46615af3bbec002e950414abf292289fbb4ec6"
+        },
+        "search_disk_index": {
+          "path": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/build/apps/search_disk_index",
+          "sha256": "f7d44353fe69a56a515718ededf420618e2b3c911dc5c1015b8d039714b44b33"
+        }
+      },
+      "dataset": {
+        "base": {
+          "path": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/data/sift_learn.fbin",
+          "sha256": "8c7b3d999ba3133f865af72df078f77c2d248fdb80571d7ea1f1bb8e1750658e"
+        },
+        "query": {
+          "path": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/data/sift_query.fbin",
+          "sha256": "9b0082b67d0ac55b4c7d42216560344567ad87ce3e75a9d5214a0762f1c15d65"
+        },
+        "ground_truth": {
+          "path": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/data/sift_query_learn_gt100",
+          "sha256": "047418d19f3981e4fc2dd28ae3b6f72fa7108f40d9336bd2d80b07829885ba13"
+        }
+      },
+      "index_prefix": "/home/runner/boostkit-perf/diskann/0.7.0/x86_64/49067035372-1/index/sift_R64_L100",
+      "index_build_seconds": 227
+    },
+    "benchmark_result": {
+      "software": "diskann",
+      "version": "0.7.0",
+      "architecture": "x86_64",
+      "run_id": "49067035372-1",
+      "variant": "base",
+      "workload": "SIFT1M DiskANN disk index, build once then search the fixed L ladder",
+      "parameters": {
+        "k": 10,
+        "l_values": [
+          10,
+          20,
+          30,
+          40,
+          50,
+          100
+        ],
+        "reps": 5,
+        "warmups": 1,
+        "statistic": "median"
+      },
+      "results": [
+        {
+          "source_name": "L10_QPS",
+          "value": 2235.92,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L10",
+          "samples": [
+            2303.57,
+            2267.72,
+            2235.92,
+            2198.42,
+            2143.04
+          ],
+          "statistics": {
+            "median": 2235.92,
+            "mean": 2229.734,
+            "min": 2143.04,
+            "max": 2303.57
+          }
+        },
+        {
+          "source_name": "L10_mean_latency_us",
+          "value": 3558.04,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            3453.18,
+            3508.37,
+            3558.04,
+            3619.21,
+            3712.97
+          ],
+          "statistics": {
+            "median": 3558.04,
+            "mean": 3570.354,
+            "min": 3453.18,
+            "max": 3712.97
+          }
+        },
+        {
+          "source_name": "L10_p999_latency_us",
+          "value": 6957.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            6756.0,
+            6957.0,
+            6424.0,
+            7082.0,
+            7125.0
+          ],
+          "statistics": {
+            "median": 6957.0,
+            "mean": 6868.8,
+            "min": 6424.0,
+            "max": 7125.0
+          }
+        },
+        {
+          "source_name": "L10_mean_ios",
+          "value": 25.8,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            25.8,
+            25.8,
+            25.8,
+            25.8,
+            25.8
+          ],
+          "statistics": {
+            "median": 25.8,
+            "mean": 25.8,
+            "min": 25.8,
+            "max": 25.8
+          }
+        },
+        {
+          "source_name": "L10_mean_cpu_us",
+          "value": 62.13,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            61.54,
+            62.38,
+            62.13,
+            61.39,
+            62.38
+          ],
+          "statistics": {
+            "median": 62.13,
+            "mean": 61.964,
+            "min": 61.39,
+            "max": 62.38
+          }
+        },
+        {
+          "source_name": "L10_recall_at_10",
+          "value": 86.71,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L10",
+          "samples": [
+            86.71,
+            86.71,
+            86.71,
+            86.71,
+            86.71
+          ],
+          "statistics": {
+            "median": 86.71,
+            "mean": 86.71,
+            "min": 86.71,
+            "max": 86.71
+          }
+        },
+        {
+          "source_name": "L20_QPS",
+          "value": 1694.72,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L20",
+          "samples": [
+            1745.37,
+            1723.83,
+            1694.72,
+            1664.93,
+            1621.55
+          ],
+          "statistics": {
+            "median": 1694.72,
+            "mean": 1690.08,
+            "min": 1621.55,
+            "max": 1745.37
+          }
+        },
+        {
+          "source_name": "L20_mean_latency_us",
+          "value": 4697.84,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            4561.02,
+            4618.6,
+            4697.84,
+            4782.3,
+            4910.45
+          ],
+          "statistics": {
+            "median": 4697.84,
+            "mean": 4714.042,
+            "min": 4561.02,
+            "max": 4910.45
+          }
+        },
+        {
+          "source_name": "L20_p999_latency_us",
+          "value": 7580.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            7204.0,
+            7519.0,
+            8869.0,
+            7764.0,
+            7580.0
+          ],
+          "statistics": {
+            "median": 7580.0,
+            "mean": 7787.2,
+            "min": 7204.0,
+            "max": 8869.0
+          }
+        },
+        {
+          "source_name": "L20_mean_ios",
+          "value": 34.44,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            34.44,
+            34.44,
+            34.44,
+            34.44,
+            34.44
+          ],
+          "statistics": {
+            "median": 34.44,
+            "mean": 34.44,
+            "min": 34.44,
+            "max": 34.44
+          }
+        },
+        {
+          "source_name": "L20_mean_cpu_us",
+          "value": 88.01,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            86.96,
+            88.01,
+            89.65,
+            87.94,
+            89.02
+          ],
+          "statistics": {
+            "median": 88.01,
+            "mean": 88.316,
+            "min": 86.96,
+            "max": 89.65
+          }
+        },
+        {
+          "source_name": "L20_recall_at_10",
+          "value": 95.82,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L20",
+          "samples": [
+            95.82,
+            95.82,
+            95.82,
+            95.82,
+            95.82
+          ],
+          "statistics": {
+            "median": 95.82,
+            "mean": 95.82,
+            "min": 95.82,
+            "max": 95.82
+          }
+        },
+        {
+          "source_name": "L30_QPS",
+          "value": 1340.44,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L30",
+          "samples": [
+            1384.35,
+            1358.3,
+            1340.44,
+            1324.92,
+            1314.14
+          ],
+          "statistics": {
+            "median": 1340.44,
+            "mean": 1344.43,
+            "min": 1314.14,
+            "max": 1384.35
+          }
+        },
+        {
+          "source_name": "L30_mean_latency_us",
+          "value": 5942.44,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            5753.39,
+            5864.39,
+            5942.44,
+            6012.97,
+            6061.91
+          ],
+          "statistics": {
+            "median": 5942.44,
+            "mean": 5927.02,
+            "min": 5753.39,
+            "max": 6061.91
+          }
+        },
+        {
+          "source_name": "L30_p999_latency_us",
+          "value": 8600.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            8647.0,
+            8555.0,
+            8790.0,
+            8518.0,
+            8600.0
+          ],
+          "statistics": {
+            "median": 8600.0,
+            "mean": 8622.0,
+            "min": 8518.0,
+            "max": 8790.0
+          }
+        },
+        {
+          "source_name": "L30_mean_ios",
+          "value": 43.5,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            43.5,
+            43.5,
+            43.5,
+            43.5,
+            43.5
+          ],
+          "statistics": {
+            "median": 43.5,
+            "mean": 43.5,
+            "min": 43.5,
+            "max": 43.5
+          }
+        },
+        {
+          "source_name": "L30_mean_cpu_us",
+          "value": 112.87,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            111.51,
+            112.87,
+            113.23,
+            111.02,
+            113.41
+          ],
+          "statistics": {
+            "median": 112.87,
+            "mean": 112.408,
+            "min": 111.02,
+            "max": 113.41
+          }
+        },
+        {
+          "source_name": "L30_recall_at_10",
+          "value": 97.74,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L30",
+          "samples": [
+            97.74,
+            97.74,
+            97.74,
+            97.74,
+            97.74
+          ],
+          "statistics": {
+            "median": 97.74,
+            "mean": 97.74,
+            "min": 97.74,
+            "max": 97.74
+          }
+        },
+        {
+          "source_name": "L40_QPS",
+          "value": 1104.61,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L40",
+          "samples": [
+            1137.59,
+            1121.36,
+            1104.61,
+            1096.33,
+            1086.94
+          ],
+          "statistics": {
+            "median": 1104.61,
+            "mean": 1109.366,
+            "min": 1086.94,
+            "max": 1137.59
+          }
+        },
+        {
+          "source_name": "L40_mean_latency_us",
+          "value": 7213.99,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            7004.28,
+            7106.59,
+            7213.99,
+            7269.47,
+            7332.65
+          ],
+          "statistics": {
+            "median": 7213.99,
+            "mean": 7185.396,
+            "min": 7004.28,
+            "max": 7332.65
+          }
+        },
+        {
+          "source_name": "L40_p999_latency_us",
+          "value": 9819.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            9668.0,
+            9553.0,
+            9819.0,
+            10091.0,
+            10181.0
+          ],
+          "statistics": {
+            "median": 9819.0,
+            "mean": 9862.4,
+            "min": 9553.0,
+            "max": 10181.0
+          }
+        },
+        {
+          "source_name": "L40_mean_ios",
+          "value": 52.98,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            52.98,
+            52.98,
+            52.98,
+            52.98,
+            52.98
+          ],
+          "statistics": {
+            "median": 52.98,
+            "mean": 52.98,
+            "min": 52.98,
+            "max": 52.98
+          }
+        },
+        {
+          "source_name": "L40_mean_cpu_us",
+          "value": 141.88,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            141.88,
+            142.18,
+            144.99,
+            135.39,
+            136.69
+          ],
+          "statistics": {
+            "median": 141.88,
+            "mean": 140.226,
+            "min": 135.39,
+            "max": 144.99
+          }
+        },
+        {
+          "source_name": "L40_recall_at_10",
+          "value": 98.58,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L40",
+          "samples": [
+            98.58,
+            98.58,
+            98.58,
+            98.58,
+            98.58
+          ],
+          "statistics": {
+            "median": 98.58,
+            "mean": 98.58,
+            "min": 98.58,
+            "max": 98.58
+          }
+        },
+        {
+          "source_name": "L50_QPS",
+          "value": 939.15,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L50",
+          "samples": [
+            965.59,
+            951.32,
+            939.15,
+            925.83,
+            920.38
+          ],
+          "statistics": {
+            "median": 939.15,
+            "mean": 940.454,
+            "min": 920.38,
+            "max": 965.59
+          }
+        },
+        {
+          "source_name": "L50_mean_latency_us",
+          "value": 8488.62,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            8255.3,
+            8379.82,
+            8488.62,
+            8611.15,
+            8663.21
+          ],
+          "statistics": {
+            "median": 8488.62,
+            "mean": 8479.62,
+            "min": 8255.3,
+            "max": 8663.21
+          }
+        },
+        {
+          "source_name": "L50_p999_latency_us",
+          "value": 11188.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            10809.0,
+            11188.0,
+            11051.0,
+            11456.0,
+            11626.0
+          ],
+          "statistics": {
+            "median": 11188.0,
+            "mean": 11226.0,
+            "min": 10809.0,
+            "max": 11626.0
+          }
+        },
+        {
+          "source_name": "L50_mean_ios",
+          "value": 62.56,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            62.56,
+            62.56,
+            62.56,
+            62.56,
+            62.56
+          ],
+          "statistics": {
+            "median": 62.56,
+            "mean": 62.56,
+            "min": 62.56,
+            "max": 62.56
+          }
+        },
+        {
+          "source_name": "L50_mean_cpu_us",
+          "value": 171.16,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            171.16,
+            173.48,
+            175.28,
+            165.34,
+            164.77
+          ],
+          "statistics": {
+            "median": 171.16,
+            "mean": 170.006,
+            "min": 164.77,
+            "max": 175.28
+          }
+        },
+        {
+          "source_name": "L50_recall_at_10",
+          "value": 99.04,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L50",
+          "samples": [
+            99.04,
+            99.04,
+            99.04,
+            99.04,
+            99.04
+          ],
+          "statistics": {
+            "median": 99.04,
+            "mean": 99.04,
+            "min": 99.04,
+            "max": 99.04
+          }
+        },
+        {
+          "source_name": "L100_QPS",
+          "value": 528.64,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L100",
+          "samples": [
+            544.06,
+            533.69,
+            528.64,
+            522.55,
+            521.52
+          ],
+          "statistics": {
+            "median": 528.64,
+            "mean": 530.092,
+            "min": 521.52,
+            "max": 544.06
+          }
+        },
+        {
+          "source_name": "L100_mean_latency_us",
+          "value": 15085.15,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            14656.03,
+            14942.05,
+            15085.15,
+            15262.96,
+            15292.99
+          ],
+          "statistics": {
+            "median": 15085.15,
+            "mean": 15047.836,
+            "min": 14656.03,
+            "max": 15292.99
+          }
+        },
+        {
+          "source_name": "L100_p999_latency_us",
+          "value": 18254.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            17621.0,
+            17886.0,
+            18254.0,
+            18375.0,
+            18332.0
+          ],
+          "statistics": {
+            "median": 18254.0,
+            "mean": 18093.6,
+            "min": 17621.0,
+            "max": 18375.0
+          }
+        },
+        {
+          "source_name": "L100_mean_ios",
+          "value": 111.56,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            111.56,
+            111.56,
+            111.56,
+            111.56,
+            111.56
+          ],
+          "statistics": {
+            "median": 111.56,
+            "mean": 111.56,
+            "min": 111.56,
+            "max": 111.56
+          }
+        },
+        {
+          "source_name": "L100_mean_cpu_us",
+          "value": 317.13,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            322.72,
+            332.38,
+            317.13,
+            307.6,
+            310.31
+          ],
+          "statistics": {
+            "median": 317.13,
+            "mean": 318.028,
+            "min": 307.6,
+            "max": 332.38
+          }
+        },
+        {
+          "source_name": "L100_recall_at_10",
+          "value": 99.8,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L100",
+          "samples": [
+            99.8,
+            99.8,
+            99.8,
+            99.8,
+            99.8
+          ],
+          "statistics": {
+            "median": 99.8,
+            "mean": 99.8,
+            "min": 99.8,
+            "max": 99.8
+          }
+        }
+      ],
+      "metrics": {
+        "L10_QPS": {
+          "source_name": "L10_QPS",
+          "value": 2235.92,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L10",
+          "samples": [
+            2303.57,
+            2267.72,
+            2235.92,
+            2198.42,
+            2143.04
+          ],
+          "statistics": {
+            "median": 2235.92,
+            "mean": 2229.734,
+            "min": 2143.04,
+            "max": 2303.57
+          }
+        },
+        "L10_mean_latency_us": {
+          "source_name": "L10_mean_latency_us",
+          "value": 3558.04,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            3453.18,
+            3508.37,
+            3558.04,
+            3619.21,
+            3712.97
+          ],
+          "statistics": {
+            "median": 3558.04,
+            "mean": 3570.354,
+            "min": 3453.18,
+            "max": 3712.97
+          }
+        },
+        "L10_p999_latency_us": {
+          "source_name": "L10_p999_latency_us",
+          "value": 6957.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            6756.0,
+            6957.0,
+            6424.0,
+            7082.0,
+            7125.0
+          ],
+          "statistics": {
+            "median": 6957.0,
+            "mean": 6868.8,
+            "min": 6424.0,
+            "max": 7125.0
+          }
+        },
+        "L10_mean_ios": {
+          "source_name": "L10_mean_ios",
+          "value": 25.8,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            25.8,
+            25.8,
+            25.8,
+            25.8,
+            25.8
+          ],
+          "statistics": {
+            "median": 25.8,
+            "mean": 25.8,
+            "min": 25.8,
+            "max": 25.8
+          }
+        },
+        "L10_mean_cpu_us": {
+          "source_name": "L10_mean_cpu_us",
+          "value": 62.13,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L10",
+          "samples": [
+            61.54,
+            62.38,
+            62.13,
+            61.39,
+            62.38
+          ],
+          "statistics": {
+            "median": 62.13,
+            "mean": 61.964,
+            "min": 61.39,
+            "max": 62.38
+          }
+        },
+        "L10_recall_at_10": {
+          "source_name": "L10_recall_at_10",
+          "value": 86.71,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L10",
+          "samples": [
+            86.71,
+            86.71,
+            86.71,
+            86.71,
+            86.71
+          ],
+          "statistics": {
+            "median": 86.71,
+            "mean": 86.71,
+            "min": 86.71,
+            "max": 86.71
+          }
+        },
+        "L20_QPS": {
+          "source_name": "L20_QPS",
+          "value": 1694.72,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L20",
+          "samples": [
+            1745.37,
+            1723.83,
+            1694.72,
+            1664.93,
+            1621.55
+          ],
+          "statistics": {
+            "median": 1694.72,
+            "mean": 1690.08,
+            "min": 1621.55,
+            "max": 1745.37
+          }
+        },
+        "L20_mean_latency_us": {
+          "source_name": "L20_mean_latency_us",
+          "value": 4697.84,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            4561.02,
+            4618.6,
+            4697.84,
+            4782.3,
+            4910.45
+          ],
+          "statistics": {
+            "median": 4697.84,
+            "mean": 4714.042,
+            "min": 4561.02,
+            "max": 4910.45
+          }
+        },
+        "L20_p999_latency_us": {
+          "source_name": "L20_p999_latency_us",
+          "value": 7580.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            7204.0,
+            7519.0,
+            8869.0,
+            7764.0,
+            7580.0
+          ],
+          "statistics": {
+            "median": 7580.0,
+            "mean": 7787.2,
+            "min": 7204.0,
+            "max": 8869.0
+          }
+        },
+        "L20_mean_ios": {
+          "source_name": "L20_mean_ios",
+          "value": 34.44,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            34.44,
+            34.44,
+            34.44,
+            34.44,
+            34.44
+          ],
+          "statistics": {
+            "median": 34.44,
+            "mean": 34.44,
+            "min": 34.44,
+            "max": 34.44
+          }
+        },
+        "L20_mean_cpu_us": {
+          "source_name": "L20_mean_cpu_us",
+          "value": 88.01,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L20",
+          "samples": [
+            86.96,
+            88.01,
+            89.65,
+            87.94,
+            89.02
+          ],
+          "statistics": {
+            "median": 88.01,
+            "mean": 88.316,
+            "min": 86.96,
+            "max": 89.65
+          }
+        },
+        "L20_recall_at_10": {
+          "source_name": "L20_recall_at_10",
+          "value": 95.82,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L20",
+          "samples": [
+            95.82,
+            95.82,
+            95.82,
+            95.82,
+            95.82
+          ],
+          "statistics": {
+            "median": 95.82,
+            "mean": 95.82,
+            "min": 95.82,
+            "max": 95.82
+          }
+        },
+        "L30_QPS": {
+          "source_name": "L30_QPS",
+          "value": 1340.44,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L30",
+          "samples": [
+            1384.35,
+            1358.3,
+            1340.44,
+            1324.92,
+            1314.14
+          ],
+          "statistics": {
+            "median": 1340.44,
+            "mean": 1344.43,
+            "min": 1314.14,
+            "max": 1384.35
+          }
+        },
+        "L30_mean_latency_us": {
+          "source_name": "L30_mean_latency_us",
+          "value": 5942.44,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            5753.39,
+            5864.39,
+            5942.44,
+            6012.97,
+            6061.91
+          ],
+          "statistics": {
+            "median": 5942.44,
+            "mean": 5927.02,
+            "min": 5753.39,
+            "max": 6061.91
+          }
+        },
+        "L30_p999_latency_us": {
+          "source_name": "L30_p999_latency_us",
+          "value": 8600.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            8647.0,
+            8555.0,
+            8790.0,
+            8518.0,
+            8600.0
+          ],
+          "statistics": {
+            "median": 8600.0,
+            "mean": 8622.0,
+            "min": 8518.0,
+            "max": 8790.0
+          }
+        },
+        "L30_mean_ios": {
+          "source_name": "L30_mean_ios",
+          "value": 43.5,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            43.5,
+            43.5,
+            43.5,
+            43.5,
+            43.5
+          ],
+          "statistics": {
+            "median": 43.5,
+            "mean": 43.5,
+            "min": 43.5,
+            "max": 43.5
+          }
+        },
+        "L30_mean_cpu_us": {
+          "source_name": "L30_mean_cpu_us",
+          "value": 112.87,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L30",
+          "samples": [
+            111.51,
+            112.87,
+            113.23,
+            111.02,
+            113.41
+          ],
+          "statistics": {
+            "median": 112.87,
+            "mean": 112.408,
+            "min": 111.02,
+            "max": 113.41
+          }
+        },
+        "L30_recall_at_10": {
+          "source_name": "L30_recall_at_10",
+          "value": 97.74,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L30",
+          "samples": [
+            97.74,
+            97.74,
+            97.74,
+            97.74,
+            97.74
+          ],
+          "statistics": {
+            "median": 97.74,
+            "mean": 97.74,
+            "min": 97.74,
+            "max": 97.74
+          }
+        },
+        "L40_QPS": {
+          "source_name": "L40_QPS",
+          "value": 1104.61,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L40",
+          "samples": [
+            1137.59,
+            1121.36,
+            1104.61,
+            1096.33,
+            1086.94
+          ],
+          "statistics": {
+            "median": 1104.61,
+            "mean": 1109.366,
+            "min": 1086.94,
+            "max": 1137.59
+          }
+        },
+        "L40_mean_latency_us": {
+          "source_name": "L40_mean_latency_us",
+          "value": 7213.99,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            7004.28,
+            7106.59,
+            7213.99,
+            7269.47,
+            7332.65
+          ],
+          "statistics": {
+            "median": 7213.99,
+            "mean": 7185.396,
+            "min": 7004.28,
+            "max": 7332.65
+          }
+        },
+        "L40_p999_latency_us": {
+          "source_name": "L40_p999_latency_us",
+          "value": 9819.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            9668.0,
+            9553.0,
+            9819.0,
+            10091.0,
+            10181.0
+          ],
+          "statistics": {
+            "median": 9819.0,
+            "mean": 9862.4,
+            "min": 9553.0,
+            "max": 10181.0
+          }
+        },
+        "L40_mean_ios": {
+          "source_name": "L40_mean_ios",
+          "value": 52.98,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            52.98,
+            52.98,
+            52.98,
+            52.98,
+            52.98
+          ],
+          "statistics": {
+            "median": 52.98,
+            "mean": 52.98,
+            "min": 52.98,
+            "max": 52.98
+          }
+        },
+        "L40_mean_cpu_us": {
+          "source_name": "L40_mean_cpu_us",
+          "value": 141.88,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L40",
+          "samples": [
+            141.88,
+            142.18,
+            144.99,
+            135.39,
+            136.69
+          ],
+          "statistics": {
+            "median": 141.88,
+            "mean": 140.226,
+            "min": 135.39,
+            "max": 144.99
+          }
+        },
+        "L40_recall_at_10": {
+          "source_name": "L40_recall_at_10",
+          "value": 98.58,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L40",
+          "samples": [
+            98.58,
+            98.58,
+            98.58,
+            98.58,
+            98.58
+          ],
+          "statistics": {
+            "median": 98.58,
+            "mean": 98.58,
+            "min": 98.58,
+            "max": 98.58
+          }
+        },
+        "L50_QPS": {
+          "source_name": "L50_QPS",
+          "value": 939.15,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L50",
+          "samples": [
+            965.59,
+            951.32,
+            939.15,
+            925.83,
+            920.38
+          ],
+          "statistics": {
+            "median": 939.15,
+            "mean": 940.454,
+            "min": 920.38,
+            "max": 965.59
+          }
+        },
+        "L50_mean_latency_us": {
+          "source_name": "L50_mean_latency_us",
+          "value": 8488.62,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            8255.3,
+            8379.82,
+            8488.62,
+            8611.15,
+            8663.21
+          ],
+          "statistics": {
+            "median": 8488.62,
+            "mean": 8479.62,
+            "min": 8255.3,
+            "max": 8663.21
+          }
+        },
+        "L50_p999_latency_us": {
+          "source_name": "L50_p999_latency_us",
+          "value": 11188.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            10809.0,
+            11188.0,
+            11051.0,
+            11456.0,
+            11626.0
+          ],
+          "statistics": {
+            "median": 11188.0,
+            "mean": 11226.0,
+            "min": 10809.0,
+            "max": 11626.0
+          }
+        },
+        "L50_mean_ios": {
+          "source_name": "L50_mean_ios",
+          "value": 62.56,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            62.56,
+            62.56,
+            62.56,
+            62.56,
+            62.56
+          ],
+          "statistics": {
+            "median": 62.56,
+            "mean": 62.56,
+            "min": 62.56,
+            "max": 62.56
+          }
+        },
+        "L50_mean_cpu_us": {
+          "source_name": "L50_mean_cpu_us",
+          "value": 171.16,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L50",
+          "samples": [
+            171.16,
+            173.48,
+            175.28,
+            165.34,
+            164.77
+          ],
+          "statistics": {
+            "median": 171.16,
+            "mean": 170.006,
+            "min": 164.77,
+            "max": 175.28
+          }
+        },
+        "L50_recall_at_10": {
+          "source_name": "L50_recall_at_10",
+          "value": 99.04,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L50",
+          "samples": [
+            99.04,
+            99.04,
+            99.04,
+            99.04,
+            99.04
+          ],
+          "statistics": {
+            "median": 99.04,
+            "mean": 99.04,
+            "min": 99.04,
+            "max": 99.04
+          }
+        },
+        "L100_QPS": {
+          "source_name": "L100_QPS",
+          "value": 528.64,
+          "unit": "queries/s",
+          "direction": "higher_is_better",
+          "group": "L100",
+          "samples": [
+            544.06,
+            533.69,
+            528.64,
+            522.55,
+            521.52
+          ],
+          "statistics": {
+            "median": 528.64,
+            "mean": 530.092,
+            "min": 521.52,
+            "max": 544.06
+          }
+        },
+        "L100_mean_latency_us": {
+          "source_name": "L100_mean_latency_us",
+          "value": 15085.15,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            14656.03,
+            14942.05,
+            15085.15,
+            15262.96,
+            15292.99
+          ],
+          "statistics": {
+            "median": 15085.15,
+            "mean": 15047.836,
+            "min": 14656.03,
+            "max": 15292.99
+          }
+        },
+        "L100_p999_latency_us": {
+          "source_name": "L100_p999_latency_us",
+          "value": 18254.0,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            17621.0,
+            17886.0,
+            18254.0,
+            18375.0,
+            18332.0
+          ],
+          "statistics": {
+            "median": 18254.0,
+            "mean": 18093.6,
+            "min": 17621.0,
+            "max": 18375.0
+          }
+        },
+        "L100_mean_ios": {
+          "source_name": "L100_mean_ios",
+          "value": 111.56,
+          "unit": "IOs/query",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            111.56,
+            111.56,
+            111.56,
+            111.56,
+            111.56
+          ],
+          "statistics": {
+            "median": 111.56,
+            "mean": 111.56,
+            "min": 111.56,
+            "max": 111.56
+          }
+        },
+        "L100_mean_cpu_us": {
+          "source_name": "L100_mean_cpu_us",
+          "value": 317.13,
+          "unit": "us",
+          "direction": "lower_is_better",
+          "group": "L100",
+          "samples": [
+            322.72,
+            332.38,
+            317.13,
+            307.6,
+            310.31
+          ],
+          "statistics": {
+            "median": 317.13,
+            "mean": 318.028,
+            "min": 307.6,
+            "max": 332.38
+          }
+        },
+        "L100_recall_at_10": {
+          "source_name": "L100_recall_at_10",
+          "value": 99.8,
+          "unit": "%",
+          "direction": "higher_is_better",
+          "group": "L100",
+          "samples": [
+            99.8,
+            99.8,
+            99.8,
+            99.8,
+            99.8
+          ],
+          "statistics": {
+            "median": 99.8,
+            "mean": 99.8,
+            "min": 99.8,
+            "max": 99.8
+          }
+        }
+      },
+      "summary": [
+        {
+          "L": 10,
+          "beamwidth": 4.0,
+          "qps": 2235.92,
+          "mean_latency_us": 3558.04,
+          "p999_latency_us": 6957.0,
+          "mean_ios": 25.8,
+          "mean_cpu_us": 62.13,
+          "recall_percent": 86.71
+        },
+        {
+          "L": 20,
+          "beamwidth": 4.0,
+          "qps": 1694.72,
+          "mean_latency_us": 4697.84,
+          "p999_latency_us": 7580.0,
+          "mean_ios": 34.44,
+          "mean_cpu_us": 88.01,
+          "recall_percent": 95.82
+        },
+        {
+          "L": 30,
+          "beamwidth": 4.0,
+          "qps": 1340.44,
+          "mean_latency_us": 5942.44,
+          "p999_latency_us": 8600.0,
+          "mean_ios": 43.5,
+          "mean_cpu_us": 112.87,
+          "recall_percent": 97.74
+        },
+        {
+          "L": 40,
+          "beamwidth": 4.0,
+          "qps": 1104.61,
+          "mean_latency_us": 7213.99,
+          "p999_latency_us": 9819.0,
+          "mean_ios": 52.98,
+          "mean_cpu_us": 141.88,
+          "recall_percent": 98.58
+        },
+        {
+          "L": 50,
+          "beamwidth": 4.0,
+          "qps": 939.15,
+          "mean_latency_us": 8488.62,
+          "p999_latency_us": 11188.0,
+          "mean_ios": 62.56,
+          "mean_cpu_us": 171.16,
+          "recall_percent": 99.04
+        },
+        {
+          "L": 100,
+          "beamwidth": 4.0,
+          "qps": 528.64,
+          "mean_latency_us": 15085.15,
+          "p999_latency_us": 18254.0,
+          "mean_ios": 111.56,
+          "mean_cpu_us": 317.13,
+          "recall_percent": 99.8
+        }
+      ]
+    },
+    "benchmark_logs": {
+      "path": "raw-output.log",
+      "size": 37624
+    },
+    "run_samples": {
+      "path": "runs",
+      "file_count": 84
+    }
+  },
+  "metrics": {
+    "L10_QPS": {
+      "value": 2235.92,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L10"
+    },
+    "L10_mean_latency_us": {
+      "value": 3558.04,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L10"
+    },
+    "L10_p999_latency_us": {
+      "value": 6957.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L10"
+    },
+    "L10_mean_ios": {
+      "value": 25.8,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L10"
+    },
+    "L10_mean_cpu_us": {
+      "value": 62.13,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L10"
+    },
+    "L10_recall_at_10": {
+      "value": 86.71,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L10"
+    },
+    "L20_QPS": {
+      "value": 1694.72,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L20"
+    },
+    "L20_mean_latency_us": {
+      "value": 4697.84,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L20"
+    },
+    "L20_p999_latency_us": {
+      "value": 7580.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L20"
+    },
+    "L20_mean_ios": {
+      "value": 34.44,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L20"
+    },
+    "L20_mean_cpu_us": {
+      "value": 88.01,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L20"
+    },
+    "L20_recall_at_10": {
+      "value": 95.82,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L20"
+    },
+    "L30_QPS": {
+      "value": 1340.44,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L30"
+    },
+    "L30_mean_latency_us": {
+      "value": 5942.44,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L30"
+    },
+    "L30_p999_latency_us": {
+      "value": 8600.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L30"
+    },
+    "L30_mean_ios": {
+      "value": 43.5,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L30"
+    },
+    "L30_mean_cpu_us": {
+      "value": 112.87,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L30"
+    },
+    "L30_recall_at_10": {
+      "value": 97.74,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L30"
+    },
+    "L40_QPS": {
+      "value": 1104.61,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L40"
+    },
+    "L40_mean_latency_us": {
+      "value": 7213.99,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L40"
+    },
+    "L40_p999_latency_us": {
+      "value": 9819.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L40"
+    },
+    "L40_mean_ios": {
+      "value": 52.98,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L40"
+    },
+    "L40_mean_cpu_us": {
+      "value": 141.88,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L40"
+    },
+    "L40_recall_at_10": {
+      "value": 98.58,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L40"
+    },
+    "L50_QPS": {
+      "value": 939.15,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L50"
+    },
+    "L50_mean_latency_us": {
+      "value": 8488.62,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L50"
+    },
+    "L50_p999_latency_us": {
+      "value": 11188.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L50"
+    },
+    "L50_mean_ios": {
+      "value": 62.56,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L50"
+    },
+    "L50_mean_cpu_us": {
+      "value": 171.16,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L50"
+    },
+    "L50_recall_at_10": {
+      "value": 99.04,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L50"
+    },
+    "L100_QPS": {
+      "value": 528.64,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "group": "L100"
+    },
+    "L100_mean_latency_us": {
+      "value": 15085.15,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L100"
+    },
+    "L100_p999_latency_us": {
+      "value": 18254.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L100"
+    },
+    "L100_mean_ios": {
+      "value": 111.56,
+      "unit": "IOs/query",
+      "direction": "lower_is_better",
+      "group": "L100"
+    },
+    "L100_mean_cpu_us": {
+      "value": 317.13,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "L100"
+    },
+    "L100_recall_at_10": {
+      "value": 99.8,
+      "unit": "%",
+      "direction": "higher_is_better",
+      "group": "L100"
+    }
+  }
+}
