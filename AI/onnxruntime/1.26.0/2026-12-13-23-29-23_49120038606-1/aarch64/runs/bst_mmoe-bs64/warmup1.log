@@ -1,0 +1,20 @@
+command: /usr/bin/python3 /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/AI/onnxruntime/scripts/bench/run_inference.py --model-path /home/runner/boostkit-perf/onnxruntime/1.26.0/aarch64/49120038606-1/models/bst_mmoe.onnx --model bst_mmoe --batch-size 64 --inferences 1000 --chunk 50 --seed 42 --intra-threads 32 --inter-threads 16
+returncode: 0
+wall_seconds: 5.688
+---- stdout ----
+Inference succeeded in 4.973s (4.9734 ms/inference)
+ONNX_RESULT {"affinity_cpus": 32, "batch_size": 64, "chunk": 50, "elapsed_s": 4.97339, "inferences": 1000, "inter_threads": 16, "intra_threads": 32, "load_seconds": 0.17, "model": "bst_mmoe", "ms_per_inference": 4.9734, "output_dtypes": ["float32"], "output_shapes": [[64, 5]], "seed": 42, "wall_seconds": 5.334, "workers": 32}
+---- stderr ----
+[2026-12-13 14:15:22] INFO     loading model /home/runner/boostkit-perf/onnxruntime/1.26.0/aarch64/49120038606-1/models/bst_mmoe.onnx (147.7 MB)
+[2026-12-13 14:15:22] INFO     session ready in 0.17s: 11 inputs, 1 outputs, intra=32 inter=16
+[2026-12-13 14:15:22] INFO       input hs_input shape=['unk__1336', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input k_input shape=['unk__1337', 32] dtype_id=7
+[2026-12-13 14:15:22] INFO       input t_input shape=['unk__1338', 240] dtype_id=7
+[2026-12-13 14:15:22] INFO       input n_input shape=['unk__1339', 32] dtype_id=7
+[2026-12-13 14:15:22] INFO       input hc_input shape=['unk__1340', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input hn_input shape=['unk__1341', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input de_input shape=['unk__1342', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input q_input shape=['unk__1343', 32] dtype_id=7
+[2026-12-13 14:15:22] INFO       input ir_input shape=['unk__1344', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input if_input shape=['unk__1345', 16] dtype_id=7
+[2026-12-13 14:15:22] INFO       input ic_input shape=['unk__1346', 16] dtype_id=7

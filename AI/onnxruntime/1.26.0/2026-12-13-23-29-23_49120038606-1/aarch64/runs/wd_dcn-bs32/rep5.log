@@ -1,0 +1,13 @@
+command: /usr/bin/python3 /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/software/AI/onnxruntime/scripts/bench/run_inference.py --model-path /home/runner/boostkit-perf/onnxruntime/1.26.0/aarch64/49120038606-1/models/wd_dcn.onnx --model wd_dcn --batch-size 32 --inferences 1000 --chunk 50 --seed 42 --intra-threads 32 --inter-threads 16
+returncode: 0
+wall_seconds: 1.636
+---- stdout ----
+Inference succeeded in 0.825s (0.8253 ms/inference)
+ONNX_RESULT {"affinity_cpus": 32, "batch_size": 32, "chunk": 50, "elapsed_s": 0.825263, "inferences": 1000, "inter_threads": 16, "intra_threads": 32, "load_seconds": 0.453, "model": "wd_dcn", "ms_per_inference": 0.8253, "output_dtypes": ["float32"], "output_shapes": [[32, 1]], "seed": 42, "wall_seconds": 1.049, "workers": 32}
+---- stderr ----
+[2026-12-13 14:17:22] INFO     loading model /home/runner/boostkit-perf/onnxruntime/1.26.0/aarch64/49120038606-1/models/wd_dcn.onnx (560.1 MB)
+[2026-12-13 14:17:23] INFO     session ready in 0.45s: 4 inputs, 1 outputs, intra=32 inter=16
+[2026-12-13 14:17:23] INFO       input global_value shape=['unk__130', 1] dtype_id=1
+[2026-12-13 14:17:23] INFO       input trival_ids shape=['unk__131', 139] dtype_id=7
+[2026-12-13 14:17:23] INFO       input plain_ids shape=['unk__132', 8] dtype_id=7
+[2026-12-13 14:17:23] INFO       input wide_ids shape=['unk__133', 41] dtype_id=7

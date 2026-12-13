@@ -1,0 +1,62 @@
+[onnxruntime] [2026-12-13 22:14:57] measurement CPU slice: 0-31 (16 cores, 32 threads, 2 thread(s)/core)
+[onnxruntime] [2026-12-13 22:14:57] model verified: bst_mmoe.onnx (154874692 bytes, sha256 5627c9a59218)
+[onnxruntime] [2026-12-13 22:14:57] model verified: wd_dcn.onnx (587324428 bytes, sha256 8633741a56d5)
+[onnxruntime] [2026-12-13 22:14:57] measuring 6 scenarios (2 models x 3 batch sizes), 1 warm-up + 6 samples x 1000 inferences
+[bst_mmoe-bs32] warmup 1/1: 2.8148 ms/inference (discarded)
+[bst_mmoe-bs32] rep 1/6: 2.6585 ms/inference
+[bst_mmoe-bs32] rep 2/6: 2.8039 ms/inference
+[bst_mmoe-bs32] rep 3/6: 2.9662 ms/inference
+[bst_mmoe-bs32] rep 4/6: 2.9381 ms/inference
+[bst_mmoe-bs32] rep 5/6: 2.7515 ms/inference
+[bst_mmoe-bs32] rep 6/6: 2.8621 ms/inference
+[bst_mmoe-bs32] median 2.8330 ms/inference over 6 samples
+[bst_mmoe-bs64] warmup 1/1: 4.9734 ms/inference (discarded)
+[bst_mmoe-bs64] rep 1/6: 4.8949 ms/inference
+[bst_mmoe-bs64] rep 2/6: 5.1146 ms/inference
+[bst_mmoe-bs64] rep 3/6: 4.9842 ms/inference
+[bst_mmoe-bs64] rep 4/6: 4.8559 ms/inference
+[bst_mmoe-bs64] rep 5/6: 5.2443 ms/inference
+[bst_mmoe-bs64] rep 6/6: 5.2766 ms/inference
+[bst_mmoe-bs64] median 5.0494 ms/inference over 6 samples
+[bst_mmoe-bs128] warmup 1/1: 9.7397 ms/inference (discarded)
+[bst_mmoe-bs128] rep 1/6: 9.7729 ms/inference
+[bst_mmoe-bs128] rep 2/6: 9.2997 ms/inference
+[bst_mmoe-bs128] rep 3/6: 9.1891 ms/inference
+[bst_mmoe-bs128] rep 4/6: 9.1471 ms/inference
+[bst_mmoe-bs128] rep 5/6: 9.6070 ms/inference
+[bst_mmoe-bs128] rep 6/6: 9.3564 ms/inference
+[bst_mmoe-bs128] median 9.3281 ms/inference over 6 samples
+[wd_dcn-bs32] warmup 1/1: 0.8445 ms/inference (discarded)
+[wd_dcn-bs32] rep 1/6: 0.8429 ms/inference
+[wd_dcn-bs32] rep 2/6: 0.8485 ms/inference
+[wd_dcn-bs32] rep 3/6: 0.8056 ms/inference
+[wd_dcn-bs32] rep 4/6: 0.8157 ms/inference
+[wd_dcn-bs32] rep 5/6: 0.8253 ms/inference
+[wd_dcn-bs32] rep 6/6: 0.7971 ms/inference
+[wd_dcn-bs32] median 0.8205 ms/inference over 6 samples
+[wd_dcn-bs64] warmup 1/1: 1.0425 ms/inference (discarded)
+[wd_dcn-bs64] rep 1/6: 1.0287 ms/inference
+[wd_dcn-bs64] rep 2/6: 1.0207 ms/inference
+[wd_dcn-bs64] rep 3/6: 1.0402 ms/inference
+[wd_dcn-bs64] rep 4/6: 1.0310 ms/inference
+[wd_dcn-bs64] rep 5/6: 1.0302 ms/inference
+[wd_dcn-bs64] rep 6/6: 1.0245 ms/inference
+[wd_dcn-bs64] median 1.0294 ms/inference over 6 samples
+[wd_dcn-bs128] warmup 1/1: 1.5897 ms/inference (discarded)
+[wd_dcn-bs128] rep 1/6: 1.5575 ms/inference
+[wd_dcn-bs128] rep 2/6: 1.5893 ms/inference
+[wd_dcn-bs128] rep 3/6: 1.6051 ms/inference
+[wd_dcn-bs128] rep 4/6: 1.6006 ms/inference
+[wd_dcn-bs128] rep 5/6: 1.5572 ms/inference
+[wd_dcn-bs128] rep 6/6: 1.7041 ms/inference
+[wd_dcn-bs128] median 1.5949 ms/inference over 6 samples
+recorded 36 samples across 6 scenarios in 177.9s -> /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/onnxruntime/1.26.0/aarch64/49120038606-1/benchmark_onnxruntime.json
+[onnxruntime] [2026-12-13 22:17:55] parsing /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/onnxruntime/1.26.0/aarch64/49120038606-1/benchmark_onnxruntime.json on the host
+bst_mmoe/bs32    median    2.8330 ms (min 2.6585, max 2.9662, n=6)
+bst_mmoe/bs64    median    5.0494 ms (min 4.8559, max 5.2766, n=6)
+bst_mmoe/bs128   median    9.3281 ms (min 9.1471, max 9.7729, n=6)
+wd_dcn/bs32      median    0.8205 ms (min 0.7971, max 0.8485, n=6)
+wd_dcn/bs64      median    1.0294 ms (min 1.0207, max 1.0402, n=6)
+wd_dcn/bs128     median    1.5949 ms (min 1.5572, max 1.7041, n=6)
+wrote /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/AI/onnxruntime/1.26.0/aarch64/49120038606-1/results.json: 6 metrics, 36 samples
+[onnxruntime] [2026-12-13 22:17:55] test stage finished: 6 metrics, 36 samples
