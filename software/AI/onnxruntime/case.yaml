@@ -1,0 +1,71 @@
+name: onnxruntime
+category: AI
+enabled: true
+versions:
+  - "1.26.0"
+test_tools:
+  # The software under test is the unmodified ONNX Runtime 1.26.0 CPU wheel
+  # published on PyPI (CPython 3.11, manylinux_2_27/2_28); nothing is patched.
+  onnxruntime:
+    version: "1.26.0"
+  numpy:
+    version: "2.4.6"
+  cpython:
+    version: "3.11.6"
+  models:
+    # The kit's two recommendation models; the revision is the sha256 of
+    # bst_mmoe.onnx, wd_dcn.onnx is pinned in scripts/common.sh as well.
+    version: "ORT-open-box-kit"
+    revision: "5627c9a592184ea95c80e48779aeece99b8f1b15c6ccfa95144546941b245173"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_onnxruntime
+    start:
+      script: scripts/stages/start.sh
+      function: start_onnxruntime_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_onnxruntime_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_onnxruntime_runtime
+  timeout_minutes: 300
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  benchmark_raw_log:
+    path: raw-output.log
+    stage: test
+    format: text
+    required: true
+  benchmark_raw:
+    path: benchmark_onnxruntime.json
+    stage: test
+    format: json
+    required: true
+  benchmark_result:
+    path: results.json
+    stage: test
+    format: json
+    required: true
+  run_samples:
+    path: runs
+    stage: test
+    format: directory
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
+    subgroup_path: subgroup
