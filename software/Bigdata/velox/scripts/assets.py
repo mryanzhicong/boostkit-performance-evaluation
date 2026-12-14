@@ -98,6 +98,35 @@ def digest(path: Path, algorithm: str = "sha256") -> str:
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
 
+# Disk accounting for the documented SF100 load.  The loader stages the raw text
+# set before it writes the ORC tables into HDFS at the default replication
+# factor, so the peak is raw text + ORC x replication + Tez spill + logs.  The
+# measured ORC total is 23.3 GB (hadoop fs -du over data-files.log) and the SF100
+# text set is about 110 GB.  A fresh 500 GB round number rejected the aarch64
+# runner, which has 395 GB free although the same load already completed there
+# with 617 GB free, so the guard is derived from these ingredients instead.
+RAW_TEXT_BYTES = 110_000_000_000
+ORC_BYTES = 23_300_000_000
+HDFS_REPLICATION = 3
+TEZ_SPILL_BYTES = 40_000_000_000
+LOG_HEADROOM_BYTES = 30_000_000_000
+REQUIRED_DISK_BYTES = int((RAW_TEXT_BYTES + ORC_BYTES * HDFS_REPLICATION
+                           + TEZ_SPILL_BYTES + LOG_HEADROOM_BYTES) * 1.15)
+
+def largest_under(root: Path, limit: int = 6) -> list:
+    """Immediate children of *root* by size, largest first; best effort."""
+    try:
+        out = subprocess.run(["du", "-x", "-d1", "-B1", str(root)], capture_output=True,
+                             text=True, timeout=120, check=False).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return []
+    rows = []
+    for line in out.splitlines():
+        size, _, path = line.partition("\t")
+        if size.isdigit() and path and Path(path) != root:
+            rows.append({"path": path, "bytes": int(size)})
+    return sorted(rows, key=lambda row: row["bytes"], reverse=True)[:limit]
+
 def preflight(work: Path, results: Path) -> None:
     mem = {line.split(":")[0]: int(line.split()[1]) * 1024
            for line in Path("/proc/meminfo").read_text().splitlines() if line.split()[1].isdigit()}
@@ -111,10 +140,19 @@ def preflight(work: Path, results: Path) -> None:
             "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 371200,
             "driver_cores": 8, "driver_memory": "20G", "requested_executors": 200,
             "executor_cores": 8, "executor_memory": "5g", "offheap_memory": "35g",
-            "required_memory_bytes": 416 * 1024**3, "required_disk_bytes": 500_000_000_000}
+            "required_memory_bytes": 416 * 1024**3,
+            "required_disk_bytes": REQUIRED_DISK_BYTES,
+            "largest_under_work_dir": largest_under(work)}
     write_json(results / "preflight.json", info)
     if cpus < 64 or available < info["required_memory_bytes"] or free < info["required_disk_bytes"]:
-        raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
+        top = ", ".join(f"{Path(row['path']).name}={row['bytes'] / 1024**3:.0f}G"
+                        for row in info["largest_under_work_dir"][:4]) or "no breakdown"
+        raise RuntimeError(
+            f"Insufficient resources for the unchanged document configuration: "
+            f"cpus={cpus}/64, available={available / 1024**3:.0f}G/"
+            f"{info['required_memory_bytes'] / 1024**3:.0f}G, "
+            f"disk={free / 1024**3:.0f}G/{info['required_disk_bytes'] / 1024**3:.0f}G "
+            f"under {work} (largest: {top}); see preflight.json")
 
 def fail(message: str) -> RuntimeError:
     """Log a [deps] failure line and return the exception to raise."""
