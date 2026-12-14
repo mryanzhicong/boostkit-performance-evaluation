@@ -9,13 +9,15 @@ rust_optimized_effective() {
 }
 
 # The optimized variant compiles the benchmark crates for the Kunpeng hip12
-# core, so every collector invocation exports the same RUSTFLAGS that
-# build_variant.json records. The base variant and the x86_64 stock fallback
-# export nothing.
-rustflags_export() {
-    if rust_optimized_effective; then
-        printf "export RUSTFLAGS='%s' && " "${RUST_OPT_RUSTFLAGS}"
-    fi
+# core, so the stage exports RUSTFLAGS globally: container_exec forwards it to
+# every command it runs inside the container, and the collector that spawns
+# cargo for each benchmark inherits it. The base variant and the x86_64 stock
+# fallback export nothing.
+export_optimized_rustflags() {
+    rust_optimized_effective || return 0
+    export RUSTFLAGS="${RUST_OPT_RUSTFLAGS}"
+    printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS}" > "${RESULTS_DIR}/benchmark-rustflags.env" || return $?
+    log_message "exporting RUSTFLAGS globally for the benchmark stage: ${RUSTFLAGS}"
 }
 
 # Fail before the long benchmark run when the runner cannot execute the code the
@@ -49,10 +51,11 @@ run_rust_benchmarks() {
         return 40
     }
     container_exec rm -f "${RUST_DB}"
+    export_optimized_rustflags || return $?
     verify_optimized_target || return $?
     log_message "running upstream rustc-perf compile benchmarks inside the container: ${RUST_COMPILE_CATEGORY} x ${RUST_COMPILE_PROFILES} x ${RUST_COMPILE_SCENARIOS}"
     if ! container_exec sh -c \
-        "export PATH=\"${RUST_HOME}/bin:\$PATH\" && $(rustflags_export)cd '${RUSTC_PERF_DIR}' && '${COLLECTOR_BIN}' bench_local '${RUSTC_BIN}' \
+        "export PATH=\"${RUST_HOME}/bin:\$PATH\" && cd '${RUSTC_PERF_DIR}' && '${COLLECTOR_BIN}' bench_local '${RUSTC_BIN}' \
             --id '${RUST_BENCH_ID}' --cargo '${CARGO_BIN}' \
             --profiles '${RUST_COMPILE_PROFILES}' --scenarios '${RUST_COMPILE_SCENARIOS}' \
             --category '${RUST_COMPILE_CATEGORY}' --iterations '${RUST_COMPILE_ITERATIONS}' \
@@ -63,7 +66,7 @@ run_rust_benchmarks() {
     fi
     log_message "running upstream rustc-perf runtime benchmarks inside the container: ${RUST_RUNTIME_ITERATIONS} iterations"
     if ! container_exec sh -c \
-        "$(rustflags_export)cd '${RUSTC_PERF_DIR}' && '${COLLECTOR_BIN}' bench_runtime_local '${RUSTC_BIN}' \
+        "cd '${RUSTC_PERF_DIR}' && '${COLLECTOR_BIN}' bench_runtime_local '${RUSTC_BIN}' \
             --id '${RUST_BENCH_ID}' --cargo '${CARGO_BIN}' \
             --iterations '${RUST_RUNTIME_ITERATIONS}' --db '${RUST_DB}'" \
         2>&1 | tee "${RESULTS_DIR}/benchmark_rust_runtime.log"; then

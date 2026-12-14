@@ -60,13 +60,15 @@ RUST_COMPILE_SCENARIOS="${RUST_COMPILE_SCENARIOS:-Full}"
 RUST_COMPILE_CATEGORY="${RUST_COMPILE_CATEGORY:-Primary}"
 RUST_COMPILE_ITERATIONS="${RUST_COMPILE_ITERATIONS:-1}"
 RUST_RUNTIME_ITERATIONS="${RUST_RUNTIME_ITERATIONS:-5}"
-# The optimized variant compiles the benchmark crates for the Kunpeng hip12
-# core; the flags are injected by the test stage only and recorded in
-# build_variant.json. The base variant keeps the toolchain defaults.
+# The optimized variant compiles both the toolchain and the benchmark crates
+# for the Kunpeng hip12 core; the build stage exports it as
+# RUSTFLAGS_NOT_BOOTSTRAP and the test stage exports it as RUSTFLAGS, and
+# build_variant.json records it. The base variant keeps the toolchain defaults.
 #
-# `-aarch64-expand-ordered-fadd` (LLVM PR #594) only exists in the LLVM the
-# optimized builder patches: the AArch64 backend of the official base toolchain
-# would reject the unknown option, so the two flags stay paired here.
+# `-aarch64-expand-ordered-fadd` (LLVM PR #594) only exists in the LLVM 21.1.8
+# the optimized builder compiles from source: the AArch64 backend of the
+# official base toolchain would reject the unknown option, so the two flags
+# stay paired here.
 RUST_OPT_RUSTFLAGS="${RUST_OPT_RUSTFLAGS:--Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true}"
 if [[ "${RUST_BENCH_ID:-}" == "" ]]; then
     if [[ "${PERF_VARIANT}" == "optimized" ]]; then
@@ -347,14 +349,24 @@ check_rust_container() {
 # Run a command inside the container with the host proxy forwarded when one is
 # configured (git clone, cargo fetch and downloads need it).
 container_exec() {
-    local -a proxy=() git_config=()
+    local -a proxy=() git_config=() rust_flags_env=()
     if [[ -n "${PERF_PROXY:-}" ]]; then
         proxy=(-e "http_proxy=${PERF_PROXY}" -e "https_proxy=${PERF_PROXY}")
     fi
     if [[ -f /home/runner/.gitconfig ]]; then
         git_config=(-e GIT_CONFIG_GLOBAL=/home/runner/.gitconfig)
     fi
-    docker exec "${proxy[@]}" -e "TMPDIR=${TMPDIR}" -e "CARGO_HOME=${CARGO_HOME}" \
+    # The optimized variant exports the hip12 flags globally and they have to
+    # reach every command run in the container (x.py, cargo, the collector), so
+    # whatever the stage exported is forwarded verbatim.
+    if [[ -n "${RUSTFLAGS:-}" ]]; then
+        rust_flags_env+=(-e "RUSTFLAGS=${RUSTFLAGS}")
+    fi
+    if [[ -n "${RUSTFLAGS_NOT_BOOTSTRAP:-}" ]]; then
+        rust_flags_env+=(-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}")
+    fi
+    docker exec "${proxy[@]}" "${rust_flags_env[@]}" \
+        -e "TMPDIR=${TMPDIR}" -e "CARGO_HOME=${CARGO_HOME}" \
         -e "CARGO_NET_GIT_FETCH_WITH_CLI=true" -e "CARGO_NET_RETRY=5" \
         -e "CARGO_HTTP_TIMEOUT=120" \
         "${git_config[@]}" "${RUST_CONTAINER_NAME}" "$@"
