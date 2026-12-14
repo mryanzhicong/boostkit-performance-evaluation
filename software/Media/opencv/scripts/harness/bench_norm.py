@@ -13,8 +13,14 @@ with these deliberate differences:
 Everything else -- the pinned frame-0/RGB digests, the BT.601 conversion, the
 ``cv2.norm(gray, cv2.NORM_L1)`` workload, the 5 warm-up calls, 20 samples of 500
 calls, the result cross-check against ``gray.sum()``, the build-information
-assertions (no OpenMP, parallel framework none, no IPP, no OpenCL) and the
-single-threaded ``cv2.setNumThreads(1)`` setting -- matches the reference.
+assertions and the single-threaded ``cv2.setNumThreads(1)`` setting -- matches
+the reference.
+
+The ``optimized`` variant is the same workload on the BoostKit-patched build.
+That build is compiled with OpenMP (the patch uses it) and its patched
+``cv::norm`` reads ``KCV_NORM_T`` with a default of 16 threads; this harness
+exports ``KCV_NORM_T=1`` so the measurement stays single-threaded, which is the
+only difference in the build-information contract.
 """
 
 from __future__ import annotations
@@ -98,17 +104,23 @@ def load_media(args: argparse.Namespace) -> list[tuple[str, dict, bytes, str]]:
     return prepared
 
 
-def check_build(cv2, install_dir: Path, manifest: dict) -> str:
+def check_build(cv2, install_dir: Path, manifest: dict, variant: str) -> str:
     if str(install_dir) not in cv2.__file__:
         raise ValueError(f"cv2 was imported from {cv2.__file__}, expected the private prefix")
     build = cv2.getBuildInformation()
-    if "-fopenmp" in build:
-        raise ValueError("OpenCV was built with OpenMP")
     parallel = [
         line for line in build.splitlines() if "Parallel framework:" in line
     ]
-    if not parallel or "none" not in parallel[0].lower():
-        raise ValueError(f"unexpected parallel framework: {parallel}")
+    if variant == "optimized":
+        if "-fopenmp" not in build:
+            raise ValueError("the optimized build is missing -fopenmp")
+        if not parallel or "openmp" not in parallel[0].lower():
+            raise ValueError(f"unexpected parallel framework: {parallel}")
+    else:
+        if "-fopenmp" in build:
+            raise ValueError("OpenCV was built with OpenMP")
+        if not parallel or "none" not in parallel[0].lower():
+            raise ValueError(f"unexpected parallel framework: {parallel}")
     if cv2.ipp.useIPP():
         raise ValueError("IPP must be disabled")
     cv2.setNumThreads(int(manifest["native_threads"]))
@@ -127,6 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--warmups", type=int, default=5)
     parser.add_argument("--samples", type=int, default=20)
     parser.add_argument("--calls", type=int, default=500)
+    parser.add_argument("--variant", choices=("base", "optimized"), default="base")
     args = parser.parse_args(argv)
 
     if args.warmups < 1 or args.samples < 5 or args.calls < 1:
@@ -139,12 +152,16 @@ def main(argv: list[str] | None = None) -> int:
     args.runs_dir.mkdir(parents=True, exist_ok=True)
 
     os.environ.update(OMP_NUM_THREADS="1", OMP_THREAD_LIMIT="1", OPENBLAS_NUM_THREADS="1")
+    if args.variant == "optimized":
+        # The Kunpeng cv::norm reads KCV_NORM_T with a 16-thread default; force
+        # the same single-threaded contract the base build has by construction.
+        os.environ["KCV_NORM_T"] = "1"
     sys.path.insert(0, str(args.install_dir / "python"))
     import cv2  # noqa: E402  (must be imported after the prefix is on sys.path)
     import numpy as np  # noqa: E402
 
     try:
-        build = check_build(cv2, args.install_dir, manifest)
+        build = check_build(cv2, args.install_dir, manifest, args.variant)
         prepared = load_media(args)
     except (OSError, ValueError) as error:
         print(f"ERROR: {error}", file=sys.stderr)
@@ -161,7 +178,8 @@ def main(argv: list[str] | None = None) -> int:
     evidence: dict = {
         "version": cv2.__version__,
         "build": build,
-        "source_mode": "unpatched",
+        "source_mode": "patched" if args.variant == "optimized" else "unpatched",
+        "norm_threads": 1,
         "cpus_allowed": len(allowed),
         "cpu_pinning": "none",
         "memory_pinning": "none",

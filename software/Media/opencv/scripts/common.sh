@@ -12,8 +12,9 @@
 #
 # Layout inside the per-run work directory (${PERF_WORK_DIR}):
 #   downloads/opencv-4.10.0.tar.gz   verified source archive
-#   opencv-4.10.0/build-bench-python OpenCV build tree
-#   opencv-4.10.0/opencv_install     installed libraries + python3 bindings
+#   opencv-4.10.0/build-bench-python base build tree
+#   opencv-4.10.0/opencv_install     base installed libraries + python3 bindings
+#   opencv-4.10.0-optimized/...      optimized variant (fresh tree, never reuses base)
 #   bench                            per-run scratch files
 set -euo pipefail
 
@@ -47,13 +48,52 @@ OPENCV_SOURCE_ARCHIVE_DIR="${OPENCV_SOURCE_ARCHIVE_DIR:-/home/runner/software/op
 OPENCV_SOURCE_URL="https://codeload.github.com/opencv/opencv/tar.gz/refs/tags/${SOFTWARE_VERSION}"
 
 # ------------------------------------------------------------------------------
+# Optimized variant: the same OpenCV 4.10.0 source tree plus the three BoostKit
+# Kunpeng patches.  The patches and their digests are vendored in fixtures/, so a
+# runner never depends on a live gitcode clone and every build can be audited.
+# ------------------------------------------------------------------------------
+OPENCV_OPT_SOURCE_REPO="https://gitcode.com/boostkit/opencv"
+OPENCV_OPT_SOURCE_COMMIT="d67805242f5e3709f86afaf54dc9c9d0354f125f"
+OPENCV_OPT_PATCH_DIR="${SCRIPT_DIR}/fixtures"
+OPENCV_OPT_PATCH_FILES=(
+    "0001-opencv_4.10.0-optimize-core-v1.0.1.patch"
+    "0002-opencv_4.10.0-optimize-imgproc-v1.0.1.patch"
+    "0003-opencv_4.10.0-optimize-v1.0.0.patch"
+)
+OPENCV_OPT_PATCH_SHA256=(
+    "c63fc717844a9121ef20d180e86d6bf1877ee2af141fdaf1011ee8c4d53eb2a9"
+    "3973c515c545468ba7bf21f06e25ce86dacb98a5ce346fa50384ed2370d8a43e"
+    "23be693c4d58c0ae073fbb8b542f7e87e783c3d191fa77c42f94c1fd4f2c67db"
+)
+OPENCV_OPT_PATCH_BYTES=("86613" "13954" "152760")
+# The patched cv::norm spawns getenvT("KCV_NORM_T", 16) OpenMP threads.  The
+# benchmark contract is single-threaded, so the harness exports 1.
+OPENCV_OPT_NORM_THREADS="${OPENCV_OPT_NORM_THREADS:-1}"
+
+# ------------------------------------------------------------------------------
 # Open-box media (archived on the runners, never committed to git).
+# The archive has no public URL, so the three YUV files can only be pre-seeded on
+# the runner: nothing is downloaded here.  The component-local directory is the
+# contracted location, the legacy shared video directories stay as fallbacks, and
+# a non-empty OPENCV_MEDIA_DIR still wins over both.
 # ------------------------------------------------------------------------------
 OPENCV_MEDIA_JSON="${SCRIPT_DIR}/fixtures/media.json"
 OPENCV_MEDIA_CONTAINER_DIR="/media-input"
+OPENCV_LOCAL_MEDIA_DIR="/home/runner/software/opencv/media"
+OPENCV_LOCAL_VIDEO_DIR="/home/runner/software/opencv/video"
 OPENCV_DEFAULT_MEDIA_DIRS=(
+    "${OPENCV_LOCAL_MEDIA_DIR}"
+    "${OPENCV_LOCAL_VIDEO_DIR}"
     "/home/runner/software/media/video"
     "/home/test/Test/video"
+)
+# Mirrors the "videos" block of fixtures/media.json.  Only used when the host has
+# no python3 to read the manifest; the runner always has one, this just keeps the
+# check offline.  opencv has no BQTerrace alias: only the primary name is valid.
+OPENCV_MEDIA_FALLBACK_NAMES=(
+    "BQTerrace_1920x1080_60.yuv"
+    "Film2012_1920x1080_25_8bit_8Mbps.yuv"
+    "messi_1920x1080_25_1000.yuv"
 )
 OPENCV_BUILD_JOBS="${OPENCV_BUILD_JOBS:-$(nproc)}"
 OPENCV_CONTAINER_DEPS=(
@@ -73,6 +113,8 @@ OPENCV_BENCH_DIR=""
 OPENCV_RUNS_DIR=""
 OPENCV_MEDIA_DIR="${OPENCV_MEDIA_DIR:-}"
 OPENCV_LOG=""
+OPENCV_OPT_SRC_DIR=""
+OPENCV_BUILD_LOG_DIR=""
 
 log_message() {
     printf '[opencv] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
@@ -147,12 +189,19 @@ configure_runtime_paths() {
     fi
 
     OPENCV_SRC_DIR="${PERF_WORK_DIR}/opencv-${SOFTWARE_VERSION}"
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        # Keep the optimized tree separate even when PERF_WORK_DIR is reused, so
+        # no compiled object or install prefix from a base build can leak in.
+        OPENCV_OPT_SRC_DIR="${PERF_WORK_DIR}/opencv-${SOFTWARE_VERSION}-optimized"
+        OPENCV_SRC_DIR="${OPENCV_OPT_SRC_DIR}"
+    fi
     OPENCV_BUILD_DIR="${OPENCV_SRC_DIR}/build-bench-python"
     OPENCV_INSTALL_DIR="${OPENCV_SRC_DIR}/opencv_install"
     OPENCV_PYTHON_DIR="${OPENCV_INSTALL_DIR}/python"
     OPENCV_BENCH_DIR="${PERF_WORK_DIR}/bench"
     OPENCV_RUNS_DIR="${RESULTS_DIR}/runs"
     OPENCV_LOG="${RESULTS_DIR}/benchmark_norm.txt"
+    OPENCV_BUILD_LOG_DIR="${RESULTS_DIR}/build"
 
     export SOFTWARE_NAME SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT
     export PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR PERF_ACTUAL_VERSION_FILE TMPDIR
@@ -161,39 +210,115 @@ configure_runtime_paths() {
     export OPENCV_BENCH_DIR OPENCV_RUNS_DIR OPENCV_MEDIA_DIR OPENCV_LOG
     export OPENCV_ARCHIVE_NAME OPENCV_ARCHIVE_SHA256 OPENCV_SOURCE_ARCHIVE_DIR
     export OPENCV_BUILD_JOBS OPENCV_MEDIA_JSON OPENCV_MEDIA_CONTAINER_DIR
+    export OPENCV_LOCAL_MEDIA_DIR OPENCV_LOCAL_VIDEO_DIR
+    export OPENCV_OPT_SRC_DIR OPENCV_BUILD_LOG_DIR OPENCV_OPT_NORM_THREADS
+    export OPENCV_OPT_SOURCE_REPO OPENCV_OPT_SOURCE_COMMIT OPENCV_OPT_PATCH_DIR
 }
 
 initialize_runtime() {
     configure_runtime_paths || return $?
     mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${TMPDIR}" "${OPENCV_RUNS_DIR}" \
-        "${OPENCV_BENCH_DIR}" "${PERF_WORK_DIR}/downloads"
+        "${OPENCV_BENCH_DIR}" "${PERF_WORK_DIR}/downloads" "${OPENCV_BUILD_LOG_DIR}"
 }
 
 # ------------------------------------------------------------------------------
-# Media discovery: env override, then the runner archive, then the material
-# machine location.
+# Media discovery: env override, then the component-local archive, then the
+# legacy runner/material-machine locations.  A directory only counts when every
+# manifest input is present, so a stale/empty mount fails here (exit code 40)
+# instead of in the container mid-run.
 # ------------------------------------------------------------------------------
-opencv_resolve_media() {
-    local candidate
-    if [[ -n "${OPENCV_MEDIA_DIR}" ]] && [[ -d "${OPENCV_MEDIA_DIR}" ]]; then
-        export OPENCV_MEDIA_DIR
-        log_message "open-box media directory: ${OPENCV_MEDIA_DIR}"
+
+# Emit one line per manifest video: primary filename, then accepted aliases,
+# tab separated.  fixtures/media.json is the single source of truth.
+opencv_media_requirements() {
+    local entry
+    if command -v python3 >/dev/null 2>&1 && [[ -f "${OPENCV_MEDIA_JSON}" ]]; then
+        python3 - "${OPENCV_MEDIA_JSON}" <<'PY'
+import json
+import sys
+
+with open(sys.argv[1], encoding="utf-8") as stream:
+    document = json.load(stream)
+for video in document["videos"].values():
+    names = [video["filename"], *video.get("alternate_filenames", [])]
+    print("\t".join(names))
+PY
         return 0
     fi
-    for candidate in "${OPENCV_DEFAULT_MEDIA_DIRS[@]}"; do
-        if [[ -d "${candidate}" ]]; then
-            OPENCV_MEDIA_DIR="${candidate}"
-            break
-        fi
+    for entry in "${OPENCV_MEDIA_FALLBACK_NAMES[@]}"; do
+        printf '%s\n' "${entry}"
     done
-    if [[ -z "${OPENCV_MEDIA_DIR}" ]] || [[ ! -d "${OPENCV_MEDIA_DIR}" ]]; then
-        log_message "ERROR: open-box media directory is missing; set OPENCV_MEDIA_DIR"
-        log_message "       checked: ${OPENCV_DEFAULT_MEDIA_DIRS[*]}"
-        log_message "       expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+}
+
+# Existence only: hashing 9 GiB on every stage would cost more than the run; the
+# in-container harness owns the byte/sha256 verification (bench_norm.py).
+opencv_check_media_files() {
+    local directory="$1"
+    local group name present required=0
+    local -a names=() missing=()
+    while IFS= read -r group; do
+        [[ -n "${group}" ]] || continue
+        required=$((required + 1))
+        IFS=$'\t' read -r -a names <<< "${group}"
+        present=""
+        for name in "${names[@]}"; do
+            if [[ -f "${directory}/${name}" ]]; then
+                present="${name}"
+                break
+            fi
+        done
+        if [[ -z "${present}" ]]; then
+            missing+=("${names[0]}")
+            log_message "[deps] MISSING: ${names[0]}"
+            if [[ "${#names[@]}" -gt 1 ]]; then
+                log_message "[deps]          accepted aliases: ${names[*]:1}"
+            fi
+            log_message "[deps]          place it at ${OPENCV_LOCAL_MEDIA_DIR}/${names[0]}"
+            log_message "[deps]          sudo install -m0644 <source>/${names[0]} ${OPENCV_LOCAL_MEDIA_DIR}/"
+        fi
+    done < <(opencv_media_requirements)
+    if [[ "${required}" -eq 0 ]]; then
+        log_message "[deps] ERROR: no media requirements could be read from ${OPENCV_MEDIA_JSON}"
+        return 30
+    fi
+    if [[ "${#missing[@]}" -ne 0 ]]; then
+        log_message "[deps] ERROR: ${#missing[@]} of the ${required} open-box YUV inputs are missing from ${directory}"
+        log_message "[deps]        media is only pre-seeded, never downloaded;"
+        log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for sizes and sha256"
         return 40
     fi
+    return 0
+}
+
+opencv_resolve_media() {
+    local candidate
+    if [[ -n "${OPENCV_MEDIA_DIR}" ]]; then
+        log_message "[deps] media directory (OPENCV_MEDIA_DIR): ${OPENCV_MEDIA_DIR}"
+        if [[ ! -d "${OPENCV_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: OPENCV_MEDIA_DIR is not a directory: ${OPENCV_MEDIA_DIR}"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置)"
+            return 40
+        fi
+    else
+        for candidate in "${OPENCV_DEFAULT_MEDIA_DIRS[@]}"; do
+            if [[ -d "${candidate}" ]]; then
+                OPENCV_MEDIA_DIR="${candidate}"
+                break
+            fi
+        done
+        if [[ -z "${OPENCV_MEDIA_DIR}" ]]; then
+            log_message "[deps] ERROR: open-box media directory is missing; set OPENCV_MEDIA_DIR"
+            log_message "[deps]        checked: ${OPENCV_DEFAULT_MEDIA_DIRS[*]}"
+            log_message "[deps]        expected inputs (see fixtures/media.json): BQTerrace / Film2012 / messi 1920x1080 YUV"
+            log_message "[deps]        media is only pre-seeded, never downloaded;"
+            log_message "[deps]        see README.md#素材 (本地依赖, 离线预置) for the install commands"
+            return 40
+        fi
+        log_message "[deps] media directory: ${OPENCV_MEDIA_DIR}"
+    fi
+    opencv_check_media_files "${OPENCV_MEDIA_DIR}" || return $?
     export OPENCV_MEDIA_DIR
-    log_message "open-box media directory: ${OPENCV_MEDIA_DIR}"
 }
 
 opencv_require_host_tools() {
@@ -282,6 +407,45 @@ opencv_verify_runtime_payload() {
         *) log_message "ERROR: cv2 reports '${version}', expected ${SOFTWARE_VERSION}"; return 30 ;;
     esac
     log_message "container payload verified: cv2 ${version}"
+}
+
+# The optimized variant must prove that the Kunpeng patch is actually loaded and
+# that its patched cv::norm path is reachable, not merely that compilation
+# succeeded.  A missing symbol, a missing KCV_NORM_T knob, a build without
+# OpenMP, or a stock non-contiguous norm accepting the probe all fail here.
+opencv_verify_optimized_activation() {
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    local lib="${OPENCV_INSTALL_DIR}/lib/libopencv_core.so"
+    local probe="${SCRIPT_DIR}/scripts/harness/check_optimized.py"
+    local output
+    mkdir -p "${OPENCV_BUILD_LOG_DIR}" || return 30
+
+    opencv_container_exec test -f "${lib}" || {
+        log_message "ERROR: optimized libopencv_core.so is missing: ${lib}"
+        return 30
+    }
+    opencv_container_exec bash -c "nm -D --defined-only '${lib}' | grep -q 'getenvT'" || {
+        log_message "ERROR: the optimized library does not export getenvT (Kunpeng core patch missing)"
+        return 30
+    }
+    opencv_container_exec bash -c "grep -aq 'KCV_NORM_T' '${lib}'" || {
+        log_message "ERROR: the optimized library has no KCV_NORM_T knob (patched cv::norm missing)"
+        return 30
+    }
+    output="$(opencv_container_exec env KCV_NORM_T=1 \
+        PYTHONPATH="${OPENCV_PYTHON_DIR}" LD_LIBRARY_PATH="${OPENCV_INSTALL_DIR}/lib" \
+        python3 "${probe}" --install-dir "${OPENCV_INSTALL_DIR}" \
+        --expected-version "${SOFTWARE_VERSION}" 2>&1)" || {
+        log_message "ERROR: optimized activation probe failed"
+        printf '%s\n' "${output}" | tail -n 20
+        return 30
+    }
+    case "${output}" in
+        *OPENCV_OPTIMIZED_ACTIVE*) ;;
+        *) log_message "ERROR: optimized activation probe printed no activation marker"; return 30 ;;
+    esac
+    printf '%s\n' "${output}" > "${OPENCV_BUILD_LOG_DIR}/activation.log" || return 30
+    log_message "optimized activation verified: patched cv::norm with KCV_NORM_T=1"
 }
 
 opencv_media_probe() {
