@@ -300,6 +300,52 @@ class Runtime:
         (self.results / "native-dependencies.log").write_text("\n".join(report))
         return missing
 
+    def build_dependency(self, name: str, directory: str) -> list:
+        """Build one pinned native dependency and install it under /opt/velox/deps.
+
+        The bundle fixes the sonames (libglog.so.1, libgflags.so.2.2, libre2.so.9)
+        and openEuler 24.03 packages different ones, so the versions have to be
+        pinned by the staged sources rather than left to the distribution.
+        """
+        archive = Path(self.sources[name]["path"])
+        tree = self.work / f"{name}-source"
+        shutil.rmtree(tree, ignore_errors=True)
+        tree.mkdir(parents=True)
+        with tarfile.open(archive) as source:
+            for member in source.getmembers():
+                target = (tree / member.name).resolve()
+                if not target.is_relative_to(tree.resolve()) or member.isdev():
+                    raise ValueError(f"Unsafe {name} archive")
+            source.extractall(tree)
+        build = tree / "build"
+        build.mkdir()
+        # gflags and re2 default to static archives, so the shared libraries the
+        # bundle links only appear when the build is told to produce them.
+        options = {
+            "gflags": ["-DBUILD_TESTING=OFF"],
+            "glog": ["-DBUILD_TESTING=OFF", "-DWITH_GFLAGS=OFF", "-DWITH_GTEST=OFF"],
+            "re2": ["-DRE2_BUILD_TESTING=OFF"],
+        }[name]
+        self.run(["cmake", "-S", str(tree / directory), "-B", str(build),
+                  "-DCMAKE_BUILD_TYPE=Release", "-DBUILD_SHARED_LIBS=ON",
+                  "-DCMAKE_INSTALL_PREFIX=/opt/velox/deps", *options],
+                 f"{name}-configure.log", as_user=False, timeout=900)
+        self.run(["cmake", "--build", str(build), f"-j{os.cpu_count()}"],
+                 f"{name}-build.log", as_user=False, timeout=1800)
+        self.run(["cmake", "--install", str(build)], f"{name}-install.log",
+                 as_user=False, timeout=600)
+        shutil.rmtree(tree)
+        soname = {"gflags": "libgflags.so.2.2", "glog": "libglog.so.1",
+                  "re2": "libre2.so.9"}[name]
+        if not any(Path("/opt/velox/deps").rglob(soname)):
+            raise RuntimeError(f"{name} did not install {soname} under /opt/velox/deps")
+        return self.dependency_libraries(name)
+
+    def dependency_libraries(self, name: str) -> list:
+        root = Path("/opt/velox/deps")
+        return sorted(lib.name for libdir in (root / "lib", root / "lib64")
+                      for lib in libdir.glob(f"lib{name}*.so.*"))
+
     def unpack_natives(self, bundle: Path, velox_root: Path) -> tuple:
         """Take the backend and every library it links against out of the bundle.
 
@@ -405,7 +451,8 @@ class Runtime:
         # libvelox.so are taken out of the bundle and linked through ldconfig, so
         # loadLibFromJar can stay false as the vendor document specifies.
         natives, bundled, skipped = self.unpack_natives(bundle, velox_root)
-        Path("/etc/ld.so.conf.d/velox.conf").write_text("/opt/velox\n")
+        Path("/etc/ld.so.conf.d/velox.conf").write_text(
+            "/opt/velox\n/opt/velox/deps/lib\n/opt/velox/deps/lib64\n")
         installed = []
         deps = self.sources.get("velox_deps")
         if deps:
@@ -425,38 +472,53 @@ class Runtime:
                 installed.append(lib.name)
             self.ldconfig()
             shutil.rmtree(staging)
-        # libvelox.so links libboost_{atomic,thread,system,regex,program_options,
-        # filesystem,context}.so.1.84.0, while openEuler 24.03 ships Boost 1.83 and
-        # Gluten's loader refuses to start without those exact sonames. The seven
-        # libraries are therefore built from the pinned upstream source in the
-        # container itself and installed next to the distribution copy.
-        boost_archive = Path(self.sources["boost"]["path"])
-        boost_tree = self.work / "boost-source"
-        shutil.rmtree(boost_tree, ignore_errors=True)
-        boost_tree.mkdir(parents=True)
-        with tarfile.open(boost_archive) as archive:
-            for member in archive.getmembers():
-                target = (boost_tree / member.name).resolve()
-                if not target.is_relative_to(boost_tree.resolve()) or member.isdev():
-                    raise ValueError("Unsafe Boost archive")
-            archive.extractall(boost_tree)
-        boost_source = boost_tree / "boost-1.84.0"
-        self.run(["./bootstrap.sh", "--prefix=/usr/local"], "boost-bootstrap.log",
-                 cwd=boost_source, as_user=False, timeout=1800)
-        self.run(["./b2", f"-j{os.cpu_count()}",
-                  "--with-atomic", "--with-thread", "--with-system", "--with-regex",
-                  "--with-program_options", "--with-filesystem", "--with-context",
-                  "link=shared", "threading=multi", "variant=release", "cxxstd=17",
-                  "install"], "boost-build.log", cwd=boost_source, as_user=False,
-                 timeout=3600)
-        boost_libs = sorted(Path("/usr/local/lib").glob("libboost_*.so.1.84.0"))
-        if len(boost_libs) != 7:
-            raise RuntimeError(f"Boost 1.84 built {len(boost_libs)} of the seven libraries")
-        for lib in boost_libs:
-            shutil.copy2(lib, Path("/usr/lib64") / lib.name)
-            installed.append(lib.name)
-        self.ldconfig()
-        shutil.rmtree(boost_tree)
+        # The aarch64 onebox bundle links libboost_{atomic,thread,system,regex,
+        # program_options,filesystem,context}.so.1.84.0, while openEuler 24.03
+        # ships Boost 1.83 and Gluten's loader refuses to start without those
+        # exact sonames, so the seven libraries are built from the pinned
+        # upstream source in the container.  The x86_64 bundle links the 1.83
+        # set instead, which the builder installs from the distribution.
+        boost_libs = []
+        if EXPECTED_ARCH == "aarch64":
+            boost_archive = Path(self.sources["boost"]["path"])
+            boost_tree = self.work / "boost-source"
+            shutil.rmtree(boost_tree, ignore_errors=True)
+            boost_tree.mkdir(parents=True)
+            with tarfile.open(boost_archive) as archive:
+                for member in archive.getmembers():
+                    target = (boost_tree / member.name).resolve()
+                    if not target.is_relative_to(boost_tree.resolve()) or member.isdev():
+                        raise ValueError("Unsafe Boost archive")
+                archive.extractall(boost_tree)
+            boost_source = boost_tree / "boost-1.84.0"
+            self.run(["./bootstrap.sh", "--prefix=/usr/local"], "boost-bootstrap.log",
+                     cwd=boost_source, as_user=False, timeout=1800)
+            self.run(["./b2", f"-j{os.cpu_count()}",
+                      "--with-atomic", "--with-thread", "--with-system", "--with-regex",
+                      "--with-program_options", "--with-filesystem", "--with-context",
+                      "link=shared", "threading=multi", "variant=release", "cxxstd=17",
+                      "install"], "boost-build.log", cwd=boost_source, as_user=False,
+                     timeout=3600)
+            boost_libs = sorted(Path("/usr/local/lib").glob("libboost_*.so.1.84.0"))
+            if len(boost_libs) != 7:
+                raise RuntimeError(f"Boost 1.84 built {len(boost_libs)} of the seven libraries")
+            for lib in boost_libs:
+                shutil.copy2(lib, Path("/usr/lib64") / lib.name)
+                installed.append(lib.name)
+            self.ldconfig()
+            shutil.rmtree(boost_tree)
+        # The centos_7 x86_64 bundle also links libglog.so.1, libgflags.so.2.2 and
+        # libre2.so.9, which openEuler 24.03 does not package at those sonames,
+        # so those three are built from pinned sources as well.  The ldd gate
+        # below is what proves the whole set really resolves.
+        dependency_libraries = []
+        if EXPECTED_ARCH == "x86_64":
+            for name, directory in (("gflags", "gflags-2.2.2"),
+                                    ("glog", "glog-0.6.0"),
+                                    ("re2", "re2-2022-06-01")):
+                dependency_libraries.extend(self.build_dependency(name, directory))
+            installed.extend(dependency_libraries)
+            self.ldconfig()
         digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
         missing = self.missing_native_dependencies()
         write_json(self.results / "velox-libraries.json",
@@ -464,6 +526,7 @@ class Runtime:
                     "natives": sorted(natives), "bundle_libraries": sorted(bundled),
                     "system_libraries": sorted(skipped),
                     "boost": [lib.name for lib in boost_libs],
+                    "dependency_libraries": sorted(dependency_libraries),
                     "external_deps": Path(deps["path"]).name if deps else None,
                     "installed_libraries": installed, "installed_count": len(installed),
                     "missing_sonames": missing})

@@ -18,6 +18,16 @@ SOURCES = {
     # not provide; the pinned upstream source is built inside the container.
     "boost": (BOOST + "boost-1.84.0.tar.gz", "sha256",
               "4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95"),
+    # The centos_7 x86_64 bundle links sonames openEuler 24.03 does not package:
+    # glog 0.6 (libglog.so.1), gflags 2.2.2 (libgflags.so.2.2) and re2 2022-06
+    # (libre2.so.9, the distribution ships libre2.so.11).  They are built from
+    # these pinned sources inside the container, the same way Boost 1.84 is.
+    "gflags": ("https://github.com/gflags/gflags/archive/refs/tags/v2.2.2.tar.gz", "sha256",
+               "34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf"),
+    "glog": ("https://github.com/google/glog/archive/refs/tags/v0.6.0.tar.gz", "sha256",
+             "8a83bf982f37bb70825df71a9709fa90ea9f4447fb3c099e1d720a439d88bad6"),
+    "re2": ("https://github.com/google/re2/archive/refs/tags/2022-06-01.tar.gz", "sha256",
+            "f89c61410a072e5cbcf8c27e3a778da7d6fd2f2b5b1445cd4f4508bee946ab0f"),
     "spark": (APACHE + "spark/spark-3.5.2/spark-3.5.2-bin-hadoop3.tgz", "sha512",
               "ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539"),
     "hadoop": (APACHE + "hadoop/common/hadoop-3.2.0/hadoop-3.2.0.tar.gz", "sha256",
