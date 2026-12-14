@@ -1,0 +1,264 @@
+Using database `/home/runner/boostkit-perf/rust/1.99.1/x86_64/49192412456-1/rustc-perf-results.db`
+Compiling 12 runtime benchmark group(s)
+Compiling `arc-rc`               (1/12)
+Compiling `bufreader`            (2/12)
+Compiling `compression`          (3/12)
+Compiling `css`                  (4/12)
+Compiling `fmt`                  (5/12)
+src/main.rs:10:5: warning: fields `first_name`, `last_name`, and `age` are never read
+Compiling `hashmap`              (6/12)
+Compiling `nbody`                (7/12)
+Compiling `nes`                  (8/12)
+Compiling `parsing`              (9/12)
+Compiling `raytracer`            (10/12)
+src/model.rs:13:12: warning: hiding a lifetime that's elided elsewhere is confusing: the lifetime is elided here, the same lifetime is hidden here
+src/model.rs:64:12: warning: hiding a lifetime that's elided elsewhere is confusing: the lifetime is elided here, the same lifetime is hidden here
+Compiling `svg`                  (11/12)
+Compiling `text-search`          (12/12)
+Executing 35 benchmarks
+
+Finished arc-rc/arc_alloc (1/35)
+    [Instructions]: min:     100,875,386    mean:      100,875,547    stddev:          86
+          [Cycles]: min:      18,779,368    mean:       18,905,666    stddev:      64,903
+  [Wall time [µs]]: min:           5,135    mean:            5,145    stddev:           5
+   [Branch misses]: min:              96    mean:              121    stddev:          14
+    [Cache misses]: min:           1,597    mean:            1,636    stddev:          40
+
+Finished arc-rc/arc_alloc_slice (2/35)
+    [Instructions]: min:     152,586,316    mean:      152,586,341    stddev:          13
+          [Cycles]: min:     108,108,947    mean:      108,303,892    stddev:     104,341
+  [Wall time [µs]]: min:         163,781    mean:          164,413    stddev:         419
+   [Branch misses]: min:         302,296    mean:          302,794    stddev:         590
+    [Cache misses]: min:          51,732    mean:           54,854    stddev:       2,148
+
+Finished arc-rc/arc_decrement (3/35)
+    [Instructions]: min:       3,500,090    mean:        3,500,090    stddev:           0
+          [Cycles]: min:       4,084,722    mean:        4,087,203    stddev:       2,153
+  [Wall time [µs]]: min:           1,100    mean:            1,104    stddev:           4
+   [Branch misses]: min:               8    mean:                9    stddev:           3
+    [Cache misses]: min:             111    mean:              134    stddev:          13
+
+Finished arc-rc/arc_deref (4/35)
+    [Instructions]: min:       1,500,065    mean:        1,500,065    stddev:           0
+          [Cycles]: min:         500,189    mean:          500,255    stddev:          60
+  [Wall time [µs]]: min:             135    mean:              136    stddev:           2
+   [Branch misses]: min:               5    mean:                7    stddev:           3
+    [Cache misses]: min:               2    mean:               13    stddev:           9
+
+Finished arc-rc/arc_deref_slice (5/35)
+    [Instructions]: min:       2,000,064    mean:        2,000,064    stddev:           0
+          [Cycles]: min:         500,228    mean:          500,279    stddev:          32
+  [Wall time [µs]]: min:             135    mean:              135    stddev:           0
+   [Branch misses]: min:               6    mean:                6    stddev:           0
+    [Cache misses]: min:               9    mean:               15    stddev:           8
+
+Finished arc-rc/arc_downgrade_upgrade (6/35)
+    [Instructions]: min:      24,000,303    mean:       24,000,366    stddev:          47
+          [Cycles]: min:      10,343,592    mean:       10,361,922    stddev:       9,707
+  [Wall time [µs]]: min:           2,803    mean:            2,806    stddev:           2
+   [Branch misses]: min:              11    mean:               14    stddev:           2
+    [Cache misses]: min:             385    mean:              409    stddev:          24
+
+Finished arc-rc/arc_drop (7/35)
+    [Instructions]: min:      58,501,058    mean:       58,501,384    stddev:         304
+          [Cycles]: min:      11,648,649    mean:       12,031,691    stddev:     271,595
+  [Wall time [µs]]: min:           3,158    mean:            3,285    stddev:          86
+   [Branch misses]: min:              25    mean:               30    stddev:           6
+    [Cache misses]: min:           1,290    mean:            1,344    stddev:          40
+
+Finished arc-rc/arc_increment (8/35)
+    [Instructions]: min:       8,500,135    mean:        8,500,184    stddev:          29
+          [Cycles]: min:       4,305,107    mean:        4,307,316    stddev:       1,510
+  [Wall time [µs]]: min:           1,165    mean:            1,176    stddev:          19
+   [Branch misses]: min:               7    mean:                8    stddev:           1
+    [Cache misses]: min:             173    mean:              201    stddev:          20
+
+Finished arc-rc/rc_alloc (9/35)
+    [Instructions]: min:     100,876,229    mean:      100,876,229    stddev:           0
+          [Cycles]: min:      18,881,022    mean:       18,919,520    stddev:      31,005
+  [Wall time [µs]]: min:           5,134    mean:            5,159    stddev:          29
+   [Branch misses]: min:              87    mean:              113    stddev:          14
+    [Cache misses]: min:           1,572    mean:            1,746    stddev:          96
+
+Finished arc-rc/rc_alloc_slice (10/35)
+    [Instructions]: min:     165,586,305    mean:      165,586,334    stddev:          16
+          [Cycles]: min:     108,458,511    mean:      108,737,183    stddev:     229,412
+  [Wall time [µs]]: min:         162,384    mean:          162,598    stddev:         124
+   [Branch misses]: min:         305,611    mean:          306,440    stddev:         738
+    [Cache misses]: min:          49,601    mean:           56,126    stddev:       5,071
+
+Finished arc-rc/rc_decrement (11/35)
+    [Instructions]: min:       3,500,075    mean:        3,500,075    stddev:           0
+          [Cycles]: min:         704,553    mean:          705,214    stddev:         478
+  [Wall time [µs]]: min:             190    mean:              196    stddev:           8
+   [Branch misses]: min:               8    mean:                9    stddev:           1
+    [Cache misses]: min:             150    mean:              182    stddev:          25
+
+Finished arc-rc/rc_deref (12/35)
+    [Instructions]: min:       1,500,065    mean:        1,500,065    stddev:           0
+          [Cycles]: min:         500,190    mean:          500,338    stddev:         219
+  [Wall time [µs]]: min:             135    mean:              135    stddev:           0
+   [Branch misses]: min:               5    mean:                5    stddev:           0
+    [Cache misses]: min:               5    mean:               14    stddev:           5
+
+Finished arc-rc/rc_deref_slice (13/35)
+    [Instructions]: min:       2,000,064    mean:        2,000,064    stddev:           0
+          [Cycles]: min:         500,206    mean:          500,302    stddev:          78
+  [Wall time [µs]]: min:             135    mean:              136    stddev:           1
+   [Branch misses]: min:               5    mean:                6    stddev:           0
+    [Cache misses]: min:               0    mean:               13    stddev:          14
+
+Finished arc-rc/rc_downgrade_upgrade (14/35)
+    [Instructions]: min:      17,500,108    mean:       17,500,108    stddev:           0
+          [Cycles]: min:       4,582,476    mean:        4,816,014    stddev:     433,115
+  [Wall time [µs]]: min:           1,242    mean:            1,270    stddev:          42
+   [Branch misses]: min:              11    mean:               14    stddev:           4
+    [Cache misses]: min:             367    mean:              419    stddev:          65
+
+Finished arc-rc/rc_drop (15/35)
+    [Instructions]: min:      58,499,922    mean:       58,499,923    stddev:           0
+          [Cycles]: min:      12,555,102    mean:       12,696,552    stddev:     166,537
+  [Wall time [µs]]: min:           3,225    mean:            3,346    stddev:         110
+   [Branch misses]: min:              33    mean:               50    stddev:          10
+    [Cache misses]: min:           1,132    mean:            1,257    stddev:         111
+
+Finished arc-rc/rc_increment (16/35)
+    [Instructions]: min:       8,500,095    mean:        8,500,095    stddev:           0
+          [Cycles]: min:       2,539,171    mean:        2,553,836    stddev:      16,882
+  [Wall time [µs]]: min:             688    mean:              694    stddev:           4
+   [Branch misses]: min:               5    mean:                7    stddev:           1
+    [Cache misses]: min:             148    mean:              209    stddev:          32
+
+Finished bufreader/bufreader_snappy (17/35)
+    [Instructions]: min:     216,532,011    mean:      216,532,015    stddev:           4
+          [Cycles]: min:     203,314,308    mean:      203,348,647    stddev:      30,397
+  [Wall time [µs]]: min:          60,219    mean:           60,241    stddev:          19
+   [Branch misses]: min:           6,207    mean:            6,219    stddev:          10
+    [Cache misses]: min:          44,043    mean:           44,375    stddev:         282
+
+Finished compression/brotli-compress (18/35)
+    [Instructions]: min:   6,480,306,450    mean:    6,480,307,013    stddev:       1,024
+          [Cycles]: min:   1,791,430,856    mean:    1,795,182,899    stddev:   2,081,841
+  [Wall time [µs]]: min:         495,482    mean:          496,271    stddev:         610
+   [Branch misses]: min:      14,953,639    mean:       14,958,468    stddev:       5,999
+    [Cache misses]: min:       2,817,690    mean:        2,826,082    stddev:       7,475
+
+Finished compression/brotli-decompress (19/35)
+    [Instructions]: min:   3,894,501,890    mean:    3,894,501,895    stddev:           2
+          [Cycles]: min:     636,201,456    mean:      637,086,501    stddev:     555,461
+  [Wall time [µs]]: min:         194,452    mean:          194,624    stddev:         101
+   [Branch misses]: min:         102,221    mean:          102,748    stddev:         439
+    [Cache misses]: min:         318,619    mean:          342,556    stddev:      13,947
+
+Finished css/css-parse-fb (20/35)
+    [Instructions]: min:   1,279,636,240    mean:    1,279,986,857    stddev:     175,591
+          [Cycles]: min:     619,629,806    mean:      620,391,064    stddev:     384,260
+  [Wall time [µs]]: min:         172,636    mean:          173,816    stddev:         883
+   [Branch misses]: min:       1,257,360    mean:        1,267,030    stddev:       9,967
+    [Cache misses]: min:       2,182,833    mean:        2,194,747    stddev:       6,682
+
+Finished fmt/fmt-debug-derive (21/35)
+    [Instructions]: min:   1,659,656,588    mean:    1,659,656,591    stddev:           3
+          [Cycles]: min:     380,914,741    mean:      391,482,816    stddev:  11,377,988
+  [Wall time [µs]]: min:         108,787    mean:          112,192    stddev:       2,775
+   [Branch misses]: min:          30,981    mean:           31,126    stddev:         120
+    [Cache misses]: min:          26,610    mean:           26,865    stddev:         256
+
+Finished fmt/fmt-write-str (22/35)
+    [Instructions]: min:   3,805,258,326    mean:    3,805,258,333    stddev:           5
+          [Cycles]: min:     818,737,942    mean:      825,432,444    stddev:   8,367,340
+  [Wall time [µs]]: min:         237,928    mean:          239,605    stddev:       1,697
+   [Branch misses]: min:           3,940    mean:            4,113    stddev:          93
+    [Cache misses]: min:          14,758    mean:           14,897    stddev:         128
+
+Finished hashmap/hashmap_find_1m (23/35)
+    [Instructions]: min:      67,895,382    mean:       67,895,382    stddev:           0
+          [Cycles]: min:      61,649,234    mean:       62,551,502    stddev:     604,572
+  [Wall time [µs]]: min:          16,208    mean:           16,467    stddev:         153
+   [Branch misses]: min:              25    mean:               29    stddev:           6
+    [Cache misses]: min:       2,860,905    mean:        2,878,538    stddev:      10,361
+
+Finished hashmap/hashmap_find_misses_1m (24/35)
+    [Instructions]: min:      62,534,696    mean:       62,534,696    stddev:           0
+          [Cycles]: min:      14,240,860    mean:       14,331,664    stddev:      78,343
+  [Wall time [µs]]: min:           3,950    mean:            3,971    stddev:          18
+   [Branch misses]: min:           1,468    mean:            1,474    stddev:           4
+    [Cache misses]: min:       1,885,637    mean:        1,886,006    stddev:         240
+
+Finished hashmap/hashmap_insert_1m (25/35)
+    [Instructions]: min:      62,000,258    mean:       62,000,258    stddev:           0
+          [Cycles]: min:      44,520,988    mean:       44,719,642    stddev:     162,180
+  [Wall time [µs]]: min:          15,637    mean:           15,882    stddev:         221
+   [Branch misses]: min:             114    mean:              117    stddev:           2
+    [Cache misses]: min:       2,086,072    mean:        2,086,813    stddev:         641
+
+Finished hashmap/hashmap_iterate_1m (26/35)
+    [Instructions]: min:      23,068,732    mean:       23,068,732    stddev:           0
+          [Cycles]: min:       5,251,832    mean:        5,354,354    stddev:      89,028
+  [Wall time [µs]]: min:           1,412    mean:            1,428    stddev:          14
+   [Branch misses]: min:           6,051    mean:            7,235    stddev:         594
+    [Cache misses]: min:             689    mean:              918    stddev:         138
+
+Finished hashmap/hashmap_remove_1m (27/35)
+    [Instructions]: min:      89,915,545    mean:       89,915,545    stddev:           0
+          [Cycles]: min:      69,957,081    mean:       70,565,962    stddev:     545,926
+  [Wall time [µs]]: min:          19,392    mean:           19,583    stddev:         227
+   [Branch misses]: min:              28    mean:               29    stddev:           1
+    [Cache misses]: min:       2,684,606    mean:        2,686,316    stddev:       1,203
+
+Finished nbody/nbody_5k (28/35)
+    [Instructions]: min:   7,003,518,292    mean:    7,003,518,293    stddev:           2
+          [Cycles]: min:   3,660,573,772    mean:    3,668,094,060    stddev:   4,178,831
+  [Wall time [µs]]: min:         993,660    mean:          994,154    stddev:         373
+   [Branch misses]: min:          52,708    mean:           52,729    stddev:          17
+    [Cache misses]: min:          11,089    mean:           11,407    stddev:         280
+
+Finished nes/pinky-nes15 (29/35)
+    [Instructions]: min:   2,445,018,390    mean:    2,445,018,391    stddev:           0
+          [Cycles]: min:     913,983,884    mean:      915,751,276    stddev:   1,025,287
+  [Wall time [µs]]: min:         248,040    mean:          248,237    stddev:         123
+   [Branch misses]: min:       9,279,422    mean:        9,290,364    stddev:       5,529
+    [Cache misses]: min:           5,036    mean:            5,148    stddev:          94
+
+Finished parsing/nom-json (30/35)
+    [Instructions]: min:   2,593,245,482    mean:    2,618,517,996    stddev:  12,822,676
+          [Cycles]: min:     695,664,806    mean:      709,368,793    stddev:   6,934,334
+  [Wall time [µs]]: min:         192,843    mean:          193,613    stddev:         609
+   [Branch misses]: min:       1,880,886    mean:        1,984,406    stddev:     171,247
+    [Cache misses]: min:          79,669    mean:          435,732    stddev:     178,063
+
+Finished raytracer/raytracer (31/35)
+    [Instructions]: min:   6,554,158,804    mean:    6,554,158,805    stddev:           2
+          [Cycles]: min:   2,260,731,856    mean:    2,266,291,973    stddev:   6,870,677
+  [Wall time [µs]]: min:         612,590    mean:          615,605    stddev:       2,954
+   [Branch misses]: min:          88,181    mean:           88,534    stddev:         295
+    [Cache misses]: min:           2,254    mean:            2,324    stddev:          52
+
+Finished svg/svg-parse-1 (32/35)
+    [Instructions]: min:   5,620,053,943    mean:    5,620,392,081    stddev:     247,824
+          [Cycles]: min:   1,437,725,985    mean:    1,439,790,767    stddev:   1,431,541
+  [Wall time [µs]]: min:         390,616    mean:          391,809    stddev:       1,151
+   [Branch misses]: min:       4,165,471    mean:        4,175,590    stddev:       5,259
+    [Cache misses]: min:         974,272    mean:          984,771    stddev:       6,542
+
+Finished svg/svg-render-1 (33/35)
+    [Instructions]: min:   1,331,255,718    mean:    1,331,255,747    stddev:          16
+          [Cycles]: min:     491,739,747    mean:      491,863,812    stddev:     178,662
+  [Wall time [µs]]: min:         133,347    mean:          133,415    stddev:          45
+   [Branch misses]: min:       3,188,581    mean:        3,193,367    stddev:       2,581
+    [Cache misses]: min:         402,165    mean:          404,742    stddev:       1,438
+
+Finished text-search/regex-capture-1 (34/35)
+    [Instructions]: min:      22,443,627    mean:       22,443,627    stddev:           0
+          [Cycles]: min:       5,533,931    mean:        5,547,915    stddev:      22,619
+  [Wall time [µs]]: min:           1,496    mean:            1,504    stddev:          12
+   [Branch misses]: min:             188    mean:              481    stddev:         539
+    [Cache misses]: min:           2,174    mean:            2,219    stddev:          45
+
+Finished text-search/regex-search-1 (35/35)
+    [Instructions]: min:      52,099,224    mean:       52,099,225    stddev:           0
+          [Cycles]: min:      13,748,897    mean:       14,714,574    stddev:     517,949
+  [Wall time [µs]]: min:           3,689    mean:            3,839    stddev:         132
+   [Branch misses]: min:          32,982    mean:           68,510    stddev:      19,081
+    [Cache misses]: min:           2,815    mean:            2,928    stddev:         144
+

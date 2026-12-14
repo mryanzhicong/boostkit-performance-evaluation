@@ -1,0 +1,3283 @@
+{
+  "parameters": {
+    "suite": "rustc-perf",
+    "rustc_perf_revision": "9fa958a70781ab8abe5ee9e0875f0a9a62ecb20c",
+    "profiles": [
+      "check",
+      "debug",
+      "opt"
+    ],
+    "scenarios": [
+      "full"
+    ],
+    "category": "primary",
+    "compile_iterations": 1,
+    "runtime_iterations": 5,
+    "benchmark_id": "boostkit-1.99.1-base"
+  },
+  "runtime_context": {
+    "rustc_version": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+    "target_triple": "x86_64-unknown-linux-gnu",
+    "runtime_instructions_recorded": true
+  },
+  "expected": {
+    "compile_benchmarks": 21,
+    "compile_series": 144,
+    "runtime_benchmarks": 35
+  },
+  "compile_measurements": [
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1392074357.0,
+      "unit": "instructions",
+      "source_name": "compile/bitmaps-3.2.1/check/threads=1/instructions"
+    },
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.210489002,
+      "unit": "s",
+      "source_name": "compile/bitmaps-3.2.1/check/threads=1/wall-time"
+    },
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1579720376.0,
+      "unit": "instructions",
+      "source_name": "compile/bitmaps-3.2.1/debug/threads=1/instructions"
+    },
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.235081085,
+      "unit": "s",
+      "source_name": "compile/bitmaps-3.2.1/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2003020616.0,
+      "unit": "instructions",
+      "source_name": "compile/bitmaps-3.2.1/opt/threads=1/instructions"
+    },
+    {
+      "crate": "bitmaps-3.2.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.312030217,
+      "unit": "s",
+      "source_name": "compile/bitmaps-3.2.1/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 25009733171.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/check/threads=1/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 5.229551627,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/check/threads=1/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 25380284027.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/check/threads=4/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 2.84241194,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/check/threads=4/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 149259012673.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/debug/threads=1/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 14.680696524,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 150718721144.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/debug/threads=4/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 10.738592315,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/debug/threads=4/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 674198068127.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/opt/threads=1/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 21.369614587,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 675511345019.0,
+      "unit": "instructions",
+      "source_name": "compile/cargo-0.87.1/opt/threads=4/instructions"
+    },
+    {
+      "crate": "cargo-0.87.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 16.670709961,
+      "unit": "s",
+      "source_name": "compile/cargo-0.87.1/opt/threads=4/wall-time"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2119925912.0,
+      "unit": "instructions",
+      "source_name": "compile/clap_derive-4.5.32/check/threads=1/instructions"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.346343933,
+      "unit": "s",
+      "source_name": "compile/clap_derive-4.5.32/check/threads=1/wall-time"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 5996363297.0,
+      "unit": "instructions",
+      "source_name": "compile/clap_derive-4.5.32/debug/threads=1/instructions"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.641578756,
+      "unit": "s",
+      "source_name": "compile/clap_derive-4.5.32/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 42170682981.0,
+      "unit": "instructions",
+      "source_name": "compile/clap_derive-4.5.32/opt/threads=1/instructions"
+    },
+    {
+      "crate": "clap_derive-4.5.32",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.615176158,
+      "unit": "s",
+      "source_name": "compile/clap_derive-4.5.32/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 18729790687.0,
+      "unit": "instructions",
+      "source_name": "compile/cranelift-codegen-0.119.0/check/threads=1/instructions"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 3.07537176,
+      "unit": "s",
+      "source_name": "compile/cranelift-codegen-0.119.0/check/threads=1/wall-time"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 50966067268.0,
+      "unit": "instructions",
+      "source_name": "compile/cranelift-codegen-0.119.0/debug/threads=1/instructions"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 5.454748211,
+      "unit": "s",
+      "source_name": "compile/cranelift-codegen-0.119.0/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 180055456089.0,
+      "unit": "instructions",
+      "source_name": "compile/cranelift-codegen-0.119.0/opt/threads=1/instructions"
+    },
+    {
+      "crate": "cranelift-codegen-0.119.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 10.766464241,
+      "unit": "s",
+      "source_name": "compile/cranelift-codegen-0.119.0/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 25612806574.0,
+      "unit": "instructions",
+      "source_name": "compile/diesel-2.2.10/check/threads=1/instructions"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 3.949084971,
+      "unit": "s",
+      "source_name": "compile/diesel-2.2.10/check/threads=1/wall-time"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 29013308159.0,
+      "unit": "instructions",
+      "source_name": "compile/diesel-2.2.10/debug/threads=1/instructions"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 4.329552954,
+      "unit": "s",
+      "source_name": "compile/diesel-2.2.10/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 32669200679.0,
+      "unit": "instructions",
+      "source_name": "compile/diesel-2.2.10/opt/threads=1/instructions"
+    },
+    {
+      "crate": "diesel-2.2.10",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 4.805412436,
+      "unit": "s",
+      "source_name": "compile/diesel-2.2.10/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 4664313855.0,
+      "unit": "instructions",
+      "source_name": "compile/eza-0.21.2/check/threads=1/instructions"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.844989058,
+      "unit": "s",
+      "source_name": "compile/eza-0.21.2/check/threads=1/wall-time"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 13375621133.0,
+      "unit": "instructions",
+      "source_name": "compile/eza-0.21.2/debug/threads=1/instructions"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.634152525,
+      "unit": "s",
+      "source_name": "compile/eza-0.21.2/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 73390117836.0,
+      "unit": "instructions",
+      "source_name": "compile/eza-0.21.2/opt/threads=1/instructions"
+    },
+    {
+      "crate": "eza-0.21.2",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 11.934687515,
+      "unit": "s",
+      "source_name": "compile/eza-0.21.2/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 15680138.0,
+      "unit": "instructions",
+      "source_name": "compile/helloworld/check/threads=1/instructions"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.02885104,
+      "unit": "s",
+      "source_name": "compile/helloworld/check/threads=1/wall-time"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 114237113.0,
+      "unit": "instructions",
+      "source_name": "compile/helloworld/debug/threads=1/instructions"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.065479747,
+      "unit": "s",
+      "source_name": "compile/helloworld/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 81639478.0,
+      "unit": "instructions",
+      "source_name": "compile/helloworld/opt/threads=1/instructions"
+    },
+    {
+      "crate": "helloworld",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.062669754,
+      "unit": "s",
+      "source_name": "compile/helloworld/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1736870661.0,
+      "unit": "instructions",
+      "source_name": "compile/html5ever-0.31.0/check/threads=1/instructions"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.315574177,
+      "unit": "s",
+      "source_name": "compile/html5ever-0.31.0/check/threads=1/wall-time"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2313727618.0,
+      "unit": "instructions",
+      "source_name": "compile/html5ever-0.31.0/debug/threads=1/instructions"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.390035631,
+      "unit": "s",
+      "source_name": "compile/html5ever-0.31.0/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 3692585338.0,
+      "unit": "instructions",
+      "source_name": "compile/html5ever-0.31.0/opt/threads=1/instructions"
+    },
+    {
+      "crate": "html5ever-0.31.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.568301261,
+      "unit": "s",
+      "source_name": "compile/html5ever-0.31.0/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2055381940.0,
+      "unit": "instructions",
+      "source_name": "compile/hyper-1.6.0/check/threads=1/instructions"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.451819101,
+      "unit": "s",
+      "source_name": "compile/hyper-1.6.0/check/threads=1/wall-time"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 4329007211.0,
+      "unit": "instructions",
+      "source_name": "compile/hyper-1.6.0/debug/threads=1/instructions"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.647288828,
+      "unit": "s",
+      "source_name": "compile/hyper-1.6.0/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 9783611017.0,
+      "unit": "instructions",
+      "source_name": "compile/hyper-1.6.0/opt/threads=1/instructions"
+    },
+    {
+      "crate": "hyper-1.6.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.856990228,
+      "unit": "s",
+      "source_name": "compile/hyper-1.6.0/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 4275096884.0,
+      "unit": "instructions",
+      "source_name": "compile/image-0.25.6/check/threads=1/instructions"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.836964955,
+      "unit": "s",
+      "source_name": "compile/image-0.25.6/check/threads=1/wall-time"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 23359261718.0,
+      "unit": "instructions",
+      "source_name": "compile/image-0.25.6/debug/threads=1/instructions"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.230652427,
+      "unit": "s",
+      "source_name": "compile/image-0.25.6/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 203034582722.0,
+      "unit": "instructions",
+      "source_name": "compile/image-0.25.6/opt/threads=1/instructions"
+    },
+    {
+      "crate": "image-0.25.6",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 5.862882933,
+      "unit": "s",
+      "source_name": "compile/image-0.25.6/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1521486430.0,
+      "unit": "instructions",
+      "source_name": "compile/libc-0.2.172/check/threads=1/instructions"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.237608711,
+      "unit": "s",
+      "source_name": "compile/libc-0.2.172/check/threads=1/wall-time"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1555324791.0,
+      "unit": "instructions",
+      "source_name": "compile/libc-0.2.172/debug/threads=1/instructions"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.244812229,
+      "unit": "s",
+      "source_name": "compile/libc-0.2.172/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1574908911.0,
+      "unit": "instructions",
+      "source_name": "compile/libc-0.2.172/opt/threads=1/instructions"
+    },
+    {
+      "crate": "libc-0.2.172",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.249056377,
+      "unit": "s",
+      "source_name": "compile/libc-0.2.172/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 14823096973.0,
+      "unit": "instructions",
+      "source_name": "compile/nalgebra-0.33.0/check/threads=1/instructions"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.535879269,
+      "unit": "s",
+      "source_name": "compile/nalgebra-0.33.0/check/threads=1/wall-time"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 16100750766.0,
+      "unit": "instructions",
+      "source_name": "compile/nalgebra-0.33.0/debug/threads=1/instructions"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.779874343,
+      "unit": "s",
+      "source_name": "compile/nalgebra-0.33.0/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 22033668382.0,
+      "unit": "instructions",
+      "source_name": "compile/nalgebra-0.33.0/opt/threads=1/instructions"
+    },
+    {
+      "crate": "nalgebra-0.33.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 3.71906871,
+      "unit": "s",
+      "source_name": "compile/nalgebra-0.33.0/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 4704010966.0,
+      "unit": "instructions",
+      "source_name": "compile/regex-automata-0.4.8/check/threads=1/instructions"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.958158245,
+      "unit": "s",
+      "source_name": "compile/regex-automata-0.4.8/check/threads=1/wall-time"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 14055051864.0,
+      "unit": "instructions",
+      "source_name": "compile/regex-automata-0.4.8/debug/threads=1/instructions"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.668667129,
+      "unit": "s",
+      "source_name": "compile/regex-automata-0.4.8/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 49366548173.0,
+      "unit": "instructions",
+      "source_name": "compile/regex-automata-0.4.8/opt/threads=1/instructions"
+    },
+    {
+      "crate": "regex-automata-0.4.8",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.447871265,
+      "unit": "s",
+      "source_name": "compile/regex-automata-0.4.8/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1421257404.0,
+      "unit": "instructions",
+      "source_name": "compile/ripgrep-14.1.1/check/threads=1/instructions"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.303037109,
+      "unit": "s",
+      "source_name": "compile/ripgrep-14.1.1/check/threads=1/wall-time"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 11985422328.0,
+      "unit": "instructions",
+      "source_name": "compile/ripgrep-14.1.1/debug/threads=1/instructions"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.101040917,
+      "unit": "s",
+      "source_name": "compile/ripgrep-14.1.1/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 72987410904.0,
+      "unit": "instructions",
+      "source_name": "compile/ripgrep-14.1.1/opt/threads=1/instructions"
+    },
+    {
+      "crate": "ripgrep-14.1.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.158805858,
+      "unit": "s",
+      "source_name": "compile/ripgrep-14.1.1/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 5513411975.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/check/threads=1/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.935306793,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/check/threads=1/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 5601755796.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/check/threads=4/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.558708224,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/check/threads=4/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 6855764335.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/debug/threads=1/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.137349319,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 6965062764.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/debug/threads=4/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.655871133,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/debug/threads=4/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 7644864499.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/opt/threads=1/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.282393724,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 7759267379.0,
+      "unit": "instructions",
+      "source_name": "compile/serde-1.0.219/opt/threads=4/instructions"
+    },
+    {
+      "crate": "serde-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.723075641,
+      "unit": "s",
+      "source_name": "compile/serde-1.0.219/opt/threads=4/wall-time"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 3629987713.0,
+      "unit": "instructions",
+      "source_name": "compile/serde_derive-1.0.219/check/threads=1/instructions"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.594895869,
+      "unit": "s",
+      "source_name": "compile/serde_derive-1.0.219/check/threads=1/wall-time"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 10594407228.0,
+      "unit": "instructions",
+      "source_name": "compile/serde_derive-1.0.219/debug/threads=1/instructions"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.088720406,
+      "unit": "s",
+      "source_name": "compile/serde_derive-1.0.219/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 46743961571.0,
+      "unit": "instructions",
+      "source_name": "compile/serde_derive-1.0.219/opt/threads=1/instructions"
+    },
+    {
+      "crate": "serde_derive-1.0.219",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.147365843,
+      "unit": "s",
+      "source_name": "compile/serde_derive-1.0.219/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 9900442025.0,
+      "unit": "instructions",
+      "source_name": "compile/stm32f4-0.15.1/check/threads=1/instructions"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.804494601,
+      "unit": "s",
+      "source_name": "compile/stm32f4-0.15.1/check/threads=1/wall-time"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 10804354797.0,
+      "unit": "instructions",
+      "source_name": "compile/stm32f4-0.15.1/debug/threads=1/instructions"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.048619372,
+      "unit": "s",
+      "source_name": "compile/stm32f4-0.15.1/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 11588170726.0,
+      "unit": "instructions",
+      "source_name": "compile/stm32f4-0.15.1/opt/threads=1/instructions"
+    },
+    {
+      "crate": "stm32f4-0.15.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.19637376,
+      "unit": "s",
+      "source_name": "compile/stm32f4-0.15.1/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2693515348.0,
+      "unit": "instructions",
+      "source_name": "compile/syn-2.0.101/check/threads=1/instructions"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.505853013,
+      "unit": "s",
+      "source_name": "compile/syn-2.0.101/check/threads=1/wall-time"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 7769747738.0,
+      "unit": "instructions",
+      "source_name": "compile/syn-2.0.101/debug/threads=1/instructions"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.88723674,
+      "unit": "s",
+      "source_name": "compile/syn-2.0.101/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 39611453696.0,
+      "unit": "instructions",
+      "source_name": "compile/syn-2.0.101/opt/threads=1/instructions"
+    },
+    {
+      "crate": "syn-2.0.101",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.416432796,
+      "unit": "s",
+      "source_name": "compile/syn-2.0.101/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 7869481811.0,
+      "unit": "instructions",
+      "source_name": "compile/tokio-1.53.1/check/threads=1/instructions"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 1.674173245,
+      "unit": "s",
+      "source_name": "compile/tokio-1.53.1/check/threads=1/wall-time"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 17024481633.0,
+      "unit": "instructions",
+      "source_name": "compile/tokio-1.53.1/debug/threads=1/instructions"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.469778303,
+      "unit": "s",
+      "source_name": "compile/tokio-1.53.1/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 33798787057.0,
+      "unit": "instructions",
+      "source_name": "compile/tokio-1.53.1/opt/threads=1/instructions"
+    },
+    {
+      "crate": "tokio-1.53.1",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 2.918324959,
+      "unit": "s",
+      "source_name": "compile/tokio-1.53.1/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2244835923.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/check/threads=1/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.293724377,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/check/threads=1/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 2280306359.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/check/threads=4/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.212155524,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/check/threads=4/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2306246073.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/debug/threads=1/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.312771144,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 2343765527.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/debug/threads=4/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.237419544,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/debug/threads=4/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 2354836037.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/opt/threads=1/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.322282222,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/opt/threads=1/wall-time"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "instructions:u",
+      "value": 2394043777.0,
+      "unit": "instructions",
+      "source_name": "compile/typenum-1.18.0/opt/threads=4/instructions"
+    },
+    {
+      "crate": "typenum-1.18.0",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 4,
+      "metric": "wall-time",
+      "value": 0.243543741,
+      "unit": "s",
+      "source_name": "compile/typenum-1.18.0/opt/threads=4/wall-time"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1385433877.0,
+      "unit": "instructions",
+      "source_name": "compile/unicode-normalization-0.1.24/check/threads=1/instructions"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "check",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.180214577,
+      "unit": "s",
+      "source_name": "compile/unicode-normalization-0.1.24/check/threads=1/wall-time"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1532101190.0,
+      "unit": "instructions",
+      "source_name": "compile/unicode-normalization-0.1.24/debug/threads=1/instructions"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "debug",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.195422949,
+      "unit": "s",
+      "source_name": "compile/unicode-normalization-0.1.24/debug/threads=1/wall-time"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "instructions:u",
+      "value": 1902898533.0,
+      "unit": "instructions",
+      "source_name": "compile/unicode-normalization-0.1.24/opt/threads=1/instructions"
+    },
+    {
+      "crate": "unicode-normalization-0.1.24",
+      "profile": "opt",
+      "scenario": "full",
+      "frontend_threads": 1,
+      "metric": "wall-time",
+      "value": 0.255774663,
+      "unit": "s",
+      "source_name": "compile/unicode-normalization-0.1.24/opt/threads=1/wall-time"
+    }
+  ],
+  "runtime_measurements": [
+    {
+      "benchmark": "arc_alloc",
+      "metric": "instructions:u",
+      "value": 100875386.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_alloc/instructions"
+    },
+    {
+      "benchmark": "arc_alloc",
+      "metric": "wall-time",
+      "value_ns": 5135253.0,
+      "value": 5.135253,
+      "unit": "ms",
+      "source_name": "runtime/arc_alloc/wall-time"
+    },
+    {
+      "benchmark": "arc_alloc_slice",
+      "metric": "instructions:u",
+      "value": 152586316.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_alloc_slice/instructions"
+    },
+    {
+      "benchmark": "arc_alloc_slice",
+      "metric": "wall-time",
+      "value_ns": 163781046.0,
+      "value": 163.781046,
+      "unit": "ms",
+      "source_name": "runtime/arc_alloc_slice/wall-time"
+    },
+    {
+      "benchmark": "arc_decrement",
+      "metric": "instructions:u",
+      "value": 3500090.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_decrement/instructions"
+    },
+    {
+      "benchmark": "arc_decrement",
+      "metric": "wall-time",
+      "value_ns": 1100871.0,
+      "value": 1.100871,
+      "unit": "ms",
+      "source_name": "runtime/arc_decrement/wall-time"
+    },
+    {
+      "benchmark": "arc_deref",
+      "metric": "instructions:u",
+      "value": 1500065.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_deref/instructions"
+    },
+    {
+      "benchmark": "arc_deref",
+      "metric": "wall-time",
+      "value_ns": 135158.0,
+      "value": 0.135158,
+      "unit": "ms",
+      "source_name": "runtime/arc_deref/wall-time"
+    },
+    {
+      "benchmark": "arc_deref_slice",
+      "metric": "instructions:u",
+      "value": 2000064.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_deref_slice/instructions"
+    },
+    {
+      "benchmark": "arc_deref_slice",
+      "metric": "wall-time",
+      "value_ns": 135158.0,
+      "value": 0.135158,
+      "unit": "ms",
+      "source_name": "runtime/arc_deref_slice/wall-time"
+    },
+    {
+      "benchmark": "arc_downgrade_upgrade",
+      "metric": "instructions:u",
+      "value": 24000303.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_downgrade_upgrade/instructions"
+    },
+    {
+      "benchmark": "arc_downgrade_upgrade",
+      "metric": "wall-time",
+      "value_ns": 2803042.0,
+      "value": 2.803042,
+      "unit": "ms",
+      "source_name": "runtime/arc_downgrade_upgrade/wall-time"
+    },
+    {
+      "benchmark": "arc_drop",
+      "metric": "instructions:u",
+      "value": 58501058.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_drop/instructions"
+    },
+    {
+      "benchmark": "arc_drop",
+      "metric": "wall-time",
+      "value_ns": 3158646.0,
+      "value": 3.158646,
+      "unit": "ms",
+      "source_name": "runtime/arc_drop/wall-time"
+    },
+    {
+      "benchmark": "arc_increment",
+      "metric": "instructions:u",
+      "value": 8500135.0,
+      "unit": "instructions",
+      "source_name": "runtime/arc_increment/instructions"
+    },
+    {
+      "benchmark": "arc_increment",
+      "metric": "wall-time",
+      "value_ns": 1165740.0,
+      "value": 1.16574,
+      "unit": "ms",
+      "source_name": "runtime/arc_increment/wall-time"
+    },
+    {
+      "benchmark": "brotli-compress",
+      "metric": "instructions:u",
+      "value": 6480306450.0,
+      "unit": "instructions",
+      "source_name": "runtime/brotli-compress/instructions"
+    },
+    {
+      "benchmark": "brotli-compress",
+      "metric": "wall-time",
+      "value_ns": 495482569.0,
+      "value": 495.482569,
+      "unit": "ms",
+      "source_name": "runtime/brotli-compress/wall-time"
+    },
+    {
+      "benchmark": "brotli-decompress",
+      "metric": "instructions:u",
+      "value": 3894501890.0,
+      "unit": "instructions",
+      "source_name": "runtime/brotli-decompress/instructions"
+    },
+    {
+      "benchmark": "brotli-decompress",
+      "metric": "wall-time",
+      "value_ns": 194452745.0,
+      "value": 194.452745,
+      "unit": "ms",
+      "source_name": "runtime/brotli-decompress/wall-time"
+    },
+    {
+      "benchmark": "bufreader_snappy",
+      "metric": "instructions:u",
+      "value": 216532011.0,
+      "unit": "instructions",
+      "source_name": "runtime/bufreader_snappy/instructions"
+    },
+    {
+      "benchmark": "bufreader_snappy",
+      "metric": "wall-time",
+      "value_ns": 60219836.0,
+      "value": 60.219836,
+      "unit": "ms",
+      "source_name": "runtime/bufreader_snappy/wall-time"
+    },
+    {
+      "benchmark": "css-parse-fb",
+      "metric": "instructions:u",
+      "value": 1279636240.0,
+      "unit": "instructions",
+      "source_name": "runtime/css-parse-fb/instructions"
+    },
+    {
+      "benchmark": "css-parse-fb",
+      "metric": "wall-time",
+      "value_ns": 172636984.0,
+      "value": 172.636984,
+      "unit": "ms",
+      "source_name": "runtime/css-parse-fb/wall-time"
+    },
+    {
+      "benchmark": "fmt-debug-derive",
+      "metric": "instructions:u",
+      "value": 1659656588.0,
+      "unit": "instructions",
+      "source_name": "runtime/fmt-debug-derive/instructions"
+    },
+    {
+      "benchmark": "fmt-debug-derive",
+      "metric": "wall-time",
+      "value_ns": 108787348.0,
+      "value": 108.787348,
+      "unit": "ms",
+      "source_name": "runtime/fmt-debug-derive/wall-time"
+    },
+    {
+      "benchmark": "fmt-write-str",
+      "metric": "instructions:u",
+      "value": 3805258326.0,
+      "unit": "instructions",
+      "source_name": "runtime/fmt-write-str/instructions"
+    },
+    {
+      "benchmark": "fmt-write-str",
+      "metric": "wall-time",
+      "value_ns": 237928517.0,
+      "value": 237.928517,
+      "unit": "ms",
+      "source_name": "runtime/fmt-write-str/wall-time"
+    },
+    {
+      "benchmark": "hashmap_find_1m",
+      "metric": "instructions:u",
+      "value": 67895382.0,
+      "unit": "instructions",
+      "source_name": "runtime/hashmap_find_1m/instructions"
+    },
+    {
+      "benchmark": "hashmap_find_1m",
+      "metric": "wall-time",
+      "value_ns": 16208600.0,
+      "value": 16.2086,
+      "unit": "ms",
+      "source_name": "runtime/hashmap_find_1m/wall-time"
+    },
+    {
+      "benchmark": "hashmap_find_misses_1m",
+      "metric": "instructions:u",
+      "value": 62534696.0,
+      "unit": "instructions",
+      "source_name": "runtime/hashmap_find_misses_1m/instructions"
+    },
+    {
+      "benchmark": "hashmap_find_misses_1m",
+      "metric": "wall-time",
+      "value_ns": 3950485.0,
+      "value": 3.950485,
+      "unit": "ms",
+      "source_name": "runtime/hashmap_find_misses_1m/wall-time"
+    },
+    {
+      "benchmark": "hashmap_insert_1m",
+      "metric": "instructions:u",
+      "value": 62000258.0,
+      "unit": "instructions",
+      "source_name": "runtime/hashmap_insert_1m/instructions"
+    },
+    {
+      "benchmark": "hashmap_insert_1m",
+      "metric": "wall-time",
+      "value_ns": 15637819.0,
+      "value": 15.637819,
+      "unit": "ms",
+      "source_name": "runtime/hashmap_insert_1m/wall-time"
+    },
+    {
+      "benchmark": "hashmap_iterate_1m",
+      "metric": "instructions:u",
+      "value": 23068732.0,
+      "unit": "instructions",
+      "source_name": "runtime/hashmap_iterate_1m/instructions"
+    },
+    {
+      "benchmark": "hashmap_iterate_1m",
+      "metric": "wall-time",
+      "value_ns": 1412727.0,
+      "value": 1.412727,
+      "unit": "ms",
+      "source_name": "runtime/hashmap_iterate_1m/wall-time"
+    },
+    {
+      "benchmark": "hashmap_remove_1m",
+      "metric": "instructions:u",
+      "value": 89915545.0,
+      "unit": "instructions",
+      "source_name": "runtime/hashmap_remove_1m/instructions"
+    },
+    {
+      "benchmark": "hashmap_remove_1m",
+      "metric": "wall-time",
+      "value_ns": 19392877.0,
+      "value": 19.392877,
+      "unit": "ms",
+      "source_name": "runtime/hashmap_remove_1m/wall-time"
+    },
+    {
+      "benchmark": "nbody_5k",
+      "metric": "instructions:u",
+      "value": 7003518292.0,
+      "unit": "instructions",
+      "source_name": "runtime/nbody_5k/instructions"
+    },
+    {
+      "benchmark": "nbody_5k",
+      "metric": "wall-time",
+      "value_ns": 993660008.0,
+      "value": 993.660008,
+      "unit": "ms",
+      "source_name": "runtime/nbody_5k/wall-time"
+    },
+    {
+      "benchmark": "nom-json",
+      "metric": "instructions:u",
+      "value": 2593245482.0,
+      "unit": "instructions",
+      "source_name": "runtime/nom-json/instructions"
+    },
+    {
+      "benchmark": "nom-json",
+      "metric": "wall-time",
+      "value_ns": 192843478.0,
+      "value": 192.843478,
+      "unit": "ms",
+      "source_name": "runtime/nom-json/wall-time"
+    },
+    {
+      "benchmark": "pinky-nes15",
+      "metric": "instructions:u",
+      "value": 2445018390.0,
+      "unit": "instructions",
+      "source_name": "runtime/pinky-nes15/instructions"
+    },
+    {
+      "benchmark": "pinky-nes15",
+      "metric": "wall-time",
+      "value_ns": 248040598.0,
+      "value": 248.040598,
+      "unit": "ms",
+      "source_name": "runtime/pinky-nes15/wall-time"
+    },
+    {
+      "benchmark": "raytracer",
+      "metric": "instructions:u",
+      "value": 6554158804.0,
+      "unit": "instructions",
+      "source_name": "runtime/raytracer/instructions"
+    },
+    {
+      "benchmark": "raytracer",
+      "metric": "wall-time",
+      "value_ns": 612590468.0,
+      "value": 612.590468,
+      "unit": "ms",
+      "source_name": "runtime/raytracer/wall-time"
+    },
+    {
+      "benchmark": "rc_alloc",
+      "metric": "instructions:u",
+      "value": 100876229.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_alloc/instructions"
+    },
+    {
+      "benchmark": "rc_alloc",
+      "metric": "wall-time",
+      "value_ns": 5134343.0,
+      "value": 5.134343,
+      "unit": "ms",
+      "source_name": "runtime/rc_alloc/wall-time"
+    },
+    {
+      "benchmark": "rc_alloc_slice",
+      "metric": "instructions:u",
+      "value": 165586305.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_alloc_slice/instructions"
+    },
+    {
+      "benchmark": "rc_alloc_slice",
+      "metric": "wall-time",
+      "value_ns": 162384580.0,
+      "value": 162.38458,
+      "unit": "ms",
+      "source_name": "runtime/rc_alloc_slice/wall-time"
+    },
+    {
+      "benchmark": "rc_decrement",
+      "metric": "instructions:u",
+      "value": 3500075.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_decrement/instructions"
+    },
+    {
+      "benchmark": "rc_decrement",
+      "metric": "wall-time",
+      "value_ns": 190137.0,
+      "value": 0.190137,
+      "unit": "ms",
+      "source_name": "runtime/rc_decrement/wall-time"
+    },
+    {
+      "benchmark": "rc_deref",
+      "metric": "instructions:u",
+      "value": 1500065.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_deref/instructions"
+    },
+    {
+      "benchmark": "rc_deref",
+      "metric": "wall-time",
+      "value_ns": 135178.0,
+      "value": 0.135178,
+      "unit": "ms",
+      "source_name": "runtime/rc_deref/wall-time"
+    },
+    {
+      "benchmark": "rc_deref_slice",
+      "metric": "instructions:u",
+      "value": 2000064.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_deref_slice/instructions"
+    },
+    {
+      "benchmark": "rc_deref_slice",
+      "metric": "wall-time",
+      "value_ns": 135158.0,
+      "value": 0.135158,
+      "unit": "ms",
+      "source_name": "runtime/rc_deref_slice/wall-time"
+    },
+    {
+      "benchmark": "rc_downgrade_upgrade",
+      "metric": "instructions:u",
+      "value": 17500108.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_downgrade_upgrade/instructions"
+    },
+    {
+      "benchmark": "rc_downgrade_upgrade",
+      "metric": "wall-time",
+      "value_ns": 1242559.0,
+      "value": 1.242559,
+      "unit": "ms",
+      "source_name": "runtime/rc_downgrade_upgrade/wall-time"
+    },
+    {
+      "benchmark": "rc_drop",
+      "metric": "instructions:u",
+      "value": 58499922.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_drop/instructions"
+    },
+    {
+      "benchmark": "rc_drop",
+      "metric": "wall-time",
+      "value_ns": 3225715.0,
+      "value": 3.225715,
+      "unit": "ms",
+      "source_name": "runtime/rc_drop/wall-time"
+    },
+    {
+      "benchmark": "rc_increment",
+      "metric": "instructions:u",
+      "value": 8500095.0,
+      "unit": "instructions",
+      "source_name": "runtime/rc_increment/instructions"
+    },
+    {
+      "benchmark": "rc_increment",
+      "metric": "wall-time",
+      "value_ns": 688268.0,
+      "value": 0.688268,
+      "unit": "ms",
+      "source_name": "runtime/rc_increment/wall-time"
+    },
+    {
+      "benchmark": "regex-capture-1",
+      "metric": "instructions:u",
+      "value": 22443627.0,
+      "unit": "instructions",
+      "source_name": "runtime/regex-capture-1/instructions"
+    },
+    {
+      "benchmark": "regex-capture-1",
+      "metric": "wall-time",
+      "value_ns": 1496205.0,
+      "value": 1.496205,
+      "unit": "ms",
+      "source_name": "runtime/regex-capture-1/wall-time"
+    },
+    {
+      "benchmark": "regex-search-1",
+      "metric": "instructions:u",
+      "value": 52099224.0,
+      "unit": "instructions",
+      "source_name": "runtime/regex-search-1/instructions"
+    },
+    {
+      "benchmark": "regex-search-1",
+      "metric": "wall-time",
+      "value_ns": 3689938.0,
+      "value": 3.689938,
+      "unit": "ms",
+      "source_name": "runtime/regex-search-1/wall-time"
+    },
+    {
+      "benchmark": "svg-parse-1",
+      "metric": "instructions:u",
+      "value": 5620053943.0,
+      "unit": "instructions",
+      "source_name": "runtime/svg-parse-1/instructions"
+    },
+    {
+      "benchmark": "svg-parse-1",
+      "metric": "wall-time",
+      "value_ns": 390616662.0,
+      "value": 390.616662,
+      "unit": "ms",
+      "source_name": "runtime/svg-parse-1/wall-time"
+    },
+    {
+      "benchmark": "svg-render-1",
+      "metric": "instructions:u",
+      "value": 1331255718.0,
+      "unit": "instructions",
+      "source_name": "runtime/svg-render-1/instructions"
+    },
+    {
+      "benchmark": "svg-render-1",
+      "metric": "wall-time",
+      "value_ns": 133347701.0,
+      "value": 133.347701,
+      "unit": "ms",
+      "source_name": "runtime/svg-render-1/wall-time"
+    }
+  ],
+  "results": {
+    "compile/bitmaps-3.2.1/check/threads=1/instructions": {
+      "value": 1392074357.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/bitmaps-3.2.1/check/threads=1/wall-time": {
+      "value": 0.210489002,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/bitmaps-3.2.1/debug/threads=1/instructions": {
+      "value": 1579720376.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/bitmaps-3.2.1/debug/threads=1/wall-time": {
+      "value": 0.235081085,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/bitmaps-3.2.1/opt/threads=1/instructions": {
+      "value": 2003020616.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/bitmaps-3.2.1/opt/threads=1/wall-time": {
+      "value": 0.312030217,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/check/threads=1/instructions": {
+      "value": 25009733171.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/check/threads=1/wall-time": {
+      "value": 5.229551627,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/check/threads=4/instructions": {
+      "value": 25380284027.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/check/threads=4/wall-time": {
+      "value": 2.84241194,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/debug/threads=1/instructions": {
+      "value": 149259012673.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/debug/threads=1/wall-time": {
+      "value": 14.680696524,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/debug/threads=4/instructions": {
+      "value": 150718721144.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/debug/threads=4/wall-time": {
+      "value": 10.738592315,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/opt/threads=1/instructions": {
+      "value": 674198068127.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/opt/threads=1/wall-time": {
+      "value": 21.369614587,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/opt/threads=4/instructions": {
+      "value": 675511345019.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cargo-0.87.1/opt/threads=4/wall-time": {
+      "value": 16.670709961,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/check/threads=1/instructions": {
+      "value": 2119925912.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/check/threads=1/wall-time": {
+      "value": 0.346343933,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/debug/threads=1/instructions": {
+      "value": 5996363297.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/debug/threads=1/wall-time": {
+      "value": 0.641578756,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/opt/threads=1/instructions": {
+      "value": 42170682981.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/clap_derive-4.5.32/opt/threads=1/wall-time": {
+      "value": 1.615176158,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/check/threads=1/instructions": {
+      "value": 18729790687.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/check/threads=1/wall-time": {
+      "value": 3.07537176,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/debug/threads=1/instructions": {
+      "value": 50966067268.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/debug/threads=1/wall-time": {
+      "value": 5.454748211,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/opt/threads=1/instructions": {
+      "value": 180055456089.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/cranelift-codegen-0.119.0/opt/threads=1/wall-time": {
+      "value": 10.766464241,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/check/threads=1/instructions": {
+      "value": 25612806574.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/check/threads=1/wall-time": {
+      "value": 3.949084971,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/debug/threads=1/instructions": {
+      "value": 29013308159.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/debug/threads=1/wall-time": {
+      "value": 4.329552954,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/opt/threads=1/instructions": {
+      "value": 32669200679.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/diesel-2.2.10/opt/threads=1/wall-time": {
+      "value": 4.805412436,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/check/threads=1/instructions": {
+      "value": 4664313855.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/check/threads=1/wall-time": {
+      "value": 0.844989058,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/debug/threads=1/instructions": {
+      "value": 13375621133.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/debug/threads=1/wall-time": {
+      "value": 1.634152525,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/opt/threads=1/instructions": {
+      "value": 73390117836.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/eza-0.21.2/opt/threads=1/wall-time": {
+      "value": 11.934687515,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/check/threads=1/instructions": {
+      "value": 15680138.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/check/threads=1/wall-time": {
+      "value": 0.02885104,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/debug/threads=1/instructions": {
+      "value": 114237113.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/debug/threads=1/wall-time": {
+      "value": 0.065479747,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/opt/threads=1/instructions": {
+      "value": 81639478.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/helloworld/opt/threads=1/wall-time": {
+      "value": 0.062669754,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/check/threads=1/instructions": {
+      "value": 1736870661.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/check/threads=1/wall-time": {
+      "value": 0.315574177,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/debug/threads=1/instructions": {
+      "value": 2313727618.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/debug/threads=1/wall-time": {
+      "value": 0.390035631,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/opt/threads=1/instructions": {
+      "value": 3692585338.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/html5ever-0.31.0/opt/threads=1/wall-time": {
+      "value": 0.568301261,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/check/threads=1/instructions": {
+      "value": 2055381940.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/check/threads=1/wall-time": {
+      "value": 0.451819101,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/debug/threads=1/instructions": {
+      "value": 4329007211.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/debug/threads=1/wall-time": {
+      "value": 0.647288828,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/opt/threads=1/instructions": {
+      "value": 9783611017.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/hyper-1.6.0/opt/threads=1/wall-time": {
+      "value": 1.856990228,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/check/threads=1/instructions": {
+      "value": 4275096884.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/check/threads=1/wall-time": {
+      "value": 0.836964955,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/debug/threads=1/instructions": {
+      "value": 23359261718.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/debug/threads=1/wall-time": {
+      "value": 2.230652427,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/opt/threads=1/instructions": {
+      "value": 203034582722.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/image-0.25.6/opt/threads=1/wall-time": {
+      "value": 5.862882933,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/check/threads=1/instructions": {
+      "value": 1521486430.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/check/threads=1/wall-time": {
+      "value": 0.237608711,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/debug/threads=1/instructions": {
+      "value": 1555324791.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/debug/threads=1/wall-time": {
+      "value": 0.244812229,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/opt/threads=1/instructions": {
+      "value": 1574908911.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/libc-0.2.172/opt/threads=1/wall-time": {
+      "value": 0.249056377,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/check/threads=1/instructions": {
+      "value": 14823096973.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/check/threads=1/wall-time": {
+      "value": 2.535879269,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/debug/threads=1/instructions": {
+      "value": 16100750766.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/debug/threads=1/wall-time": {
+      "value": 2.779874343,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/opt/threads=1/instructions": {
+      "value": 22033668382.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/nalgebra-0.33.0/opt/threads=1/wall-time": {
+      "value": 3.71906871,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/check/threads=1/instructions": {
+      "value": 4704010966.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/check/threads=1/wall-time": {
+      "value": 0.958158245,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/debug/threads=1/instructions": {
+      "value": 14055051864.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/debug/threads=1/wall-time": {
+      "value": 1.668667129,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/opt/threads=1/instructions": {
+      "value": 49366548173.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/regex-automata-0.4.8/opt/threads=1/wall-time": {
+      "value": 2.447871265,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/check/threads=1/instructions": {
+      "value": 1421257404.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/check/threads=1/wall-time": {
+      "value": 0.303037109,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/debug/threads=1/instructions": {
+      "value": 11985422328.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/debug/threads=1/wall-time": {
+      "value": 1.101040917,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/opt/threads=1/instructions": {
+      "value": 72987410904.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/ripgrep-14.1.1/opt/threads=1/wall-time": {
+      "value": 2.158805858,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/check/threads=1/instructions": {
+      "value": 5513411975.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/check/threads=1/wall-time": {
+      "value": 0.935306793,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/check/threads=4/instructions": {
+      "value": 5601755796.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/check/threads=4/wall-time": {
+      "value": 0.558708224,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/debug/threads=1/instructions": {
+      "value": 6855764335.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/debug/threads=1/wall-time": {
+      "value": 1.137349319,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/debug/threads=4/instructions": {
+      "value": 6965062764.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/debug/threads=4/wall-time": {
+      "value": 0.655871133,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/opt/threads=1/instructions": {
+      "value": 7644864499.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/opt/threads=1/wall-time": {
+      "value": 1.282393724,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/opt/threads=4/instructions": {
+      "value": 7759267379.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde-1.0.219/opt/threads=4/wall-time": {
+      "value": 0.723075641,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/check/threads=1/instructions": {
+      "value": 3629987713.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/check/threads=1/wall-time": {
+      "value": 0.594895869,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/debug/threads=1/instructions": {
+      "value": 10594407228.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/debug/threads=1/wall-time": {
+      "value": 1.088720406,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/opt/threads=1/instructions": {
+      "value": 46743961571.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/serde_derive-1.0.219/opt/threads=1/wall-time": {
+      "value": 2.147365843,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/check/threads=1/instructions": {
+      "value": 9900442025.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/check/threads=1/wall-time": {
+      "value": 1.804494601,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/debug/threads=1/instructions": {
+      "value": 10804354797.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/debug/threads=1/wall-time": {
+      "value": 2.048619372,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/opt/threads=1/instructions": {
+      "value": 11588170726.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/stm32f4-0.15.1/opt/threads=1/wall-time": {
+      "value": 2.19637376,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/check/threads=1/instructions": {
+      "value": 2693515348.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/check/threads=1/wall-time": {
+      "value": 0.505853013,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/debug/threads=1/instructions": {
+      "value": 7769747738.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/debug/threads=1/wall-time": {
+      "value": 0.88723674,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/opt/threads=1/instructions": {
+      "value": 39611453696.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/syn-2.0.101/opt/threads=1/wall-time": {
+      "value": 1.416432796,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/check/threads=1/instructions": {
+      "value": 7869481811.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/check/threads=1/wall-time": {
+      "value": 1.674173245,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/debug/threads=1/instructions": {
+      "value": 17024481633.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/debug/threads=1/wall-time": {
+      "value": 2.469778303,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/opt/threads=1/instructions": {
+      "value": 33798787057.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/tokio-1.53.1/opt/threads=1/wall-time": {
+      "value": 2.918324959,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/check/threads=1/instructions": {
+      "value": 2244835923.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/check/threads=1/wall-time": {
+      "value": 0.293724377,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/check/threads=4/instructions": {
+      "value": 2280306359.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/check/threads=4/wall-time": {
+      "value": 0.212155524,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/debug/threads=1/instructions": {
+      "value": 2306246073.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/debug/threads=1/wall-time": {
+      "value": 0.312771144,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/debug/threads=4/instructions": {
+      "value": 2343765527.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/debug/threads=4/wall-time": {
+      "value": 0.237419544,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/opt/threads=1/instructions": {
+      "value": 2354836037.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/opt/threads=1/wall-time": {
+      "value": 0.322282222,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/opt/threads=4/instructions": {
+      "value": 2394043777.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/typenum-1.18.0/opt/threads=4/wall-time": {
+      "value": 0.243543741,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/check/threads=1/instructions": {
+      "value": 1385433877.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/check/threads=1/wall-time": {
+      "value": 0.180214577,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/debug/threads=1/instructions": {
+      "value": 1532101190.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/debug/threads=1/wall-time": {
+      "value": 0.195422949,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/opt/threads=1/instructions": {
+      "value": 1902898533.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "compile/unicode-normalization-0.1.24/opt/threads=1/wall-time": {
+      "value": 0.255774663,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "compile"
+    },
+    "runtime/arc_alloc/instructions": {
+      "value": 100875386.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_alloc/wall-time": {
+      "value": 5.135253,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_alloc_slice/instructions": {
+      "value": 152586316.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_alloc_slice/wall-time": {
+      "value": 163.781046,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_decrement/instructions": {
+      "value": 3500090.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_decrement/wall-time": {
+      "value": 1.100871,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_deref/instructions": {
+      "value": 1500065.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_deref/wall-time": {
+      "value": 0.135158,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_deref_slice/instructions": {
+      "value": 2000064.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_deref_slice/wall-time": {
+      "value": 0.135158,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_downgrade_upgrade/instructions": {
+      "value": 24000303.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_downgrade_upgrade/wall-time": {
+      "value": 2.803042,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_drop/instructions": {
+      "value": 58501058.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_drop/wall-time": {
+      "value": 3.158646,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_increment/instructions": {
+      "value": 8500135.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/arc_increment/wall-time": {
+      "value": 1.16574,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/brotli-compress/instructions": {
+      "value": 6480306450.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/brotli-compress/wall-time": {
+      "value": 495.482569,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/brotli-decompress/instructions": {
+      "value": 3894501890.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/brotli-decompress/wall-time": {
+      "value": 194.452745,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/bufreader_snappy/instructions": {
+      "value": 216532011.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/bufreader_snappy/wall-time": {
+      "value": 60.219836,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/css-parse-fb/instructions": {
+      "value": 1279636240.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/css-parse-fb/wall-time": {
+      "value": 172.636984,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/fmt-debug-derive/instructions": {
+      "value": 1659656588.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/fmt-debug-derive/wall-time": {
+      "value": 108.787348,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/fmt-write-str/instructions": {
+      "value": 3805258326.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/fmt-write-str/wall-time": {
+      "value": 237.928517,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_find_1m/instructions": {
+      "value": 67895382.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_find_1m/wall-time": {
+      "value": 16.2086,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_find_misses_1m/instructions": {
+      "value": 62534696.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_find_misses_1m/wall-time": {
+      "value": 3.950485,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_insert_1m/instructions": {
+      "value": 62000258.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_insert_1m/wall-time": {
+      "value": 15.637819,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_iterate_1m/instructions": {
+      "value": 23068732.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_iterate_1m/wall-time": {
+      "value": 1.412727,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_remove_1m/instructions": {
+      "value": 89915545.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/hashmap_remove_1m/wall-time": {
+      "value": 19.392877,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/nbody_5k/instructions": {
+      "value": 7003518292.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/nbody_5k/wall-time": {
+      "value": 993.660008,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/nom-json/instructions": {
+      "value": 2593245482.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/nom-json/wall-time": {
+      "value": 192.843478,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/pinky-nes15/instructions": {
+      "value": 2445018390.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/pinky-nes15/wall-time": {
+      "value": 248.040598,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/raytracer/instructions": {
+      "value": 6554158804.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/raytracer/wall-time": {
+      "value": 612.590468,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_alloc/instructions": {
+      "value": 100876229.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_alloc/wall-time": {
+      "value": 5.134343,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_alloc_slice/instructions": {
+      "value": 165586305.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_alloc_slice/wall-time": {
+      "value": 162.38458,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_decrement/instructions": {
+      "value": 3500075.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_decrement/wall-time": {
+      "value": 0.190137,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_deref/instructions": {
+      "value": 1500065.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_deref/wall-time": {
+      "value": 0.135178,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_deref_slice/instructions": {
+      "value": 2000064.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_deref_slice/wall-time": {
+      "value": 0.135158,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_downgrade_upgrade/instructions": {
+      "value": 17500108.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_downgrade_upgrade/wall-time": {
+      "value": 1.242559,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_drop/instructions": {
+      "value": 58499922.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_drop/wall-time": {
+      "value": 3.225715,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_increment/instructions": {
+      "value": 8500095.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/rc_increment/wall-time": {
+      "value": 0.688268,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/regex-capture-1/instructions": {
+      "value": 22443627.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/regex-capture-1/wall-time": {
+      "value": 1.496205,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/regex-search-1/instructions": {
+      "value": 52099224.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/regex-search-1/wall-time": {
+      "value": 3.689938,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/svg-parse-1/instructions": {
+      "value": 5620053943.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/svg-parse-1/wall-time": {
+      "value": 390.616662,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/svg-render-1/instructions": {
+      "value": 1331255718.0,
+      "unit": "instructions",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    },
+    "runtime/svg-render-1/wall-time": {
+      "value": 133.347701,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "group": "runtime"
+    }
+  }
+}
