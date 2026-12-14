@@ -345,7 +345,7 @@ PERF_VARIANT=optimized EXPECTED_ARCH=x86_64 build_rust_optimized
 
 
 def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> None:
-    """The 594 option only exists in the patched LLVM, so it must travel with hip12."""
+    """The 594 option only exists in the compiled LLVM 21.1.8, so it must travel with hip12."""
     environment = {k: v for k, v in os.environ.items() if k != "RUST_OPT_RUSTFLAGS"}
     script = f'source "{SCRIPT_DIR}/common.sh"; printf "%s\\n" "$RUST_OPT_RUSTFLAGS"'
     result = subprocess.run(
@@ -356,15 +356,34 @@ def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> 
     assert result.stdout.strip() == (
         "-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true"
     )
-    # The test stage must export the pair verbatim and the build stage must
-    # probe it, otherwise the recorded flags and the effective flags could drift.
+    # The test stage must export RUSTFLAGS globally (the collector and every
+    # cargo it spawns inherit it) and the build stage must probe the same pair,
+    # otherwise the recorded flags and the effective flags could drift.
     test_sh = (SCRIPT_DIR / "stages" / "test.sh").read_text(encoding="utf-8")
-    assert "rustflags_export()" in test_sh
-    assert 'printf "export RUSTFLAGS=\'%s\' && "' in test_sh
+    assert "export_optimized_rustflags()" in test_sh
+    assert 'export RUSTFLAGS="${RUST_OPT_RUSTFLAGS}"' in test_sh
+    assert "benchmark-rustflags.env" in test_sh
     assert "rustc ${RUST_OPT_RUSTFLAGS}" in test_sh
+    assert "rustflags_export" not in test_sh
     optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
     assert "rustc ${RUST_OPT_RUSTFLAGS} -O hip12-codegen.rs" in optimized
     assert "expand_ordered_fadd=accepted" in optimized
+
+
+def test_optimized_rustflags_are_global_in_the_build_and_the_test_stage() -> None:
+    """`RUSTFLAGS` folded into stage 0 would break bootstrap; the build needs `_NOT_BOOTSTRAP`."""
+    optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert 'RUST_OPT_BUILD_RUSTFLAGS_ENV="RUSTFLAGS_NOT_BOOTSTRAP"' in optimized
+    assert 'export RUSTFLAGS_NOT_BOOTSTRAP="${RUST_OPT_RUSTFLAGS}"' in optimized
+    # The build stage must never export plain RUSTFLAGS: bootstrap folds it into
+    # every stage-0 cargo invocation (rust 1.98.0 cannot parse the flags).
+    assert 'export RUSTFLAGS=' not in optimized
+    common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
+    assert '-e "RUSTFLAGS=${RUSTFLAGS}"' in common
+    assert '-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}"' in common
+    # The external LLVM is wired through llvm-config instead of src/llvm-project.
+    assert 'llvm-config = "${RUST_LLVM_CONFIG}"' in optimized
+    assert "[target.${RUST_TARGET_TRIPLE}]" in optimized
 
 
 def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
@@ -444,17 +463,31 @@ def test_bootstrap_archives_are_named_after_the_target_triple() -> None:
     ]
 
 
-def test_optimized_llvm_patch_is_pinned() -> None:
-    patch = SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch"
-    assert patch.is_file()
-    digest = hashlib.sha256(patch.read_bytes()).hexdigest()
+def test_optimized_llvm_source_is_pinned() -> None:
+    """The tuned LLVM is the fixed dev_21.1.8 commit, so the archive is pinned by digest."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert f'RUST_LLVM_PATCH_SHA256="{digest}"' in content
-    patch_text = patch.read_text(encoding="utf-8")
-    assert "AArch64SchedHIP12.td" in patch_text
-    assert "isOrrEorPair" in patch_text
-    assert "TransformMovToMovprfx" in patch_text
-    assert "ExpandOrderedFAdd" in patch_text
+    assert 'RUST_LLVM_VERSION="21.1.8"' in content
+    assert 'RUST_LLVM_REPOSITORY="openeuler-mirror/llvm-project"' in content
+    assert 'RUST_LLVM_BRANCH="dev_21.1.8"' in content
+    assert 'RUST_LLVM_COMMIT="eac83af749d0803f702e8a68efc3d5fc0d5c6f30"' in content
+    assert (
+        'RUST_LLVM_ARCHIVE_SHA256="68d88c2eba189dc6f0fc840d12eddcc235125e24255bb4fd83c15cccaed4eb8c"'
+        in content
+    )
+    assert 'RUST_LLVM_ARCHIVE="llvm-project-${RUST_LLVM_COMMIT}.tar.gz"' in content
+    # Every hip12 optimization the tree already carries is re-checked after the
+    # archive is extracted, so a wrong tarball cannot silently tune nothing.
+    for marker in (
+        "AArch64SchedHIP12.td:HIP12Model",
+        "AArch64MacroFusion.cpp:isOrrEorPair",
+        "AArch64ExpandPseudoInsts.cpp:TransformMovToMovprfx",
+        "AArch64TargetTransformInfo.cpp:ExpandOrderedFAdd",
+        "AArch64Features.td:fuse-orr-eor",
+    ):
+        assert marker in content, marker
+    assert "RUST_LLVM_PATCH" not in content
+    # The 23.1.1 forward-port patch is gone: LLVM 21.1.8 is compiled as is.
+    assert not (SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch").exists()
 
 
 def test_release_base_uses_domestic_mirror_without_proxy(tmp_path: Path) -> None:
