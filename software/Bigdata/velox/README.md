@@ -22,7 +22,7 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 |---|---|---|
 | 被测软件 | Gluten 1.3.0 Velox 后端（`gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar`，内含 `linux/aarch64/libgluten.so` 与 `libvelox.so`）+ Spark 3.5.2（`spark-3.5.2-bin-hadoop3`，配 Hadoop 3.2.0、Hive 3.1.0、Tez 0.10.0、ZooKeeper 3.4.6、MariaDB（openEuler 24.03 发行源版本）、OpenJDK 8u252-b09） | 全部安装在同一私有容器内；bundle 落到 `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`；`libgluten.so`/`libvelox.so` 解包到 `/opt/velox/` 由 `ldconfig` 登记；随包的第三方 native 库落到 `/usr/lib64`；`libvelox.so` 需要的 Boost 1.84 七个库在容器内现场编译后装入 `/usr/lib64`；版本与 RPM 清单写入 `versions.json`、`rpm-packages.txt`，库清单写入 `velox-libraries.json` |
 | 测试工具 | TPC-DS 工具包 `hive-testbench-hdp3-arm.zip`（OmniOperatorDebugAgent `tpcds` release，提交 `5bd9edd86452ca27d9d2a34812f34d626168c449`，sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de`）；用其中的 `tpcds-gen/target/`（`dsdgen`/`dsqgen`）、`settings/`、`ddl-tpcds/`、`tpcds-setup.sh` 与 `spark-queries-tpcds/`；计时由自研 `runtime.py` 读取 `spark-sql` 的 `Time taken:` 行完成 | 103 份 SQL 的 SHA-256 冻结在 `scripts/reference/queries.sha256.json`，安装与测量前各校验一次；工具包解包到 `${PERF_WORK_DIR}/packages`，`spark-sql` 在容器内调用 |
-| 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：ORC + decimal + 分区表，库名 `tpcds_bin_partitioned_decimal_orc_100`（由 `tpcds-setup.sh 100` 现场生成，与同机 Spark/Hudi/Iceberg 用例同一份负载定义） | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`ddl/`、`table-counts/`、`data-files.log` |
+| 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：ORC + 分区表，库名随随包 DDL 风格而定（aarch64 为 `tpcds_bin_partitioned_decimal_orc_100`，x86_64 为 `tpcds_bin_partitioned_varchar_orc_100`；由 `tpcds-setup.sh 100` 现场生成，与同机 Spark/Hudi/Iceberg 用例同一份负载定义） | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`ddl/`、`table-counts/`、`data-files.log` |
 | 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取公共目录 `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz` 与其 `.sha256sum`，缺失时下载到 `${PERF_WORK_DIR}`；校验 SHA-256 后 `docker load`，并在 `docker run` 前核对发行版与镜像架构 |
 
 > 内网加速地址 `https://mirrors.tools.huawei.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/` 与官方
@@ -214,9 +214,11 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
   classpath）；从 `hive-exec-3.1.0.jar` 里删掉它自带打包的 `com/google/common/**`（原因见下）；用容器
   自带的 gcc 重编 `dsdgen` 并重打 `tpcds-gen/target/lib/dsdgen.jar`（原因见下）；把 bundle 复制到
   `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`（Spark 替换的 shuffle manager 在插件启动前就要解析，
-  只给 `extraClassPath` 太晚）；从 bundle 里解出 `linux/aarch64/libgluten.so` 与 `libvelox.so` 到
-  `/opt/velox/`，写 `/etc/ld.so.conf.d/velox.conf` 并执行 `ldconfig`；把随包的 238 个 native **soname
-  中容器缺失的那些**复制进 `/usr/lib64`（已存在同名库一律跳过，绝不覆盖发行版库）；用容器自带 gcc 按
+  只给 `extraClassPath` 太晚）；从 bundle 的 `linux/aarch64/`（x86_64 侧为 `linux/x86_64/`）解出
+  `libgluten.so`、`libvelox.so` **以及它们链接的第三方 soname**（`libglog.so.1`、`libre2.so.11`、
+  `libarrow.so.*` 等，按版本化 soname 原样落地，容器已有的同名 soname 跳过）到 `/opt/velox/`，写
+  `/etc/ld.so.conf.d/velox.conf` 并执行 `ldconfig`；aarch64 侧再把 `velox-deps` 归档里 **容器缺失的**
+  238 个 native soname 复制进 `/usr/lib64`（已存在同名库一律跳过，绝不覆盖发行版库）；用容器自带 gcc 按
   固定源码包现场编译 Boost 1.84 的七个库并装进 `/usr/lib64`（原因见下）；写 `core-site.xml`、
   `hdfs-site.xml`、`yarn-site.xml`、`hive-site.xml`、`tez-site.xml`、`spark-defaults.conf`；写
   `runtime-context.json`（含 `velox_conf` 与库名 `tpcds_bin_partitioned_decimal_orc_100`）。
@@ -267,8 +269,8 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
 | 适配点 | aarch64 | x86_64 | 代码位置 |
 |---|---|---|---|
 | Gluten/Velox bundle | `...openEuler_24.03_aarch_64-1.3.0.jar` | `...centos_7_x86_64-1.3.0.jar`（上游 centos_7 构建） | `assets.py` `ARCH_STAGED` |
-| 第三方 native 库 | `velox-deps-aarch64-openEuler_24.03.tar.gz`（238 个 soname） | 无独立归档：centos_7 构建的 bundle 自带原生库，`deps` 步骤整段跳过 | `runtime.py` 的 `deps = self.sources.get("velox_deps")` |
-| bundle 内原生库目录 | `linux/aarch64/*.so` | `linux/x86_64/*.so`（同时接受 `linux/amd64/`），解到 `/opt/velox` 并 `ldconfig` | `runtime.py` `NATIVE_DIRS` |
+| 第三方 native 库 | bundle 内随包 + `velox-deps-aarch64-openEuler_24.03.tar.gz`（238 个 soname，补齐容器缺的） | 无独立归档：centos_7 构建的 bundle 把第三方库一并打在 jar 里，由解包步骤落到 `/opt/velox`；`velox_deps` 缺省时该步骤跳过 | `runtime.py` `unpack_natives` / `deps = self.sources.get("velox_deps")` |
+| bundle 内原生库 | `linux/aarch64/` 下 `libgluten.so`、`libvelox.so` 与版本化 soname（`libglog.so.1` 等） | `linux/x86_64/`（同时接受 `linux/amd64/`），同一套解包规则：解到 `/opt/velox` 并 `ldconfig`，容器已有同名 soname 跳过 | `runtime.py` `NATIVE_DIRS` + `unpack_natives` |
 | Boost 1.84 七库 | 容器内 `bootstrap.sh` + `b2` 现编，装进 `/usr/lib64` | 同一份源码、同一条命令、同样七个库 | `runtime.py` install |
 | TPC-DS 生成器 ELF 校验 | `e_machine = 183` | `e_machine = 62` | `runtime.py` `ELF_MACHINE` |
 | JDK / TPC-DS 工具包 | `OpenJDK8U-jdk_aarch64_...` / `hive-testbench-hdp3-arm.zip` | `OpenJDK8U-jdk_x64_...` / `hive-testbench-hdp3-x86.zip` | `assets.py` `ARCH_SOURCES` |
@@ -276,9 +278,20 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
 - **加载器声明两架构一致**：`spark.gluten.loadLibOS="CentOS Linux"` + `loadLibOSVersion=8`。aarch64 侧是因为
   onebox 的 bundle 在 openEuler 上构建、上游白名单没有 openEuler；x86_64 侧上游只发布 centos_7 的包、
   没有 CentOS 7 清单，因此两端都落在同一条 ABI 兼容的加载器清单上，声明的取值不随架构变化。
-- **原生库来源不对称是有意的**：onebox 的 aarch64 包把第三方 soname 拆成单独的 `velox-deps` 归档，
-  上游的 x86_64 包则把它们留在 jar 内。`runtime.py` 只在 `sources.json` 里出现 `velox_deps` 时才补库，
-  x86_64 因此不会因为缺这个归档而失败；`velox-libraries.json` 里的 `external_deps` 记录本次是否用到它。
+- **原生库来源不对称，解包规则必须一致**：onebox 的 aarch64 包把第三方 soname 另外拆成 `velox-deps`
+  归档，上游的 x86_64 包则把它们留在 jar 内。早先的解包只认以 `.so` 结尾的条目，恰好漏掉 jar 里按
+  soname 命名的 `libglog.so.1`/`libre2.so.11`，于是 x86_64 的 JVM 在加载 `libgluten.so` 时报
+  `UnsatisfiedLinkError: libglog.so.1`（aarch64 因为另有 `velox-deps` 补库而看不出来）。现在
+  `unpack_natives` 接受 `\.so(\.|$)`，两架构都从 bundle 里把 `DT_NEEDED` 需要的 soname 全部落地，
+  `velox_deps` 只作为 aarch64 的额外补齐；`velox-libraries.json` 的 `bundle_libraries`、
+  `system_libraries`、`missing_sonames` 与 `external_deps` 分别记录取自 bundle、跳过（发行版已有）与仍缺的 soname。
+- **构建期就把缺库判死**：`install` 末尾对 `libgluten.so`/`libvelox.so` 各跑一次 `ldd`，把输出写进
+  `native-dependencies.log`，任何 `not found` 都让 build 失败并列出完整 soname 清单——否则要等到 YARN 起来、
+  SF100 数据生成完、进入测量阶段才会由 JVM 一次报一个库，白跑数小时。
+- **数据集库名按随包 DDL 风格自适应**：aarch64 的 testbench 用 decimal DDL 建
+  `tpcds_bin_partitioned_decimal_orc_100`，x86_64 的用 varchar DDL 建 `tpcds_bin_partitioned_varchar_orc_100`；
+  `start` 探测后写进 `runtime-context.json`/`dataset.json`，`test` 从 `runtime-context.json` 读回（不再用常量），
+  两条记录不一致时直接报错。
 - **bundle 结构不匹配时给出可诊断的错误**：解不出 `linux/<arch>/*.so` 时报错会列出 jar 里实际存在的
   `linux/*/` 目录，而不是一句 "no native libraries"，避免下一个 arch 只能靠猜。
 - **容器镜像与宿主要求两架构相同**：`openEuler-docker.${arch}.tar.xz` 从官方路径下载并校验 SHA-256、
@@ -293,7 +306,8 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
    ResourceManager 后把 `yarn node -list` 的等价快照写进 `yarn-ready.json`。
    日志与 `services/` 快照留在结果目录。
 2. **生成 TPC-DS SF100 数据**：在容器内的工具包目录执行 `bash tpcds-setup.sh 100`，由 `dsdgen` 生成并
-   转换成 ORC（decimal schema），落到私有 HDFS 的 `tpcds_bin_partitioned_decimal_orc_100` 库；
+   转换成 ORC，落到私有 HDFS 的 `tpcds_bin_partitioned_<flavour>_orc_100` 库（`<flavour>` 由随包 DDL 决定：
+   aarch64 为 `decimal`，x86_64 为 `varchar`；`start` 探测后回写 `runtime-context.json`）；
    随后校验 24 张表齐全、格式为 ORC、每张表行数非零，并把 DDL、文件清单、行数写入结果目录。
    数据生成上限 12 小时，超时失败。
 3. **补齐 q30 依赖的列**：该工具包把 v2.13 的 DDL 与 v2.4 的查询集配在一起——DDL 里 `customer` 的最后
@@ -302,7 +316,8 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
    其余 102 份查询的列名与该 DDL 逐列比对一致。
 4. **确认 Gluten/Velox 已就绪**：`install` 后 `/opt/velox/<bundle>.jar` 存在且 SHA-256 与 `sources.json`
    一致，`velox-libraries.json` 记录本次新增的 soname 清单（已存在的一律跳过），`ldconfig -p` 能查到
-   `libvelox` 依赖的 arrow/absl 等库；这三项缺任何一项即判失败，绝不带病测量。
+   `libvelox` 依赖的 arrow/absl 等库；这三项缺任何一项即判失败，绝不带病测量。`install` 已用 `ldd`
+   把两个 native 的未解析 soname 全部拦在构建期（见「x86_64 适配」），到这一步只剩确认。
 5. **执行查询**：4 轮全部查询，第 0 轮预热（不计入指标），第 1–3 轮测量；每轮按自然顺序执行
    `q1 … q99`（其中 q14/q23/q24/q39 各有 a/b 两个文件，共 103 个），单查询上限 30 分钟。
    数据表直接是第 2 步的 24 张 ORC 表，不做任何数据湖迁移/改写。
@@ -313,7 +328,7 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
    独立入口在清理成功后同样删除工作目录。
 
 实际执行形态（单查询，全部在容器内，客户端就是容器里的 `spark-sql` 进程；配置来自被参考的
-测试文档第 10.2 节，数据库为本用例的 SF100 decimal ORC 库）：
+测试文档第 10.2 节，数据库为 `runtime-context.json` 记录的 SF100 ORC 库，下面以 aarch64 的 decimal 库为例）：
 
 ```bash
 docker exec -e JAVA_HOME -e HADOOP_CONF_DIR -e HIVE_CONF_DIR -e TEZ_CONF_DIR \
@@ -346,7 +361,7 @@ docker exec -e JAVA_HOME -e HADOOP_CONF_DIR -e HIVE_CONF_DIR -e TEZ_CONF_DIR \
   --conf spark.sql.optimizer.runtime.bloomFilter.enabled=true \
   --conf spark.driver.extraClassPath=/opt/velox/gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
   --conf spark.executor.extraClassPath=/opt/velox/gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
-  --database tpcds_bin_partitioned_decimal_orc_100 -f q1.sql
+  --database tpcds_bin_partitioned_decimal_orc_100 -f q1.sql   # x86_64 为 ..._varchar_orc_100
 ```
 
 | 项目 | 取值（保留文档配置，不自动缩减） |
@@ -374,7 +389,8 @@ docker exec -e JAVA_HOME -e HADOOP_CONF_DIR -e HIVE_CONF_DIR -e TEZ_CONF_DIR \
   全部在同一个容器内，不限制 CPU 与内存；因此指标是**整机资源下的容器内单机结果**，与裸机直跑的差异
   只来自容器（bridge 网络、文件描述符上限），不来自配额或跨机网络。
 - 产物（结果目录内）：`preflight.json`、`sources.json`、`versions.json`、`rpm-packages.txt`、
-  `velox-libraries.json`、`container-image.json`、`build_variant.json`、`runtime-context.json`、
+  `velox-libraries.json`、`bundle-entries.txt`（bundle 条目清单）、`native-dependencies.log`（ldd 结果）、
+  `container-image.json`、`build_variant.json`、`runtime-context.json`、
   `dataset.json`、`timings.jsonl`（412 条执行记录）、
   `benchmark_velox_raw.log`（全部原始输出）、`benchmark_velox.json`（规范化结果）、`queries/round-*/`、
   `ddl/`、`table-counts/`、`services/`、`effective-config/`、`spark-events/`。
@@ -412,8 +428,9 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
      不含该配置文件，本用例省略该变量，HDFS 访问沿用 Spark 容器内的 `core-site.xml`/`hdfs-site.xml`
      （`fs.defaultFS=hdfs://server1:9000`）。
   4. 文档示例的数据集是 `tpcds_bin_partitioned_varchar_orc_1000`（varchar、SF1000）；本用例统一用与同机
-     Spark/Hudi/Iceberg 用例完全相同的 SF100 decimal ORC 源表 `tpcds_bin_partitioned_decimal_orc_100`，
-     便于同一份运维负载横向比较。
+     Spark/Hudi/Iceberg 用例相同的 SF100 ORC 布局与 24 张表。schema 风格来自随包 testbench：aarch64 的
+     工具包是 decimal DDL（`tpcds_bin_partitioned_decimal_orc_100`），x86_64 的工具包是 varchar DDL
+     （`tpcds_bin_partitioned_varchar_orc_100`），两架构的库名不硬编码，由 `start` 探测后交给 `test`。
   5. 文档给 `--num-executors 2`；单机 64 vcore 下 2×8 核只有 16 vcore，4 轮 ×103 查询会超出用例 24 小时
      上限，因此保留文档的每-executor 形状（8 核 / 5g 堆 + 35g off-heap / 并行度 960），只把 executor
      **请求数**提到 200——与 Spark 用例同一口径，实际获配由 YARN 决定并记录在 `runtime-context.json`。
@@ -426,7 +443,7 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
 
 ## 已知限制
 
-- aarch64 与 x86_64 都是 openEuler 24.03 LTS SP4 容器内的单机闭环，脚本与配置同一套；两架构只有包映射、原生库来源与 ELF 校验表不同（见「x86_64 适配」）。
+- aarch64 与 x86_64 都是 openEuler 24.03 LTS SP4 容器内的单机闭环，脚本与配置同一套；两架构只有包映射、原生库来源、ELF 校验表与随包 DDL 风格（库名 decimal/varchar）不同（见「x86_64 适配」）。
 - 数据集只用 Hive-on-Tez 生成（不测量 Tez 性能）；103 个查询全部由 Spark + Gluten/Velox 执行，不经 Hive。
 - 负载定义是"同一份 SF100 ORC 表 + 同一批冻结 SQL + 同一套 Gluten 配置"，不随优化目标变化；如果要评估
   不同的 batch size、off-heap 比例或拆分 `GlutenPlugin` 的子开关，应作为另一个用例或优化变体。
