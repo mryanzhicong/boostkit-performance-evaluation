@@ -12,6 +12,28 @@ from parse_benchmark import parse_log, query_names, summarize, verify_queries
 RUNTIME_CONTEXT = {"resource_profile": {}, "spark_conf": {}, "velox_conf": {},
                    "orc_database": "tpcds_bin_partitioned_decimal_orc_100"}
 
+def test_scripts_reference_only_defined_globals():
+    """A bare name that is never bound fails only when CI reaches that branch."""
+    import builtins
+    import symtable
+    undefined = {}
+    for script in sorted([*(ROOT / "scripts").glob("*.py"), *(ROOT / "scripts/results").glob("*.py")]):
+        table = symtable.symtable(script.read_text(encoding="utf-8"), script.name, "exec")
+        known = set(dir(builtins)) | {symbol.get_name() for symbol in table.get_symbols()}
+        found = set()
+
+        def walk(node):
+            for symbol in node.get_symbols():
+                if symbol.is_referenced() and symbol.is_global() and symbol.get_name() not in known:
+                    found.add(symbol.get_name())
+            for child in node.get_children():
+                walk(child)
+
+        walk(table)
+        if found:
+            undefined[script.name] = sorted(found)
+    assert undefined == {}
+
 def records():
     return [{"query": q, "round": r, "phase": "warmup" if r == 0 else "measurement",
              "status": "passed", "exit_code": 0, "query_time_seconds": [100., 5., 2., 3.][r],
