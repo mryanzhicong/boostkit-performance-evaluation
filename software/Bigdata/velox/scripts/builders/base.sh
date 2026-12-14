@@ -30,13 +30,21 @@ build_velox_base() {
         /etc/yum.repos.d/openEuler.repo || return 30
     # The runner sits behind a flaky resolver: give dnf its own retry budget and
     # re-drive the whole transaction a few times before declaring the build failed.
+    # The centos_7 x86_64 bundle links the distribution Boost 1.83 and libdwarf
+    # 0.9, and the three dependencies openEuler does not package at all are
+    # compiled with cmake inside the container, so only that architecture needs
+    # the extra transaction.
+    local -a extra_packages=()
+    [[ "$EXPECTED_ARCH" == "x86_64" ]] && extra_packages=(
+        boost-atomic boost-context boost-filesystem boost-program-options
+        boost-regex boost-system boost-thread libdwarf cmake)
     local attempt=1 status=1
     while (( attempt <= 5 )); do
         if docker exec "$VELOX_CONTAINER" dnf install -y \
             --setopt=retries=5 --setopt=timeout=60 --setopt=minrate=1000 \
             python3 mariadb-server mariadb procps-ng util-linux coreutils findutils \
             tar gzip unzip hostname shadow libaio openssl-libs zlib snappy which make gcc \
-            gcc-c++ abseil-cpp libicu libsodium double-conversion; then
+            gcc-c++ abseil-cpp libicu libsodium double-conversion "${extra_packages[@]}"; then
             status=0
             break
         fi

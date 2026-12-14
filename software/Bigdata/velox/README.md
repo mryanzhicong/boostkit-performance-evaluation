@@ -20,7 +20,7 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 
 | 项目 | 来源与版本 | 本次任务内的位置 |
 |---|---|---|
-| 被测软件 | Gluten 1.3.0 Velox 后端（`gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar`，内含 `linux/aarch64/libgluten.so` 与 `libvelox.so`）+ Spark 3.5.2（`spark-3.5.2-bin-hadoop3`，配 Hadoop 3.2.0、Hive 3.1.0、Tez 0.10.0、ZooKeeper 3.4.6、MariaDB（openEuler 24.03 发行源版本）、OpenJDK 8u252-b09） | 全部安装在同一私有容器内；bundle 落到 `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`；`libgluten.so`/`libvelox.so` 解包到 `/opt/velox/` 由 `ldconfig` 登记；随包的第三方 native 库落到 `/usr/lib64`；`libvelox.so` 需要的 Boost 1.84 七个库在容器内现场编译后装入 `/usr/lib64`；版本与 RPM 清单写入 `versions.json`、`rpm-packages.txt`，库清单写入 `velox-libraries.json` |
+| 被测软件 | Gluten 1.3.0 Velox 后端（`gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar`，内含 `linux/aarch64/libgluten.so` 与 `libvelox.so`）+ Spark 3.5.2（`spark-3.5.2-bin-hadoop3`，配 Hadoop 3.2.0、Hive 3.1.0、Tez 0.10.0、ZooKeeper 3.4.6、MariaDB（openEuler 24.03 发行源版本）、OpenJDK 8u252-b09） | 全部安装在同一私有容器内；bundle 落到 `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`；`libgluten.so`/`libvelox.so` 解包到 `/opt/velox/` 由 `ldconfig` 登记；随包的第三方 native 库落到 `/usr/lib64`；aarch64 侧把 `libvelox.so` 需要的 Boost 1.84 七个库在容器内现场编译后装入 `/usr/lib64`，x86_64 侧改装发行版 Boost 1.83 与 libdwarf 0.9，并在 `/opt/velox/deps` 现编 glog 0.6、gflags 2.2.2、re2 2022-06 三个 soname；版本与 RPM 清单写入 `versions.json`、`rpm-packages.txt`，库清单写入 `velox-libraries.json` |
 | 测试工具 | TPC-DS 工具包 `hive-testbench-hdp3-arm.zip`（OmniOperatorDebugAgent `tpcds` release，提交 `5bd9edd86452ca27d9d2a34812f34d626168c449`，sha256 `11f5ea3a6a7d68fba7bca1543e1454109ced69bc134192da1d8d659e456c60de`）；用其中的 `tpcds-gen/target/`（`dsdgen`/`dsqgen`）、`settings/`、`ddl-tpcds/`、`tpcds-setup.sh` 与 `spark-queries-tpcds/`；计时由自研 `runtime.py` 读取 `spark-sql` 的 `Time taken:` 行完成 | 103 份 SQL 的 SHA-256 冻结在 `scripts/reference/queries.sha256.json`，安装与测量前各校验一次；工具包解包到 `${PERF_WORK_DIR}/packages`，`spark-sql` 在容器内调用 |
 | 测试数据集 | TPC-DS SF100（100 GB 级），24 张表：ORC + 分区表，库名随随包 DDL 风格而定（aarch64 为 `tpcds_bin_partitioned_decimal_orc_100`，x86_64 为 `tpcds_bin_partitioned_varchar_orc_100`；由 `tpcds-setup.sh 100` 现场生成，与同机 Spark/Hudi/Iceberg 用例同一份负载定义） | HDFS 内的 `tpcds-data` 与结果目录的 `dataset.json`、`ddl/`、`table-counts/`、`data-files.log` |
 | 容器基础镜像 | [openEuler 24.03 LTS SP4 官方 Docker 归档](https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/) | 优先读取公共目录 `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz` 与其 `.sha256sum`，缺失时下载到 `${PERF_WORK_DIR}`；校验 SHA-256 后 `docker load`，并在 `docker run` 前核对发行版与镜像架构 |
@@ -42,7 +42,10 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 |---|---|---|---|
 | Gluten/Velox bundle（aarch64） | `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox 内部件，离线 runner 不可下载，由运维预置到上述公共目录，构建时只做校验与复制 |
 | Velox 第三方 native 库（aarch64） | `velox-deps-aarch64-openEuler_24.03.tar.gz` | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 同上（onebox `lib64/` 目录，238 个 soname） |
-| Boost 1.84.0 源码（补 `libvelox.so` 的 soname，两架构共用） | `boost-1.84.0.tar.gz` | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release；命中公共目录缓存时直接复制，容器内只编 `atomic/thread/system/regex/program_options/filesystem/context` 七个库 |
+| Boost 1.84.0 源码（只在 aarch64 用；x86_64 走发行版 1.83） | `boost-1.84.0.tar.gz` | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release；命中公共目录缓存时直接复制，容器内只编 `atomic/thread/system/regex/program_options/filesystem/context` 七个库 |
+| gflags 2.2.2 源码（只在 x86_64 用，补 `libgflags.so.2.2`） | `v2.2.2.tar.gz` | sha256 `34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf` | `github.com/gflags/gflags` v2.2.2 tag 归档；容器内 `cmake` 现编后装进 `/opt/velox/deps` |
+| glog 0.6.0 源码（只在 x86_64 用，补 `libglog.so.1`） | `v0.6.0.tar.gz` | sha256 `8a83bf982f37bb70825df71a9709fa90ea9f4447fb3c099e1d720a439d88bad6` | `github.com/google/glog` v0.6.0 tag 归档；同上（`-DWITH_GFLAGS=OFF`，不引入 gflags 依赖） |
+| re2 2022-06-01 源码（只在 x86_64 用，补 `libre2.so.9`） | `2022-06-01.tar.gz` | sha256 `f89c61410a072e5cbcf8c27e3a778da7d6fd2f2b5b1445cd4f4508bee946ab0f` | `github.com/google/re2` 2022-06-01 tag 归档；发行版只发 `libre2.so.11`，因此按 bundle 的 soname 定版现编 |
 | Gluten/Velox bundle（x86_64） | `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | sha256 `e7d87a17670286cb4821e077fd46774c2fb68cece2ea323949cec41e9e5aa2dc` | 运维构建产物，放在流水线构建机 `121.37.54.238:8700:/home/build/gluten/package/target/`；已镜像到仓库 release `perf-assets`，离线 runner 直连 GitHub 下载，校验值不符即失败 |
 | Spark | `spark-3.5.2-bin-hadoop3.tgz` | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org/dist/spark/spark-3.5.2/` |
 | Hadoop | `hadoop-3.2.0.tar.gz` | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org/dist/hadoop/common/hadoop-3.2.0/` |
@@ -59,8 +62,9 @@ ZooKeeper 3.4.6 与 MySQL Connector/J 5.1.49 的上游只发布 SHA-1，这里�
 里记录算法，其余包使用 SHA-256/SHA-512。Gluten/Velox 的两个内部件优先命中公共目录缓存；缺失时先尝试本机镜像目录
 （`VELOX_STAGED_SOURCE_DIRS`，默认 `/home/build/gluten/package/target`），再回落到仓库 release
 `perf-assets` 下载，校验值不符即失败，不会退化到公共 x86_64 包。
-Boost 1.84.0 是公开归档，但离线 runner 直连 GitHub release 只有几十 KB/s，因此同样预置在上述公共目录；
-缓存缺失时才会回落到 `github.com/boostorg/boost` 的 1.84.0 release 下载路径。
+Boost 1.84.0、gflags 2.2.2、glog 0.6.0、re2 2022-06-01 都是公开归档，但离线 runner 直连 GitHub 只有几十 KB/s，
+因此同样预置在上述公共目录；缓存缺失时才会回落到各自的 GitHub 归档下载路径。前三个归档与 TPC-DS、
+JDK 一样只在对应架构的容器内编译或解包，x86_64 只编 gflags/glog/re2，aarch64 只编 Boost 1.84。
 以下是实际命令形态（`${PERF_WORK_DIR}` 由 `PERF_WORK_DIR` 环境变量或默认值
 `/home/runner/boostkit-perf/velox/local-<run-id>` 给出）：
 
@@ -98,9 +102,12 @@ rc 30 失败。
 | 文件（预置目录下） | 架构 | 校验值 | 来源 |
 |---|---|---|---|
 | `gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar` | aarch64 | sha256 `35ad42f5b083a26686eda730a02e0fde8d71c316a146e0ebbd54fc7e891f625c` | 华为 onebox，**仅预置，无公开 URL** |
-| `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | x86_64 | sha256 `176b682142aca0719bea5fe2a31de6d1ab67315fc0e1068fccfe627c1d434118` | 华为 onebox，**仅预置，无公开 URL** |
+| `gluten-velox-bundle-spark3.5_2.12-centos_7_x86_64-1.3.0.jar` | x86_64 | sha256 `e7d87a17670286cb4821e077fd46774c2fb68cece2ea323949cec41e9e5aa2dc` | 华为 onebox 构建产物，已镜像到仓库 release `perf-assets` |
 | `velox-deps-aarch64-openEuler_24.03.tar.gz` | aarch64 | sha256 `a06feba02e39190c0911576056f23513c2d5680b0d4e6b88d2c5fa90f4a28597` | 华为 onebox，**仅预置，无公开 URL** |
-| `boost-1.84.0.tar.gz` | 共用 | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release |
+| `boost-1.84.0.tar.gz` | aarch64 | sha256 `4d27e9efed0f6f152dc28db6430b9d3dfb40c0345da7342eaa5a987dde57bd95` | `github.com/boostorg/boost` 1.84.0 release |
+| `v2.2.2.tar.gz` | x86_64 | sha256 `34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf` | `github.com/gflags/gflags` v2.2.2 归档 |
+| `v0.6.0.tar.gz` | x86_64 | sha256 `8a83bf982f37bb70825df71a9709fa90ea9f4447fb3c099e1d720a439d88bad6` | `github.com/google/glog` v0.6.0 归档 |
+| `2022-06-01.tar.gz` | x86_64 | sha256 `f89c61410a072e5cbcf8c27e3a778da7d6fd2f2b5b1445cd4f4508bee946ab0f` | `github.com/google/re2` 2022-06-01 归档 |
 | `spark-3.5.2-bin-hadoop3.tgz` | 共用 | sha512 `ae243483c2d07dc0feade02ac681956e9577e22935e32bb4ffca4fce02243682ca71dadeff9e6566153e132b0a71c518ded2dc58d08a124679843bffd3237539` | `archive.apache.org` |
 | `hadoop-3.2.0.tar.gz` | 共用 | sha256 `226b6cbdf769467250054b3abdf26df9f05fde44bbb82fe5d12d6993ea848f64` | `archive.apache.org` |
 | `apache-hive-3.1.0-bin.tar.gz` | 共用 | sha256 `f90b5988d4d81dafa97fa3059cfbb89ac6c8c1015b34b20f1e72902ddbb9927e` | `archive.apache.org` |
@@ -149,7 +156,7 @@ python3 scripts/check_staged_deps.py --packages-dir /path/to/packages  # 校验�
 
 脚本只读，不复制、不下载、不修复；任何缺件或摘要不符都以退出码 1 结束，并给出文件绝对路径与期望/实际
 摘要。默认 `--arch both` 会把 aarch64 与 x86_64 两套都查出来，便于提前发现预置缺口；aarch64 运行实际需要
-aarch64 bundle + `velox-deps`，x86_64 运行只需要 x86_64 bundle。
+aarch64 bundle + `velox-deps`（外加 Boost 1.84 源码），x86_64 运行只需要 x86_64 bundle（外加 gflags/glog/re2 三个源码包）。
 
 **脚本不会把下载结果写回 `/home/runner/software`**：缓存落在 `${PERF_WORK_DIR}/downloads/`，运行结束随工作
 目录清理。需要补预置件时，用 `check_staged_deps.py` 定位缺哪个文件，再从 onebox 拷贝到预置目录。
@@ -215,23 +222,27 @@ docker exec -e PERF_WORK_DIR -e RESULTS_DIR -e BENCH_UID="$(id -u)" -e BENCH_GID
   自带的 gcc 重编 `dsdgen` 并重打 `tpcds-gen/target/lib/dsdgen.jar`（原因见下）；把 bundle 复制到
   `/opt/velox/` 并另存一份进 `$SPARK_HOME/jars/`（Spark 替换的 shuffle manager 在插件启动前就要解析，
   只给 `extraClassPath` 太晚）；从 bundle 的 `linux/aarch64/`（x86_64 侧为 `linux/x86_64/`）解出
-  `libgluten.so`、`libvelox.so` **以及它们链接的第三方 soname**（`libglog.so.1`、`libre2.so.11`、
-  `libarrow.so.*` 等，按版本化 soname 原样落地，容器已有的同名 soname 跳过）到 `/opt/velox/`，写
-  `/etc/ld.so.conf.d/velox.conf` 并执行 `ldconfig`；aarch64 侧再把 `velox-deps` 归档里 **容器缺失的**
-  238 个 native soname 复制进 `/usr/lib64`（已存在同名库一律跳过，绝不覆盖发行版库）；用容器自带 gcc 按
-  固定源码包现场编译 Boost 1.84 的七个库并装进 `/usr/lib64`（原因见下）；写 `core-site.xml`、
+  `libgluten.so`、`libvelox.so` **以及它们链接的第三方 soname**（按版本化 soname 原样落地，容器已有的同名
+  soname 跳过）到 `/opt/velox/`，写 `/etc/ld.so.conf.d/velox.conf`（含 `/opt/velox/deps/lib{,64}`）并执行
+  `ldconfig`；aarch64 侧再把 `velox-deps` 归档里 **容器缺失的** 238 个 native soname 复制进 `/usr/lib64`
+  （已存在同名库一律跳过，绝不覆盖发行版库），并用容器自带 gcc 现编 Boost 1.84 七库装进 `/usr/lib64`；
+  x86_64 侧由镜像里的发行版补 Boost 1.83 与 libdwarf 0.9，再用容器自带 cmake 现编 gflags 2.2.2、
+  glog 0.6.0、re2 2022-06-01 装进 `/opt/velox/deps`（原因见下）；写 `core-site.xml`、
   `hdfs-site.xml`、`yarn-site.xml`、`hive-site.xml`、`tez-site.xml`、`spark-defaults.conf`；写
   `runtime-context.json`（含 `velox_conf` 与库名 `tpcds_bin_partitioned_decimal_orc_100`）。
 - Gluten/Velox 的加载方式：bundle 里带 `linux/aarch64/libgluten.so`（28 MB）与 `libvelox.so`（177 MB），
   文档的 onebox 部署就是把这两个 `.so` 解到 `/opt/velox/`、用 `loadLibFromJar=false` 从目录加载；
   本用例照此执行（`ldconfig` 里登记 `/opt/velox`），不依赖 `java.library.path`。
-- **为什么要在容器里编 Boost 1.84**：`libvelox.so` 的 `DT_NEEDED` 里写着
-  `libboost_{atomic,thread,system,regex,program_options,filesystem,context}.so.1.84.0`，而 openEuler
-  24.03 SP4 发行源只提供 Boost 1.83（`dnf list boost` = 1.83.0-8.oe2403sp4），Gluten 的加载器在缺这些
-  soname 时直接 `FileNotFoundException` 起不来。发行版的 1.83 与 1.84 在这些库上并非同一 soname，改名
-  软链属于拿 ABI 做赌注；用例改为按 `assets.py` 里固定的源码包（`boost-1.84.0.tar.gz`，SHA-256 落盘在
-  `sources.json`）在容器内 `bootstrap.sh` + `b2 --with-... link=shared` 编译这七个库，装到 `/usr/lib64`，
-  只补 soname、不动发行版已有的 1.83。编译约 2 分钟，日志 `boost-bootstrap.log`/`boost-build.log`。
+- **为什么要按架构现编 native 依赖**：两个 bundle 的 `DT_NEEDED` 截然不同。aarch64 的 `libvelox.so`
+  要 `libboost_{atomic,thread,system,regex,program_options,filesystem,context}.so.1.84.0`，而 openEuler
+  24.03 SP4 只发 Boost 1.83（`dnf list boost` = 1.83.0-8.oe2403sp4），改名软链属于拿 ABI 做赌注，于是按
+  `assets.py` 固定的 `boost-1.84.0.tar.gz` 在容器内 `bootstrap.sh` + `b2 --with-... link=shared` 编这七个库
+  装进 `/usr/lib64`（约 2 分钟，日志 `boost-bootstrap.log`/`boost-build.log`）。x86_64 的 centos_7 bundle
+  则要 1.83 的 soname（发行版正好提供，`dnf install boost` 即可），并对 `libdwarf.so.0`（发行版 `libdwarf`
+  0.9.1）、`libglog.so.1`、`libgflags.so.2.2`、`libre2.so.9` 有需求，而 SP4 里 glog/gflags 根本不打包、
+  re2 只发 `libre2.so.11`——所以这三个按 `assets.py` 固定的源码包用容器自带 cmake 编到 `/opt/velox/deps`，
+  与发行版库并存、靠 `ld.so.conf` 顺序解析。谁编谁不编由 `EXPECTED_ARCH` 决定，缺一份都不会静默通过
+  （见下一条的 ldd 闸门）。
 - **为什么要显式声明 `spark.gluten.loadLibOS`**：onebox 的 aarch64 bundle 是在 openEuler 上编的，而上游
   Gluten 1.3.0 的加载器只认 Ubuntu/CentOS/Debian/Oracle/阿里/Anolis/TencentOS/RedHat 的白名单，碰到
   `openEuler` 直接抛 `Found unsupported OS(...)`；官方留了 `spark.gluten.loadLibOS` /
@@ -269,22 +280,27 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
 | 适配点 | aarch64 | x86_64 | 代码位置 |
 |---|---|---|---|
 | Gluten/Velox bundle | `...openEuler_24.03_aarch_64-1.3.0.jar` | `...centos_7_x86_64-1.3.0.jar`（上游 centos_7 构建） | `assets.py` `ARCH_STAGED` |
-| 第三方 native 库 | bundle 内随包 + `velox-deps-aarch64-openEuler_24.03.tar.gz`（238 个 soname，补齐容器缺的） | 无独立归档：centos_7 构建的 bundle 把第三方库一并打在 jar 里，由解包步骤落到 `/opt/velox`；`velox_deps` 缺省时该步骤跳过 | `runtime.py` `unpack_natives` / `deps = self.sources.get("velox_deps")` |
+| 第三方 native 库 | bundle 内随包 + `velox-deps-aarch64-openEuler_24.03.tar.gz`（238 个 soname，补齐容器缺的） | 没有独立归档：centos_7 bundle 只带两个 native，缺的 soname 由发行版 `boost`/`libdwarf` 与容器内现编的 glog/gflags/re2 补（`/opt/velox/deps`） | `runtime.py` `unpack_natives` / `build_dependency` / `missing_native_dependencies` |
 | bundle 内原生库 | `linux/aarch64/` 下 `libgluten.so`、`libvelox.so` 与版本化 soname（`libglog.so.1` 等） | `linux/x86_64/`（同时接受 `linux/amd64/`），同一套解包规则：解到 `/opt/velox` 并 `ldconfig`，容器已有同名 soname 跳过 | `runtime.py` `NATIVE_DIRS` + `unpack_natives` |
-| Boost 1.84 七库 | 容器内 `bootstrap.sh` + `b2` 现编，装进 `/usr/lib64` | 同一份源码、同一条命令、同样七个库 | `runtime.py` install |
+| native 依赖编译 | 容器内 `bootstrap.sh` + `b2` 现编 Boost 1.84 七库，装进 `/usr/lib64` | 容器内 `cmake` 现编 gflags 2.2.2 / glog 0.6.0 / re2 2022-06-01，装进 `/opt/velox/deps` | `runtime.py` install / `build_dependency` |
 | TPC-DS 生成器 ELF 校验 | `e_machine = 183` | `e_machine = 62` | `runtime.py` `ELF_MACHINE` |
 | JDK / TPC-DS 工具包 | `OpenJDK8U-jdk_aarch64_...` / `hive-testbench-hdp3-arm.zip` | `OpenJDK8U-jdk_x64_...` / `hive-testbench-hdp3-x86.zip` | `assets.py` `ARCH_SOURCES` |
 
 - **加载器声明两架构一致**：`spark.gluten.loadLibOS="CentOS Linux"` + `loadLibOSVersion=8`。aarch64 侧是因为
   onebox 的 bundle 在 openEuler 上构建、上游白名单没有 openEuler；x86_64 侧上游只发布 centos_7 的包、
   没有 CentOS 7 清单，因此两端都落在同一条 ABI 兼容的加载器清单上，声明的取值不随架构变化。
-- **原生库来源不对称，解包规则必须一致**：onebox 的 aarch64 包把第三方 soname 另外拆成 `velox-deps`
-  归档，上游的 x86_64 包则把它们留在 jar 内。早先的解包只认以 `.so` 结尾的条目，恰好漏掉 jar 里按
-  soname 命名的 `libglog.so.1`/`libre2.so.11`，于是 x86_64 的 JVM 在加载 `libgluten.so` 时报
-  `UnsatisfiedLinkError: libglog.so.1`（aarch64 因为另有 `velox-deps` 补库而看不出来）。现在
+- **原生库来源不对称，解包规则必须一致**：aarch64 的 onebox 包把第三方 soname 另外拆成 `velox-deps`
+  归档，x86_64 的 centos_7 包则只有 `libgluten.so`/`libvelox.so` 两个文件。早先的解包只认以 `.so` 结尾的
+  条目，恰好漏掉按 soname 命名的 `libglog.so.1`/`libre2.so.11`，于是 x86_64 的 JVM 在加载 `libgluten.so`
+  时报 `UnsatisfiedLinkError: libglog.so.1`（aarch64 因为另有 `velox-deps` 补库而看不出来）。现在
   `unpack_natives` 接受 `\.so(\.|$)`，两架构都从 bundle 里把 `DT_NEEDED` 需要的 soname 全部落地，
   `velox_deps` 只作为 aarch64 的额外补齐；`velox-libraries.json` 的 `bundle_libraries`、
-  `system_libraries`、`missing_sonames` 与 `external_deps` 分别记录取自 bundle、跳过（发行版已有）与仍缺的 soname。
+  `system_libraries`、`missing_sonames`、`dependency_libraries` 与 `external_deps` 分别记录取自 bundle、
+  跳过（发行版已有）、仍缺、现编补齐与外部归档。
+- **x86_64 的 glog/gflags/re2 只能按 soname 定版**：发行版 re2 是 `libre2.so.11`、glog 与 gflags 在 SP4 源里
+  没有，所以这三个依赖不能用 `dnf` 糊过去，只能按 `assets.py` 固定的 tag 现编——版本由 `DT_NEEDED` 反推
+  （glog 0.6.0 → `libglog.so.1`、gflags 2.2.2 → `libgflags.so.2.2`、re2 2022-06-01 → `libre2.so.9`），
+  偏移一个版本号就等于换 ABI。
 - **构建期就把缺库判死**：`install` 末尾对 `libgluten.so`/`libvelox.so` 各跑一次 `ldd`，把输出写进
   `native-dependencies.log`，任何 `not found` 都让 build 失败并列出完整 soname 清单——否则要等到 YARN 起来、
   SF100 数据生成完、进入测量阶段才会由 JVM 一次报一个库，白跑数小时。
@@ -390,6 +406,7 @@ docker exec -e JAVA_HOME -e HADOOP_CONF_DIR -e HIVE_CONF_DIR -e TEZ_CONF_DIR \
   只来自容器（bridge 网络、文件描述符上限），不来自配额或跨机网络。
 - 产物（结果目录内）：`preflight.json`、`sources.json`、`versions.json`、`rpm-packages.txt`、
   `velox-libraries.json`、`bundle-entries.txt`（bundle 条目清单）、`native-dependencies.log`（ldd 结果）、
+  `gflags|glog|re2-{configure,build,install}.log`（x86_64 依赖编译日志）、
   `container-image.json`、`build_variant.json`、`runtime-context.json`、
   `dataset.json`、`timings.jsonl`（412 条执行记录）、
   `benchmark_velox_raw.log`（全部原始输出）、`benchmark_velox.json`（规范化结果）、`queries/round-*/`、
@@ -434,9 +451,10 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
   5. 文档给 `--num-executors 2`；单机 64 vcore 下 2×8 核只有 16 vcore，4 轮 ×103 查询会超出用例 24 小时
      上限，因此保留文档的每-executor 形状（8 核 / 5g 堆 + 35g off-heap / 并行度 960），只把 executor
      **请求数**提到 200——与 Spark 用例同一口径，实际获配由 YARN 决定并记录在 `runtime-context.json`。
-  6. Boost 1.84 由容器内现场编译（文档没提到这一步，因为其 onebox 机器上预装了这套库）：openEuler 24.03
-     SP4 只发 1.83，而 `libvelox.so` 的 `DT_NEEDED` 写死 1.84 的 soname，缺了它 Gluten 直接起不来。
-     源码包来自公开的 Boost 1.84.0 归档（SHA-256 见 `sources.json`），只编 velox 实际链接的七个库。
+  6. native 依赖由容器内现场编译（文档没提到这一步，因为其 onebox 机器上预装了这套库）：aarch64 的
+     `libvelox.so` 写死 Boost 1.84 的 soname，而 openEuler 24.03 SP4 只发 1.83；x86_64 的 bundle 反过来
+     要 1.83（发行版提供）以及 SP4 没按这个 soname 打包的 glog/gflags/re2。源码包全部来自公开归档
+     （SHA-256 见 `sources.json`），只编 velox 实际链接的那几个库。
   7. 显式声明 `spark.gluten.loadLibOS="CentOS Linux"` + `spark.gluten.loadLibOSVersion=8`：onebox 的
      aarch64 bundle 在 openEuler 上构建，但上游 Gluten 1.3.0 的加载器白名单没有 openEuler，不声明就抛
      `Found unsupported OS(...)`；两个开关只选加载器清单，不改变算子实现，详见上文"为什么要显式声明"。
