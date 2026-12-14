@@ -311,8 +311,10 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
 - **bundle 结构不匹配时给出可诊断的错误**：解不出 `linux/<arch>/*.so` 时报错会列出 jar 里实际存在的
   `linux/*/` 目录，而不是一句 "no native libraries"，避免下一个 arch 只能靠猜。
 - **容器镜像与宿主要求两架构相同**：`openEuler-docker.${arch}.tar.xz` 从官方路径下载并校验 SHA-256、
-  加载后校验镜像架构与 24.03 发行版；`preflight` 的 64 vcore / 416 GiB 可用内存 / 500 GB 可用磁盘与
-  200 executor × 8 core 的资源档位不随架构变化。
+  加载后校验镜像架构与 24.03 发行版；`preflight` 的 64 vcore / 416 GiB 可用内存 / ~287 GB 可用磁盘与
+  200 executor × 8 core 的资源档位不随架构变化。磁盘下限由负载推导而不是取整数：SF100 原始文本集约
+  110 GB、24 张 ORC 表实测 23.3 GB × HDFS 默认 3 副本、Tez 装载溢写与日志各留 40/30 GB 余量，合计
+  ×1.15 安全系数；`preflight.json` 里的 `largest_under_work_dir` 会记录工作目录下最占空间的子目录。
 
 ## 数据与运行顺序
 
