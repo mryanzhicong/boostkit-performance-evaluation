@@ -13,8 +13,8 @@ Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据�
 `.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：
 `--variant base` 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
 选择后会在构建阶段（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。
-本次在 aarch64 上实测通过；x86_64 走同一套脚本与同一套逻辑，差异只在包映射与原生库来源（见
-<a href="#x86_64-适配">x86_64 适配</a>），实测结论以「实测结果」一节的运行记录为准。
+本次在 aarch64 与 x86_64 上都实测通过；x86_64 走同一套脚本与同一套逻辑，差异只在包映射、原生库来源与
+扫描是否原生（见<a href="#x86_64-适配">x86_64 适配</a>与「已知限制」），实测结论以「实测结果」一节的运行记录为准。
 
 ## 软件与测试工具
 
@@ -462,6 +462,13 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
 ## 已知限制
 
 - aarch64 与 x86_64 都是 openEuler 24.03 LTS SP4 容器内的单机闭环，脚本与配置同一套；两架构只有包映射、原生库来源、ELF 校验表与随包 DDL 风格（库名 decimal/varchar）不同（见「x86_64 适配」）。
+- **x86_64 的扫描是回退的**：本用例的 centos_7 x86_64 bundle 里 `libvelox.so` 没有注册 HDFS 文件系统，Gluten 的
+  `VeloxBackendSettings.validateScanExec` 调 `VeloxFileSystemValidationJniWrapper.allSupportedByRegisteredFileSystems`
+  对 `hdfs://server1:9000/...` 返回 false，于是 ORC 扫描回退成 Spark 扫描（计划里是 `Scan ... +- ColumnarToRow
+  +- RowToVeloxColumnar`，原始日志 8704 条 `Scheme of [List(hdfs://...)] is not supported by registered file systems`），
+  Velox 只承担 join/agg 等算子。aarch64 的 bundle 不受影响（计划里是原生 `FileScanTransformer`）。因此 x86_64 指标是
+  「Spark ORC 扫描 + Velox 算子」，不能与 aarch64 的全原生数字直接对比；要口径对等需要上游提供带 HDFS 支持的 x86_64
+  构建。
 - 数据集只用 Hive-on-Tez 生成（不测量 Tez 性能）；103 个查询全部由 Spark + Gluten/Velox 执行，不经 Hive。
 - 负载定义是"同一份 SF100 ORC 表 + 同一批冻结 SQL + 同一套 Gluten 配置"，不随优化目标变化；如果要评估
   不同的 batch size、off-heap 比例或拆分 `GlutenPlugin` 的子开关，应作为另一个用例或优化变体。
@@ -470,6 +477,12 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
 ## 实测结果
 
 以下数值来自 aarch64 单容器 Blue 运行 `46699206571`（base 变体）：24 张 decimal ORC 表（SF100）上的 Spark 3.5.2 + Gluten 1.3.0（Velox 后端）执行被冻结的 103 个 TPC-DS 查询（1 轮预热 + 3 轮测量）。回填本节后在同一棵代码树上重跑一次 Blue 作为 PR 正式证据，提交与运行一一对应。
+
+x86_64 同口径在 Blue 运行 `49209753193`（base 变体，AMD EPYC 9654，varchar ORC 表）上跑通：`build` 1m47s（含容器里
+现编 gflags/glog/re2）、`start` 28m32s（复用缓存数据）、`test` 5h44m21s，103 个查询全部成功、`row_counts` 三/四轮一致，
+中位数合计 **1462.9 s**（最快 `q12` 8.30 s，最慢 `q4` 60.94 s）。它比 aarch64 的中位数合计 1966.4 s 低 19%，但这个对比
+受「已知限制」里 x86_64 扫描回退的影响，不作为跨架构结论；x86_64 的完整逐查询表在运行产物
+`benchmark_velox.json` / 报告里。
 
 | 项目 | 结果 |
 |---|---|
