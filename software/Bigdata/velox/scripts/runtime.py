@@ -261,11 +261,84 @@ class Runtime:
         shutil.rmtree(self.work / "dsdgen-probe")
 
     def ldconfig(self) -> None:
+        subprocess.run([self.ldconfig_path()], check=True)
+
+    def ldconfig_path(self) -> str:
         for candidate in ("/sbin/ldconfig", "/usr/sbin/ldconfig"):
             if Path(candidate).is_file():
-                subprocess.run([candidate], check=True)
-                return
+                return candidate
         raise RuntimeError("ldconfig is missing from the container")
+
+    def sonames(self) -> set:
+        """Every soname the loader can already resolve from the distribution.
+
+        The bundle must not shadow these: openEuler ships its own zstd, lz4,
+        openssl and icu, and the rest of the stack was built against them.
+        """
+        text = subprocess.run([self.ldconfig_path(), "-p"], capture_output=True,
+                              text=True, check=True).stdout
+        return {line.split()[0] for line in text.splitlines() if line.split()}
+
+    def missing_native_dependencies(self) -> dict:
+        """Resolve the two natives with ldd and return the sonames still missing.
+
+        build is the cheap place to discover this: the JVM reports one missing
+        soname at a time after YARN is up and the SF100 dataset exists, while ldd
+        names the complete set before start runs.
+        """
+        missing, report = {}, []
+        for name in ("libgluten.so", "libvelox.so"):
+            library = Path("/opt/velox") / name
+            proc = subprocess.run(["ldd", str(library)], capture_output=True, text=True, check=False)
+            report.append(f"== ldd {library} (exit {proc.returncode})\n{proc.stdout}{proc.stderr}")
+            if proc.returncode:
+                raise RuntimeError(f"ldd failed on {library}: {proc.stderr.strip()}")
+            for line in proc.stdout.splitlines():
+                fields = line.split()
+                if len(fields) >= 2 and "not found" in line:
+                    missing.setdefault(fields[0], []).append(name)
+        (self.results / "native-dependencies.log").write_text("\n".join(report))
+        return missing
+
+    def unpack_natives(self, bundle: Path, velox_root: Path) -> tuple:
+        """Take the backend and every library it links against out of the bundle.
+
+        The bundle spells its third-party libraries with their versioned soname
+        (libglog.so.1, libre2.so.11), so a filter that only accepts names ending in
+        .so leaves libgluten.so without the libraries it was linked against - the
+        "libglog.so.1: cannot open shared object file" failure the JVM reported on
+        x86_64 while aarch64 passed, because the latter also gets a velox_deps
+        archive. Libraries the distribution already ships are never overwritten:
+        openEuler's own zstd, lz4, openssl and icu must keep resolving.
+        """
+        natives, bundled, skipped = [], [], []
+        shipped = self.sonames()
+        arch = os.environ["EXPECTED_ARCH"]
+        prefixes = tuple(f"linux/{alias}/" for alias in NATIVE_DIRS[arch])
+        with zipfile.ZipFile(bundle) as archive:
+            names = archive.namelist()
+            for member in names:
+                if not member.startswith(prefixes) or member.endswith("/"):
+                    continue
+                name = Path(member).name
+                if not re.search(r"\.so(\.|$)", name):
+                    continue
+                if name in shipped:
+                    skipped.append(name)
+                    continue
+                target = velox_root / name
+                target.write_bytes(archive.read(member))
+                target.chmod(0o755)
+                (natives if name in ("libgluten.so", "libvelox.so") else bundled).append(name)
+        (self.results / "bundle-entries.txt").write_text("".join(f"{member}\n" for member in names))
+        if not {"libgluten.so", "libvelox.so"} <= set(natives):
+            shipped_dirs = sorted({name.split("/")[1] for name in names
+                                   if name.startswith("linux/") and name.count("/") > 2})
+            raise RuntimeError(
+                "Gluten bundle carries no native libraries for "
+                f"{arch} (accepted directories: {', '.join('linux/' + a + '/' for a in NATIVE_DIRS[arch])}; "
+                f"bundle ships: {', '.join('linux/' + a + '/' for a in shipped_dirs) or 'none'})")
+        return natives, bundled, skipped
 
     def install(self):
         self.home.mkdir(parents=True, exist_ok=True)
@@ -314,12 +387,10 @@ class Runtime:
             shutil.copy2(jdbc, folder / jdbc.name)
         # Gluten/Velox: the bundle is placed under /opt/velox exactly like the
         # documented workspace and referenced through the driver/executor extra
-        # class path. The vendored sonames openEuler does not ship (arrow, absl,
-        # glog, gflags, re2, simdjson, libdwarf) are linked into /usr/lib64, but
-        # only when that name is absent, so no distribution library is shadowed.
-        # Only the aarch64 staging set carries such an archive (velox_deps): the
-        # x86_64 bundle is the upstream centos_7 build and keeps its third-party
-        # libraries inside the jar, so the step is skipped when the key is absent.
+        # class path. Both bundles carry their third-party libraries next to the
+        # backend, so unpack_natives copies them onto the loader path; the extra
+        # velox_deps archive that only the aarch64 staging set has is then linked
+        # into /usr/lib64, again only for names the distribution does not ship.
         bundle = Path(self.sources["velox_bundle"]["path"])
         velox_root = Path("/opt/velox")
         velox_root.mkdir(parents=True, exist_ok=True)
@@ -333,24 +404,7 @@ class Runtime:
         # Gluten loads the backend from an unpacked directory: libgluten.so and
         # libvelox.so are taken out of the bundle and linked through ldconfig, so
         # loadLibFromJar can stay false as the vendor document specifies.
-        natives = []
-        arch = os.environ["EXPECTED_ARCH"]
-        prefixes = tuple(f"linux/{alias}/" for alias in NATIVE_DIRS[arch])
-        with zipfile.ZipFile(bundle) as archive:
-            names = archive.namelist()
-            for member in names:
-                if member.startswith(prefixes) and member.endswith(".so"):
-                    target = velox_root / Path(member).name
-                    target.write_bytes(archive.read(member))
-                    target.chmod(0o755)
-                    natives.append(target.name)
-        if not natives:
-            shipped = sorted({name.split("/")[1] for name in names
-                              if name.startswith("linux/") and name.count("/") > 2})
-            raise RuntimeError(
-                "Gluten bundle carries no native libraries for "
-                f"{arch} (accepted directories: {', '.join('linux/' + a + '/' for a in NATIVE_DIRS[arch])}; "
-                f"bundle ships: {', '.join('linux/' + a + '/' for a in shipped) or 'none'})")
+        natives, bundled, skipped = self.unpack_natives(bundle, velox_root)
         Path("/etc/ld.so.conf.d/velox.conf").write_text("/opt/velox\n")
         installed = []
         deps = self.sources.get("velox_deps")
@@ -404,11 +458,20 @@ class Runtime:
         self.ldconfig()
         shutil.rmtree(boost_tree)
         digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
+        missing = self.missing_native_dependencies()
         write_json(self.results / "velox-libraries.json",
                    {"bundle": bundle.name, "bundle_sha256": digest,
-                    "natives": sorted(natives), "boost": [lib.name for lib in boost_libs],
+                    "natives": sorted(natives), "bundle_libraries": sorted(bundled),
+                    "system_libraries": sorted(skipped),
+                    "boost": [lib.name for lib in boost_libs],
                     "external_deps": Path(deps["path"]).name if deps else None,
-                    "installed_libraries": installed, "installed_count": len(installed)})
+                    "installed_libraries": installed, "installed_count": len(installed),
+                    "missing_sonames": missing})
+        if missing:
+            raise RuntimeError(
+                "libgluten.so/libvelox.so still miss "
+                + ", ".join(f"{soname} (needed by {', '.join(users)})" for soname, users in sorted(missing.items()))
+                + "; see native-dependencies.log")
         # Hive-on-Tez needs the Tez client jars on the Hive classpath. Copying them
         # into $HIVE_HOME/lib keeps HADOOP_CLASSPATH untouched, so Hive's own
         # launchers still find hive-cli and hive-jdbc. Only tez-*.jar is copied:
@@ -590,6 +653,29 @@ class Runtime:
             context_path.write_text(json.dumps(context, ensure_ascii=False, indent=2, sort_keys=True) + "\n")
         return database
 
+    def recorded_dataset_database(self) -> str:
+        """The schema start actually created, not the decimal default.
+
+        The bundled testbench names its ORC schema after the DDL flavour: the
+        aarch64 bundle creates tpcds_bin_partitioned_decimal_orc_100 while the
+        x86_64 one creates tpcds_bin_partitioned_varchar_orc_100. start detects it
+        and records it in runtime-context.json and dataset.json, but every stage is
+        a separate process, so test has to read it back instead of trusting the
+        module constant - a Spark query against a missing database fails instantly
+        and takes the whole measurement run with it.
+        """
+        context = json.loads((self.results / "runtime-context.json").read_text())
+        database = context.get("orc_database") or self.detect_dataset_database()
+        dataset = self.results / "dataset.json"
+        if dataset.exists():
+            recorded = json.loads(dataset.read_text()).get("database")
+            if recorded and recorded != database:
+                raise RuntimeError(
+                    f"dataset.json records {recorded} but runtime-context.json says {database}")
+        if database != self.dataset_db:
+            print(f"[velox] dataset database {database}", flush=True)
+        return database
+
     def start(self):
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         self.env["JMXDISABLE"] = "true"
@@ -754,7 +840,7 @@ class Runtime:
         manifest = json.loads((REFERENCE / "queries.sha256.json").read_text())
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
         queries = verify_queries(folder, manifest)
-        runtime = json.loads((self.results / "runtime-context.json").read_text())
+        self.dataset_db = self.recorded_dataset_database()
         raw = self.results / "benchmark_velox_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():

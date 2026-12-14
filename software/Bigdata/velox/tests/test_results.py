@@ -182,3 +182,63 @@ def test_architecture_tables_cover_both_targets():
     # package set differs between them.
     assert runtime.VELOX_CONF["spark.gluten.loadLibOS"] == "CentOS Linux"
     assert runtime.VELOX_CONF["spark.gluten.loadLibOSVersion"] == "8"
+
+def bundle(tmp_path, entries):
+    import zipfile
+    path = tmp_path / "gluten-bundle.jar"
+    with zipfile.ZipFile(path, "w") as archive:
+        for entry in entries:
+            archive.writestr(entry, b"native")
+    return path
+
+def test_bundle_carries_versioned_sonames_but_never_shadows_the_distribution(tmp_path, monkeypatch):
+    module = load_runtime()
+    r = object.__new__(module.Runtime)
+    r.results, r.paths = tmp_path, {"velox": str(tmp_path / "velox")}
+    Path(r.paths["velox"]).mkdir()
+    r.sonames = lambda: {"libzstd.so.1"}
+    monkeypatch.setenv("EXPECTED_ARCH", "x86_64")
+    path = bundle(tmp_path, ["linux/x86_64/libgluten.so", "linux/x86_64/libvelox.so",
+                             "linux/x86_64/libglog.so.1", "linux/x86_64/libre2.so.11",
+                             "linux/x86_64/libzstd.so.1", "linux/x86_64/README",
+                             "linux/aarch64/libgluten.so"])
+    natives, bundled, skipped = r.unpack_natives(path, Path(r.paths["velox"]))
+    assert natives == ["libgluten.so", "libvelox.so"]
+    assert bundled == ["libglog.so.1", "libre2.so.11"]
+    assert skipped == ["libzstd.so.1"]
+    assert sorted(p.name for p in Path(r.paths["velox"]).iterdir()) == [
+        "libglog.so.1", "libgluten.so", "libre2.so.11", "libvelox.so"]
+    assert "linux/x86_64/libglog.so.1" in (tmp_path / "bundle-entries.txt").read_text()
+
+def test_bundle_without_a_backend_is_rejected(tmp_path, monkeypatch):
+    module = load_runtime()
+    r = object.__new__(module.Runtime)
+    r.results, r.paths = tmp_path, {"velox": str(tmp_path / "velox")}
+    Path(r.paths["velox"]).mkdir()
+    r.sonames = lambda: set()
+    monkeypatch.setenv("EXPECTED_ARCH", "x86_64")
+    path = bundle(tmp_path, ["linux/x86_64/libglog.so.1"])
+    with pytest.raises(RuntimeError, match="carries no native libraries for x86_64"):
+        r.unpack_natives(path, Path(r.paths["velox"]))
+
+def test_test_stage_reads_the_database_start_created(tmp_path):
+    module = load_runtime()
+    r = object.__new__(module.Runtime)
+    r.results, r.dataset_db = tmp_path, module.ORC_DB
+    context = dict(RUNTIME_CONTEXT, orc_database="tpcds_bin_partitioned_varchar_orc_100")
+    (tmp_path / "runtime-context.json").write_text(json.dumps(context))
+    r.detect_dataset_database = lambda: pytest.fail("test must not probe the metastore")
+    assert r.recorded_dataset_database() == "tpcds_bin_partitioned_varchar_orc_100"
+    (tmp_path / "dataset.json").write_text(json.dumps(
+        {"database": "tpcds_bin_partitioned_decimal_orc_100"}))
+    with pytest.raises(RuntimeError, match="dataset.json records"):
+        r.recorded_dataset_database()
+
+def test_test_stage_probes_only_when_the_context_has_no_database(tmp_path):
+    module = load_runtime()
+    r = object.__new__(module.Runtime)
+    r.results, r.dataset_db = tmp_path, module.ORC_DB
+    context = {k: v for k, v in RUNTIME_CONTEXT.items() if k != "orc_database"}
+    (tmp_path / "runtime-context.json").write_text(json.dumps(context))
+    r.detect_dataset_database = lambda: "tpcds_bin_partitioned_varchar_orc_100"
+    assert r.recorded_dataset_database() == "tpcds_bin_partitioned_varchar_orc_100"
