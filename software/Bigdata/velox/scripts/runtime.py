@@ -479,7 +479,7 @@ class Runtime:
         # upstream source in the container.  The x86_64 bundle links the 1.83
         # set instead, which the builder installs from the distribution.
         boost_libs = []
-        if EXPECTED_ARCH == "aarch64":
+        if os.environ["EXPECTED_ARCH"] == "aarch64":
             boost_archive = Path(self.sources["boost"]["path"])
             boost_tree = self.work / "boost-source"
             shutil.rmtree(boost_tree, ignore_errors=True)
@@ -512,7 +512,7 @@ class Runtime:
         # so those three are built from pinned sources as well.  The ldd gate
         # below is what proves the whole set really resolves.
         dependency_libraries = []
-        if EXPECTED_ARCH == "x86_64":
+        if os.environ["EXPECTED_ARCH"] == "x86_64":
             for name, directory in (("gflags", "gflags-2.2.2"),
                                     ("glog", "glog-0.6.0"),
                                     ("re2", "re2-2022-06-01")):
@@ -904,6 +904,7 @@ class Runtime:
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
         queries = verify_queries(folder, manifest)
         self.dataset_db = self.recorded_dataset_database()
+        runtime = json.loads((self.results / "runtime-context.json").read_text())
         raw = self.results / "benchmark_velox_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():
