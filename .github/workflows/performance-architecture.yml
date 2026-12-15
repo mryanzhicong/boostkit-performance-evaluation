@@ -34,6 +34,10 @@ on:
         required: true
         type: string
 
+concurrency:
+  group: dedicated-performance-runners-${{ inputs.architecture }}
+  cancel-in-progress: false
+
 jobs:
   performance:
     name: ${{ inputs.software }} ${{ inputs.version }} (${{ inputs.architecture }})${{ inputs.variant == 'optimized' && ' - optimized' || '' }}

@@ -84,10 +84,6 @@ env:
   PERF_DIRECT_NETWORK: "true"
   SONIC_GO_PROXY: direct
 
-concurrency:
-  group: dedicated-development-performance-runners
-  cancel-in-progress: false
-
 jobs:
   prepare:
     name: Validate input and build matrix
@@ -135,6 +131,11 @@ jobs:
   performance:
     name: ${{ matrix.software }} ${{ matrix.version }} (${{ matrix.arch }})${{ inputs.variant == 'optimized' && ' - optimized' || '' }}
     needs: prepare
+    # The two architectures live on separate hosts, so they queue independently;
+    # two jobs of one architecture still share one work root and must not overlap.
+    concurrency:
+      group: dedicated-development-performance-runners-${{ matrix.arch }}
+      cancel-in-progress: false
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.prepare.outputs.matrix) }}
