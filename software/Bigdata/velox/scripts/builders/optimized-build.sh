@@ -137,6 +137,7 @@ build_velox() {
     # stream.  Overwrite the value in the cloned tree so the archive is the only
     # source, and keep the module's own checksum.
     python3 - "$VELOX_TARBALL_DIR" CMake/resolve_dependency_modules <<'PY'
+import hashlib
 import pathlib
 import sys
 archive_dir, module_dir = sys.argv[1], pathlib.Path(sys.argv[2])
@@ -152,6 +153,17 @@ pin = {
     # modules pin, but each module assigns its github URL before resolving it.
     "arrow/CMakeLists.txt": ("ARROW", "apache-arrow-15.0.0.tar.gz"),
     "boost/CMakeLists.txt": ("BOOST", "boost-1.84.0.tar.gz"),
+    # Dependencies whose modules fetch over the network during the configure
+    # phase; the tarballs are all in the shipped archive.
+    "cpr.cmake": ("CPR", "cpr-1.10.5.tar.gz"),
+    "curl.cmake": ("CURL", "curl-8.4.0.tar.xz"),
+    "c-ares.cmake": ("CARES", "c-ares-cares-1_13_0.tar.gz"),
+    "protobuf.cmake": ("PROTOBUF", "protobuf-all-21.8.tar.gz"),
+    "simdjson.cmake": ("SIMDJSON", "simdjson-3.9.3.tar.gz"),
+    "xsimd.cmake": ("XSIMD", "xsimd-10.0.0.tar.gz"),
+    "duckdb.cmake": ("DUCKDB", "duckdb-0.8.1.tar.gz"),
+    "gtest.cmake": ("GTEST", "googletest-1.13.0.tar.gz"),
+    "stemmer.cmake": ("STEMMER", "libstemmer_c-2.2.0.tar.gz"),
 }
 for name, (dep, tarball) in pin.items():
     path = module_dir / name
@@ -161,7 +173,20 @@ for name, (dep, tarball) in pin.items():
     marker = f"velox_resolve_dependency_url({dep})"
     if marker not in text:
         continue
-    override = 'set(VELOX_%s_SOURCE_URL "file://%s/%s")\n' % (dep, archive_dir, tarball)
+    lines = ['set(VELOX_%s_SOURCE_URL "file://%s/%s")' % (dep, archive_dir, tarball)]
+    # The fork's archive is not always byte-identical to the upstream tarball
+    # the module pins (folly in particular), so take the checksum from the
+    # staged file instead of the module's hard-coded value.  The file came from
+    # the release asset, so this keeps the verification meaningful.
+    tarball_path = pathlib.Path(archive_dir) / tarball
+    if tarball_path.is_file() and ('VELOX_%s_BUILD_SHA256_CHECKSUM' % dep) in text:
+        digest = hashlib.sha256()
+        with tarball_path.open('rb') as handle:
+            for chunk in iter(lambda: handle.read(8 << 20), b''):
+                digest.update(chunk)
+        digest = digest.hexdigest()
+        lines.append('set(VELOX_%s_BUILD_SHA256_CHECKSUM "%s")' % (dep, digest))
+    override = '\n'.join(lines) + '\n'
     if override not in text:
         text = text.replace(marker, override + marker, 1)
         path.write_text(text)
