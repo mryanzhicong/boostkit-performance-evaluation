@@ -325,6 +325,15 @@ if(NOT TARGET gflags::gflags_static AND TARGET gflags_static)
   set_target_properties(gflags::gflags_static PROPERTIES INTERFACE_LINK_LIBRARIES gflags_static)
 endif()
 CMAKE
+    # Velox compiles against the system Boost and never extracts the archived
+    # tarball, so put the pinned 1.84 tree in place before looking for it.
+    if [[ ! -d "$OPT_ROOT/boost/libs" && -f "$VELOX_TARBALL_DIR/boost-1.84.0.tar.gz" ]]; then
+        run_log boost-extract tar -xzf "$VELOX_TARBALL_DIR/boost-1.84.0.tar.gz" -C "$OPT_ROOT" || exit $?
+        local candidate
+        for candidate in "$OPT_ROOT"/boost_1_84_0 "$OPT_ROOT"/boost-1.84.0 "$OPT_ROOT"/boost_1_84_0/boost; do
+            [[ -d "$candidate/libs" ]] && { ln -sfn "$candidate" "$OPT_ROOT/boost"; break; }
+        done
+    fi
     # Boost 1.84's release tarball is the modular layout: each library carries
     # its own include/boost subdirectory and there is no merged top level boost/
     # tree, which find_package(Boost) cannot read.  Link the subdirectories into
@@ -404,8 +413,12 @@ build_gluten_cpp() {
     [[ -x "$protobuf_build/protoc" ]] && args+=(-DProtobuf_PROTOC_EXECUTABLE="$protobuf_build/protoc")
     [[ -f "$thrift_include/thrift/TApplicationException.h" ]] && args+=(-DTHRIFT_INCLUDE_DIR="$thrift_include")
     [[ -d "$arrow_home/install" ]] && args+=(-DARROW_HOME="$arrow_home")
-    local dep_prefixes
-    dep_prefixes="$(prepare_velox_gluten_deps "$velox_build" "$deps_prefix")"
+    # The prefix list is read back through command substitution, which would
+    # swallow prepare's failure status inside a plain assignment: a missing
+    # dependency would then surface as a confusing find_package error instead.
+    local dep_prefixes dep_status=0
+    dep_prefixes="$(prepare_velox_gluten_deps "$velox_build" "$deps_prefix")" || dep_status=$?
+    (( dep_status == 0 )) || { log "ERROR: cannot stage the Velox dependency prefix"; return 30; }
     [[ -n "$dep_prefixes" ]] && args+=(-DCMAKE_PREFIX_PATH="$dep_prefixes")
     [[ -d "$deps_prefix/lib64" ]] && args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib64" -DGLOG_INCLUDEDIR="$deps_prefix/include")
     args+=(-Dgflags_DIR="$deps_prefix/lib/cmake/gflags" -DBoost_INCLUDE_DIR="$boost_include")
