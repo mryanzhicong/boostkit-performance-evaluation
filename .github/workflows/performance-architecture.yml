@@ -52,7 +52,15 @@ jobs:
       PERF_PROXY: ${{ secrets.PERF_PROXY }}
       PERF_GITHUB_DOWNLOAD_PROXY: ""
     steps:
+      # The runner already rewrites github.com to its own mirror through git's
+      # url.<base>.insteadOf, so a checkout through the secret proxy is only a
+      # fallback.  Try the runner's mirror first: the proxy endpoint is not
+      # always reachable from the runner network.
       - uses: actions/checkout@v4
+        id: checkout_direct
+        continue-on-error: true
+      - uses: actions/checkout@v4
+        if: steps.checkout_direct.outcome == 'failure'
         env:
           http_proxy: ${{ secrets.PERF_PROXY }}
           https_proxy: ${{ secrets.PERF_PROXY }}
