@@ -65,7 +65,11 @@ provision_velox_build_container() {
     fi
     if [[ -n "${PERF_PROXY:-}" ]]; then
         proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
-        mounts=(--mount type=bind,source="${VELOX_CA_ANCHORS_DIR}",target=/etc/pki/ca-trust/source/anchors,readonly)
+        if [[ -d "${VELOX_CA_ANCHORS_DIR:-}" ]]; then
+            mounts+=(--mount type=bind,source="${VELOX_CA_ANCHORS_DIR}",target=/etc/pki/ca-trust/source/anchors,readonly)
+        else
+            log_message "WARN: proxy CA directory is missing (${VELOX_CA_ANCHORS_DIR:-unset}); starting without it"
+        fi
     fi
     # The tuned build resolves Maven artifacts (Arrow 15.0.0, the Gluten bundle's
     # dependency set) on every fresh container.  Reuse a host-side repository when
