@@ -250,12 +250,6 @@ SETTINGS
     # cached copies so dependency:get downloads the real artifacts again.
     rm -rf "$m2"/org/apache/arrow/*/15.0.0 "$m2"/org/apache/arrow/*/15.0.0-gluten
     find "$m2"/org/apache/arrow -name '*.lastUpdated' -delete 2>/dev/null || true
-    local patched="$OPT_ROOT/arrow-patched"
-    rm -rf "$patched"
-    mkdir -p "$patched"
-    # The base bundle carries only the patched classes (org/apache/arrow/dataset
-    # and org/apache/arrow/c); the rest of Arrow is untouched upstream code.
-    ( cd "$patched" && unzip -q "$BASE_BUNDLE" 'org/apache/arrow/*' )
     local artifact jar pom target
     for artifact in arrow-vector arrow-memory-core arrow-memory-netty arrow-c-data arrow-dataset; do
         mvn -q -B dependency:get -Dartifact="org.apache.arrow:$artifact:15.0.0" \
@@ -267,16 +261,11 @@ SETTINGS
         [[ -n "$jar" && -n "$pom" ]] || { log "ERROR: $artifact jar/pom missing in $m2"; return 30; }
         target="$ARROW_REPO/$artifact.jar"
         cp "$jar" "$target"
-        # Overlay the patched classes.  Both patched modules are put into both
-        # artifacts: the jars are compiled from the same sources, and a class
-        # resolved from either one is byte-identical to what the base bundle runs.
-        if [[ "$artifact" == arrow-dataset || "$artifact" == arrow-c-data ]]; then
-            [[ -n "$(find "$patched" -name '*.class' -print -quit)" ]] || {
-                log "ERROR: the base bundle carries no Arrow patch classes"; return 30
-            }
-            ( cd "$patched" && find . -name '*.class' -print0 | xargs -0 zip -q "$target" ) \
-                >>"$LOGS/arrow-overlay.log" 2>&1 || { log "ERROR: cannot overlay $artifact"; return 30; }
-        fi
+        # Do not overlay the base bundle's patched classes: those were relocated
+        # to org.apache.gluten.shaded.org.apache.arrow and make the Scala sources
+        # (which compile against plain org.apache.arrow) fail with unresolved
+        # constructor signatures.  Gluten's own package module does the shading.
+
         # Only the project version changes: the parent and dependency versions
         # stay at 15.0.0 so their descriptors keep resolving from Maven Central
         # (rewriting those is what asked for arrow-memory:pom:15.0.0-gluten).
