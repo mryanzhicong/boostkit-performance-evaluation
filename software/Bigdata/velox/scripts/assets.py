@@ -334,8 +334,13 @@ def download(work: Path, results: Path, arch: str, variant: str = "base") -> Non
             part = target.with_name(target.name + ".part")
             print(f"[deps] downloading {key}: {url}", flush=True)
             try:
-                subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
-                                "--max-time", "1800", "-o", str(part), url], check=True)
+                # The runners reach github.com only intermittently: a dropped TLS
+                # stream used to end a two-hour build, so retry every error class and
+                # resume the partial file instead of restarting the transfer.
+                subprocess.run(["curl", "-fSL", "--retry", "5", "--retry-all-errors",
+                                "--retry-delay", "5", "--connect-timeout", "20",
+                                "--max-time", "1800", "-C", "-", "-o", str(part), url],
+                               check=True)
             except subprocess.CalledProcessError as error:
                 raise fail(
                     f"{key}: download failed from {url}: expected {algorithm}={expected}; "

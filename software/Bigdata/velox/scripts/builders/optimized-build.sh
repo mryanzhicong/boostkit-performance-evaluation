@@ -114,6 +114,36 @@ build_velox() {
     # the Apache URL and checksum that the staged tarball satisfies.
     sed -i 's|^        PATCH_COMMAND git apply .*thrift-download\.patch$|        # PATCH_COMMAND thrift-download.patch removed: the archive ships the Apache tarball|' \
         CMake/resolve_dependency_modules/arrow/CMakeLists.txt
+    # Pinning the URL through the environment is not enough: each module assigns
+    # its github.com default before velox_resolve_dependency_url runs, so the
+    # first configure fetched gflags from github.com and died on a dropped TLS
+    # stream.  Overwrite the value in the cloned tree so the archive is the only
+    # source, and keep the module's own checksum.
+    python3 - "$VELOX_TARBALL_DIR" CMake/resolve_dependency_modules <<'PY'
+import pathlib
+import sys
+archive_dir, module_dir = sys.argv[1], pathlib.Path(sys.argv[2])
+pin = {
+    "gflags.cmake": ("GFLAGS", "gflags-v2.2.2.tar.gz"),
+    "glog.cmake": ("GLOG", "glog-v0.6.0.tar.gz"),
+    "fmt.cmake": ("FMT", "fmt-10.1.1.tar.gz"),
+    "icu.cmake": ("ICU4C", "icu4c-72_1-src.tgz"),
+}
+for name, (dep, tarball) in pin.items():
+    path = module_dir / name
+    if not path.is_file():
+        continue
+    text = path.read_text()
+    marker = f"velox_resolve_dependency_url({dep})"
+    if marker not in text:
+        continue
+    override = (f'set(VELOX_{dep}_SOURCE_URL "file://{archive_dir}/{tarball}")
+')
+    if override not in text:
+        text = text.replace(marker, override + marker, 1)
+        path.write_text(text)
+        print(f"[velox-optimized] pinned {dep} to the shipped archive")
+PY
     export VELOX_GFLAGS_URL="file://$VELOX_TARBALL_DIR/gflags-v2.2.2.tar.gz"
     export VELOX_GFLAGS_SHA256=34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf
     export VELOX_GLOG_URL="file://$VELOX_TARBALL_DIR/glog-v0.6.0.tar.gz"
