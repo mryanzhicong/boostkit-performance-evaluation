@@ -79,6 +79,14 @@ provision_velox_build_container() {
         mkdir -p "$m2"
         mounts+=("--mount" "type=bind,source=$m2,target=/root/.m2")
     fi
+    # Pinned git bundles are read by the recipe *inside* the container, so mount
+    # their host directory instead of relying on a network clone there.
+    local staged_src="${VELOX_STAGED_SRC:-}"
+    if [[ -n "$staged_src" && -d "$staged_src" ]]; then
+        mounts+=("--mount" "type=bind,source=$staged_src,target=/staged-sources,readonly")
+    else
+        staged_src=""
+    fi
     # The Hadoop deployment names its single node server1, so the container gets a
     # dedicated bridge address and hostname instead of the host network namespace.
     docker run --detach --name "$VELOX_CONTAINER" --hostname server1 --network bridge \
@@ -112,7 +120,7 @@ baseurl=file:///staged-rpms
 enabled=1
 gpgcheck=0
 REPO' || return 30
-        log 'installing from the pre-staged RPM repository (no network)'
+        log_message 'installing from the pre-staged RPM repository (no network)'
     fi
     local -a repo_opts=()
     [[ -n "$staged_rpms" ]] && repo_opts=(--disablerepo='*' --enablerepo=velox-staged)
