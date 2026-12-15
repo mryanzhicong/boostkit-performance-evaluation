@@ -230,6 +230,52 @@ run_log velox-build build_velox || exit $?
 # ---------------------------------------------------------------------------
 # 4. Patched Arrow Java artifacts (overlaid on upstream 15.0.0)
 # ---------------------------------------------------------------------------
+# The base bundle's Arrow Java classes were relocated to
+# org.apache.gluten.shaded.org.apache.arrow.  Gluten's Scala sources compile
+# against the plain package names, and the relocated classes also carry patched
+# dataset/c-data APIs (FragmentScanOptions, ...), so rebuild one unshaded copy
+# with maven-shade-plugin's relocator and reuse it for every Arrow artifact.
+build_plain_arrow_jar() {
+    local out="$ARROW_REPO/arrow-plain.jar"
+    [[ -s "$out" ]] && return 0
+    local work="$OPT_ROOT/arrow-plain-build"
+    rm -rf "$work"
+    mkdir -p "$work/in"
+    ( cd "$work/in" && unzip -q "$BASE_BUNDLE" \
+        'org/apache/gluten/shaded/org/apache/arrow/*' 'org/apache/arrow/*' ) || {
+        log "ERROR: cannot extract Arrow classes from the base bundle"; return 30
+    }
+    ( cd "$work/in" && jar cf ../shaded-input.jar -C . . ) || {
+        log "ERROR: cannot repack the shaded Arrow classes"; return 30
+    }
+    # Shared-cache entries copied from another Maven home carry remote markers
+    # that make -o resolution fail; drop them for the build plugins.
+    find "$m2"/org/apache/maven/plugins -name '_remote.repositories' -delete 2>/dev/null || true
+    mvn -q -B -o org.apache.maven.plugins:maven-install-plugin:2.4:install-file \
+        -Dfile="$work/shaded-input.jar" \
+        -DgroupId=local -DartifactId=gluten-shaded-arrow -Dversion=15.0.0 -Dpackaging=jar \
+        >>"$LOGS/arrow-plain.log" 2>&1 || {
+        log "ERROR: cannot install the shaded Arrow input jar"; return 30
+    }
+    cat >"$work/pom.xml" <<'POM'
+<project xmlns="http://maven.apache.org/POM/4.0.0"><modelVersion>4.0.0</modelVersion>
+  <groupId>local</groupId><artifactId>arrow-plain</artifactId><version>15.0.0</version><packaging>jar</packaging>
+  <dependencies><dependency><groupId>local</groupId><artifactId>gluten-shaded-arrow</artifactId><version>15.0.0</version></dependency></dependencies>
+  <build><plugins><plugin><groupId>org.apache.maven.plugins</groupId><artifactId>maven-shade-plugin</artifactId><version>3.5.1</version>
+    <executions><execution><phase>package</phase><goals><goal>shade</goal></goals><configuration>
+      <createDependencyReducedPom>false</createDependencyReducedPom>
+      <relocations><relocation><pattern>org.apache.gluten.shaded.org.apache.arrow</pattern><shadedPattern>org.apache.arrow</shadedPattern></relocation></relocations>
+      <filters><filter><artifact>*:*</artifact><includes><include>org/apache/gluten/shaded/org/apache/arrow/**</include><include>org/apache/arrow/**</include></includes></filter></filters>
+    </configuration></execution></executions></plugin></plugins></build>
+</project>
+POM
+    ( cd "$work" && mvn -q -B -o package >>"$LOGS/arrow-plain.log" 2>&1 ) || {
+        log "ERROR: cannot unshade the base bundle's Arrow classes"; return 30
+    }
+    cp "$work/target/arrow-plain-15.0.0.jar" "$out"
+    log "built unshaded patched Arrow jar ($(du -h "$out" | cut -f1))"
+}
+
 install_arrow_artifacts() {
     local m2="$HOME/.m2/repository"
     mkdir -p "$ARROW_REPO" "$HOME/.m2"
@@ -250,21 +296,20 @@ SETTINGS
     # cached copies so dependency:get downloads the real artifacts again.
     rm -rf "$m2"/org/apache/arrow/*/15.0.0 "$m2"/org/apache/arrow/*/15.0.0-gluten
     find "$m2"/org/apache/arrow -name '*.lastUpdated' -delete 2>/dev/null || true
+    build_plain_arrow_jar || return 30
     local artifact jar pom target
     for artifact in arrow-vector arrow-memory-core arrow-memory-netty arrow-c-data arrow-dataset; do
         mvn -q -B dependency:get -Dartifact="org.apache.arrow:$artifact:15.0.0" \
             >>"$LOGS/arrow-fetch.log" 2>&1 || {
             log "ERROR: cannot fetch org.apache.arrow:$artifact:15.0.0"; return 30
         }
-        jar="$(find "$m2" -name "$artifact-15.0.0.jar" -print -quit)"
         pom="$(find "$m2" -name "$artifact-15.0.0.pom" -print -quit)"
-        [[ -n "$jar" && -n "$pom" ]] || { log "ERROR: $artifact jar/pom missing in $m2"; return 30; }
+        [[ -n "$pom" ]] || { log "ERROR: $artifact pom missing in $m2"; return 30; }
         target="$ARROW_REPO/$artifact.jar"
-        cp "$jar" "$target"
-        # Do not overlay the base bundle's patched classes: those were relocated
-        # to org.apache.gluten.shaded.org.apache.arrow and make the Scala sources
-        # (which compile against plain org.apache.arrow) fail with unresolved
-        # constructor signatures.  Gluten's own package module does the shading.
+        # The patched Arrow classes must be compiled against plain package names;
+        # the base bundle carries them relocated, so unshade them once (see
+        # build_plain_arrow_jar) and use that jar for every Arrow artifact.
+        cp "$ARROW_REPO/arrow-plain.jar" "$target"
 
         # Only the project version changes: the parent and dependency versions
         # stay at 15.0.0 so their descriptors keep resolving from Maven Central
