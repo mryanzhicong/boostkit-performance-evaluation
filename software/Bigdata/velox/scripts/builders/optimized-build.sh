@@ -106,6 +106,14 @@ build_velox() {
     export VELOX_ICU4C_URL="file://$VELOX_TARBALL_DIR/icu4c-72_1-src.tgz"
     # shellcheck source=/dev/null
     source scripts/velox_tarball_profile.sh
+    # The mirror's Arrow recipe rewrites the thrift download to the github codeload
+    # copy and its checksum, but the tarball profile above (and the shipped archive)
+    # pin Apache's thrift-0.16.0.tar.gz, so the rewritten checksum rejects the file
+    # the archive carries and the build stops in verify-thrift_ep.cmake.  The tarball
+    # profile is the supported offline path, so drop the rewrite and let Arrow keep
+    # the Apache URL and checksum that the staged tarball satisfies.
+    sed -i 's|^        PATCH_COMMAND git apply .*thrift-download\.patch$|        # PATCH_COMMAND thrift-download.patch removed: the archive ships the Apache tarball|' \
+        CMake/resolve_dependency_modules/arrow/CMakeLists.txt
     export VELOX_GFLAGS_URL="file://$VELOX_TARBALL_DIR/gflags-v2.2.2.tar.gz"
     export VELOX_GFLAGS_SHA256=34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf
     export VELOX_GLOG_URL="file://$VELOX_TARBALL_DIR/glog-v0.6.0.tar.gz"
