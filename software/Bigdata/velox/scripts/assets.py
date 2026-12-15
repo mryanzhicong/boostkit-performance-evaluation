@@ -142,7 +142,8 @@ def largest_under(root: Path, limit: int = 6) -> list:
             rows.append({"path": path, "bytes": int(size)})
     return sorted(rows, key=lambda row: row["bytes"], reverse=True)[:limit]
 
-def preflight(work: Path, results: Path, variant: str = "base") -> None:
+def preflight(work: Path, results: Path, variant: str = "base",
+              arch: str = "x86_64") -> None:
     mem = {line.split(":")[0]: int(line.split()[1]) * 1024
            for line in Path("/proc/meminfo").read_text().splitlines() if line.split()[1].isdigit()}
     cpus = len(os.sched_getaffinity(0))
@@ -151,14 +152,17 @@ def preflight(work: Path, results: Path, variant: str = "base") -> None:
     if limit.exists() and limit.read_text().strip().isdigit():
         available = min(available, int(limit.read_text()))
     free = shutil.disk_usage(work).free
-    required_disk = REQUIRED_DISK_BYTES + (OPTIMIZED_EXTRA_DISK_BYTES if variant == "optimized" else 0)
+    # Only the aarch64 tuned build keeps a second Velox tree next to the base one;
+    # x86_64 optimized runs the base bundle, so it needs no extra room.
+    tuned = variant == "optimized" and arch == "aarch64"
+    required_disk = REQUIRED_DISK_BYTES + (OPTIMIZED_EXTRA_DISK_BYTES if tuned else 0)
     info = {"variant": variant, "available_cpus": cpus, "available_memory_bytes": available,
             "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 371200,
             "driver_cores": 8, "driver_memory": "20G", "requested_executors": 200,
             "executor_cores": 8, "executor_memory": "5g", "offheap_memory": "35g",
             "required_memory_bytes": 416 * 1024**3,
             "required_disk_bytes": required_disk,
-            "largest_under_work_dir": largest_under(work)}
+            "tuned_build": tuned, "largest_under_work_dir": largest_under(work)}
     write_json(results / "preflight.json", info)
     if cpus < 64 or available < info["required_memory_bytes"] or free < required_disk:
         top = ", ".join(f"{Path(row['path']).name}={row['bytes'] / 1024**3:.0f}G"
@@ -326,7 +330,7 @@ if __name__ == "__main__":
     if variant not in ("base", "optimized"):
         raise SystemExit(f"Unknown variant: {variant}")
     if sys.argv[1] == "preflight":
-        preflight(work, results, variant)
+        preflight(work, results, variant, os.environ.get("EXPECTED_ARCH", "x86_64"))
     elif sys.argv[1] == "download":
         download(work, results, os.environ["EXPECTED_ARCH"], variant)
     else:
