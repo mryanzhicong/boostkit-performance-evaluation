@@ -14,13 +14,19 @@
 |---|---|---|
 | Velox（aarch64 修复与调优） | `https://gitcode.com/boostkit/velox` 分支 `gluten_1.3.0_velox_1230` | 提交 `7061cd347f47b6b735d08f025dfc6347699a832b`；容器 `git clone --depth 1 --branch gluten_1.3.0_velox_1230` 后 `git rev-parse HEAD` 必须逐字相等，否则构建以 `30` 失败 |
 | Gluten（后端与 Arrow 补丁） | `https://gitcode.com/openeuler/Gluten` 分支 `gluten_1.3.0_velox_930` | 提交 `dbf01f3c4d88f318dd29282df0ce2b8f08d68492`；同上 |
-| Velox 第三方依赖归档 | 华为 OBS 公共缓存 `buildcache/velox/3rdparty_rely/velox_3rdparty_rely.tar.gz` | sha256 `ac054e40a75ff16cd388288bffc50733e1adac585e982f2f8edd322671dcc9df`；`scripts/assets.py download --variant optimized` 下载后由 `scripts/builders/optimized.sh:verify_optimized_sources` 逐字节校验 |
+| Velox 第三方依赖归档 | 华为 OBS 公共缓存 `buildcache/velox/3rdparty_rely/velox_3rdparty_rely.tar.gz` | sha256 `ac054e40a75ff16cd388288bffc50733e1adac585e982f2f8edd322671dcc9df`；`scripts/assets.py download --variant optimized` 下载后由 `scripts/builders/optimized.sh:verify_optimized_sources` 逐字节校验；首次下载成功后自动写回 runner 缓存 `/home/runner/software/velox/cache`，之后的运行直接硬链接复用、不再联网 |
 | Arrow Java 补丁类（`15.0.0-gluten`） | 基础版 bundle 内 `org/apache/arrow/{dataset,c}` 共 74 个补丁类 | 覆盖到上游 Apache Arrow `15.0.0` 的 jar 后 `mvn install:install-file` 成 `15.0.0-gluten`；上游中央仓没有这个版本，Gluten POM 的 `${arrow-gluten.version}` 由 `-Darrow-gluten.version=15.0.0-gluten` 指向它 |
 | Arrow Java JNI 原生库 | Velox 静态构建产物中 `libarrow_cdata_jni.so`/`libarrow_dataset_jni.so`；找不到时从基础版 bundle 取同名文件 | `scripts/builders/optimized.sh:finalize_optimized_bundle` 注入成品 jar 的 `linux/<arch>/` 与 `<arch>/` 两个目录 |
 | Maven 仓库 | 容器内 `~/.m2/settings.xml` 镜像到 `https://repo.huaweicloud.com/repository/maven/` | 只影响本次容器 |
 
 第三方依赖归档里包含 Arrow 15.0.0、Boost 1.84.0、Protobuf 21.8、Folly、fbthrift、ICU4C 72.1 等 53 个源包；
 Velox 的 tarball profile 通过 `file://${VELOX_TARBALL_DIR}/…` 环境变量逐个指过去，构建全程只消费这份归档。
+
+该 fork 的 `scripts/velox_tarball_profile.sh` 只导出了 `VELOX_SETUP_{GFLAGS,GLOG,FMT}_URL`，而
+`CMake/ResolveDependency.cmake:106-135` 读的是 `VELOX_{GFLAGS,GLOG,FMT}_URL`，所以这三个包原本会在 CMake
+阶段回落到 github.com（调优构建失败即由此触发）。`optimized-build.sh` 在 `source` profile 之后按 CMake 的
+命名补导出这三个 `file://` 地址与 `SHA256=`，构建不再访问 github；四个必需归档（ICU4C、gflags、glog、fmt）
+缺失时在 `make` 之前就以 `ERROR: the third-party archive is missing …` exit 30 失败。
 
 ## 构建
 
@@ -37,7 +43,9 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
    一致；`scripts/assets.py preflight --variant optimized` 在基础版门槛之上额外要求 40 GiB 空闲磁盘
    （Arrow/Folly/Protobuf 目标文件与静态 Velox 归档），并在 `preflight.json` 里记 `variant`。磁盘是
    规划口径而非硬承诺：只要仍高于门槛的 90% 就记 `disk_warning` 并继续，只有低于 90% 才拒绝该机器。
-2. `scripts/assets.py download --variant optimized` 取基础版同架构 bundle、第三方归档与各安装包。
+2. `scripts/assets.py download --variant optimized` 取基础版同架构 bundle、第三方归档与各安装包：命中
+   runner 预置目录或自有缓存时按硬链接取用，只在两处都没有合格副本时才下载，下载成功后写回
+   `/home/runner/software/velox/cache`。
 3. `verify_optimized_sources` 在宿主机上重算第三方归档的 sha256，并确认基础版 bundle 已在位，任何一项
    不符都在建容器之前以 `30` 失败。
 4. `scripts/builders/container.sh:provision_velox_build_container optimized` 加载 openEuler 24.03 镜像并以
@@ -48,7 +56,8 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
    `$RESULTS_DIR/optimized-build-logs/<step>.log`：
    - `git clone --depth 1 --branch <ref>` 两份源码并核对 HEAD 等于上表提交；
    - 解压第三方归档到 `${PERF_WORK_DIR}/optimized/thirdparty/velox_3rdparty_rely`，`source scripts/velox_tarball_profile.sh`
-     并把 `VELOX_ICU4C_URL` 补成 `file://…/icu4c-72_1-src.tgz`（profile 没列 ICU）；
+     并把 `VELOX_ICU4C_URL` 补成 `file://…/icu4c-72_1-src.tgz`、`VELOX_{GFLAGS,GLOG,FMT}_URL` 补成归档里
+     的同名包（profile 只导出了带 `SETUP_` 前缀的名字，CMake 不认），三者都带 `SHA256=` 校验；
    - `make release NUM_THREADS=$(nproc) MAX_HIGH_MEM_JOBS=$(nproc) MAX_LINK_JOBS=$(nproc) "EXTRA_CMAKE_FLAGS=…"`，
      CMake 参数为 `-DVELOX_ENABLE_PARQUET=ON -DVELOX_MONO_LIBRARY=ON -DVELOX_BUILD_TESTING=OFF
      -DVELOX_BUILD_RUNNER=OFF -DVELOX_ENABLE_HDFS=ON -DVELOX_ENABLE_S3=OFF -DVELOX_ENABLE_GCS=OFF

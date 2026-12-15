@@ -79,10 +79,15 @@ if [[ ! -d "$THIRD_PARTY/velox_3rdparty_rely" ]]; then
         -C "$THIRD_PARTY" || exit $?
 fi
 VELOX_TARBALL_DIR="$THIRD_PARTY/velox_3rdparty_rely"
-if [[ ! -s "$VELOX_TARBALL_DIR/icu4c-72_1-src.tgz" ]]; then
-    log "ERROR: the third-party archive is missing icu4c-72_1-src.tgz"
-    exit 30
-fi
+# Archives the profile does not name, or names with a variable its CMake modules
+# never read: build_velox pins them below, so a partial archive has to fail here
+# instead of turning into a github.com download an hour into the build.
+for archive in icu4c-72_1-src.tgz gflags-v2.2.2.tar.gz glog-v0.6.0.tar.gz fmt-10.1.1.tar.gz; do
+    if [[ ! -s "$VELOX_TARBALL_DIR/$archive" ]]; then
+        log "ERROR: the third-party archive is missing $archive"
+        exit 30
+    fi
+done
 
 # ---------------------------------------------------------------------------
 # 3. Apache Velox, static mono library in _build/release (Gluten links it in)
@@ -90,11 +95,23 @@ fi
 build_velox() {
     cd "$SRC/velox"
     export VELOX_TARBALL_DIR
-    # The fork's tarball profile pins every dependency to a file:// URL below
-    # VELOX_TARBALL_DIR; ICU4C is the one archive it does not list.
+    # The fork's tarball profile pins most dependencies to a file:// URL below
+    # VELOX_TARBALL_DIR through VELOX_<NAME>_URL.  ICU4C it does not list at
+    # all, and for gflags, glog and fmt it only exports VELOX_SETUP_*_URL, a
+    # name ResolveDependency.cmake never reads: those three modules keep their
+    # github.com URL and every tuned build fetches them over the network, so a
+    # single dropped TLS stream fails the stage.  The archive carries the exact
+    # upstream tarballs (the hashes are the ones those modules pin), so point
+    # them at the archive and keep the checksum verification.
     export VELOX_ICU4C_URL="file://$VELOX_TARBALL_DIR/icu4c-72_1-src.tgz"
     # shellcheck source=/dev/null
     source scripts/velox_tarball_profile.sh
+    export VELOX_GFLAGS_URL="file://$VELOX_TARBALL_DIR/gflags-v2.2.2.tar.gz"
+    export VELOX_GFLAGS_SHA256=34af2f15cf7367513b352bdcd2493ab14ce43692d2dcd9dfc499492966c64dcf
+    export VELOX_GLOG_URL="file://$VELOX_TARBALL_DIR/glog-v0.6.0.tar.gz"
+    export VELOX_GLOG_SHA256=8a83bf982f37bb70825df71a9709fa90ea9f4447fb3c099e1d720a439d88bad6
+    export VELOX_FMT_URL="file://$VELOX_TARBALL_DIR/fmt-10.1.1.tar.gz"
+    export VELOX_FMT_SHA256=78b8c0a72b1c35e4443a7e308df52498252d1cefc2b08c9a97bc9ee6cfe61f8b
     export CPU_TARGET
     CPU_TARGET="$(uname -m)"
     [[ "$CPU_TARGET" == arm64 ]] && CPU_TARGET=aarch64
