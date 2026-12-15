@@ -281,10 +281,10 @@ POM
 # packages from the plain (unshaded) jar.
 _arrow_artifact_prefixes() {
     case "$1" in
-        arrow-format) printf '%s\n' 'org/apache/arrow/flatbuf/*' 'org/apache/arrow/util/*' ;;
+        arrow-format) printf '%s\n' 'org/apache/arrow/flatbuf/*' ;;
         arrow-memory-core) printf '%s\n' 'org/apache/arrow/memory/*' ;;
         arrow-memory-netty|arrow-memory-unsafe) printf '%s\n' 'org/apache/arrow/memory/netty/*' ;;
-        arrow-vector) printf '%s\n' 'org/apache/arrow/vector/*' ;;
+        arrow-vector) printf '%s\n' 'org/apache/arrow/vector/*' 'org/apache/arrow/util/*' ;;
         arrow-c-data) printf '%s\n' 'org/apache/arrow/c/*' ;;
         arrow-dataset) printf '%s\n' 'org/apache/arrow/dataset/*' ;;
         *) printf '%s\n' "org/apache/arrow/$(printf '%s' "$1" | sed 's/^arrow-//;s/-/_/g')/*" ;;
