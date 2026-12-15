@@ -35,7 +35,9 @@ ARROW_REPO="$OPT_ROOT/arrow-gluten"
 JOBS="${JOBS:-$(nproc)}"
 mkdir -p "$SRC" "$THIRD_PARTY" "$DIST" "$LOGS" "$PERF_WORK_DIR/downloads"
 
-log() { printf '[velox-optimized] %s\n' "$*"; }
+# stderr on purpose: several functions print helper paths on stdout and are read
+# back through command substitution, so progress lines must not pollute them.
+log() { printf '[velox-optimized] %s\n' "$*" >&2; }
 run_log() {
     local name="$1"
     shift
@@ -407,6 +409,7 @@ build_gluten_cpp() {
     [[ -n "$dep_prefixes" ]] && args+=(-DCMAKE_PREFIX_PATH="$dep_prefixes")
     [[ -d "$deps_prefix/lib64" ]] && args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib64" -DGLOG_INCLUDEDIR="$deps_prefix/include")
     args+=(-Dgflags_DIR="$deps_prefix/lib/cmake/gflags" -DBoost_INCLUDE_DIR="$boost_include")
+    args+=(-DFolly_DIR="$deps_prefix/lib/cmake/folly")
     rm -rf "$SRC/gluten/cpp/build"
     mkdir -p "$SRC/gluten/cpp/build"
     cd "$SRC/gluten/cpp/build"
