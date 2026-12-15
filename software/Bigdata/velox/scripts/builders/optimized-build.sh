@@ -238,8 +238,29 @@ run_log arrow-artifacts install_arrow_artifacts || exit $?
 # ---------------------------------------------------------------------------
 # 5. Gluten C++ backend against the installed Velox
 # ---------------------------------------------------------------------------
+# Gluten's CMake looks dependencies up as installed packages, but Velox consumes
+# its own gflags/glog/fmt/folly/... through FetchContent and never installs them.
+# Publish what the Velox build already compiled into a private prefix next to the
+# build tree: the backend then links the very libraries Velox was built against
+# instead of a system copy whose ABI or version may differ.
+publish_velox_deps() {
+    local velox_build="$1" prefix="$2" dep
+    local -a prefixes=("$prefix")
+    for dep in gflags glog fmt folly simdjson re2 duckdb; do
+        [[ -d "$velox_build/_deps/$dep-build" ]] || continue
+        cmake --install "$velox_build/_deps/$dep-build" --prefix "$prefix" \
+            >/dev/null 2>&1 || true
+        # Package configs (Folly, simdjson, re2) are generated into the build dir
+        # and only copied by the install step; point CMake at both.
+        prefixes+=("$velox_build/_deps/$dep-build")
+    done
+    printf '%s\n' "$(IFS=';'; echo "${prefixes[*]}")"
+}
+
 build_gluten_cpp() {
     local velox_build="$SRC/velox/_build/release"
+    local arrow_home="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep"
+    local deps_prefix="$OPT_ROOT/deps"
     local protobuf_build="$velox_build/_deps/protobuf-build"
     local protobuf_src="$velox_build/_deps/protobuf-src"
     local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
@@ -260,6 +281,15 @@ build_gluten_cpp() {
     [[ -d "$protobuf_src/src/google/protobuf" ]] && args+=(-DProtobuf_INCLUDE_DIR="$protobuf_src/src")
     [[ -x "$protobuf_build/protoc" ]] && args+=(-DProtobuf_PROTOC_EXECUTABLE="$protobuf_build/protoc")
     [[ -f "$thrift_include/thrift/TApplicationException.h" ]] && args+=(-DTHRIFT_INCLUDE_DIR="$thrift_include")
+    [[ -d "$arrow_home/install" ]] && args+=(-DARROW_HOME="$arrow_home")
+    local dep_prefixes
+    dep_prefixes="$(publish_velox_deps "$velox_build" "$deps_prefix")"
+    [[ -n "$dep_prefixes" ]] && args+=(-DCMAKE_PREFIX_PATH="$dep_prefixes")
+    # Findglog only searches GLOG_LIBRARYDIR and GLOG_INCLUDEDIR; keep a pointer at
+    # the published copy for layouts the install rules do not cover.
+    if [[ -f "$deps_prefix/lib/libglog.a" ]]; then
+        args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib" -DGLOG_INCLUDEDIR="$deps_prefix/include")
+    fi
     rm -rf "$SRC/gluten/cpp/build"
     mkdir -p "$SRC/gluten/cpp/build"
     cd "$SRC/gluten/cpp/build"
