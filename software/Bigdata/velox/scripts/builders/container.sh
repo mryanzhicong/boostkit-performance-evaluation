@@ -55,6 +55,14 @@ provision_velox_build_container() {
         return 30
     fi
     local -a proxy=() mounts=()
+    # A pre-staged RPM repository turns the package step into an offline install:
+    # the host copy carries the whole dependency closure of every package below.
+    local staged_rpms="${VELOX_STAGED_RPMS:-}"
+    if [[ -n "$staged_rpms" && -d "$staged_rpms/repodata" ]]; then
+        mounts+=("--mount" "type=bind,source=$staged_rpms,target=/staged-rpms,readonly")
+    else
+        staged_rpms=""
+    fi
     if [[ -n "${PERF_PROXY:-}" ]]; then
         proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
         mounts=(--mount type=bind,source="${VELOX_CA_ANCHORS_DIR}",target=/etc/pki/ca-trust/source/anchors,readonly)
@@ -92,11 +100,23 @@ $(velox_build_packages)" ;;
     # The runner sits behind a flaky resolver: give dnf its own retry budget and
     # re-drive the whole transaction a few times before declaring the build failed.
     local attempt=1
+    if [[ -n "$staged_rpms" ]]; then
+        docker exec "$VELOX_CONTAINER" bash -c 'cat > /etc/yum.repos.d/velox-staged.repo <<REPO
+[velox-staged]
+name=velox pre-staged packages
+baseurl=file:///staged-rpms
+enabled=1
+gpgcheck=0
+REPO' || return 30
+        log 'installing from the pre-staged RPM repository (no network)'
+    fi
+    local -a repo_opts=()
+    [[ -n "$staged_rpms" ]] && repo_opts=(--disablerepo='*' --enablerepo=velox-staged)
     while (( attempt <= 5 )); do
         # shellcheck disable=SC2086  # the package list is newline separated on purpose
         if docker exec "$VELOX_CONTAINER" dnf install -y \
             --setopt=retries=5 --setopt=timeout=60 --setopt=minrate=1000 \
-            $packages; then
+            "${repo_opts[@]}" $packages; then
             status=0
             break
         fi

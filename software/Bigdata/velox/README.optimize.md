@@ -35,6 +35,27 @@ Arrow 的 `verify-thrift_ep.cmake` 会在构建早期报 `SHA256 hash … does n
 归档与 profile 是一致的，`optimized-build.sh` 因此在 `source` profile 之后注释掉该 `PATCH_COMMAND`，让 Arrow
 保留自己的 Apache URL 与校验和，构建继续使用归档中的 thrift，不再访问 github。
 
+## 预置（可选，跑得更快也更稳）
+
+调优链路的每个运行期下载点都可以在 runner 上预置，构建脚本按“有预置就用预置、没有就联网”回退：
+
+| 预置物 | 服务器路径 | 消费点 | 覆盖方式 |
+|---|---|---|---|
+| Maven 仓库 | `/home/runner/software/velox/m2`（`VELOX_MAVEN_CACHE_DIR`） | `install_arrow_artifacts`、`package_bundle` | 宿主机 `VELOX_MAVEN_CACHE_DIR`，容器内挂到 `/root/.m2` |
+| RPM 依赖闭包 | `/home/runner/software/velox/repository`（`VELOX_STAGED_RPMS`） | `provision_velox_build_container` | 只读挂载到容器 `/staged-rpms`，`dnf --disablerepo='*' --enablerepo=velox-staged` 安装 |
+| 源码 bundle | `/home/runner/software/velox/sources/{velox,gluten}.bundle`（`VELOX_STAGED_SRC`） | `git_clone_pinned` | 用 bundle 克隆，仍核对 HEAD 等于 pin 定的提交 |
+| 第三方归档与安装包 | `/home/runner/software/velox/packages` | `assets.py download` | 已有 `VELOX_STAGED_DIR` 机制 |
+
+RPM 仓库必须在**目标镜像里**生成闭包（镜像的 openEuler 版本与宿主机可能不同，混用会 downgrade 冲突）：
+
+```bash
+docker run -d --name rpm-stage --mount type=bind,source=/home/runner/software/velox/repository,target=/staged-rpms \
+  openeuler-24.03-lts-sp4:latest sleep infinity
+docker exec rpm-stage bash -c 'dnf install -y dnf-plugins-core createrepo_c && \
+  dnf download --resolve --alldeps --destdir /staged-rpms <velox_base_packages + velox_build_packages> && \
+  createrepo_c /staged-rpms'
+```
+
 ## 构建
 
 构建入口是 `scripts/builders/optimized.sh:build_velox_optimized`，由 `scripts/builders/dispatch.sh:build_velox`
@@ -58,10 +79,13 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
 4. `scripts/builders/container.sh:provision_velox_build_container optimized` 加载 openEuler 24.03 镜像并以
    与基础版相同的 `docker run --hostname server1 --network bridge` 启动容器，装基础包 + 编译工具链
    （`git cmake ninja-build ccache autoconf automake libtool bison flex patch`、各 `-devel`、
-   `java-11-openjdk-devel maven`）。
+   `java-11-openjdk-devel maven`）。runner 上预置了 RPM 仓库（`/home/runner/software/velox/repository`，
+   整棵依赖闭包由镜像自身的 repo 下载 `dnf download --resolve --alldeps` 得到）时，容器改为挂载该目录、
+   只用它做 `dnf install`，包阶段不联网；没有仓库时保持原来的联网安装。
 5. `docker exec … bash scripts/builders/optimized-build.sh` 在容器内完成真正的编译，日志逐步骤落在
    `$RESULTS_DIR/optimized-build-logs/<step>.log`：
-   - `git clone --depth 1 --branch <ref>` 两份源码并核对 HEAD 等于上表提交；
+   - `git clone --depth 1 --branch <ref>` 两份源码并核对 HEAD 等于上表提交；runner 上预置了 git bundle
+     （`/home/runner/software/velox/sources/{velox,gluten}.bundle`）时直接从 bundle 克隆，不访问 gitcode；
    - 解压第三方归档到 `${PERF_WORK_DIR}/optimized/thirdparty/velox_3rdparty_rely`，`source scripts/velox_tarball_profile.sh`
      并把 `VELOX_ICU4C_URL` 补成 `file://…/icu4c-72_1-src.tgz`、`VELOX_{GFLAGS,GLOG,FMT}_URL` 补成归档里
      的同名包（profile 只导出了带 `SETUP_` 前缀的名字，CMake 不认），三者都带 `SHA256=` 校验；
@@ -73,9 +97,16 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
      `_build/release`（Gluten 静态链接这一份）；
    - `install_arrow_artifacts`：`mvn dependency:get` 取上游 `arrow-{vector,memory-core,memory-netty,c-data,dataset}:15.0.0`，
      用基础版 bundle 里的补丁类覆盖后安装成 `15.0.0-gluten`；
-   - `build_gluten_cpp`：在 `cpp/build` 里 `cmake -DBUILD_VELOX_BACKEND=ON -DVELOX_HOME=… -DVELOX_BUILD_PATH=…/_build/release
+   - `build_gluten_cpp`：先把 Velox 的 FetchContent 依赖整理成 Gluten 能 `find_package` 的形态——把
+     fmt/glog/simdjson 装进私有前缀，单独以 `-fPIC` 编 gflags 静态库并补一个包含 targets 的
+     `gflags-config.cmake`（gflags 2.2.2 的官方 config 不 include 自己的 targets 文件），把 boost 1.84
+     的模块化头文件树链接成顶层 `boost/` include 树，并给 folly 写一个指向 `_deps/folly-build/libfolly.a` 的
+     `folly-config.cmake`（`folly-no-export.patch` 删掉了 install(EXPORT)）；随后在 `cpp/build` 里
+     `cmake -DBUILD_VELOX_BACKEND=ON -DVELOX_HOME=… -DVELOX_BUILD_PATH=…/_build/release
      -DProtobuf_LIBRARY=…/_deps/protobuf-build/libprotobuf.a -DProtobuf_INCLUDE_DIR=…/_deps/protobuf-src/src
      -DProtobuf_PROTOC_EXECUTABLE=…/_deps/protobuf-build/protoc -DTHRIFT_INCLUDE_DIR=…/arrow_ep-build/thrift_ep-install/include
+     -DARROW_HOME=…/arrow_ep -DCMAKE_PREFIX_PATH=…/deps:… -DGLOG_LIBRARYDIR=…/deps/lib64
+     -DGLOG_INCLUDEDIR=…/deps/include -Dgflags_DIR=…/deps/lib/cmake/gflags -DBoost_INCLUDE_DIR=…/boost-include
      -DBUILD_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_BENCHMARKS=OFF -DENABLE_HDFS=ON -DENABLE_S3=OFF` 后 `make -j`；
    - `package_bundle`：`mvn -B clean package -Pbackends-velox -Pceleborn -Puniffle -Pspark-3.5 -DskipTests
      -Dspotless.check.skip=true -Dscalastyle.skip=true -Dcheckstyle.skip=true -Darrow-gluten.version=15.0.0-gluten`，
