@@ -59,6 +59,14 @@ provision_velox_build_container() {
         proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
         mounts=(--mount type=bind,source="${VELOX_CA_ANCHORS_DIR}",target=/etc/pki/ca-trust/source/anchors,readonly)
     fi
+    # The tuned build resolves Maven artifacts (Arrow 15.0.0, the Gluten bundle's
+    # dependency set) on every fresh container.  Reuse a host-side repository when
+    # one was pre-populated, so a run does not depend on the registry staying up.
+    if [[ "$profile" == optimized ]]; then
+        local m2="${VELOX_MAVEN_CACHE_DIR:-/home/runner/software/velox/m2}"
+        mkdir -p "$m2"
+        mounts+=("--mount" "type=bind,source=$m2,target=/root/.m2")
+    fi
     # The Hadoop deployment names its single node server1, so the container gets a
     # dedicated bridge address and hostname instead of the host network namespace.
     docker run --detach --name "$VELOX_CONTAINER" --hostname server1 --network bridge \

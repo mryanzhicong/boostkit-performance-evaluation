@@ -17,7 +17,7 @@
 | Velox 第三方依赖归档 | 华为 OBS 公共缓存 `buildcache/velox/3rdparty_rely/velox_3rdparty_rely.tar.gz` | sha256 `ac054e40a75ff16cd388288bffc50733e1adac585e982f2f8edd322671dcc9df`；`scripts/assets.py download --variant optimized` 下载后由 `scripts/builders/optimized.sh:verify_optimized_sources` 逐字节校验；首次下载成功后自动写回 runner 缓存 `/home/runner/software/velox/cache`，之后的运行直接硬链接复用、不再联网 |
 | Arrow Java 补丁类（`15.0.0-gluten`） | 基础版 bundle 内 `org/apache/arrow/{dataset,c}` 共 74 个补丁类 | 覆盖到上游 Apache Arrow `15.0.0` 的 jar 后 `mvn install:install-file` 成 `15.0.0-gluten`；上游中央仓没有这个版本，Gluten POM 的 `${arrow-gluten.version}` 由 `-Darrow-gluten.version=15.0.0-gluten` 指向它 |
 | Arrow Java JNI 原生库 | Velox 静态构建产物中 `libarrow_cdata_jni.so`/`libarrow_dataset_jni.so`；找不到时从基础版 bundle 取同名文件 | `scripts/builders/optimized.sh:finalize_optimized_bundle` 注入成品 jar 的 `linux/<arch>/` 与 `<arch>/` 两个目录 |
-| Maven 仓库 | 容器内 `~/.m2/settings.xml` 镜像到 `https://repo.huaweicloud.com/repository/maven/` | 只影响本次容器 |
+| Maven 仓库 | 容器内 `~/.m2/settings.xml` 镜像到 `https://repo.huaweicloud.com/repository/maven/`；runner 上预置了 `/home/runner/software/velox/m2`（`VELOX_MAVEN_CACHE_DIR` 可改），调优构建把它挂到容器 `/root/.m2` | 首次可手工预热一次（在同一镜像里 `mvn … dependency:go-offline`），之后每次运行只增量拉取；仓库缺失时容器照常联网，行为不变 |
 
 第三方依赖归档里包含 Arrow 15.0.0、Boost 1.84.0、Protobuf 21.8、Folly、fbthrift、ICU4C 72.1 等 53 个源包；
 Velox 的 tarball profile 通过 `file://${VELOX_TARBALL_DIR}/…` 环境变量逐个指过去，构建全程只消费这份归档。
