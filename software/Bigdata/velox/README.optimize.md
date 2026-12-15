@@ -28,6 +28,13 @@ Velox 的 tarball profile 通过 `file://${VELOX_TARBALL_DIR}/…` 环境变量�
 命名补导出这三个 `file://` 地址与 `SHA256=`，构建不再访问 github；四个必需归档（ICU4C、gflags、glog、fmt）
 缺失时在 `make` 之前就以 `ERROR: the third-party archive is missing …` exit 30 失败。
 
+归档里的 thrift 是 Apache 官方 `thrift-0.16.0.tar.gz`（sha256 `f460b5c1…`），而该 fork 的
+`CMake/resolve_dependency_modules/arrow/thrift-download.patch` 会把 Arrow 的 `versions.txt` 改写成github codeload 的
+`v0.16.0.tar.gz`（sha256 `df2931de…`）；profile 又把 `ARROW_THRIFT_URL` 指向归档里的 Apache 包，两者不一致时
+Arrow 的 `verify-thrift_ep.cmake` 会在构建早期报 `SHA256 hash … does not match expected value` 退出。
+归档与 profile 是一致的，`optimized-build.sh` 因此在 `source` profile 之后注释掉该 `PATCH_COMMAND`，让 Arrow
+保留自己的 Apache URL 与校验和，构建继续使用归档中的 thrift，不再访问 github。
+
 ## 构建
 
 构建入口是 `scripts/builders/optimized.sh:build_velox_optimized`，由 `scripts/builders/dispatch.sh:build_velox`
