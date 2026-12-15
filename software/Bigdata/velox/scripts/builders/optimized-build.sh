@@ -148,6 +148,10 @@ pin = {
     # Folly sits in a subdirectory module and assigns a versioned github URL
     # before it resolves FOLLY, so it needs the same override as the others.
     "folly/CMakeLists.txt": ("FOLLY", "folly-2024.07.01.00.tar.gz"),
+    # Arrow and Boost have the same shape: the archive carries the tarballs the
+    # modules pin, but each module assigns its github URL before resolving it.
+    "arrow/CMakeLists.txt": ("ARROW", "apache-arrow-15.0.0.tar.gz"),
+    "boost/CMakeLists.txt": ("BOOST", "boost-1.84.0.tar.gz"),
 }
 for name, (dep, tarball) in pin.items():
     path = module_dir / name
