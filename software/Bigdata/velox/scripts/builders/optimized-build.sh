@@ -271,8 +271,18 @@ SETTINGS
             ( cd "$patched" && find . -name '*.class' -print0 | xargs -0 zip -q "$target" ) \
                 >>"$LOGS/arrow-overlay.log" 2>&1 || { log "ERROR: cannot overlay $artifact"; return 30; }
         fi
-        sed 's|<version>15\.0\.0</version>|<version>15.0.0-gluten</version>|g' "$pom" \
-            >"$ARROW_REPO/$artifact.pom"
+        # Only the project version changes: the parent and dependency versions
+        # stay at 15.0.0 so their descriptors keep resolving from Maven Central
+        # (rewriting those is what asked for arrow-memory:pom:15.0.0-gluten).
+        python3 - "$pom" "$ARROW_REPO/$artifact.pom" <<'PYX'
+import sys, xml.etree.ElementTree as ET
+pom, out = sys.argv[1], sys.argv[2]
+tree = ET.parse(pom)
+root = tree.getroot()
+version = root.find('{http://maven.apache.org/POM/4.0.0}version')
+version.text = '15.0.0-gluten'
+tree.write(out)
+PYX
         mvn -q -B install:install-file -Dfile="$target" -DpomFile="$ARROW_REPO/$artifact.pom" \
             >>"$LOGS/arrow-install.log" 2>&1 || {
             log "ERROR: cannot install $artifact as 15.0.0-gluten"; return 30
