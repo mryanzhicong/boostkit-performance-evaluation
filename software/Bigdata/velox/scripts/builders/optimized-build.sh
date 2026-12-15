@@ -244,6 +244,10 @@ install_arrow_artifacts() {
   </mirrors>
 </settings>
 SETTINGS
+    # Previous runs may have left the old republished artifacts behind (with the
+    # wrong parent versions), and Maven caches failed lookups; start clean.
+    rm -rf "$m2"/org/apache/arrow/*/15.0.0-gluten
+    find "$m2"/org/apache/arrow -name '*.lastUpdated' -delete 2>/dev/null || true
     local patched="$OPT_ROOT/arrow-patched"
     rm -rf "$patched"
     mkdir -p "$patched"
@@ -278,12 +282,23 @@ SETTINGS
 import sys, xml.etree.ElementTree as ET
 pom, out = sys.argv[1], sys.argv[2]
 ET.register_namespace('', 'http://maven.apache.org/POM/4.0.0')
+NS = '{http://maven.apache.org/POM/4.0.0}'
+def localname(tag):
+    return tag.rsplit('}', 1)[-1]
 tree = ET.parse(pom)
 root = tree.getroot()
-for child in root:  # the project version is a direct child; the parent's is nested
-    if child.tag.rsplit('}', 1)[-1] == 'version':
+children = list(root)
+for child in children:  # the project version is a direct child; the parent's is nested
+    if localname(child.tag) == 'version':
         child.text = '15.0.0-gluten'
         break
+else:
+    # Several Arrow modules inherit their version from the parent, so there is
+    # no direct <version> to edit; add one right after <artifactId>.
+    index = next((i for i, c in enumerate(children) if localname(c.tag) == 'artifactId'), 0) + 1
+    version = ET.Element(NS + 'version')
+    version.text = '15.0.0-gluten'
+    root.insert(index, version)
 tree.write(out)
 PYX
         mvn -q -B install:install-file -Dfile="$target" -DpomFile="$ARROW_REPO/$artifact.pom" \
