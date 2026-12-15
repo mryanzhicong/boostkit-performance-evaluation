@@ -277,10 +277,13 @@ SETTINGS
         python3 - "$pom" "$ARROW_REPO/$artifact.pom" <<'PYX'
 import sys, xml.etree.ElementTree as ET
 pom, out = sys.argv[1], sys.argv[2]
+ET.register_namespace('', 'http://maven.apache.org/POM/4.0.0')
 tree = ET.parse(pom)
 root = tree.getroot()
-version = root.find('{http://maven.apache.org/POM/4.0.0}version')
-version.text = '15.0.0-gluten'
+for child in root:  # the project version is a direct child; the parent's is nested
+    if child.tag.rsplit('}', 1)[-1] == 'version':
+        child.text = '15.0.0-gluten'
+        break
 tree.write(out)
 PYX
         mvn -q -B install:install-file -Dfile="$target" -DpomFile="$ARROW_REPO/$artifact.pom" \
