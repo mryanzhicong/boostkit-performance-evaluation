@@ -12,10 +12,26 @@ def shell(code, **env):
     return subprocess.run(["bash", "-c", f'source "{COMMON}"; {code}'],
                           env=os.environ | env, capture_output=True, text=True)
 
-def test_optimized_does_not_fall_back(tmp_path):
-    p = shell("configure_runtime_paths", PERF_VARIANT="optimized", RESULTS_DIR=str(tmp_path))
+def test_optimized_variant_is_supported(tmp_path):
+    p = shell('configure_runtime_paths; printf "%s" "$PERF_VARIANT"',
+              PERF_VARIANT="optimized", RESULTS_DIR=str(tmp_path), EXPECTED_ARCH=host_arch())
+    assert p.returncode == 0, p.stderr
+    assert p.stdout.endswith("optimized")
+
+def test_unknown_variant_is_rejected(tmp_path):
+    p = shell("configure_runtime_paths", PERF_VARIANT="tuned", RESULTS_DIR=str(tmp_path))
     assert p.returncode == 10
-    assert not (tmp_path / "build_variant.json").exists()
+
+def test_dispatch_routes_both_variants():
+    text = (ROOT / "scripts/builders/dispatch.sh").read_text()
+    assert "build_velox_base" in text and "build_velox_optimized" in text
+
+def test_optimized_builder_pins_both_sources():
+    text = (ROOT / "scripts/builders/optimized.sh").read_text()
+    assert "gluten_1.3.0_velox_1230" in text
+    assert "gluten_1.3.0_velox_930" in text
+    assert "7061cd347f47b6b735d08f025dfc6347699a832b" in text
+    assert "dbf01f3c4d88f318dd29282df0ce2b8f08d68492" in text
 
 def host_arch() -> str:
     machine = platform.machine().lower()

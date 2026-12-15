@@ -1,0 +1,236 @@
+#!/usr/bin/env bash
+# Builds the tuned (optimized) Gluten/Velox bundle inside the case container.
+#
+# This script runs as root in the private openEuler 24.03 container, not on the
+# host.  The host-side builder (optimized.sh) passes the pinned sources, the
+# third-party archive and the base bundle through environment variables; every
+# artifact it needs is already in $PERF_WORK_DIR, so the build is offline except
+# for the two GitCode clones.
+#
+# Reused base artifact: the tuned Gluten POM depends on the patched Arrow
+# artifacts (15.0.0-gluten), which are only ever published inside Huawei's build
+# network.  The base bundle ships exactly those patched classes (Arrow's dataset
+# and c-data patches), so this script overlays them on the upstream Apache Arrow
+# 15.0.0 jars from Maven Central and installs the result as 15.0.0-gluten.  The
+# matching JNI libraries are injected into the finished bundle by the host
+# builder, from the same base bundle.
+set -euo pipefail
+
+: "${PERF_WORK_DIR:?PERF_WORK_DIR is required}"
+: "${RESULTS_DIR:?RESULTS_DIR is required}"
+: "${VELOX_SRC_URL:?VELOX_SRC_URL is required}"
+: "${VELOX_SRC_REF:?VELOX_SRC_REF is required}"
+: "${VELOX_SRC_COMMIT:?VELOX_SRC_COMMIT is required}"
+: "${GLUTEN_SRC_URL:?GLUTEN_SRC_URL is required}"
+: "${GLUTEN_SRC_REF:?GLUTEN_SRC_REF is required}"
+: "${GLUTEN_SRC_COMMIT:?GLUTEN_SRC_COMMIT is required}"
+: "${BASE_BUNDLE:?BASE_BUNDLE is required}"
+
+OPT_ROOT="$PERF_WORK_DIR/optimized"
+SRC="$OPT_ROOT/src"
+THIRD_PARTY="$OPT_ROOT/thirdparty"
+DIST="$OPT_ROOT/dist"
+LOGS="$RESULTS_DIR/optimized-build-logs"
+ARROW_REPO="$OPT_ROOT/arrow-gluten"
+JOBS="${JOBS:-$(nproc)}"
+mkdir -p "$SRC" "$THIRD_PARTY" "$DIST" "$LOGS" "$PERF_WORK_DIR/downloads"
+
+log() { printf '[velox-optimized] %s\n' "$*"; }
+run_log() {
+    local name="$1"
+    shift
+    log "running $name"
+    if ! "$@" >"$LOGS/$name.log" 2>&1; then
+        log "ERROR: $name failed; last output:"
+        tail -n 60 "$LOGS/$name.log" >&2 || true
+        return 30
+    fi
+}
+
+git_clone_pinned() {
+    local url="$1" ref="$2" commit="$3" dir="$4" name="$5"
+    local -a proxy=()
+    if [[ -n "${http_proxy:-}" ]]; then
+        proxy=(-c "http.proxy=$http_proxy" -c "https.proxy=$http_proxy")
+    fi
+    rm -rf "$dir"
+    run_log "$name-clone" git "${proxy[@]}" clone --depth 1 --branch "$ref" "$url" "$dir" || return $?
+    local actual
+    actual="$(git -C "$dir" rev-parse HEAD)"
+    if [[ "$actual" != "$commit" ]]; then
+        log "ERROR: $url ref $ref resolves to $actual, expected $commit"
+        return 30
+    fi
+}
+
+# ---------------------------------------------------------------------------
+# 1. Sources (pinned branches; HEAD is verified against the pinned commit)
+# ---------------------------------------------------------------------------
+git_clone_pinned "$VELOX_SRC_URL" "$VELOX_SRC_REF" "$VELOX_SRC_COMMIT" "$SRC/velox" velox || exit $?
+git_clone_pinned "$GLUTEN_SRC_URL" "$GLUTEN_SRC_REF" "$GLUTEN_SRC_COMMIT" "$SRC/gluten" gluten || exit $?
+log "$(git -C "$SRC/velox" log -1 --format='velox %H %ad %s' --date=short)"
+log "$(git -C "$SRC/gluten" log -1 --format='gluten %H %ad %s' --date=short)"
+
+# ---------------------------------------------------------------------------
+# 2. Third-party archives for the Velox tarball profile
+# ---------------------------------------------------------------------------
+if [[ ! -d "$THIRD_PARTY/velox_3rdparty_rely" ]]; then
+    run_log thirdparty-extract tar -xzf "$PERF_WORK_DIR/downloads/velox_3rdparty_rely.tar.gz" \
+        -C "$THIRD_PARTY" || exit $?
+fi
+VELOX_TARBALL_DIR="$THIRD_PARTY/velox_3rdparty_rely"
+if [[ ! -s "$VELOX_TARBALL_DIR/icu4c-72_1-src.tgz" ]]; then
+    log "ERROR: the third-party archive is missing icu4c-72_1-src.tgz"
+    exit 30
+fi
+
+# ---------------------------------------------------------------------------
+# 3. Apache Velox, static mono library in _build/release (Gluten links it in)
+# ---------------------------------------------------------------------------
+build_velox() {
+    cd "$SRC/velox"
+    export VELOX_TARBALL_DIR
+    # The fork's tarball profile pins every dependency to a file:// URL below
+    # VELOX_TARBALL_DIR; ICU4C is the one archive it does not list.
+    export VELOX_ICU4C_URL="file://$VELOX_TARBALL_DIR/icu4c-72_1-src.tgz"
+    # shellcheck source=/dev/null
+    source scripts/velox_tarball_profile.sh
+    export CPU_TARGET
+    CPU_TARGET="$(uname -m)"
+    [[ "$CPU_TARGET" == arm64 ]] && CPU_TARGET=aarch64
+    export simdjson_SOURCE=AUTO Arrow_SOURCE=AUTO
+    export TREAT_WARNINGS_AS_ERRORS=0
+    local -a flags=(
+        -DCMAKE_CXX_FLAGS=-Wno-missing-field-initializers
+        -DVELOX_ENABLE_PARQUET=ON
+        -DVELOX_BUILD_TESTING=OFF
+        -DVELOX_MONO_LIBRARY=ON
+        -DVELOX_BUILD_RUNNER=OFF
+        -DVELOX_ENABLE_HDFS=ON
+        -DVELOX_ENABLE_S3=OFF
+        -DVELOX_ENABLE_GCS=OFF
+        -DVELOX_ENABLE_ABFS=OFF
+        -DCMAKE_BUILD_TYPE=Release
+        -DTREAT_WARNINGS_AS_ERRORS=OFF
+    )
+    make release NUM_THREADS="$JOBS" MAX_HIGH_MEM_JOBS="$JOBS" MAX_LINK_JOBS="$JOBS" \
+        "EXTRA_CMAKE_FLAGS=${flags[*]}"
+}
+run_log velox-build build_velox || exit $?
+[[ -d "$SRC/velox/_build/release/CMake/resolve_dependency_modules/arrow/arrow_ep/install" ]] || {
+    log 'ERROR: velox did not produce the resolved Arrow install tree Gluten needs'
+    exit 30
+}
+
+# ---------------------------------------------------------------------------
+# 4. Patched Arrow Java artifacts (overlaid on upstream 15.0.0)
+# ---------------------------------------------------------------------------
+install_arrow_artifacts() {
+    local m2="$HOME/.m2/repository"
+    mkdir -p "$ARROW_REPO" "$HOME/.m2"
+    cat >"$HOME/.m2/settings.xml" <<'SETTINGS'
+<settings xmlns="http://maven.apache.org/SETTINGS/1.0.0">
+  <mirrors>
+    <mirror>
+      <id>huaweicloud</id>
+      <mirrorOf>central</mirrorOf>
+      <url>https://repo.huaweicloud.com/repository/maven/</url>
+    </mirror>
+  </mirrors>
+</settings>
+SETTINGS
+    local patched="$OPT_ROOT/arrow-patched"
+    rm -rf "$patched"
+    mkdir -p "$patched"
+    # The base bundle carries only the patched classes (org/apache/arrow/dataset
+    # and org/apache/arrow/c); the rest of Arrow is untouched upstream code.
+    ( cd "$patched" && unzip -q "$BASE_BUNDLE" 'org/apache/arrow/*' )
+    local artifact jar pom target
+    for artifact in arrow-vector arrow-memory-core arrow-memory-netty arrow-c-data arrow-dataset; do
+        mvn -q -B dependency:get -Dartifact="org.apache.arrow:$artifact:15.0.0" \
+            >>"$LOGS/arrow-fetch.log" 2>&1 || {
+            log "ERROR: cannot fetch org.apache.arrow:$artifact:15.0.0"; return 30
+        }
+        jar="$(find "$m2" -name "$artifact-15.0.0.jar" -print -quit)"
+        pom="$(find "$m2" -name "$artifact-15.0.0.pom" -print -quit)"
+        [[ -n "$jar" && -n "$pom" ]] || { log "ERROR: $artifact jar/pom missing in $m2"; return 30; }
+        target="$ARROW_REPO/$artifact.jar"
+        cp "$jar" "$target"
+        # Overlay the patched classes.  Both patched modules are put into both
+        # artifacts: the jars are compiled from the same sources, and a class
+        # resolved from either one is byte-identical to what the base bundle runs.
+        if [[ "$artifact" == arrow-dataset || "$artifact" == arrow-c-data ]]; then
+            [[ -n "$(find "$patched" -name '*.class' -print -quit)" ]] || {
+                log "ERROR: the base bundle carries no Arrow patch classes"; return 30
+            }
+            ( cd "$patched" && find . -name '*.class' -print0 | xargs -0 zip -q "$target" ) \
+                >>"$LOGS/arrow-overlay.log" 2>&1 || { log "ERROR: cannot overlay $artifact"; return 30; }
+        fi
+        sed 's|<version>15\.0\.0</version>|<version>15.0.0-gluten</version>|g' "$pom" \
+            >"$ARROW_REPO/$artifact.pom"
+        mvn -q -B install:install-file -Dfile="$target" -DpomFile="$ARROW_REPO/$artifact.pom" \
+            >>"$LOGS/arrow-install.log" 2>&1 || {
+            log "ERROR: cannot install $artifact as 15.0.0-gluten"; return 30
+        }
+    done
+    if ! ls "$m2"/org/apache/arrow/arrow-dataset/15.0.0-gluten/*.jar >/dev/null 2>&1; then
+        log 'ERROR: arrow-dataset 15.0.0-gluten is missing from the local repository'
+        return 30
+    fi
+}
+run_log arrow-artifacts install_arrow_artifacts || exit $?
+
+# ---------------------------------------------------------------------------
+# 5. Gluten C++ backend against the installed Velox
+# ---------------------------------------------------------------------------
+build_gluten_cpp() {
+    local velox_build="$SRC/velox/_build/release"
+    local protobuf_build="$velox_build/_deps/protobuf-build"
+    local protobuf_src="$velox_build/_deps/protobuf-src"
+    local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
+    local -a args=(
+        -DBUILD_VELOX_BACKEND=ON
+        -DCMAKE_BUILD_TYPE=Release
+        -DVELOX_HOME="$SRC/velox"
+        -DVELOX_BUILD_PATH="$velox_build"
+        -DBUILD_TESTS=OFF
+        -DBUILD_EXAMPLES=OFF
+        -DBUILD_BENCHMARKS=OFF
+        -DENABLE_HDFS=ON
+        -DENABLE_S3=OFF
+        -DENABLE_GCS=OFF
+        -DENABLE_ABFS=OFF
+    )
+    [[ -f "$protobuf_build/libprotobuf.a" ]] && args+=(-DProtobuf_LIBRARY="$protobuf_build/libprotobuf.a")
+    [[ -d "$protobuf_src/src/google/protobuf" ]] && args+=(-DProtobuf_INCLUDE_DIR="$protobuf_src/src")
+    [[ -x "$protobuf_build/protoc" ]] && args+=(-DProtobuf_PROTOC_EXECUTABLE="$protobuf_build/protoc")
+    [[ -f "$thrift_include/thrift/TApplicationException.h" ]] && args+=(-DTHRIFT_INCLUDE_DIR="$thrift_include")
+    rm -rf "$SRC/gluten/cpp/build"
+    mkdir -p "$SRC/gluten/cpp/build"
+    cd "$SRC/gluten/cpp/build"
+    cmake "${args[@]}" ..
+    make -j "$JOBS"
+}
+run_log gluten-cpp build_gluten_cpp || exit $?
+ls -l "$SRC/gluten/cpp/build/releases" >>"$LOGS/gluten-cpp.log" 2>&1 || true
+[[ -f "$SRC/gluten/cpp/build/releases/libgluten.so" ]] || {
+    log 'ERROR: gluten build produced no libgluten.so under cpp/build/releases'
+    exit 30
+}
+
+# ---------------------------------------------------------------------------
+# 6. Java bundle (same profile set as the vendor script, pinned Arrow artifacts)
+# ---------------------------------------------------------------------------
+package_bundle() {
+    cd "$SRC/gluten"
+    mvn -B clean package \
+        -Pbackends-velox -Pceleborn -Puniffle -Pspark-3.5 \
+        -DskipTests -Dspotless.check.skip=true -Dscalastyle.skip=true -Dcheckstyle.skip=true \
+        -Darrow-gluten.version=15.0.0-gluten
+}
+run_log gluten-maven package_bundle || exit $?
+
+jar="$(ls -1 "$SRC"/gluten/gluten-bundle/target/gluten-velox-bundle-*.jar 2>/dev/null | head -n 1)"
+[[ -n "$jar" && -f "$jar" ]] || { log 'ERROR: gluten-bundle/target carries no bundle jar'; exit 30; }
+cp "$jar" "$DIST/"
+log "produced bundle: $(basename "$jar")"

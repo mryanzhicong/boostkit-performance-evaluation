@@ -10,9 +10,10 @@ ORC 表上执行 TPC-DS SF100 的 103 个查询：`spark.plugins=org.apache.glut
 Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、不修改宿主机配置。
 同一批阶段函数既是 Framework 六阶段（`prepare/build/start/test/stop/finalize`）的实现，也是独立入口
 `velox_test.sh` 的实现；两条路径产出同一份结果目录（Framework 下为
-`.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：
-`--variant base` 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
-选择后会在构建阶段（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。
+`.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例支持 `base` 与 `optimized` 两个变体：
+`--variant base` 是默认路径，`optimized` 由 `scripts/builders/dispatch.sh` 分流到
+`scripts/builders/optimized.sh`——在 aarch64 上现场编译 pinned 的 Velox/Gluten 分支，在 x86_64 上复用基础版
+bundle 并记录等价关系。调优版的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 本次在 aarch64 与 x86_64 上都实测通过；x86_64 走同一套脚本与同一套逻辑，差异只在包映射、原生库来源与
 扫描是否原生（见<a href="#x86_64-适配">x86_64 适配</a>与「已知限制」），实测结论以「实测结果」一节的运行记录为准。
 

@@ -6,8 +6,8 @@ PERF_VARIANT="${PERF_VARIANT:-base}"
 EXPECTED_ARCH="${EXPECTED_ARCH:-$(uname -m)}"
 log_message() { printf '[velox] %s\n' "$*"; }
 configure_runtime_paths() {
-    [[ "$SOFTWARE_VERSION" == 1.3.0 && "$PERF_VARIANT" == base ]] || {
-        echo 'Velox supports only version 1.3.0, variant base'; return 10;
+    [[ "$SOFTWARE_VERSION" == 1.3.0 && ( "$PERF_VARIANT" == base || "$PERF_VARIANT" == optimized ) ]] || {
+        echo 'Velox supports only version 1.3.0, variants base/optimized'; return 10;
     }
     # Canonicalise both spellings the runners use (x86_64/aarch64 labels, amd64/arm64
     # uname output) and refuse a host that disagrees with the requested baseline, so a
@@ -42,9 +42,13 @@ validate_image_architecture() {
     case "$EXPECTED_ARCH:$1" in aarch64:arm64|x86_64:amd64) return 0 ;; *) return 30 ;; esac
 }
 container_exec() {
+    local -a variant_env=(-e "PERF_VARIANT=$PERF_VARIANT")
+    # The optimized builder hands the bundle it just compiled to the installer;
+    # the base path keeps reading the staged bundle from sources.json.
+    [[ -z "${VELOX_OPTIMIZED_BUNDLE:-}" ]] || variant_env+=(-e "VELOX_OPTIMIZED_BUNDLE=$VELOX_OPTIMIZED_BUNDLE")
     docker exec -e "PERF_WORK_DIR=$PERF_WORK_DIR" -e "RESULTS_DIR=$RESULTS_DIR" \
         -e "EXPECTED_ARCH=$EXPECTED_ARCH" -e "PERF_ACTUAL_VERSION_FILE=$PERF_ACTUAL_VERSION_FILE" \
-        -e "BENCH_UID=$(id -u)" -e "BENCH_GID=$(id -g)" \
+        -e "BENCH_UID=$(id -u)" -e "BENCH_GID=$(id -g)" "${variant_env[@]}" \
         "$VELOX_CONTAINER" python3 "$SCRIPT_DIR/scripts/runtime.py" "$@"
 }
 remove_case_container() {
