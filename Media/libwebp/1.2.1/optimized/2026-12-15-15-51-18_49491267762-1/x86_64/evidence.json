@@ -1,0 +1,148 @@
+{
+  "benchmark": "libwebp_1.2.1_lossless_encode",
+  "source_mode": "unpatched",
+  "affinity": "unbound",
+  "cpu_pinning": "none",
+  "memory_pinning": "none",
+  "native_threads": 1,
+  "statistic": "mean",
+  "warmups": 1,
+  "iterations": 20,
+  "cpus_allowed": 384,
+  "scenario_order": [
+    "dashboard_lossless_z0",
+    "dashboard_720p_lossless_z0"
+  ],
+  "inputs": {
+    "dashboard_lossless_z0": {
+      "path": "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard.png",
+      "width": 1920,
+      "height": 1080,
+      "sha256": "31c07494477dfaf520c7a14e5b17dbd1610164bb8d27d9a0f3dab935b77d8886"
+    },
+    "dashboard_720p_lossless_z0": {
+      "path": "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_720p.png",
+      "width": 1280,
+      "height": 720,
+      "sha256": "5cc97a694b43d6e827671721816d4570a36f361416499daca9665f1456219524"
+    }
+  },
+  "cases": {
+    "dashboard_lossless_z0": {
+      "name": "dashboard_lossless_z0",
+      "group": "\u65e0\u635f\u7f16\u7801",
+      "subgroup": "dashboard",
+      "width": 1920,
+      "height": 1080,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "native_threads": 1,
+      "input_sha256": "31c07494477dfaf520c7a14e5b17dbd1610164bb8d27d9a0f3dab935b77d8886",
+      "output_sha256": "610eb99be315a3481ca95925d235adc8a373e093c55ab093ffef78fadafd4a20",
+      "samples_ms": [
+        24.733712,
+        26.970799,
+        26.295413,
+        26.234684,
+        26.68255,
+        25.492708,
+        25.797766,
+        24.202166,
+        25.623737,
+        25.15804,
+        24.500774,
+        24.601803,
+        24.425294,
+        24.478384,
+        24.496505,
+        24.424835,
+        24.507024,
+        24.459804,
+        24.427565,
+        24.261245
+      ],
+      "mean_ms": 25.0887404,
+      "iterations": 20,
+      "statistic": "mean",
+      "command": [
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/libwebp-1.2.1/webp_install/bin/cwebp",
+        "-quiet",
+        "-lossless",
+        "-z",
+        "0",
+        "-exact",
+        "-mt",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard.png",
+        "-o",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_lossless_z0.webp"
+      ],
+      "decode_check_command": [
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/libwebp-1.2.1/webp_install/bin/dwebp",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_lossless_z0.webp",
+        "-quiet",
+        "-pam",
+        "-o",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_lossless_z0.pam"
+      ],
+      "status": "OK"
+    },
+    "dashboard_720p_lossless_z0": {
+      "name": "dashboard_720p_lossless_z0",
+      "group": "\u65e0\u635f\u7f16\u7801",
+      "subgroup": "dashboard",
+      "width": 1280,
+      "height": 720,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "native_threads": 1,
+      "input_sha256": "5cc97a694b43d6e827671721816d4570a36f361416499daca9665f1456219524",
+      "output_sha256": "af57e6577c8c049a3eb093314db8114f831bc869d18f3f49d7b39e7d45c2a592",
+      "samples_ms": [
+        13.427595,
+        12.525491,
+        12.510101,
+        11.931514,
+        13.060847,
+        12.696439,
+        11.900784,
+        12.48334,
+        13.108666,
+        12.422361,
+        13.863142,
+        12.706869,
+        13.171116,
+        12.024553,
+        12.65367,
+        12.872749,
+        13.450395,
+        12.689109,
+        13.408645,
+        12.740879
+      ],
+      "mean_ms": 12.78241325,
+      "iterations": 20,
+      "statistic": "mean",
+      "command": [
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/libwebp-1.2.1/webp_install/bin/cwebp",
+        "-quiet",
+        "-lossless",
+        "-z",
+        "0",
+        "-exact",
+        "-mt",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_720p.png",
+        "-o",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_720p_lossless_z0.webp"
+      ],
+      "decode_check_command": [
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/libwebp-1.2.1/webp_install/bin/dwebp",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_720p_lossless_z0.webp",
+        "-quiet",
+        "-pam",
+        "-o",
+        "/home/runner/boostkit-perf/libwebp/1.2.1/x86_64/49491267762-1/bench/dashboard_720p_lossless_z0.pam"
+      ],
+      "status": "OK"
+    }
+  }
+}
