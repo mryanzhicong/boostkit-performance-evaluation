@@ -161,8 +161,7 @@ for name, (dep, tarball) in pin.items():
     marker = f"velox_resolve_dependency_url({dep})"
     if marker not in text:
         continue
-    override = (f'set(VELOX_{dep}_SOURCE_URL "file://{archive_dir}/{tarball}")
-')
+    override = 'set(VELOX_%s_SOURCE_URL "file://%s/%s")\n' % (dep, archive_dir, tarball)
     if override not in text:
         text = text.replace(marker, override + marker, 1)
         path.write_text(text)
