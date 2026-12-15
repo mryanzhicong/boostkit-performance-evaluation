@@ -208,7 +208,7 @@ def digest(path):
             sha.update(chunk)
     return sha.hexdigest()
 
-velocity_commit = os.environ.get("VELOX_SRC_COMMIT", "")
+velox_commit = os.environ.get("VELOX_SRC_COMMIT", "")
 gluten_commit = os.environ.get("GLUTEN_SRC_COMMIT", "")
 pathlib.Path(target).write_text(json.dumps({
     "variant": "optimized",
