@@ -581,7 +581,8 @@ package_bundle() {
 }
 run_log gluten-maven package_bundle || exit $?
 
-jar="$(ls -1 "$SRC"/gluten/gluten-bundle/target/gluten-velox-bundle-*.jar 2>/dev/null | head -n 1)"
-[[ -n "$jar" && -f "$jar" ]] || { log 'ERROR: gluten-bundle/target carries no bundle jar'; exit 30; }
+jar="$(ls -1 "$SRC"/gluten/package/target/gluten-velox-bundle-*.jar 2>/dev/null | head -n 1)"
+[[ -n "$jar" ]] || jar="$(find "$SRC"/gluten -maxdepth 3 -name 'gluten-velox-bundle-*.jar' -print -quit 2>/dev/null)"
+[[ -n "$jar" && -f "$jar" ]] || { log 'ERROR: the Gluten reactor produced no bundle jar'; exit 30; }
 cp "$jar" "$DIST/"
 log "produced bundle: $(basename "$jar")"
