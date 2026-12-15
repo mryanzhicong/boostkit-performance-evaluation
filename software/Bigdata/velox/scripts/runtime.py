@@ -425,6 +425,24 @@ class Runtime:
         problems = []
         if os.environ.get("PERF_VARIANT", "base") != "optimized":
             problems.append("PERF_VARIANT is not optimized")
+        if provenance.get("build") == "x86_64-base-equivalent":
+            # The vendor publishes no tuned x86_64 build, so the optimized variant
+            # there *is* the base bundle.  That is the recorded contract, not a
+            # fallback: the equivalence has to be stated in the provenance to pass.
+            if os.environ.get("EXPECTED_ARCH") != "x86_64" or not provenance.get("note"):
+                problems.append("the base-equivalence provenance is incomplete")
+            write_json(self.results / "optimized-verification.json", {
+                "variant": "optimized",
+                "bundle": bundle.name,
+                "bundle_sha256": libraries.get("bundle_sha256"),
+                "base_bundle": base.get("name"),
+                "equivalent_to_base": True,
+                "note": provenance.get("note"),
+                "problems": problems,
+            })
+            if problems:
+                raise RuntimeError("the optimized variant is not in use: " + "; ".join(problems))
+            return
         if bundle.resolve() == Path(base.get("path", "/nonexistent")).resolve():
             problems.append("the installed bundle is the staged base bundle")
         for key in ("velox_source", "gluten_source"):

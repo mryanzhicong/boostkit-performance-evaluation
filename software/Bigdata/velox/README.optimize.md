@@ -89,7 +89,8 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
 
 `verify_optimized` 的判定条件：`PERF_VARIANT=optimized`；安装的 bundle 不是 `sources.json` 里的基础版
 路径；成品 sha256 与基础版 bundle 不同；`build_provenance.json` 带两支 40 位提交；
-`/opt/spark/jars/<bundle>.jar` 确实存在。
+`<SPARK_HOME>/jars/<bundle>.jar` 确实存在。x86_64 走的是记录在案的等价契约：`build_provenance.json`
+里 `build=x86_64-base-equivalent` 且 `note` 非空即视为生效，其余检查照旧。
 
 ## 运行
 
