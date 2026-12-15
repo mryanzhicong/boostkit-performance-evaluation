@@ -306,6 +306,53 @@ PYX
             log "ERROR: cannot install $artifact as 15.0.0-gluten"; return 30
         }
     done
+    # The republished modules inherit parents and import the Arrow BOM through
+    # ${project.version}; republish every remaining Arrow module (jars and
+    # POM-only aggregators such as arrow-bom and arrow-java-root) so the bundle
+    # never resolves a 15.0.0-gluten descriptor from the network.
+    local other_dir other_name other_pom other_jar
+    for other_dir in "$m2"/org/apache/arrow/*/15.0.0; do
+        [[ -d "$other_dir" ]] || continue
+        other_name="$(basename "$(dirname "$other_dir")")"
+        [[ "$other_name" == arrow-vector || "$other_name" == arrow-memory-core \
+            || "$other_name" == arrow-memory-netty || "$other_name" == arrow-c-data \
+            || "$other_name" == arrow-dataset ]] && continue
+        other_pom="$(ls "$other_dir"/*.pom 2>/dev/null | head -n 1)"
+        [[ -n "$other_pom" ]] || continue
+        python3 - "$other_pom" "$ARROW_REPO/$other_name.pom" <<'PYX'
+import sys, xml.etree.ElementTree as ET
+pom, out = sys.argv[1], sys.argv[2]
+ET.register_namespace('', 'http://maven.apache.org/POM/4.0.0')
+NS = '{http://maven.apache.org/POM/4.0.0}'
+def localname(tag):
+    return tag.rsplit('}', 1)[-1]
+tree = ET.parse(pom)
+root = tree.getroot()
+children = list(root)
+for child in children:
+    if localname(child.tag) == 'version':
+        child.text = '15.0.0-gluten'
+        break
+else:
+    index = next((i for i, c in enumerate(children) if localname(c.tag) == 'artifactId'), 0) + 1
+    version = ET.Element(NS + 'version')
+    version.text = '15.0.0-gluten'
+    root.insert(index, version)
+tree.write(out)
+PYX
+        other_jar="$(ls "$other_dir"/*.jar 2>/dev/null | head -n 1)"
+        if [[ -n "$other_jar" ]]; then
+            mvn -q -B install:install-file -Dfile="$other_jar" \
+                -DpomFile="$ARROW_REPO/$other_name.pom" \
+                >>"$LOGS/arrow-install.log" 2>&1 || {
+                log "ERROR: cannot install $other_name as 15.0.0-gluten"; return 30; }
+        else
+            mvn -q -B install:install-file -Dfile="$ARROW_REPO/$other_name.pom" \
+                -DpomFile="$ARROW_REPO/$other_name.pom" \
+                >>"$LOGS/arrow-install.log" 2>&1 || {
+                log "ERROR: cannot install the $other_name POM as 15.0.0-gluten"; return 30; }
+        fi
+    done
     if ! ls "$m2"/org/apache/arrow/arrow-dataset/15.0.0-gluten/*.jar >/dev/null 2>&1; then
         log 'ERROR: arrow-dataset 15.0.0-gluten is missing from the local repository'
         return 30
