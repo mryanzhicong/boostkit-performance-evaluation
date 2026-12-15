@@ -246,7 +246,9 @@ install_arrow_artifacts() {
 SETTINGS
     # Previous runs may have left the old republished artifacts behind (with the
     # wrong parent versions), and Maven caches failed lookups; start clean.
-    rm -rf "$m2"/org/apache/arrow/*/15.0.0-gluten
+    # An earlier install step could write a POM over the 15.0.0 jars; drop the
+    # cached copies so dependency:get downloads the real artifacts again.
+    rm -rf "$m2"/org/apache/arrow/*/15.0.0 "$m2"/org/apache/arrow/*/15.0.0-gluten
     find "$m2"/org/apache/arrow -name '*.lastUpdated' -delete 2>/dev/null || true
     local patched="$OPT_ROOT/arrow-patched"
     rm -rf "$patched"
