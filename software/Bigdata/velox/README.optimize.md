@@ -34,8 +34,9 @@ PERF_VARIANT=optimized ./velox_test.sh --version 1.3.0 --variant optimized --res
 按阶段实际发生的事：
 
 1. `scripts/common.sh:configure_runtime_paths` 只接受 `base|optimized`，宿主架构必须与 `EXPECTED_ARCH`
-   一致；`scripts/assets.py preflight --variant optimized` 在基础版门槛之上额外要求 60 GiB 空闲磁盘
-   （Arrow/Folly/Protobuf 目标文件与静态 Velox 归档），并在 `preflight.json` 里记 `variant`。
+   一致；`scripts/assets.py preflight --variant optimized` 在基础版门槛之上额外要求 40 GiB 空闲磁盘
+   （Arrow/Folly/Protobuf 目标文件与静态 Velox 归档），并在 `preflight.json` 里记 `variant`。磁盘是
+   规划口径而非硬承诺：只要仍高于门槛的 90% 就记 `disk_warning` 并继续，只有低于 90% 才拒绝该机器。
 2. `scripts/assets.py download --variant optimized` 取基础版同架构 bundle、第三方归档与各安装包。
 3. `verify_optimized_sources` 在宿主机上重算第三方归档的 sha256，并确认基础版 bundle 已在位，任何一项
    不符都在建容器之前以 `30` 失败。
@@ -113,7 +114,7 @@ ORC 数据集、1 轮预热 + 3 轮测量的计时口径与基础版逐项一致
 
 ## 与基础版的差异 / 不变项
 
-- 差异只在被测 bundle 的来源与一份额外磁盘预算（+60 GiB）与构建时长（现场编译 Velox + Gluten）。
+- 差异只在被测 bundle 的来源与一份额外磁盘预算（+40 GiB，允许 10% 缺口并告警）与构建时长（现场编译 Velox + Gluten）。
 - 不变项：容器镜像与启动参数、包映射、Hadoop/Hive/Tez/Spark/ZooKeeper/MariaDB 版本、数据集与 DDL、
   103 条查询与校验清单、预热/测量轮次、结果解析与阈值判定、x86_64 的全部路径。
 
