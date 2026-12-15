@@ -154,7 +154,10 @@ build_velox_optimized() {
         log_message "x86_64 optimized is the base bundle (no tuned build for this architecture)"
         source "$SCRIPT_DIR/scripts/builders/base.sh"
         build_velox_base || return $?
+        # The equivalence note has to exist before the gate reads it, and the gate
+        # still has to run so the results carry its verdict like the tuned build.
         write_equivalence_provenance || return 30
+        container_exec verify_optimized || return 30
         return 0
     fi
     python3 "$SCRIPT_DIR/scripts/assets.py" download --variant optimized || return 30
