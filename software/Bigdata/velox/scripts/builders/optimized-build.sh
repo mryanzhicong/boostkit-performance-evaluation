@@ -61,7 +61,17 @@ git_clone_pinned() {
         source_url="$staged"
         log "$name: cloning from the staged bundle $staged"
     fi
-    run_log "$name-clone" git "${proxy[@]}" clone --depth 1 --branch "$ref" "$source_url" "$dir" || return $?
+    if [[ "$source_url" == *.bundle ]]; then
+        # A bundle has no remote branch to check out by name: clone its objects and
+        # detach at the pinned commit.
+        run_log "$name-clone" git clone --no-checkout "$source_url" "$dir" || return $?
+        git -C "$dir" checkout --detach "$commit" >/dev/null 2>&1 || {
+            log "ERROR: $name bundle does not contain $commit"
+            return 30
+        }
+    else
+        run_log "$name-clone" git "${proxy[@]}" clone --depth 1 --branch "$ref" "$source_url" "$dir" || return $?
+    fi
     local actual
     actual="$(git -C "$dir" rev-parse HEAD)"
     if [[ "$actual" != "$commit" ]]; then

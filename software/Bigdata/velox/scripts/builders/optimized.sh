@@ -176,10 +176,11 @@ build_velox_optimized() {
     opt_root="$(VELOX_OPTIMIZED_ROOT)"
     bundle_root="$opt_root/dist"
     base_bundle="$(python3 -c 'import json,os,sys; print(json.load(open(os.environ["PERF_WORK_DIR"]+"/sources.json"))["velox_bundle"]["path"])')"
-    local -a proxy=()
+    local -a proxy=() staged_env=()
     [[ -z "${PERF_PROXY:-}" ]] || proxy=(-e "http_proxy=$PERF_PROXY" -e "https_proxy=$PERF_PROXY")
+    [[ ! -d "${VELOX_STAGED_SRC:-}" ]] || staged_env=(-e "VELOX_STAGED_SRC=/staged-sources")
     log_message "building the tuned Velox/Gluten bundle inside $VELOX_CONTAINER"
-    if ! docker exec "${proxy[@]}" \
+    if ! docker exec "${proxy[@]}" "${staged_env[@]}" \
         -e "PERF_WORK_DIR=$PERF_WORK_DIR" -e "RESULTS_DIR=$RESULTS_DIR" -e "JOBS=$(nproc)" \
         -e "VELOX_SRC_URL=$VELOX_SRC_URL" -e "VELOX_SRC_REF=$VELOX_SRC_REF" -e "VELOX_SRC_COMMIT=$VELOX_SRC_COMMIT" \
         -e "GLUTEN_SRC_URL=$GLUTEN_SRC_URL" -e "GLUTEN_SRC_REF=$GLUTEN_SRC_REF" -e "GLUTEN_SRC_COMMIT=$GLUTEN_SRC_COMMIT" \
