@@ -72,6 +72,14 @@ DISK_TOLERANCE = 0.9
 # the bundle carries and then links the in-container Boost 1.84 build).
 VELOX_STAGED_DIR = Path("/home/runner/software/velox/packages")
 STAGED_CACHES = [VELOX_STAGED_DIR]
+# STAGED_CACHES is the operator's read-only input: nothing here writes to it.  The
+# runner keeps its own writable cache next to it, so a file this case downloaded
+# once is reused by every later run instead of being fetched again (the tuned
+# build pulls a 474 MB third-party archive).  `download()` writes back to it after
+# a successful fetch.  The per-user fallback keeps a runner whose shared tree is
+# not writable from losing the cache.
+VELOX_CACHE_DIRS = [Path(os.environ.get("VELOX_CACHE_DIR", "/home/runner/software/velox/cache")),
+                    Path.home() / ".cache" / "boostkit-perf" / "velox"]
 # The operator keeps the prebuilt bundle on the pipeline server instead of the
 # offline runner cache. Copy it into the staging cache (and verify the digest)
 # before the build stage, so x86_64 runs do not depend on a manual pre-stage.
@@ -148,6 +156,34 @@ def largest_under(root: Path, limit: int = 6) -> list:
         if size.isdigit() and path and Path(path) != root:
             rows.append({"path": path, "bytes": int(size)})
     return sorted(rows, key=lambda row: row["bytes"], reverse=True)[:limit]
+
+def link_or_copy(source: Path, target: Path) -> None:
+    """Move a cached file into the run directory without rewriting its bytes."""
+    if target.exists():
+        target.unlink()
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
+
+
+def publish_cache(path: Path, algorithm: str, expected: str) -> None:
+    """Keep this run's download in the shared cache so later runs stay offline."""
+    for directory in VELOX_CACHE_DIRS:
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            target = directory / path.name
+            if target.is_file() and digest(target, algorithm) == expected:
+                return
+            part = target.with_name(target.name + ".part")
+            shutil.copyfile(path, part)
+            part.rename(target)
+            print(f"[deps] cached {path.name} in {directory} for later runs", flush=True)
+            return
+        except OSError as error:
+            print(f"[deps] WARNING: cannot cache {path.name} in {directory}: {error}",
+                  flush=True)
+
 
 def preflight(work: Path, results: Path, variant: str = "base",
               arch: str = "x86_64") -> None:
@@ -284,13 +320,14 @@ def download(work: Path, results: Path, arch: str, variant: str = "base") -> Non
     for key, (url, algorithm, expected) in selected.items():
         target = archives / url.rsplit("/", 1)[-1]
         caches = [*[c / target.name for c in STAGED_CACHES],
+                  *[c / target.name for c in VELOX_CACHE_DIRS],
                   Path("/home/runner/software/spark/packages") / target.name]
         cached = next((c for c in caches if c.is_file() and digest(c, algorithm) == expected), None)
         target_ok = target.is_file() and digest(target, algorithm) == expected
         if cached is not None:
             print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
             if not target_ok:
-                shutil.copyfile(cached, target)
+                link_or_copy(cached, target)
         elif target_ok:
             print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
         else:
@@ -302,12 +339,13 @@ def download(work: Path, results: Path, arch: str, variant: str = "base") -> Non
             except subprocess.CalledProcessError as error:
                 raise fail(
                     f"{key}: download failed from {url}: expected {algorithm}={expected}; "
-                    f"target {target}; pre-stage the verified file in {VELOX_STAGED_DIR}") from error
+                    f"target {target}; place the verified file in {VELOX_STAGED_DIR}") from error
             actual = digest(part, algorithm)
             if actual != expected:
                 raise fail(f"{key}: checksum mismatch for {part}: {algorithm} expected "
                            f"{expected}, got {actual}")
             part.rename(target)
+            publish_cache(target, algorithm, expected)
         actual = digest(target, algorithm)
         if actual != expected:
             raise fail(f"{key}: checksum mismatch for {target}: {algorithm} expected "
@@ -317,13 +355,14 @@ def download(work: Path, results: Path, arch: str, variant: str = "base") -> Non
     for key, (filename, algorithm, expected) in ARCH_STAGED[arch].items():
         target = archives / filename
         expected_path = VELOX_STAGED_DIR / filename
-        cached = next((c / filename for c in STAGED_CACHES
-                       if (c / filename).is_file() and digest(c / filename, algorithm) == expected), None)
+        caches = [*[c / filename for c in STAGED_CACHES], *[c / filename for c in VELOX_CACHE_DIRS]]
+        cached = next((c for c in caches
+                       if c.is_file() and digest(c, algorithm) == expected), None)
         target_ok = target.is_file() and digest(target, algorithm) == expected
         if cached is not None:
             print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
             if not target_ok:
-                shutil.copyfile(cached, target)
+                link_or_copy(cached, target)
         elif target_ok:
             print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
         else:
@@ -341,15 +380,14 @@ def download(work: Path, results: Path, arch: str, variant: str = "base") -> Non
     write_json(work / "sources.json", records)
 
 if __name__ == "__main__":
-    work, results = Path(os.environ["PERF_WORK_DIR"]), Path(os.environ["RESULTS_DIR"])
-    variant = "base"
-    if "--variant" in sys.argv:
-        variant = sys.argv[sys.argv.index("--variant") + 1]
+    command = sys.argv[1] if len(sys.argv) > 1 else ""
+    variant = sys.argv[sys.argv.index("--variant") + 1] if "--variant" in sys.argv else "base"
     if variant not in ("base", "optimized"):
         raise SystemExit(f"Unknown variant: {variant}")
-    if sys.argv[1] == "preflight":
+    work, results = Path(os.environ["PERF_WORK_DIR"]), Path(os.environ["RESULTS_DIR"])
+    if command == "preflight":
         preflight(work, results, variant, os.environ.get("EXPECTED_ARCH", "x86_64"))
-    elif sys.argv[1] == "download":
+    elif command == "download":
         download(work, results, os.environ["EXPECTED_ARCH"], variant)
     else:
         raise SystemExit("Unknown assets command")

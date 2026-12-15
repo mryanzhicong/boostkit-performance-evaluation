@@ -35,9 +35,10 @@ bundle 并记录等价关系。调优版的来源、构建与生效检查见 [RE
 
 ### 1. 获取顺序与校验
 
-三段式：公共离线目录 `/home/runner/software/velox/packages/`（同机 Spark 用例的
-`/home/runner/software/spark/packages/` 作为 Apache 包的命中点）→ 本任务 `${PERF_WORK_DIR}/downloads/`
-→ 官方发布地址。命中缓存的判定标准是**发布校验值逐字相符**，不只看文件名。按架构的包与校验值：
+四段式：公共离线目录 `/home/runner/software/velox/packages/`（同机 Spark 用例的
+`/home/runner/software/spark/packages/` 作为 Apache 包的命中点）→ runner 自有缓存
+`/home/runner/software/velox/cache/` → 本任务 `${PERF_WORK_DIR}/downloads/` → 官方发布地址。
+命中缓存的判定标准是**发布校验值逐字相符**，不只看文件名。按架构的包与校验值：
 
 | 组件 | 归档 | 校验算法与发布校验值 | 获取方式 |
 |---|---|---|---|
@@ -87,14 +88,18 @@ docker run --rm --network=none "${IMAGE}" cat /etc/os-release   # 必须是 24.0
 
 ### 本地依赖（离线预置）
 
-依赖解析严格按「本地 → 本次运行缓存 → 下载」的顺序，任一步校验通过就不再联网：
+依赖解析严格按「运维预置 → runner 自有缓存 → 本次运行缓存 → 下载」的顺序，任一步校验通过就不再联网：
 
 1. **本地预置** `/home/runner/software/velox/packages/`（Apache 包同时查
    `/home/runner/software/spark/packages/`）：文件存在且摘要与下表逐字相符才算命中。该目录是 runner 的
    只读输入，脚本不会写入。
-2. **本次运行缓存** `${PERF_WORK_DIR}/downloads/`：上一轮已经校验过的副本，摘要仍相符就直接复用。
-3. **下载**：只有前两处都没有合格副本时才访问官方地址。onebox 的 Gluten/Velox 包没有公开下载地址，
-   第 3 步对它们不存在，缺件只能预置。
+2. **runner 自有缓存** `/home/runner/software/velox/cache/`（可用 `VELOX_CACHE_DIR` 覆盖）：本用例唯一会写
+   的目录。命中后按**硬链接**取进本次运行目录，既不复制 474 MB 的第三方归档也不联网；调优版的
+   `velox_3rdparty_rely.tar.gz` 也落在这里。
+3. **本次运行缓存** `${PERF_WORK_DIR}/downloads/`：本轮已经校验过的副本，摘要仍相符就直接复用。
+4. **下载**：只有前三处都没有合格副本时才访问官方地址，成功后**自动写回第 2 步的缓存**，所以同一个文件
+   只会下载一次。onebox 的 Gluten/Velox 包没有公开下载地址，第 4 步对它们不存在，缺件只能预置或来自
+   构建服务器 / release 镜像。
 
 每个文件的命中或下载都会以 `[deps] using pre-downloaded …` / `[deps] downloading …` 记录；缺件、下载失败或
 摘要不符时，`[deps] ERROR:` 行给出**本地绝对路径与期望摘要**（摘要不符时同时给出实际值），构建阶段以
@@ -151,6 +156,7 @@ cp gluten-velox-bundle-spark3.5_2.12-openEuler_24.03_aarch_64-1.3.0.jar \
 cd software/Bigdata/velox
 python3 scripts/check_staged_deps.py                  # 两架构 + 公共件，逐文件打印摘要
 python3 scripts/check_staged_deps.py --arch aarch64   # 只查本次运行真正需要的集合
+python3 scripts/check_staged_deps.py --variant optimized  # 调优版：把第三方归档一并算进必需件
 python3 scripts/check_staged_deps.py --json           # 机器可读，便于运维脚本消费
 python3 scripts/check_staged_deps.py --packages-dir /path/to/packages  # 校验别处的副本
 ```
@@ -158,9 +164,14 @@ python3 scripts/check_staged_deps.py --packages-dir /path/to/packages  # 校验�
 脚本只读，不复制、不下载、不修复；任何缺件或摘要不符都以退出码 1 结束，并给出文件绝对路径与期望/实际
 摘要。默认 `--arch both` 会把 aarch64 与 x86_64 两套都查出来，便于提前发现预置缺口；aarch64 运行实际需要
 aarch64 bundle + `velox-deps`（外加 Boost 1.84 源码），x86_64 运行只需要 x86_64 bundle（外加 gflags/glog/re2 三个源码包）。
+`--variant optimized` 额外要求 `velox_3rdparty_rely.tar.gz`，缺了它调优构建会在 gflags 阶段回落到 github.com。
 
-**脚本不会把下载结果写回 `/home/runner/software`**：缓存落在 `${PERF_WORK_DIR}/downloads/`，运行结束随工作
-目录清理。需要补预置件时，用 `check_staged_deps.py` 定位缺哪个文件，再从 onebox 拷贝到预置目录。
+没有预置也不影响正确性：**运行期下载成功的文件会自动写回 runner 缓存**，因此同一个文件只会下载一次；第二次
+运行起 `download` 直接从缓存硬链接取用，不再联网。缓存目录 `/home/runner/software/velox/cache` 可用
+`VELOX_CACHE_DIR` 覆盖，共享目录不可写时退回 `~/.cache/boostkit-perf/velox`。预置目录本身仍保持只读，脚本不会写入。
+
+预置是运维动作，不随代码发布：把上面列出的文件按**原文件名**放进 `/home/runner/software/velox/packages/`，
+用 `check_staged_deps.py` 确认摘要逐字相符即可；脚本只认文件名 + 摘要，不关心文件是怎么送进去的。
 
 #### 容器镜像归档的 `.sha256sum`
 
@@ -438,8 +449,8 @@ bash velox_test.sh --version 1.3.0 --variant base --results-dir /tmp/velox-resul
   等）均按被参考的测试文档第 10.2 节执行；数据库换成与本机其它用例同一份 SF100 decimal ORC 负载。
 - **有意偏差**：
   1. 文档的 bundle 与 `.so` 包只在内网 onebox 文件服务上分发，离线 runner 不可达；本用例由运维预置到
-     `/home/runner/software/velox/packages/`，构建时按 SHA-256 校验后复制，任何一项缺失即失败
-     （公共 Maven/Apache 归档里只有 x86_64 的 bundle）。
+     `/home/runner/software/velox/packages/`，构建时按 SHA-256 校验后硬链接（跨文件系统时复制）进本轮目录，
+     任何一项缺失即失败（公共 Maven/Apache 归档里只有 x86_64 的 bundle）。
   2. 加载方式按文档：`spark.gluten.loadLibFromJar=false`，`libgluten.so`/`libvelox.so` 解到 `/opt/velox/`
      并由 `ldconfig` 登记；与文档的唯一差别是 bundle 另存一份进 `$SPARK_HOME/jars/`——Spark 的
      `ColumnarShuffleManager` 在插件初始化之前就要被解析，只配 `extraClassPath` 会先报
