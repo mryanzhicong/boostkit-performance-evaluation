@@ -54,7 +54,14 @@ git_clone_pinned() {
         proxy=(-c "http.proxy=$http_proxy" -c "https.proxy=$http_proxy")
     fi
     rm -rf "$dir"
-    run_log "$name-clone" git "${proxy[@]}" clone --depth 1 --branch "$ref" "$url" "$dir" || return $?
+    # Prefer the staged bundle so the clone needs no network; the pinned commit
+    # check below is what keeps a stale bundle from silently changing the build.
+    local staged="${VELOX_STAGED_SRC:-}/$name.bundle" source_url="$url"
+    if [[ -n "${VELOX_STAGED_SRC:-}" && -f "$staged" ]]; then
+        source_url="$staged"
+        log "$name: cloning from the staged bundle $staged"
+    fi
+    run_log "$name-clone" git "${proxy[@]}" clone --depth 1 --branch "$ref" "$source_url" "$dir" || return $?
     local actual
     actual="$(git -C "$dir" rev-parse HEAD)"
     if [[ "$actual" != "$commit" ]]; then
@@ -238,34 +245,106 @@ run_log arrow-artifacts install_arrow_artifacts || exit $?
 # ---------------------------------------------------------------------------
 # 5. Gluten C++ backend against the installed Velox
 # ---------------------------------------------------------------------------
-# Gluten's CMake looks dependencies up as installed packages, but Velox consumes
-# its own gflags/glog/fmt/folly/... through FetchContent and never installs them.
-# Publish what the Velox build already compiled into a private prefix next to the
-# build tree: the backend then links the very libraries Velox was built against
-# instead of a system copy whose ABI or version may differ.
-publish_velox_deps() {
+# Gluten looks dependencies up as installed packages, but Velox consumes its own
+# gflags/glog/fmt/folly through FetchContent and never installs them.  Publish
+# the ones whose install rules work, and synthesise configs for the two whose
+# packages the Velox recipe cannot export: gflags 2.2.2 ships a config that
+# forgets to include its own targets file (so a COMPONENTS static lookup fails),
+# and folly-no-export.patch strips folly's install(EXPORT) entirely.  The backend
+# then links the very libraries Velox was built against instead of a system copy
+# whose ABI or version may differ.
+prepare_velox_gluten_deps() {
     local velox_build="$1" prefix="$2" dep
-    local -a prefixes=("$prefix")
-    for dep in gflags glog fmt folly simdjson re2 duckdb; do
+    mkdir -p "$prefix"
+    for dep in glog fmt simdjson xsimd; do
         [[ -d "$velox_build/_deps/$dep-build" ]] || continue
-        cmake --install "$velox_build/_deps/$dep-build" --prefix "$prefix" \
-            >/dev/null 2>&1 || true
-        # Package configs (Folly, simdjson, re2) are generated into the build dir
-        # and only copied by the install step; point CMake at both.
-        prefixes+=("$velox_build/_deps/$dep-build")
+        cmake --install "$velox_build/_deps/$dep-build" --prefix "$prefix" >/dev/null 2>&1 || true
     done
-    printf '%s\n' "$(IFS=';'; echo "${prefixes[*]}")"
+    local gflags_build="$OPT_ROOT/.gflags-build"
+    # libgluten is a shared object, so the static archives it links have to be
+    # position independent as well.
+    run_log gluten-deps-gflags cmake -S "$velox_build/_deps/gflags-src" -B "$gflags_build" \
+        -DCMAKE_INSTALL_PREFIX="$prefix" -DCMAKE_BUILD_TYPE=Release \
+        -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTING=OFF -DINSTALL_GTEST=OFF \
+        -DCMAKE_POSITION_INDEPENDENT_CODE=ON || exit $?
+    run_log gluten-deps-gflags-install cmake --build "$gflags_build" --target install -j "$JOBS" || exit $?
+    cat > "$prefix/lib/cmake/gflags/gflags-config.cmake" <<'CMAKE'
+include("${CMAKE_CURRENT_LIST_DIR}/gflags-nonamespace-targets.cmake")
+set(GFLAGS_INCLUDE_DIR "${CMAKE_CURRENT_LIST_DIR}/../../../include")
+# Findglog looks for gflags_static / gflags::gflags_static depending on the
+# archive it found; expose both spellings whatever the installed targets use.
+if(NOT TARGET gflags_static AND TARGET gflags::gflags_static)
+  add_library(gflags_static INTERFACE IMPORTED)
+  set_target_properties(gflags_static PROPERTIES INTERFACE_LINK_LIBRARIES gflags::gflags_static)
+endif()
+if(NOT TARGET gflags::gflags_static AND TARGET gflags_static)
+  add_library(gflags::gflags_static INTERFACE IMPORTED)
+  set_target_properties(gflags::gflags_static PROPERTIES INTERFACE_LINK_LIBRARIES gflags_static)
+endif()
+CMAKE
+    # Boost 1.84's release tarball is the modular layout: each library carries
+    # its own include/boost subdirectory and there is no merged top level boost/
+    # tree, which find_package(Boost) cannot read.  Link the subdirectories into
+    # one tree; the links have to be absolute because FindBoost reads the files.
+    local boost_src boost_include="$OPT_ROOT/boost-include" hdr
+    for boost_src in "$OPT_ROOT/boost" "$velox_build/_deps/boost-src" "$THIRD_PARTY/boost-src"; do
+        [[ -d "$boost_src/libs" ]] || continue
+        mkdir -p "$boost_include/boost"
+        for hdr in "$boost_src"/libs/*/include/boost/*; do
+            [[ -e "$hdr" ]] || continue
+            ln -sfn "$(realpath "$hdr")" "$boost_include/boost/$(basename "$hdr")"
+        done
+        break
+    done
+    [[ -f "$boost_include/boost/version.hpp" ]] || {
+        log 'ERROR: the Velox third-party archive carries no usable Boost include tree'
+        exit 30
+    }
+    local folly_lib="$velox_build/_deps/folly-build/libfolly.a"
+    local fmt_lib gflags_lib glog_lib folly_extra
+    fmt_lib="$(ls "$prefix"/lib/libfmt.a "$prefix"/lib64/libfmt.a 2>/dev/null | head -n 1)"
+    gflags_lib="$(ls "$prefix"/lib/libgflags.a "$prefix"/lib64/libgflags.a 2>/dev/null | head -n 1)"
+    glog_lib="$(ls "$prefix"/lib/libglog.a "$prefix"/lib64/libglog.a 2>/dev/null | head -n 1)"
+    [[ -f "$folly_lib" ]] || { log "ERROR: Velox did not keep $folly_lib"; exit 30; }
+    folly_extra="pthread;dl;rt;z;m"
+    for lib in "$fmt_lib" "$gflags_lib" "$glog_lib"; do
+        [[ -n "$lib" ]] && folly_extra="$folly_extra;$lib"
+    done
+    mkdir -p "$prefix/lib/cmake/folly"
+    cat > "$prefix/lib/cmake/folly/folly-config.cmake" <<CMAKE
+set(Folly_FOUND TRUE)
+if(NOT TARGET Folly::folly)
+  add_library(Folly::folly STATIC IMPORTED)
+  set_target_properties(Folly::folly PROPERTIES
+    IMPORTED_LOCATION "$folly_lib"
+    INTERFACE_INCLUDE_DIRECTORIES "$velox_build/_deps/folly-src;$velox_build/_deps/folly-build;$boost_include"
+    INTERFACE_LINK_LIBRARIES "$folly_extra"
+  )
+endif()
+if(NOT TARGET Folly::follybenchmark)
+  add_library(Folly::follybenchmark STATIC IMPORTED)
+  set_target_properties(Folly::follybenchmark PROPERTIES
+    IMPORTED_LOCATION "$folly_lib"
+    INTERFACE_INCLUDE_DIRECTORIES "$velox_build/_deps/folly-src;$velox_build/_deps/folly-build;$boost_include"
+  )
+endif()
+CMAKE
+    printf '%s\n' "$prefix;$prefix/lib;$prefix/lib64;$prefix/lib/cmake"
 }
 
 build_gluten_cpp() {
     local velox_build="$SRC/velox/_build/release"
     local arrow_home="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep"
     local deps_prefix="$OPT_ROOT/deps"
+    local boost_include="$OPT_ROOT/boost-include"
     local protobuf_build="$velox_build/_deps/protobuf-build"
     local protobuf_src="$velox_build/_deps/protobuf-src"
     local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
+    # The Velox JNI wrapper includes <xsimd/xsimd.hpp> from Velox's own FetchContent
+    # tree; Gluten never adds that include directory itself.
     local -a args=(
         -DBUILD_VELOX_BACKEND=ON
+        -DCMAKE_CXX_FLAGS="-Wno-missing-field-initializers -I$velox_build/_deps/xsimd-src/include"
         -DCMAKE_BUILD_TYPE=Release
         -DVELOX_HOME="$SRC/velox"
         -DVELOX_BUILD_PATH="$velox_build"
@@ -283,13 +362,10 @@ build_gluten_cpp() {
     [[ -f "$thrift_include/thrift/TApplicationException.h" ]] && args+=(-DTHRIFT_INCLUDE_DIR="$thrift_include")
     [[ -d "$arrow_home/install" ]] && args+=(-DARROW_HOME="$arrow_home")
     local dep_prefixes
-    dep_prefixes="$(publish_velox_deps "$velox_build" "$deps_prefix")"
+    dep_prefixes="$(prepare_velox_gluten_deps "$velox_build" "$deps_prefix")"
     [[ -n "$dep_prefixes" ]] && args+=(-DCMAKE_PREFIX_PATH="$dep_prefixes")
-    # Findglog only searches GLOG_LIBRARYDIR and GLOG_INCLUDEDIR; keep a pointer at
-    # the published copy for layouts the install rules do not cover.
-    if [[ -f "$deps_prefix/lib/libglog.a" ]]; then
-        args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib" -DGLOG_INCLUDEDIR="$deps_prefix/include")
-    fi
+    [[ -d "$deps_prefix/lib64" ]] && args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib64" -DGLOG_INCLUDEDIR="$deps_prefix/include")
+    args+=(-Dgflags_DIR="$deps_prefix/lib/cmake/gflags" -DBoost_INCLUDE_DIR="$boost_include")
     rm -rf "$SRC/gluten/cpp/build"
     mkdir -p "$SRC/gluten/cpp/build"
     cd "$SRC/gluten/cpp/build"

@@ -20,6 +20,12 @@ GLUTEN_SRC_URL="${GLUTEN_SRC_URL:-https://gitcode.com/openeuler/Gluten}"
 GLUTEN_SRC_REF="${GLUTEN_SRC_REF:-gluten_1.3.0_velox_930}"
 GLUTEN_SRC_COMMIT="${GLUTEN_SRC_COMMIT:-dbf01f3c4d88f318dd29282df0ce2b8f08d68492}"
 export VELOX_SRC_URL VELOX_SRC_REF VELOX_SRC_COMMIT GLUTEN_SRC_URL GLUTEN_SRC_REF GLUTEN_SRC_COMMIT
+# Pre-staged inputs that replace the two remaining runtime downloads: a local
+# RPM repository for the build container (offline dnf) and git bundles for the
+# two pinned sources (no gitcode clone).  Both are optional; a host that does
+# not carry them keeps the network path.
+export VELOX_STAGED_RPMS="${VELOX_STAGED_RPMS:-/home/runner/software/velox/rpms}"
+export VELOX_STAGED_SRC="${VELOX_STAGED_SRC:-/home/runner/software/velox/sources}"
 
 VELOX_OPTIMIZED_ROOT() { printf '%s/optimized' "$PERF_WORK_DIR"; }
 
