@@ -276,6 +276,21 @@ POM
     log "built unshaded patched Arrow jar ($(du -h "$out" | cut -f1))"
 }
 
+# Per-artifact package split: the gluten-package enforcer rejects duplicate
+# classes across Arrow modules, so each republished jar gets only its own
+# packages from the plain (unshaded) jar.
+_arrow_artifact_prefixes() {
+    case "$1" in
+        arrow-format) printf '%s\n' 'org/apache/arrow/flatbuf/*' 'org/apache/arrow/util/*' ;;
+        arrow-memory-core) printf '%s\n' 'org/apache/arrow/memory/*' ;;
+        arrow-memory-netty|arrow-memory-unsafe) printf '%s\n' 'org/apache/arrow/memory/netty/*' ;;
+        arrow-vector) printf '%s\n' 'org/apache/arrow/vector/*' ;;
+        arrow-c-data) printf '%s\n' 'org/apache/arrow/c/*' ;;
+        arrow-dataset) printf '%s\n' 'org/apache/arrow/dataset/*' ;;
+        *) printf '%s\n' "org/apache/arrow/$(printf '%s' "$1" | sed 's/^arrow-//;s/-/_/g')/*" ;;
+    esac
+}
+
 install_arrow_artifacts() {
     local m2="$HOME/.m2/repository"
     mkdir -p "$ARROW_REPO" "$HOME/.m2"
@@ -297,7 +312,7 @@ SETTINGS
     rm -rf "$m2"/org/apache/arrow/*/15.0.0 "$m2"/org/apache/arrow/*/15.0.0-gluten
     find "$m2"/org/apache/arrow -name '*.lastUpdated' -delete 2>/dev/null || true
     build_plain_arrow_jar || return 30
-    local artifact jar pom target
+    local artifact jar pom target prefixes split_dir
     for artifact in arrow-vector arrow-memory-core arrow-memory-netty arrow-c-data arrow-dataset; do
         mvn -q -B dependency:get -Dartifact="org.apache.arrow:$artifact:15.0.0" \
             >>"$LOGS/arrow-fetch.log" 2>&1 || {
@@ -306,10 +321,17 @@ SETTINGS
         pom="$(find "$m2" -name "$artifact-15.0.0.pom" -print -quit)"
         [[ -n "$pom" ]] || { log "ERROR: $artifact pom missing in $m2"; return 30; }
         target="$ARROW_REPO/$artifact.jar"
-        # The patched Arrow classes must be compiled against plain package names;
-        # the base bundle carries them relocated, so unshade them once (see
-        # build_plain_arrow_jar) and use that jar for every Arrow artifact.
-        cp "$ARROW_REPO/arrow-plain.jar" "$target"
+        # The patched Arrow classes must be compiled against plain package
+        # names; the base bundle carries them relocated, so unshade them once
+        # (build_plain_arrow_jar).  Each artifact receives only its own
+        # packages: gluten-package bans duplicate classes across modules.
+        split_dir="$ARROW_REPO/split"
+        rm -rf "$split_dir" && mkdir -p "$split_dir"
+        prefixes="$(_arrow_artifact_prefixes "$artifact")"
+        # shellcheck disable=SC2086  # newline separated glob patterns
+        ( cd "$split_dir" && unzip -q "$ARROW_REPO/arrow-plain.jar" $prefixes 2>/dev/null || true )
+        ( cd "$split_dir" && jar cf "$target" . ) || {
+            log "ERROR: cannot assemble $artifact from the plain Arrow jar"; return 30; }
 
         # Only the project version changes: the parent and dependency versions
         # stay at 15.0.0 so their descriptors keep resolving from Maven Central
