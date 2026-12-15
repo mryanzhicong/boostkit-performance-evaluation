@@ -145,6 +145,9 @@ pin = {
     "glog.cmake": ("GLOG", "glog-v0.6.0.tar.gz"),
     "fmt.cmake": ("FMT", "fmt-10.1.1.tar.gz"),
     "icu.cmake": ("ICU4C", "icu4c-72_1-src.tgz"),
+    # Folly sits in a subdirectory module and assigns a versioned github URL
+    # before it resolves FOLLY, so it needs the same override as the others.
+    "folly/CMakeLists.txt": ("FOLLY", "folly-2024.07.01.00.tar.gz"),
 }
 for name, (dep, tarball) in pin.items():
     path = module_dir / name
