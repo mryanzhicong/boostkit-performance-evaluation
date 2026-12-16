@@ -125,7 +125,10 @@ REPO' || return 30
         log_message 'installing from the pre-staged RPM repository (no network)'
     fi
     local -a repo_opts=()
-    [[ -n "$staged_rpms" ]] && repo_opts=(--disablerepo='*' --enablerepo=velox-staged)
+    # The staged closure is built from the newest openEuler 24.03 SP release,
+    # so it must be allowed to replace the base image's older SP packages
+    # (python3-devel and friends) instead of failing the transaction.
+    [[ -n "$staged_rpms" ]] && repo_opts=(--disablerepo='*' --enablerepo=velox-staged --allowerasing)
     while (( attempt <= 5 )); do
         # shellcheck disable=SC2086  # the package list is newline separated on purpose
         if docker exec "$VELOX_CONTAINER" dnf install -y \
