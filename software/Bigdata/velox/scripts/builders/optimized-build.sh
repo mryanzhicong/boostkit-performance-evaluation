@@ -477,6 +477,54 @@ run_log arrow-artifacts install_arrow_artifacts || exit $?
 prepare_velox_gluten_deps() {
     local velox_build="$1" prefix="$2" dep
     mkdir -p "$prefix"
+    # Registry-image mode: Velox configured against the image's prebuilt
+    # dependency tree, so it never fetched gflags/glog/fmt/folly itself and
+    # there is no _deps source or build directory to publish.  Wrap the image's
+    # archives in the same config shims Gluten expects.
+    if [[ ! -d "$velox_build/_deps/gflags-src" ]]; then
+        local sys=/usr/local
+        local gflags_lib fmt_lib folly_lib glog_lib
+        gflags_lib="$(ls "$sys"/lib/libgflags.a "$sys"/lib64/libgflags.a 2>/dev/null | head -n 1)"
+        fmt_lib="$(ls "$sys"/lib/libfmt.a "$sys"/lib64/libfmt.a 2>/dev/null | head -n 1)"
+        folly_lib="$(ls "$sys"/lib/libfolly.a "$sys"/lib64/libfolly.a 2>/dev/null | head -n 1)"
+        glog_lib="$(ls "$sys"/lib/libglog.a "$sys"/lib64/libglog.a 2>/dev/null | head -n 1)"
+        if [[ -z "$gflags_lib" || -z "$folly_lib" ]]; then
+            log 'ERROR: the registry image carries no static gflags/folly for Gluten'
+            exit 30
+        fi
+        mkdir -p "$prefix/lib/cmake/gflags" "$prefix/lib/cmake/folly"
+        cat > "$prefix/lib/cmake/gflags/gflags-config.cmake" <<CMAKE
+set(gflags_FOUND TRUE)
+set(gflags_static_FOUND TRUE)
+if(NOT TARGET gflags::gflags_static)
+  add_library(gflags::gflags_static STATIC IMPORTED)
+  set_target_properties(gflags::gflags_static PROPERTIES
+    IMPORTED_LOCATION "$gflags_lib"
+    INTERFACE_INCLUDE_DIRECTORIES "$sys/include")
+endif()
+if(NOT TARGET gflags_static)
+  add_library(gflags_static INTERFACE IMPORTED)
+  set_target_properties(gflags_static PROPERTIES INTERFACE_LINK_LIBRARIES gflags::gflags_static)
+endif()
+CMAKE
+        local folly_extra="pthread;dl;rt;z;m"
+        for dep in "$fmt_lib" "$gflags_lib" "$glog_lib"; do
+            [[ -n "$dep" ]] && folly_extra="$folly_extra;$dep"
+        done
+        cat > "$prefix/lib/cmake/folly/folly-config.cmake" <<CMAKE
+set(Folly_FOUND TRUE)
+if(NOT TARGET Folly::folly)
+  add_library(Folly::folly STATIC IMPORTED)
+  set_target_properties(Folly::folly PROPERTIES
+    IMPORTED_LOCATION "$folly_lib"
+    INTERFACE_INCLUDE_DIRECTORIES "$sys/include"
+    INTERFACE_LINK_LIBRARIES "$folly_extra")
+endif()
+CMAKE
+        : > "$prefix/.image-mode"
+        printf '%s\n' "$prefix;$prefix/lib;$prefix/lib64;$prefix/lib/cmake"
+        return 0
+    fi
     for dep in glog fmt simdjson xsimd; do
         [[ -d "$velox_build/_deps/$dep-build" ]] || continue
         cmake --install "$velox_build/_deps/$dep-build" --prefix "$prefix" >/dev/null 2>&1 || true
@@ -568,6 +616,9 @@ build_gluten_cpp() {
     local deps_prefix="$OPT_ROOT/deps"
     local boost_include="$OPT_ROOT/boost-include"
     local protobuf_build="$velox_build/_deps/protobuf-build"
+    # The registry image supplies Boost 1.84 through its own CMake config.
+    local boost_include="$OPT_ROOT/boost-include"
+    [[ -f "$OPT_ROOT/deps/.image-mode" ]] && boost_include=/usr/local/include
     local protobuf_src="$velox_build/_deps/protobuf-src"
     local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
     # The registry image builds Arrow against its own system thrift; Arrow's
@@ -615,6 +666,7 @@ build_gluten_cpp() {
     [[ -d "$deps_prefix/lib64" ]] && args+=(-DGLOG_LIBRARYDIR="$deps_prefix/lib64" -DGLOG_INCLUDEDIR="$deps_prefix/include")
     args+=(-Dgflags_DIR="$deps_prefix/lib/cmake/gflags" -DBoost_INCLUDE_DIR="$boost_include")
     args+=(-DFolly_DIR="$deps_prefix/lib/cmake/folly")
+    [[ -f "$deps_prefix/.image-mode" ]] && args+=(-DGLOG_INCLUDEDIR=/usr/local/include)
     rm -rf "$SRC/gluten/cpp/build"
     mkdir -p "$SRC/gluten/cpp/build"
     cd "$SRC/gluten/cpp/build"
