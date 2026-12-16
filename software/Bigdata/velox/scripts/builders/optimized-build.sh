@@ -133,6 +133,9 @@ build_velox() {
             mv "$f" "$disabled/" 2>/dev/null || true
         fi
     done
+    # With the broken config out of the way Arrow resolves thrift through its
+    # own FindThriftAlt module; point it at the image's headers and archives.
+    export THRIFT_HOME="${THRIFT_HOME:-/usr/local}"
     cd "$SRC/velox"
     export VELOX_TARBALL_DIR
     # The fork's tarball profile pins most dependencies to a file:// URL below
