@@ -625,7 +625,7 @@ build_gluten_cpp() {
     # archive, which Gluten has to link itself.
     local thrift_link=''
     if [[ ! -d "$velox_build/_deps/gflags-src" && -f /usr/local/lib/libthrift.a ]]; then
-        thrift_link=' /usr/local/lib/libthrift.a'
+        thrift_link='/usr/local/lib/libthrift.a'
     fi
     # The registry image builds Arrow against its own system thrift; Arrow's
     # external project then has no thrift_ep-install tree.  Use the image's
@@ -645,7 +645,7 @@ build_gluten_cpp() {
         # a shared link that leaves them out makes
         # the JVM's System.load fail with "undefined symbol: EVP_EncryptInit_ex"
         # or "event_base_new".  Keep them as hard NEEDED entries.
-        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lboost_context -lunwind -ldouble-conversion -lcrypto -lssl$thrift_link"
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lboost_context -lunwind -ldouble-conversion -lcrypto -lssl"
         -DCMAKE_BUILD_TYPE=Release
         -DVELOX_HOME="$SRC/velox"
         -DVELOX_BUILD_PATH="$velox_build"
@@ -687,6 +687,9 @@ build_gluten_cpp() {
     args+=(-Dgflags_DIR="$deps_prefix/lib/cmake/gflags" -DBoost_INCLUDE_DIR="$boost_include")
     args+=(-DFolly_DIR="$deps_prefix/lib/cmake/folly")
     [[ -f "$deps_prefix/.image-mode" ]] && args+=(-DGLOG_INCLUDEDIR=/usr/local/include)
+    # A static archive has to appear after the objects that reference it, so it
+    # goes at the very end of the link line rather than into the linker flags.
+    [[ -n "$thrift_link" ]] && args+=(-DCMAKE_CXX_STANDARD_LIBRARIES="$thrift_link")
     rm -rf "$SRC/gluten/cpp/build"
     mkdir -p "$SRC/gluten/cpp/build"
     cd "$SRC/gluten/cpp/build"
