@@ -530,6 +530,10 @@ build_gluten_cpp() {
     local -a args=(
         -DBUILD_VELOX_BACKEND=ON
         -DCMAKE_CXX_FLAGS="-Wno-missing-field-initializers -I$velox_build/_deps/xsimd-src/include"
+        # Folly's static archives reference OpenSSL (EVP_*), so the JNI library
+        # needs a DT_NEEDED on libcrypto/libssl; the JVM's System.load fails with
+        # "undefined symbol: EVP_EncryptInit_ex" when the link leaves it out.
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -lcrypto -lssl"
         -DCMAKE_BUILD_TYPE=Release
         -DVELOX_HOME="$SRC/velox"
         -DVELOX_BUILD_PATH="$velox_build"
@@ -561,6 +565,12 @@ build_gluten_cpp() {
     cd "$SRC/gluten/cpp/build"
     cmake "${args[@]}" ..
     make -j "$JOBS"
+    # Peace of mind for the runtime stage: the driver loads libvelox.so through
+    # the JVM, which resolves no external functions implicitly.
+    readelf -d "$SRC/gluten/cpp/build/releases/libvelox.so" | grep -q 'libcrypto' || {
+        log 'ERROR: libvelox.so has no libcrypto NEEDED entry; the JNI load will fail with EVP_* undefined symbols'
+        return 30
+    }
 }
 run_log gluten-cpp build_gluten_cpp || exit $?
 ls -l "$SRC/gluten/cpp/build/releases" >>"$LOGS/gluten-cpp.log" 2>&1 || true
