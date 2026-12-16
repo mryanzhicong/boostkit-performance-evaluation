@@ -243,10 +243,10 @@ gh workflow run performance-test-blue.yml --ref <分支> \
 ```
 
 独立运行：不传 `--results-dir` 时 `common.sh` 在 `optimized` 变体下默认使用
-`software/Toolchain/gcc/results/<版本>/optimized/<运行ID>/`：
+`software/BaseLibsAndAcceleration/gcc/results/<版本>/optimized/<运行ID>/`：
 
 ```bash
-bash software/Toolchain/gcc/gcc_test.sh --version 12.3.1 --variant optimized
+bash software/BaseLibsAndAcceleration/gcc/gcc_test.sh --version 12.3.1 --variant optimized
 ```
 
 构建之后的 `start` / `test` / `stop` 与基础版完全相同：挂载并安装 SPEC CPU2017 1.0.5、
