@@ -112,6 +112,17 @@ done
 # 3. Apache Velox, static mono library in _build/release (Gluten links it in)
 # ---------------------------------------------------------------------------
 build_velox() {
+    # The registry image ships its own Arrow under /usr/local.  velox's
+    # CMake/FindArrow.cmake would take it and skip resolve_dependency_modules,
+    # leaving Gluten without the arrow install tree it links against.  Move the
+    # files aside so the pinned FetchContent sources provide Arrow instead.
+    local f
+    for f in /usr/local/lib64/libarrow* /usr/local/lib/libarrow* \
+             /usr/local/include/arrow /usr/local/include/parquet; do
+        if [[ -e "$f" ]]; then
+            mv "$f" "$f.disabled-by-velox-build" 2>/dev/null || true
+        fi
+    done
     cd "$SRC/velox"
     export VELOX_TARBALL_DIR
     # The fork's tarball profile pins most dependencies to a file:// URL below
@@ -221,7 +232,6 @@ PY
         # someone else's recipe.  Velox would pick its Arrow from there and skip
         # the resolve_dependency_modules tree Gluten links against, so hide it
         # and let the pinned FetchContent sources below furnish every library.
-        "-DCMAKE_IGNORE_PATH=/usr/local/lib64;/usr/local/lib;/usr/local/include"
     )
     make release NUM_THREADS="$JOBS" MAX_HIGH_MEM_JOBS="$JOBS" MAX_LINK_JOBS="$JOBS" \
         "EXTRA_CMAKE_FLAGS=${flags[*]}"
