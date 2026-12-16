@@ -126,16 +126,33 @@ build_velox() {
     # The image's Thrift config bakes the author's /tmp/... dependency paths.
     # find_package(Thrift) globs <prefix>/lib/cmake/thrift*, so a rename inside
     # that directory stays visible: move it out of the prefix entirely.
-    local disabled="/tmp/velox-image-disabled"
-    mkdir -p "$disabled"
-    for f in /usr/local/lib/cmake/thrift /usr/local/lib64/cmake/thrift; do
-        if [[ -e "$f" ]]; then
-            mv "$f" "$disabled/" 2>/dev/null || true
-        fi
-    done
-    # With the broken config out of the way Arrow resolves thrift through its
-    # own FindThriftAlt module; point it at the image's headers and archives.
-    export THRIFT_HOME="${THRIFT_HOME:-/usr/local}"
+    # The image's ThriftConfig.cmake bakes the author's /tmp dependency paths
+    # and Arrow's FindThriftAlt consumes it through find_package(Thrift CONFIG),
+    # so rewrite it in place against the headers and archives the image really
+    # ships under /usr/local.
+    local thrift_cfg=/usr/local/lib/cmake/thrift/ThriftConfig.cmake
+    if [[ -e "$thrift_cfg" ]]; then
+        cat > "$thrift_cfg" <<'THRIFT_CONFIG'
+set(THRIFT_VERSION "0.16.0")
+set(Thrift_VERSION "0.16.0")
+set(ThriftAlt_VERSION "0.16.0")
+set(THRIFT_INCLUDE_DIR "/usr/local/include")
+set(THRIFT_LIBRARY "/usr/local/lib/libthrift.a")
+set(THRIFT_LIB "/usr/local/lib/libthrift.a")
+set(ThriftAlt_INCLUDE_DIR "/usr/local/include")
+set(ThriftAlt_LIB "/usr/local/lib/libthrift.a")
+set(THRIFT_LIBRARIES "/usr/local/lib/libthrift.a")
+set(THRIFT_COMPILER "")
+if(NOT TARGET thrift::thrift)
+  add_library(thrift::thrift STATIC IMPORTED)
+  set_target_properties(thrift::thrift PROPERTIES
+    IMPORTED_LOCATION "/usr/local/lib/libthrift.a"
+    INTERFACE_INCLUDE_DIRECTORIES "/usr/local/include")
+endif()
+set(Thrift_FOUND TRUE)
+set(ThriftAlt_FOUND TRUE)
+THRIFT_CONFIG
+    fi
     cd "$SRC/velox"
     export VELOX_TARBALL_DIR
     # The fork's tarball profile pins most dependencies to a file:// URL below
