@@ -81,7 +81,7 @@ VELOX_CONTAINER_IMAGE="${VELOX_CONTAINER_IMAGE:-}"
 # A pre-pulled registry image: when it is present on the runner it is used
 # directly, so the case does not download the 500 MB openEuler archive on
 # every run.  Set it to an empty string to force the official download.
-VELOX_STAGED_IMAGE="${VELOX_STAGED_IMAGE:-swr.cn-north-4.myhuaweicloud.com/cloud_boostkit/openeuler_24.03_lts_sp3:velox_arm_01}"
+VELOX_STAGED_IMAGE="${VELOX_STAGED_IMAGE:-}"
 VELOX_CONTAINER_NAME="${VELOX_CONTAINER_NAME:-}"
 VELOX_CONTAINER_HOME="${VELOX_CONTAINER_HOME:-}"
 declare -p VELOX_CONTAINER_EXTRA_ARGS >/dev/null 2>&1 || VELOX_CONTAINER_EXTRA_ARGS=()

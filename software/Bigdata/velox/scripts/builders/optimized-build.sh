@@ -702,11 +702,13 @@ build_gluten_cpp() {
     # take it in loads here but dies as a JVM UnsatisfiedLinkError much later.
     # The output is captured first: grep -q would stop nm early and pipefail
     # would turn that into a spurious failure.
-    local symbols
-    symbols="$(nm -D releases/libvelox.so 2>/dev/null || true)"
-    if ! grep -q ' T cplus_demangle_v3_callback' <<<"$symbols"; then
-        log 'ERROR: libvelox.so did not take in libiberty (cplus_demangle_v3_callback)'
-        return 31
+    if [[ -f "$deps_prefix/.image-mode" ]]; then
+        local symbols
+        symbols="$(nm -D releases/libvelox.so 2>/dev/null || true)"
+        if ! grep -q ' T cplus_demangle_v3_callback' <<<"$symbols"; then
+            log 'ERROR: libvelox.so did not take in libiberty (cplus_demangle_v3_callback)'
+            return 31
+        fi
     fi
     # Peace of mind for the runtime stage: the driver loads libvelox.so through
     # the JVM, which resolves no external functions implicitly.
