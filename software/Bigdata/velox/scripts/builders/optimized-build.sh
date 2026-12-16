@@ -659,6 +659,20 @@ build_gluten_cpp() {
     # The prefix list is read back through command substitution, which would
     # swallow prepare's failure status inside a plain assignment: a missing
     # dependency would then surface as a confusing find_package error instead.
+    # Arrow only emits libarrow_bundled_dependencies.a when it resolved its
+    # dependencies itself.  Built against the image's system libraries it skips
+    # the archive, but Gluten's ConfigArrow looks for it unconditionally: an
+    # empty archive satisfies the search without hiding anything.
+    local arrow_libdir dep
+    for dep in "$arrow_home/install/lib" "$arrow_home/install/lib64"; do
+        if [[ -f "$dep/libarrow.a" ]]; then
+            arrow_libdir="$dep"
+            break
+        fi
+    done
+    if [[ -n "$arrow_libdir" && ! -f "$arrow_libdir/libarrow_bundled_dependencies.a" ]]; then
+        ar rcs "$arrow_libdir/libarrow_bundled_dependencies.a" 2>/dev/null || true
+    fi
     local dep_prefixes dep_status=0
     dep_prefixes="$(prepare_velox_gluten_deps "$velox_build" "$deps_prefix")" || dep_status=$?
     (( dep_status == 0 )) || { log "ERROR: cannot stage the Velox dependency prefix"; return 30; }
