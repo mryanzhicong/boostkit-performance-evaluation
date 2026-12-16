@@ -531,10 +531,11 @@ build_gluten_cpp() {
         -DBUILD_VELOX_BACKEND=ON
         -DCMAKE_CXX_FLAGS="-Wno-missing-field-initializers -I$velox_build/_deps/xsimd-src/include"
         # Folly's static archives reference several system libraries (OpenSSL,
-        # libevent, zstd, lz4, bzip2); a shared link that leaves them out makes
+        # libevent, zstd, lz4, bzip2, boost_context, libunwind, double-conversion);
+        # a shared link that leaves them out makes
         # the JVM's System.load fail with "undefined symbol: EVP_EncryptInit_ex"
         # or "event_base_new".  Keep them as hard NEEDED entries.
-        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lcrypto -lssl"
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lboost_context -lunwind -ldouble-conversion -lcrypto -lssl"
         -DCMAKE_BUILD_TYPE=Release
         -DVELOX_HOME="$SRC/velox"
         -DVELOX_BUILD_PATH="$velox_build"
@@ -570,7 +571,7 @@ build_gluten_cpp() {
     # the JVM, which resolves no external functions implicitly.
     local needed
     needed="$(readelf -d "$SRC/gluten/cpp/build/releases/libvelox.so")"
-    for lib in libcrypto libevent libzstd liblz4 libbz2; do
+    for lib in libcrypto libevent libzstd liblz4 libbz2 libboost_context libunwind libdouble-conversion; do
         grep -q "$lib" <<<"$needed" || {
             log "ERROR: libvelox.so has no $lib NEEDED entry; the JNI load would fail on its symbols"
             return 30
