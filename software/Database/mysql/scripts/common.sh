@@ -27,58 +27,8 @@ MYSQL_DATA_ROOT="${MYSQL_DATA_ROOT:-}"
 MYSQL_PREPARED_STMT_LIMIT=1048576
 MYSQL_IMAGE_ARCHIVE_DIR="${MYSQL_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 MYSQL_CA_ANCHORS_DIR="${MYSQL_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
-# The tuning every variant starts from; copied into the task directory so the
-# server reads it through --defaults-file instead of an implicit /etc/my.cnf.
-MYSQL_CONFIG_TEMPLATE="${SCRIPT_DIR}/scripts/config/mysql-8.0.cnf"
-# Values the server must report after reading that template; the start and test
-# stages fail instead of measuring a server that silently ignored the config.
-MYSQL_EXPECTED_BUFFER_POOL_SIZE=8589934592
-MYSQL_EXPECTED_IO_CAPACITY=20000
-MYSQL_EXPECTED_FLUSH_METHOD="O_DIRECT"
 MYSQL_CONTAINER_IMAGE=""
 MYSQL_CONTAINER_NAME=""
-
-# Identity of the optimized (variant=optimized) build.
-#
-# The earlier approach measured a vendor-published BoostDB RPM whose source patch
-# can no longer be enabled.  The aarch64 optimized leg now builds Percona Server
-# 8.0.43-34 from source with the Kunpeng A-FOT AutoCFGO feedback-compilation
-# flow instead: the raw build runs the real Sysbench OLTP workload exactly like
-# the benchmark, the collected GCC profiles drive a CFGO-PGO build and a
-# context-sensitive CFGO build, and LLVM-BOLT rewrites the final binary layout.
-# The reproducibility anchors are the pinned Percona tag, the recorded A-FOT
-# commit, and the compiler/Boost archives whose sha256 is written into the
-# source record at build time.  The record is asserted again before start, so a
-# swapped or rebuilt install fails loudly instead of being measured silently.
-MYSQL_OPTIMIZED_VERSION="8.0.43"
-MYSQL_OPTIMIZED_RELEASE="8.0.43-34"
-MYSQL_OPTIMIZED_ARCH="aarch64"
-MYSQL_OPTIMIZED_SOURCE_TAG="Percona-Server-${MYSQL_OPTIMIZED_RELEASE}"
-MYSQL_OPTIMIZED_SOURCE_REPO="https://github.com/percona/percona-server"
-MYSQL_OPTIMIZED_SOURCE_ARCHIVE="percona-server-${MYSQL_OPTIMIZED_SOURCE_TAG}.tar.gz"
-MYSQL_OPTIMIZED_SOURCE_URL="${MYSQL_OPTIMIZED_SOURCE_REPO}/archive/refs/tags/${MYSQL_OPTIMIZED_SOURCE_TAG}.tar.gz"
-MYSQL_OPTIMIZED_SOURCE_FALLBACK_URL="https://downloads.percona.com/downloads/Percona-Server-8.0/Percona-Server-${MYSQL_OPTIMIZED_RELEASE}/source/tarball/percona-server-${MYSQL_OPTIMIZED_RELEASE}.tar.gz"
-MYSQL_OPTIMIZED_AFOT_REPO="https://gitcode.com/openeuler/A-FOT.git"
-MYSQL_OPTIMIZED_AFOT_BRANCH="master"
-MYSQL_OPTIMIZED_COMPILER_ARCHIVE="gcc-12.3.1-2025.06-aarch64-linux.tar.gz"
-MYSQL_OPTIMIZED_COMPILER_URL="https://mirrors.huaweicloud.com/kunpeng/archive/compiler/kunpeng_gcc/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
-MYSQL_OPTIMIZED_BOOST_ARCHIVE="boost_1_77_0.tar.gz"
-MYSQL_OPTIMIZED_BOOST_URL="https://archives.boost.io/release/1.77.0/source/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
-MYSQL_OPTIMIZED_BOOST_FALLBACK_URL="https://sourceforge.net/projects/boost/files/boost/1.77.0/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}/download"
-MYSQL_OPTIMIZED_ARTIFACT="percona-server-${MYSQL_OPTIMIZED_RELEASE}.${MYSQL_OPTIMIZED_ARCH}"
-
-# Windows held by the A-FOT profiling server on the runner host.  The build stage
-# starts it to collect profiles; stop.sh kills it if a build is cancelled so no
-# host process outlives the task.
-MYSQL_PROFILING_PID_FILE=""
-
-# Artifact provenance (written by the optimized builder, read by every stage).
-MYSQL_SOURCE_RECORD=""
-MYSQL_EXPECTED_ARTIFACT=""
-MYSQL_EXPECTED_SHA256=""
-MYSQL_EXPECTED_RELEASE_NUMBER=""
-MYSQL_INSTALLED_BANNER=""
-MYSQL_INSTALLED_SHA256=""
 
 # Lifecycle paths (assigned in configure_runtime_paths).
 MYSQL_BASE_DIR=""
@@ -130,7 +80,6 @@ configure_mysql_instance() {
     MYSQL_TMP_DIR="${SERVICE_DIR}/tmp"
     MYSQL_SNAPSHOT_DIR="${SERVICE_DIR}/snapshot"
     MYSQL_CONTAINER_NAME="boostkit-mysql-${EXPECTED_ARCH}-${PERF_RUN_ID}-${instance_id}"
-    MYSQL_CONFIG_FILE="${SERVICE_DIR}/my.cnf"
     MYSQL_PORT="$((MYSQL_BASE_PORT + instance_id - 1))"
     TMPDIR="${MYSQL_TMP_DIR}"
     export TMPDIR
@@ -186,16 +135,6 @@ configure_runtime_paths() {
     MYSQLD_BIN="${MYSQL_BASE_DIR}/bin/mysqld"
     MYSQL_BIN="${MYSQL_BASE_DIR}/bin/mysql"
     MYSQLADMIN_BIN="${MYSQL_BASE_DIR}/bin/mysqladmin"
-    MYSQL_SOURCE_RECORD="${PERF_WORK_DIR}/mysql-source.txt"
-    MYSQL_AFOT_WORK_DIR="${PERF_WORK_DIR}/afot"
-    MYSQL_AFOT_SOURCE_DIR="${MYSQL_AFOT_WORK_DIR}/percona-server"
-    MYSQL_AFOT_COMPILER_DIR="${MYSQL_AFOT_WORK_DIR}/gcc-12.3.1-2025.06-aarch64-linux"
-    MYSQL_AFOT_BOOST_DIR="${MYSQL_AFOT_WORK_DIR}/boost_1_77_0"
-    MYSQL_AFOT_REPO_DIR="${MYSQL_AFOT_WORK_DIR}/A-FOT"
-    MYSQL_AFOT_BUILD_SCRIPT="${MYSQL_AFOT_WORK_DIR}/build-percona.sh"
-    MYSQL_AFOT_RUN_SCRIPT="${MYSQL_AFOT_WORK_DIR}/run-percona.sh"
-    MYSQL_AFOT_CONFIG="${MYSQL_AFOT_WORK_DIR}/percona-cfgo.ini"
-    MYSQL_AFOT_DATASET_DIR="${MYSQL_AFOT_WORK_DIR}/sysbench-baseline"
     MYSQL_INSTANCES_DIR="${MYSQL_DATA_ROOT}"
     if [[ -z "${MYSQL_BASE_PORT}" ]]; then
         local checksum
@@ -210,14 +149,8 @@ configure_runtime_paths() {
     configure_mysql_instance 1 || return $?
     SYSBENCH_BIN="${PERF_WORK_DIR}/sysbench-tools/sysbench-1.0.20/src/sysbench"
     SYSBENCH_LUA_DIR="${PERF_WORK_DIR}/sysbench-tools/sysbench-1.0.20/src/lua"
-    MYSQL_PROFILING_PID_FILE="${MYSQL_AFOT_WORK_DIR}/profiling/run/mysqld.pid"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
-    export PERF_ACTUAL_VERSION_FILE TMPDIR MYSQL_SOURCE_RECORD
-    export MYSQL_AFOT_WORK_DIR MYSQL_AFOT_SOURCE_DIR MYSQL_AFOT_COMPILER_DIR
-    export MYSQL_AFOT_BOOST_DIR MYSQL_AFOT_REPO_DIR MYSQL_AFOT_BUILD_SCRIPT
-    export MYSQL_AFOT_RUN_SCRIPT MYSQL_AFOT_CONFIG MYSQL_AFOT_DATASET_DIR
-    export MYSQL_PROFILING_PID_FILE MYSQL_CONFIG_FILE MYSQL_CONFIG_TEMPLATE
-    export MYSQL_CONTAINER_CPUS MYSQL_SYSBENCH_CPUS MYSQL_NUMA_NODE
+    export PERF_ACTUAL_VERSION_FILE TMPDIR
 }
 
 initialize_runtime() {
@@ -232,209 +165,21 @@ initialize_runtime() {
     mkdir -p "${RESULTS_DIR}" "${PERF_WORK_DIR}" "${SERVICE_DIR}" "${MYSQL_TMP_DIR}"
 }
 
-mysql_source_record_value() {
-    local key="$1"
-    local record="$2"
-
-    [[ -f "${record}" ]] || return 1
-    awk -F= -v key="${key}" '$1 == key { sub(/^[^=]*=/, ""); print; exit }' "${record}"
-}
-
-mysql_sha256_of() {
-    local actual
-    actual="$(sha256sum "$1" 2>/dev/null)" || return 1
-    printf '%s\n' "${actual%% *}"
-}
-
-# Resolve the identity of the software the measured server must come from.
-# base keeps the official tarball pinned in scripts/builders/base.sh; optimized
-# reads the record the A-FOT build wrote and rejects anything that does not name
-# the pinned Percona tag, the feedback-compilation flow and the deployed binary.
-mysql_load_expected_artifact() {
-    if [[ -n "${MYSQL_EXPECTED_ARTIFACT}" ]]; then
-        return 0
-    fi
-    case "${PERF_VARIANT}" in
-        base)
-            MYSQL_EXPECTED_ARTIFACT="mysql-${SOFTWARE_VERSION}-linux-glibc2.28-${EXPECTED_ARCH}.tar.xz"
-            MYSQL_EXPECTED_SHA256=""
-            MYSQL_EXPECTED_RELEASE_NUMBER=""
-            ;;
-        optimized)
-            local recorded_source recorded_tag recorded_artifact recorded_sha256
-            local recorded_arch recorded_release
-            if [[ "${EXPECTED_ARCH}" != "${MYSQL_OPTIMIZED_ARCH}" ]]; then
-                # x86_64 optimized leg: the A-FOT flow is aarch64-only, so the
-                # builder deployed the official upstream tarball instead.
-                MYSQL_EXPECTED_ARTIFACT="mysql-${SOFTWARE_VERSION}-linux-glibc2.28-${EXPECTED_ARCH}.tar.xz"
-                MYSQL_EXPECTED_SHA256=""
-                MYSQL_EXPECTED_RELEASE_NUMBER=""
-                log_message "NOTICE: optimized MySQL uses the upstream stock tarball on ${EXPECTED_ARCH}"
-                export MYSQL_EXPECTED_ARTIFACT MYSQL_EXPECTED_SHA256 MYSQL_EXPECTED_RELEASE_NUMBER
-                return 0
-            fi
-            if [[ ! -s "${MYSQL_SOURCE_RECORD}" ]]; then
-                log_message "ERROR: the A-FOT build did not record its artifact: ${MYSQL_SOURCE_RECORD}"
-                log_message "ERROR: build variant=optimized before starting the server"
-                return 30
-            fi
-            if [[ "$(mysql_source_record_value variant "${MYSQL_SOURCE_RECORD}")" != optimized ]]; then
-                log_message "ERROR: ${MYSQL_SOURCE_RECORD} was not written by the optimized build"
-                return 30
-            fi
-            recorded_source="$(mysql_source_record_value source "${MYSQL_SOURCE_RECORD}")"
-            recorded_tag="$(mysql_source_record_value percona_tag "${MYSQL_SOURCE_RECORD}")"
-            recorded_artifact="$(mysql_source_record_value artifact "${MYSQL_SOURCE_RECORD}")"
-            recorded_sha256="$(mysql_source_record_value artifact_sha256 "${MYSQL_SOURCE_RECORD}")"
-            recorded_arch="$(mysql_source_record_value architecture "${MYSQL_SOURCE_RECORD}")"
-            recorded_release="$(mysql_source_record_value release "${MYSQL_SOURCE_RECORD}")"
-            if [[ "${recorded_source}" != "a-fot-autocfgo" || \
-                  "${recorded_tag}" != "${MYSQL_OPTIMIZED_SOURCE_TAG}" || \
-                  -z "${recorded_artifact}" || -z "${recorded_sha256}" || \
-                  "${recorded_arch}" != "${MYSQL_OPTIMIZED_ARCH}" || \
-                  "${recorded_release}" != "${MYSQL_OPTIMIZED_RELEASE}" ]]; then
-                log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not describe the A-FOT AutoCFGO build of ${MYSQL_OPTIMIZED_SOURCE_TAG}"
-                log_message "ERROR: recorded source=${recorded_source:-unknown} tag=${recorded_tag:-unknown} arch=${recorded_arch:-unknown} release=${recorded_release:-unknown}"
-                return 30
-            fi
-            MYSQL_EXPECTED_ARTIFACT="${recorded_artifact}"
-            MYSQL_EXPECTED_SHA256="${recorded_sha256}"
-            MYSQL_EXPECTED_RELEASE_NUMBER="${MYSQL_OPTIMIZED_RELEASE}"
-            ;;
-        *)
-            log_message "ERROR: invalid build variant: ${PERF_VARIANT}"
-            return 10
-            ;;
-    esac
-    export MYSQL_EXPECTED_ARTIFACT MYSQL_EXPECTED_SHA256 MYSQL_EXPECTED_RELEASE_NUMBER
-}
-
-# Confirm that the deployed tree is the artifact the build recorded.  The base
-# variant is pinned by the official tarball the build fetched, so it only has to
-# report the expected server version; every optimized run that wrote a source
-# record additionally has to match the mysqld hash recorded by the build.
-mysql_verify_installed_artifact() {
-    local actual_version recorded_sha256
-
-    mysql_load_expected_artifact || return $?
-    if [[ ! -x "${MYSQLD_BIN}" || ! -x "${MYSQL_BIN}" ]]; then
-        log_message "ERROR: MySQL is not deployed (run build first)"
-        return 40
-    fi
-    MYSQL_INSTALLED_SHA256="$(mysql_sha256_of "${MYSQLD_BIN}")" || {
-        log_message "ERROR: cannot hash the deployed mysqld binary"
-        return 40
-    }
-    if [[ "${PERF_VARIANT}" == optimized && -s "${MYSQL_SOURCE_RECORD}" ]]; then
-        recorded_sha256="$(mysql_source_record_value mysqld_sha256 "${MYSQL_SOURCE_RECORD}")"
-        if [[ -z "${recorded_sha256}" ]]; then
-            log_message "ERROR: ${MYSQL_SOURCE_RECORD} does not record the deployed mysqld hash"
-            return 30
-        fi
-        if [[ "${recorded_sha256}" != "${MYSQL_INSTALLED_SHA256}" ]]; then
-            log_message "ERROR: the deployed mysqld does not match the binary built by ${MYSQL_EXPECTED_ARTIFACT}"
-            return 30
-        fi
-    fi
-    MYSQL_INSTALLED_BANNER="$("${MYSQLD_BIN}" --version 2>/dev/null)" || {
-        log_message "ERROR: the deployed mysqld cannot report its version"
-        return 40
-    }
-    actual_version="$(sed -nE 's/.*Ver ([0-9]+\.[0-9]+\.[0-9]+).*/\1/p' <<< "${MYSQL_INSTALLED_BANNER}")"
-    if [[ "${actual_version}" != "${SOFTWARE_VERSION}" ]]; then
-        log_message "ERROR: the deployed mysqld is ${actual_version:-unknown}, expected ${SOFTWARE_VERSION}"
-        return 40
-    fi
-    export MYSQL_INSTALLED_BANNER MYSQL_INSTALLED_SHA256
-}
-
-# The optimized package links more runtime libraries than the official tarball.
-# Read what the deployed binary is missing inside the private container and let
-# dnf resolve those capabilities, so the package set follows the artifact
-# instead of a hand-maintained list.  Scriptlets are skipped because the
-# container mounts /etc/passwd and /etc/group read-only; ldconfig is run
-# explicitly afterwards instead.
-install_mysql_optimized_container_libraries() {
-    local ldd_report="${PERF_WORK_DIR}/mysql-ldd.txt"
-    local soname
-    local -a capability_specs=()
-    local -a dnf_options=(--setopt=install_weak_deps=False --setopt=tsflags=noscripts)
-
-    docker exec "${MYSQL_CONTAINER_NAME}" ldd "${MYSQLD_BIN}" > "${ldd_report}" 2>&1 || true
-    while IFS= read -r soname; do
-        [[ -n "${soname}" ]] || continue
-        capability_specs+=("${soname}()(64bit)")
-    done < <(awk '/=> not found/ { print $1 }' "${ldd_report}")
-    if [[ "${#capability_specs[@]}" -eq 0 ]]; then
-        log_message "ERROR: the optimized mysqld cannot run in ${MYSQL_CONTAINER_IMAGE} and ldd reports no missing soname; check the libraries it does link against"
-        tail -n 20 "${ldd_report}" || true
-        return 40
-    fi
-    log_message "installing MySQL runtime libraries missing from the private container: ${capability_specs[*]}"
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
-    docker exec --user 0 "${MYSQL_CONTAINER_NAME}" \
-        dnf "${dnf_options[@]}" install -y "${capability_specs[@]}" || {
-        log_message "ERROR: failed to install the MySQL runtime libraries missing from the container"
-        return 30
-    }
-    docker exec --user 0 "${MYSQL_CONTAINER_NAME}" ldconfig || {
-        log_message "ERROR: failed to refresh the container linker cache"
-        return 30
-    }
-}
-
-# Pin the server and the Sysbench client to two disjoint CPU sets on NUMA
-# node 3, the way the vendor's reference run does (mysqld on one group, the
-# client on the next).  Both stages derive the same split from the topology.
-select_cpu_sets() {
+select_container_cpu_set() {
     python3 - <<'PY'
 import os
 from pathlib import Path
 
-def node_of(cpu):
-    paths = sorted(Path(f"/sys/devices/system/cpu/cpu{cpu}").glob("node[0-9]*"))
-    return paths[0].name if paths else None
+node_cpus = []
+for cpu in sorted(os.sched_getaffinity(0)):
+    node_paths = sorted(Path(f"/sys/devices/system/cpu/cpu{cpu}").glob("node[0-9]*"))
+    if node_paths and node_paths[0].name == "node3":
+        node_cpus.append(cpu)
 
-affinity = sorted(os.sched_getaffinity(0))
-node3 = [cpu for cpu in affinity if node_of(cpu) == "node3"]
-if len(node3) < 8:
+if len(node_cpus) < 8:
     raise SystemExit("NUMA node 3 has fewer than eight available CPUs")
-server = node3[:8]
-rest = node3[8:]
-if len(rest) >= 8:
-    sysbench = rest[:8]
-else:
-    others = [cpu for cpu in affinity if node_of(cpu) != "node3"]
-    if len(others) < 8:
-        raise SystemExit("not enough CPUs outside the server set to pin Sysbench")
-    sysbench = others[:8]
-print(",".join(map(str, server)), ",".join(map(str, sysbench)), "3")
+print(",".join(map(str, node_cpus)), 3)
 PY
-}
-
-select_container_cpu_set() {
-    local server_cpus sysbench_cpus numa_node
-    read -r server_cpus sysbench_cpus numa_node < <(select_cpu_sets) || return 1
-    printf '%s %s\n' "${server_cpus}" "${numa_node}"
-}
-
-select_sysbench_cpu_set() {
-    local server_cpus sysbench_cpus numa_node
-    read -r server_cpus sysbench_cpus numa_node < <(select_cpu_sets) || return 1
-    printf '%s\n' "${sysbench_cpus}"
-}
-
-# Write the task-private my.cnf every variant starts from.
-write_mysql_config() {
-    if [[ ! -s "${MYSQL_CONFIG_TEMPLATE}" ]]; then
-        log_message "ERROR: the MySQL tuning template is missing: ${MYSQL_CONFIG_TEMPLATE}"
-        return 40
-    fi
-    mkdir -p "$(dirname "${MYSQL_CONFIG_FILE}")" || return 40
-    cp -f "${MYSQL_CONFIG_TEMPLATE}" "${MYSQL_CONFIG_FILE}" || return 40
-    chmod 0640 "${MYSQL_CONFIG_FILE}" || return 40
-    log_message "MySQL tuning config: ${MYSQL_CONFIG_FILE}"
-    return 0
 }
 
 verify_mysql_image_release() {
@@ -556,14 +301,10 @@ require_mysql_container() {
         return 30
     }
     if ! docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --version >/dev/null 2>&1; then
-        if [[ "${PERF_VARIANT}" == optimized ]]; then
-            install_mysql_optimized_container_libraries || return $?
-        else
-            log_message "installing missing MySQL runtime libraries in the private container"
-            [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
-            docker exec --user 0 "${MYSQL_CONTAINER_NAME}" \
-                dnf "${dnf_options[@]}" install -y libaio numactl-libs || return 30
-        fi
+        log_message "installing missing MySQL runtime libraries in the private container"
+        [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
+        docker exec --user 0 "${MYSQL_CONTAINER_NAME}" \
+            dnf "${dnf_options[@]}" install -y libaio numactl-libs || return 30
         docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --version >/dev/null 2>&1 || {
             log_message "ERROR: MySQL binary cannot run in ${MYSQL_CONTAINER_IMAGE}"
             return 40
@@ -593,7 +334,7 @@ remove_mysql_container() {
 
 configure_benchmark_account() {
     if [[ "${MYSQL_DB_USER}" == "root" ]]; then
-        timeout 300 "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
+        "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
 ALTER USER 'root'@'localhost' IDENTIFIED BY '${MYSQL_PASSWORD}';
 CREATE USER IF NOT EXISTS 'root'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 ALTER USER 'root'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
@@ -604,7 +345,7 @@ SQL
         return $?
     fi
 
-    timeout 300 "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
+    "${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root <<SQL
 CREATE USER IF NOT EXISTS '${MYSQL_DB_USER}'@'%' IDENTIFIED BY '${MYSQL_PASSWORD}';
 GRANT ALL PRIVILEGES ON *.* TO '${MYSQL_DB_USER}'@'%' WITH GRANT OPTION;
 CREATE DATABASE IF NOT EXISTS sbtest;
@@ -643,12 +384,7 @@ launch_mysql_server() {
     esac
 
     check_mysql_container || return 40
-    if [[ ! -s "${MYSQL_CONFIG_FILE}" ]]; then
-        log_message "ERROR: the task MySQL config is missing: ${MYSQL_CONFIG_FILE}"
-        return 40
-    fi
-    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
-        "--defaults-file=${MYSQL_CONFIG_FILE}" --daemonize \
+    docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --no-defaults --daemonize \
         "${user_options[@]}" \
         --basedir="${MYSQL_BASE_DIR}" \
         --datadir="${DATADIR}" \
@@ -667,29 +403,21 @@ launch_mysql_server() {
 
     for attempt in {1..60}; do
         if "${MYSQLADMIN_BIN}" --socket="${SOCKET_PATH}" -u root ping >/dev/null 2>&1; then
-            local tuning_query='SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit, @@GLOBAL.innodb_buffer_pool_size, @@GLOBAL.innodb_io_capacity, @@GLOBAL.innodb_flush_method'
             if [[ "${mode}" == prepare ]]; then
                 server_limits="$("${MYSQL_BIN}" --socket="${SOCKET_PATH}" -u root -N \
-                    -e "${tuning_query}")" || {
+                    -e 'SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit')" || {
                     log_message "ERROR: cannot verify MySQL server limits"
                     return 40
                 }
             else
                 server_limits="$(MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQL_BIN}" \
                     "-h${MYSQL_HOST}" "-P${MYSQL_PORT}" "-u${MYSQL_DB_USER}" -N \
-                    -e "${tuning_query}")" || {
+                    -e 'SELECT @@GLOBAL.max_prepared_stmt_count, @@GLOBAL.max_connections, @@GLOBAL.open_files_limit')" || {
                     log_message "ERROR: cannot verify MySQL server limits"
                     return 40
                 }
             fi
-            read -r actual_limit actual_connections actual_open_files \
-                actual_buffer_pool actual_io_capacity actual_flush_method <<< "${server_limits}"
-            if [[ "${actual_buffer_pool:-}" != "${MYSQL_EXPECTED_BUFFER_POOL_SIZE}" || \
-                  "${actual_io_capacity:-}" != "${MYSQL_EXPECTED_IO_CAPACITY}" || \
-                  "${actual_flush_method:-}" != "${MYSQL_EXPECTED_FLUSH_METHOD}" ]]; then
-                log_message "ERROR: MySQL did not apply ${MYSQL_CONFIG_FILE}: buffer_pool=${actual_buffer_pool:-?} io_capacity=${actual_io_capacity:-?} flush_method=${actual_flush_method:-?}"
-                return 40
-            fi
+            read -r actual_limit actual_connections actual_open_files <<< "${server_limits}"
             if [[ "${actual_limit}" != "${MYSQL_PREPARED_STMT_LIMIT}" ]]; then
                 log_message "ERROR: MySQL max_prepared_stmt_count is ${actual_limit}, expected ${MYSQL_PREPARED_STMT_LIMIT}"
                 return 40
@@ -700,7 +428,6 @@ launch_mysql_server() {
             fi
             log_message "mysqld is ready on port ${MYSQL_PORT} (socket ${SOCKET_PATH})"
             log_message "verified MySQL limits: max_connections=${actual_connections}, open_files_limit=${actual_open_files}"
-            log_message "verified tuning: buffer_pool=${actual_buffer_pool} io_capacity=${actual_io_capacity} flush_method=${actual_flush_method}"
             return 0
         fi
         sleep 1
@@ -730,56 +457,12 @@ shutdown_mysql_server() {
     return 50
 }
 
-# A-FOT profiles the server on the runner host, outside the measurement
-# container (the build stage may be cancelled between two substages).  stop.sh
-# reclaims that process from its pid file, but only when the command line is the
-# mysqld this task installed.
-stop_mysql_profiling_server() {
-    local pid cmdline
-    [[ -s "${MYSQL_PROFILING_PID_FILE}" ]] || return 0
-    pid="$(cat "${MYSQL_PROFILING_PID_FILE}" 2>/dev/null || true)"
-    if [[ -z "${pid}" ]] || ! kill -0 "${pid}" 2>/dev/null; then
-        rm -f -- "${MYSQL_PROFILING_PID_FILE}"
-        return 0
-    fi
-    cmdline="$(tr '\0' ' ' < "/proc/${pid}/cmdline" 2>/dev/null || true)"
-    if [[ "${cmdline}" != *"${MYSQLD_BIN}"* ]]; then
-        log_message "NOTICE: pid ${pid} from ${MYSQL_PROFILING_PID_FILE} is not this task's mysqld; leaving it alone"
-        rm -f -- "${MYSQL_PROFILING_PID_FILE}"
-        return 0
-    fi
-    log_message "stopping the A-FOT profiling mysqld (pid ${pid})"
-    kill -TERM "${pid}" 2>/dev/null || true
-    local waited=0
-    while kill -0 "${pid}" 2>/dev/null; do
-        sleep 1
-        waited=$((waited + 1))
-        if (( waited >= 120 )); then
-            log_message "NOTICE: profiling mysqld did not stop; sending SIGKILL"
-            kill -KILL "${pid}" 2>/dev/null || true
-            break
-        fi
-    done
-    rm -f -- "${MYSQL_PROFILING_PID_FILE}"
-}
-
 run_sysbench() {
     local workload="$1" threads="$2" duration="$3" label="$4"
     local workload_script="${SYSBENCH_LUA_DIR}/oltp_${workload}.lua"
     local raw_output="${RESULTS_DIR}/sysbench_raw.log"
     local run_output="${RESULTS_DIR}/sysbench-runs/${label}.log"
     local action=run
-    # The private Sysbench embeds the client library directory of the deployed
-    # server as an rpath; exporting it as well keeps a pre-built client usable
-    # when the server tree is moved between runs.
-    local -a command_environment=(LUA_PATH="${SYSBENCH_LUA_DIR}/?.lua;;")
-    local -a launch=()
-    if [[ -n "${MYSQL_SYSBENCH_CPUS:-}" ]]; then
-        launch=(taskset -c "${MYSQL_SYSBENCH_CPUS}")
-    fi
-    if [[ -n "${MYSQL_BASE_DIR:-}" && -d "${MYSQL_BASE_DIR}/lib" ]]; then
-        command_environment+=("LD_LIBRARY_PATH=${MYSQL_BASE_DIR}/lib${LD_LIBRARY_PATH:+:${LD_LIBRARY_PATH}}")
-    fi
     local -a command=(
         "${SYSBENCH_BIN}" --db-driver=mysql
         "--mysql-host=${MYSQL_HOST}" "--mysql-port=${MYSQL_PORT}"
@@ -797,8 +480,7 @@ run_sysbench() {
     command+=("${workload_script}" "${action}")
     printf '# %s: oltp_%s %s, threads=%s, time=%s\n' \
         "${label}" "${workload}" "${action}" "${threads}" "${duration}" | tee -a "${raw_output}" "${run_output}"
-    launch+=("${command[@]}")
-    if ! env "${command_environment[@]}" "${launch[@]}" 2>&1 \
+    if ! LUA_PATH="${SYSBENCH_LUA_DIR}/?.lua;;" "${command[@]}" 2>&1 \
         | tee -a "${raw_output}" "${run_output}"; then
         log_message "ERROR: Sysbench ${label} failed"
         return 50
