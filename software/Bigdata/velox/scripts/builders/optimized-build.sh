@@ -118,7 +118,8 @@ build_velox() {
     # files aside so the pinned FetchContent sources provide Arrow instead.
     local f
     for f in /usr/local/lib64/libarrow* /usr/local/lib/libarrow* \
-             /usr/local/include/arrow /usr/local/include/parquet; do
+             /usr/local/include/arrow /usr/local/include/parquet \
+             /usr/local/lib/cmake/thrift /usr/local/lib64/cmake/thrift; do
         if [[ -e "$f" ]]; then
             mv "$f" "$f.disabled-by-velox-build" 2>/dev/null || true
         fi
@@ -540,6 +541,14 @@ build_gluten_cpp() {
     local protobuf_build="$velox_build/_deps/protobuf-build"
     local protobuf_src="$velox_build/_deps/protobuf-src"
     local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
+    # The registry image builds Arrow against its own system thrift; Arrow's
+    # external project then has no thrift_ep-install tree.  Use the image's
+    # thrift headers in that case (its CMake config is unusable: the baked
+    # paths point at the image author's /tmp tree).
+    if [[ ! -f "$thrift_include/thrift/TApplicationException.h" && \
+          -f /usr/local/include/thrift/TApplicationException.h ]]; then
+        thrift_include=/usr/local/include
+    fi
     # The Velox JNI wrapper includes <xsimd/xsimd.hpp> from Velox's own FetchContent
     # tree; Gluten never adds that include directory itself.
     local -a args=(
