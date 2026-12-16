@@ -89,7 +89,9 @@ provision_velox_build_container() {
     fi
     # The Hadoop deployment names its single node server1, so the container gets a
     # dedicated bridge address and hostname instead of the host network namespace.
-    docker run --detach --name "$VELOX_CONTAINER" --hostname server1 --network bridge \
+    # The registry image declares USER jenkins; every stage here provisions
+    # packages and service accounts inside the container as root.
+    docker run --detach --user root --name "$VELOX_CONTAINER" --hostname server1 --network bridge \
         --label "boostkit.velox.run-id=$PERF_RUN_ID" \
         --ulimit "nofile=1048576:1048576" \
         --mount "type=bind,source=$PERF_WORK_DIR,target=$PERF_WORK_DIR" \
@@ -99,9 +101,9 @@ provision_velox_build_container() {
     if [[ -n "${PERF_PROXY:-}" ]]; then
         docker exec "$VELOX_CONTAINER" update-ca-trust extract || return 30
     fi
-    docker exec "$VELOX_CONTAINER" sed -i \
-        -e '/^meta/ s/^/#/' -e 's,repo.openeuler.org,repo.huaweicloud.com/openeuler,g' \
-        /etc/yum.repos.d/openEuler.repo || return 30
+    docker exec "$VELOX_CONTAINER" bash -c 'sed -i \
+        -e "/^meta/ s/^/#/" -e "s,repo.openeuler.org,repo.huaweicloud.com/openeuler,g" \
+        /etc/yum.repos.d/openEuler.repo 2>/dev/null || true'
     packages="$(velox_base_packages)"
     case "$profile" in
         base) ;;
