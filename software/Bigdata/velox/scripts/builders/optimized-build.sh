@@ -375,6 +375,19 @@ SETTINGS
         prefixes="$(_arrow_artifact_prefixes "$artifact")"
         # shellcheck disable=SC2086  # newline separated glob patterns
         ( cd "$split_dir" && unzip -q "$ARROW_REPO/arrow-plain.jar" $prefixes 2>/dev/null || true )
+        # Arrow's JniLoader resolves aarch_64/libarrow_cdata_jni.so (and the
+        # dataset counterpart) as a classpath resource of the artifact's own
+        # jar.  The plain overlay above carries classes only, so copy the
+        # natives from the fetched upstream jar: without them aarch64 tasks
+        # die with FileNotFoundException aarch_64/libarrow_cdata_jni.so.
+        python3 - "$m2/org/apache/arrow/$artifact/15.0.0/$artifact-15.0.0.jar" "$split_dir" <<'PYN'
+import sys, zipfile
+archive, dest = sys.argv[1], sys.argv[2]
+with zipfile.ZipFile(archive) as bundle:
+    for entry in bundle.namelist():
+        if entry.endswith('.so'):
+            bundle.extract(entry, dest)
+PYN
         ( cd "$split_dir" && jar cf "$target" . ) || {
             log "ERROR: cannot assemble $artifact from the plain Arrow jar"; return 30; }
 
