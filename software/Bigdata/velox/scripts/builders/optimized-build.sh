@@ -621,6 +621,12 @@ build_gluten_cpp() {
     [[ -f "$OPT_ROOT/deps/.image-mode" ]] && boost_include=/usr/local/include
     local protobuf_src="$velox_build/_deps/protobuf-src"
     local thrift_include="$velox_build/CMake/resolve_dependency_modules/arrow/arrow_ep/src/arrow_ep-build/thrift_ep-install/include"
+    # Against the image's Arrow, parquet was built with the system thrift
+    # archive, which Gluten has to link itself.
+    local thrift_link=''
+    if [[ ! -d "$velox_build/_deps/gflags-src" && -f /usr/local/lib/libthrift.a ]]; then
+        thrift_link=' /usr/local/lib/libthrift.a'
+    fi
     # The registry image builds Arrow against its own system thrift; Arrow's
     # external project then has no thrift_ep-install tree.  Use the image's
     # thrift headers in that case (its CMake config is unusable: the baked
@@ -639,7 +645,7 @@ build_gluten_cpp() {
         # a shared link that leaves them out makes
         # the JVM's System.load fail with "undefined symbol: EVP_EncryptInit_ex"
         # or "event_base_new".  Keep them as hard NEEDED entries.
-        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lboost_context -lunwind -ldouble-conversion -lcrypto -lssl"
+        -DCMAKE_SHARED_LINKER_FLAGS="-Wl,--no-as-needed -levent -lzstd -llz4 -lbz2 -lboost_context -lunwind -ldouble-conversion -lcrypto -lssl$thrift_link"
         -DCMAKE_BUILD_TYPE=Release
         -DVELOX_HOME="$SRC/velox"
         -DVELOX_BUILD_PATH="$velox_build"
