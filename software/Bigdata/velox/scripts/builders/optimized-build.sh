@@ -217,6 +217,11 @@ PY
         -DVELOX_ENABLE_ABFS=OFF
         -DCMAKE_BUILD_TYPE=Release
         -DTREAT_WARNINGS_AS_ERRORS=OFF
+        # The registry image ships a complete /usr/local dependency tree built by
+        # someone else's recipe.  Velox would pick its Arrow from there and skip
+        # the resolve_dependency_modules tree Gluten links against, so hide it
+        # and let the pinned FetchContent sources below furnish every library.
+        "-DCMAKE_IGNORE_PATH=/usr/local/lib64;/usr/local/lib;/usr/local/include"
     )
     make release NUM_THREADS="$JOBS" MAX_HIGH_MEM_JOBS="$JOBS" MAX_LINK_JOBS="$JOBS" \
         "EXTRA_CMAKE_FLAGS=${flags[*]}"
