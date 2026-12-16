@@ -118,10 +118,19 @@ build_velox() {
     # files aside so the pinned FetchContent sources provide Arrow instead.
     local f
     for f in /usr/local/lib64/libarrow* /usr/local/lib/libarrow* \
-             /usr/local/include/arrow /usr/local/include/parquet \
-             /usr/local/lib/cmake/thrift /usr/local/lib64/cmake/thrift; do
+             /usr/local/include/arrow /usr/local/include/parquet; do
         if [[ -e "$f" ]]; then
             mv "$f" "$f.disabled-by-velox-build" 2>/dev/null || true
+        fi
+    done
+    # The image's Thrift config bakes the author's /tmp/... dependency paths.
+    # find_package(Thrift) globs <prefix>/lib/cmake/thrift*, so a rename inside
+    # that directory stays visible: move it out of the prefix entirely.
+    local disabled="/tmp/velox-image-disabled"
+    mkdir -p "$disabled"
+    for f in /usr/local/lib/cmake/thrift /usr/local/lib64/cmake/thrift; do
+        if [[ -e "$f" ]]; then
+            mv "$f" "$disabled/" 2>/dev/null || true
         fi
     done
     cd "$SRC/velox"
