@@ -280,15 +280,21 @@ class Runtime:
         return {line.split()[0] for line in text.splitlines() if line.split()}
 
     def missing_native_dependencies(self) -> dict:
-        """Resolve the two natives with ldd and return the sonames still missing.
+        """Resolve the natives the way the JVM does and return what is missing.
 
         build is the cheap place to discover this: the JVM reports one missing
-        soname at a time after YARN is up and the SF100 dataset exists, while ldd
-        names the complete set before start runs.
+        symbol at a time after YARN is up and the SF100 dataset exists, while
+        ldd names every missing soname, and an immediate-binding dlopen names
+        every unresolved symbol at once. The latter also sees symbols supplied
+        by the other deliverables in /opt/velox, which ldd cannot.
         """
         missing, report = {}, []
-        for name in ("libgluten.so", "libvelox.so"):
+        names = ("libgluten.so", "libvelox.so", "libarrow_cdata_jni.so",
+                 "libarrow_dataset_jni.so")
+        for name in names:
             library = Path("/opt/velox") / name
+            if not library.is_file():
+                continue
             proc = subprocess.run(["ldd", str(library)], capture_output=True, text=True, check=False)
             report.append(f"== ldd {library} (exit {proc.returncode})\n{proc.stdout}{proc.stderr}")
             if proc.returncode:
@@ -297,6 +303,29 @@ class Runtime:
                 fields = line.split()
                 if len(fields) >= 2 and "not found" in line:
                     missing.setdefault(fields[0], []).append(name)
+        # ldd -r on one library cannot see symbols another deliverable provides
+        # (libgluten and libvelox resolve each other) nor the deps directories
+        # the JVM picks up from ld.so.conf, so ask the real loader for both:
+        # RTLD_NOW makes it report every unresolved symbol immediately.
+        probe = subprocess.run(
+            [sys.executable, "-c",
+             "import ctypes, os\n"
+             "for name in ('libgluten.so', 'libvelox.so', 'libarrow_cdata_jni.so', 'libarrow_dataset_jni.so'):\n"
+             "    path = os.path.join('/opt/velox', name)\n"
+             "    if not os.path.isfile(path):\n"
+             "        continue\n"
+             "    try:\n"
+             "        ctypes.CDLL(path, mode=os.RTLD_GLOBAL | os.RTLD_NOW)\n"
+             "        print('loaded ' + name)\n"
+             "    except OSError as exc:\n"
+             "        print(name + ': ' + str(exc))\n"],
+            capture_output=True, text=True, check=False,
+            env={**os.environ, "LD_LIBRARY_PATH": "/opt/velox:/opt/velox/deps/lib:/opt/velox/deps/lib64:" + os.environ.get("LD_LIBRARY_PATH", "")})
+        report.append(f"== native load probe (exit {probe.returncode})\n{probe.stdout}{probe.stderr}")
+        for line in probe.stdout.splitlines():
+            match = re.match(r"^([^:]+): .*undefined symbol: (\S+)", line)
+            if match:
+                missing.setdefault(f"undefined symbol {match.group(2)}", []).append(match.group(1))
         (self.results / "native-dependencies.log").write_text("\n".join(report))
         return missing
 
@@ -621,7 +650,7 @@ class Runtime:
                     "dependency_libraries": sorted(dependency_libraries),
                     "external_deps": Path(deps["path"]).name if deps else None,
                     "installed_libraries": installed, "installed_count": len(installed),
-                    "missing_sonames": missing})
+                    "missing_dependencies": missing})
         if missing:
             raise RuntimeError(
                 "libgluten.so/libvelox.so still miss "
