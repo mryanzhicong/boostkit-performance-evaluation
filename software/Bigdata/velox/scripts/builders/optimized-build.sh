@@ -700,7 +700,11 @@ build_gluten_cpp() {
     # test stage, half an hour later; resolve the library's symbols here first.
     # The image's folly wants the demangler from libiberty: a build that did not
     # take it in loads here but dies as a JVM UnsatisfiedLinkError much later.
-    if ! nm -D releases/libvelox.so 2>/dev/null | grep -q ' T cplus_demangle_v3_callback'; then
+    # The output is captured first: grep -q would stop nm early and pipefail
+    # would turn that into a spurious failure.
+    local symbols
+    symbols="$(nm -D releases/libvelox.so 2>/dev/null || true)"
+    if ! grep -q ' T cplus_demangle_v3_callback' <<<"$symbols"; then
         log 'ERROR: libvelox.so did not take in libiberty (cplus_demangle_v3_callback)'
         return 31
     fi
