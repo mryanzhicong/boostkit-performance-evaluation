@@ -626,6 +626,7 @@ build_gluten_cpp() {
     local thrift_link=''
     if [[ ! -d "$velox_build/_deps/gflags-src" && -f /usr/local/lib/libthrift.a ]]; then
         thrift_link='/usr/local/lib/libthrift.a'
+        [[ -f /usr/lib64/libiberty.a ]] && thrift_link="$thrift_link /usr/lib64/libiberty.a"
     fi
     # The registry image builds Arrow against its own system thrift; Arrow's
     # external project then has no thrift_ep-install tree.  Use the image's
@@ -695,6 +696,14 @@ build_gluten_cpp() {
     cd "$SRC/gluten/cpp/build"
     cmake "${args[@]}" ..
     make -j "$JOBS"
+    # A missing link library only shows up as a JVM UnsatisfiedLinkError in the
+    # test stage, half an hour later; resolve the library's symbols here first.
+    local undef
+    undef="$(ldd -r releases/libvelox.so 2>&1 | grep -m5 'undefined symbol' || true)"
+    if [[ -n "$undef" ]]; then
+        log "ERROR: libvelox.so leaves unresolved symbols: $undef"
+        return 31
+    fi
     # Peace of mind for the runtime stage: the driver loads libvelox.so through
     # the JVM, which resolves no external functions implicitly.
     local needed
