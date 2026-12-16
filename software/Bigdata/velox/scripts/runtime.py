@@ -581,9 +581,17 @@ class Runtime:
                       "link=shared", "threading=multi", "variant=release", "cxxstd=17",
                       "install"], "boost-build.log", cwd=boost_source, as_user=False,
                      timeout=3600)
-            boost_libs = sorted(Path("/usr/local/lib").glob("libboost_*.so.1.84.0"))
-            if len(boost_libs) != 7:
-                raise RuntimeError(f"Boost 1.84 built {len(boost_libs)} of the seven libraries")
+            # The baseline image ships its own Boost 1.84 under /usr/local, so
+            # the install prefix cannot be counted as a whole: only the seven
+            # sonames this build needs are collected.
+            want = ("atomic", "thread", "system", "regex", "program_options",
+                    "filesystem", "context")
+            boost_libs = []
+            for name in want:
+                matches = sorted(Path("/usr/local/lib").glob(f"libboost_{name}.so.1.84.0"))
+                if not matches:
+                    raise RuntimeError(f"Boost 1.84 did not install libboost_{name}")
+                boost_libs.append(matches[0])
             for lib in boost_libs:
                 shutil.copy2(lib, Path("/usr/lib64") / lib.name)
                 installed.append(lib.name)
