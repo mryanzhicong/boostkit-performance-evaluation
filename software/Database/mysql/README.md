@@ -7,11 +7,12 @@ Framework 通过 `case.yaml` 分别调用构建、启动、测试和停止脚本
 脚本也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 部署官方二进制包；调优版入口位于
-`scripts/builders/optimized.sh`，目前**尚未实现**，选择后会在构建阶段明确失败，
-不会退回基础版。启动、测试和停止阶段共用 `scripts/stages/` 下的脚本。
-`scripts/common.sh` 提供阶段间一致的私有路径、端口派发和服务管理函数，Sysbench
-客户端构建脚本在 `scripts/prepare_sysbench.sh`，结果解析位于 `scripts/results/`。
+`scripts/builders/base.sh` 部署 Oracle 官方二进制包；启动、测试和停止阶段共用
+`scripts/stages/` 下的脚本。`scripts/common.sh` 提供阶段间一致的私有路径、
+端口派发和服务管理函数，服务端启动参数来自 `scripts/config/mysql-8.0.cnf`，
+Sysbench 客户端构建脚本在 `scripts/prepare_sysbench.sh`，结果解析位于 `scripts/results/`。
+
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
 
 ## 软件与测试工具
 
@@ -57,7 +58,7 @@ mv "${PERF_WORK_DIR}/mysql-8.0.43-linux-glibc2.28-${EXPECTED_ARCH}" \
 `start_mysql_service` 创建单个容器，限制为 8 CPU 的总用量和 32 GiB 内存，
 并设置容器内 `nofile` 软、硬限制均为 65535，避免默认文件描述符上限
 压低 MySQL 的实际连接上限。
-容器可在 NUMA node 3 的全部可用 CPU 上调度，并从该节点分配内存；启动前会
+容器固定绑定 NUMA node 3 上的 8 个 CPU，并从该节点分配内存；启动前会
 核对 node 3 至少有 8 个可用 CPU，否则失败。CPU 编号按机器拓扑读取，
 不会写死为 `288-383`。宿主机的 `${PERF_WORK_DIR}` 原路径挂载进容器，因此数据库文件
 位于 `${PERF_WORK_DIR}/instances/1/data/`；容器使用宿主网络，任务端口由运行 ID 派生。
@@ -104,16 +105,18 @@ docker exec --user 0 "${MYSQL_CONTAINER_NAME}" sed -i \
   /etc/yum.repos.d/openEuler.repo
 ```
 
+`start` 阶段把 `scripts/config/mysql-8.0.cnf` 复制到任务目录，初始化与启动
+都用 `--defaults-file` 读取它；命令行只覆盖本任务相关的路径、端口和模式差异。
 随后初始化并启动 MySQL：
 
 ```bash
 docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
-  --no-defaults --initialize-insecure \
+  "--defaults-file=${MYSQL_CONFIG_FILE}" --initialize-insecure \
   --basedir="${MYSQL_BASE_DIR}" --datadir="${DATADIR}" \
   --log-error="${ERR_LOG}"
 
 docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
-  --no-defaults --daemonize \
+  "--defaults-file=${MYSQL_CONFIG_FILE}" --daemonize \
   --basedir="${MYSQL_BASE_DIR}" --datadir="${DATADIR}" \
   --tmpdir="${MYSQL_TMP_DIR}" \
   --socket="${SOCKET_PATH}" --pid-file="${PID_FILE}" \
@@ -156,7 +159,7 @@ MYSQL_PWD="${MYSQL_PASSWORD}" "${MYSQLADMIN_BIN}" \
   --socket="${SOCKET_PATH}" -u root shutdown
 
 docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" \
-  --no-defaults --daemonize \
+  "--defaults-file=${MYSQL_CONFIG_FILE}" --daemonize \
   --basedir="${MYSQL_BASE_DIR}" --datadir="${DATADIR}" \
   --tmpdir="${MYSQL_TMP_DIR}" \
   --socket="${SOCKET_PATH}" --pid-file="${PID_FILE}" \
@@ -211,20 +214,30 @@ make -j"$(getconf _NPROCESSORS_ONLN)"
 `sudo -n dnf install -y <缺失的包>`，例如 `libaio-devel`、`openssl-devel`、
 `gcc`、`make`、`autoconf`、`automake`、`libtool`。这些是宿主机客户端的
 构建依赖；Sysbench 的 `prepare`、预热和正式测试命令均在宿主机执行，
-通过容器共享的 `127.0.0.1:<任务端口>` 访问 MySQL。测试仅连接本任务启动、绑定
+通过容器共享的 `127.0.0.1:<任务端口>` 访问 MySQL。宿主机上的 Sysbench 用
+`taskset` 固定到 NUMA node 3 上不与容器重叠的另一组 8 个 CPU，避免客户端线程
+抢占服务端 CPU。测试仅连接本任务启动、绑定
 `127.0.0.1` 的 MySQL 实例，不会修改系统 `/etc/my.cnf` 或系统 MySQL。
 
 ## 数据与运行顺序
 
 数据、临时文件和快照均在 `/home/runner/boostkit-perf/mysql/<本次任务>/` 下，
-使用 Runner 的实际磁盘，不使用 `/tmp` 存放数据库。两种启动模式均使用
-`--no-defaults`，不应用参考配置中的 230G buffer pool 等特定硬件调优参数。
+使用 Runner 的实际磁盘存放 MySQL 数据目录，不使用 `/tmp` 存放数据库。两种启动模式都用
+`--defaults-file` 读取 `scripts/config/mysql-8.0.cnf`：该文件取自参考指南的
+`/etc/my.cnf`，按单个 8 CPU / 32 GiB 容器裁剪（8 GiB buffer pool、O_DIRECT、
+`innodb_io_capacity=20000`、2 GiB redo、`READ-COMMITTED` 等），去掉主机路径、
+复制拓扑和 RDS 专用项；参考配置中 230G buffer pool 之类不适合本容器的值不保留。
+启动后脚本读取 `@@innodb_buffer_pool_size`、`@@innodb_io_capacity`、
+`@@innodb_flush_method` 核对配置确实生效，不一致直接失败。
 
 1. 初始化私有实例并建库 `sbtest`。
 2. 运行 Sysbench `oltp_read_write prepare`：64 张表，每张 10,000,000 行，
    256 个准备线程。即使 Sysbench 退出码为 0，只要工作线程输出 `FATAL`，
    或数据库中缺少任意一张 `sbtest1`～`sbtest64` 表，就立即失败，不制作快照。
-3. 停止 MySQL，在私有目录复制一份已准备的数据快照，再按正式配置重启。
+3. 停止 MySQL，在私有目录复制一份已准备的数据快照，再按正式配置重启。任务目录所在
+   文件系统放不下快照时，快照改放到 `/dev/shm/boostkit-mysql-snapshot-<run-id>-<instance>`
+   （数据目录仍在 Runner 磁盘上）；两处都放不下才失败。回退快照在只写场景恢复后及
+   `stop` 阶段删除。
 4. 按顺序测试 `read_only`、`read_write`、`write_only`。每个场景先用
    `oltp_read_only`、64 线程预热 300 秒，再运行一轮正式测试。读写场景开始前
    重启服务；只写场景开始前从准备数据快照恢复，然后重启服务。
@@ -289,11 +302,9 @@ bash software/Database/mysql/mysql_test.sh \
   --results-dir /home/runner/mysql-results/8.0.43
 ```
 
-独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；不指定时调优版
-结果位于该版本下的 `optimized/` 子目录。目前调优版只验证入口与明确失败行为，
-不执行性能测试；正式工作流中调优版归档到
-`Database/mysql/8.0.43/optimized/<时间戳_Run ID>/`，且不会更新基础版的
-`baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择。
+独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；选择 `optimized`
+时结果位于该版本下的 `optimized/` 子目录，且不会更新基础版的 `baseline.json`。
+构建阶段保存 `build_variant.json` 以标识实际选择的变体。
 
 `stop` 阶段正常关闭本任务的 MySQL，并清理其私有数据目录。独立运行时默认
 清理整个私有工作目录；如需排错，可加 `--keep-workdir`。
