@@ -8,7 +8,7 @@ from types import SimpleNamespace
 
 SCRIPTS = Path(__file__).resolve().parents[1] / "scripts"
 sys.path.insert(0, str(SCRIPTS))
-from runtime import TPCDS_TABLES, Runtime
+from runtime import TPCDS_TABLES, Runtime, align_tpcds_database
 
 
 def fake_runtime(tmp_path, monkeypatch, cache):
@@ -65,3 +65,11 @@ def test_install_creates_external_orc_tables(tmp_path, monkeypatch):
     for table in TPCDS_TABLES:
         assert f"create external table if not exists tpcds_bin_partitioned_decimal_orc_100.{table}(" in script
         assert f" location 'file://{data['orc']}/{table}';" in script
+
+
+def test_align_tpcds_database_rewrites_pinned_script(tmp_path):
+    script = tmp_path / "tpcds-setup.sh"
+    script.write_text("#!/bin/bash\nDATABASE=tpcds_bin_partitioned_varchar_${FORMAT}_${SCALE}\n")
+    assert align_tpcds_database(script, "tpcds_bin_partitioned_decimal_orc_100")
+    assert "DATABASE=tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}" in script.read_text()
+    assert not align_tpcds_database(script, "tpcds_bin_partitioned_decimal_orc_100")

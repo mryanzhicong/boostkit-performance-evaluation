@@ -65,6 +65,28 @@ def corrected_query(folder: Path, name: str, overrides: Path) -> Path:
     return target
 
 
+def align_tpcds_database(script: Path, database: str) -> bool:
+    """Make tpcds-setup.sh load the source database the runtime later queries.
+
+    The pinned hive-testbench archive ships a working tree that renames the
+    generated database to ..._varchar_..., while this adapter, its cache and its
+    tests use ..._decimal_.... Align the single DATABASE assignment; the vendor
+    DDL and query files are left untouched.
+    """
+    prefix = database.rsplit("_", 2)[0]
+    if not prefix.startswith("tpcds_bin_partitioned_"):
+        raise ValueError(f"unexpected TPC-DS database name: {database}")
+    text = script.read_text()
+    line = f"DATABASE={prefix}_${{FORMAT}}_${{SCALE}}"
+    updated, count = re.subn(r"(?m)^DATABASE=.*$", line, text)
+    if count != 1:
+        raise RuntimeError(f"{script} must contain exactly one DATABASE assignment, found {count}")
+    if updated == text:
+        return False
+    script.write_text(updated)
+    return True
+
+
 PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
            "driver_memory": "20G", "requested_executors": 200,
            "executor_cores": 8, "executor_memory": "23g"}
@@ -567,6 +589,8 @@ class Runtime:
             (self.results / "data-generation.log").write_text(
                 "TPC-DS dataset reused from the host cache; tpcds-setup.sh skipped\n")
         else:
+            if align_tpcds_database(bench / "tpcds-setup.sh", self.extension.source_db):
+                print(f"[spark] aligned tpcds-setup.sh to {self.extension.source_db}", flush=True)
             self.run(["bash", "tpcds-setup.sh", str(self.extension.scale)], "data-generation.log",
                      timeout=12 * 3600, cwd=bench)
         db = self.extension.source_db
