@@ -699,7 +699,9 @@ build_gluten_cpp() {
     # A missing link library only shows up as a JVM UnsatisfiedLinkError in the
     # test stage, half an hour later; resolve the library's symbols here first.
     local undef
-    undef="$(ldd -r releases/libvelox.so 2>&1 | grep -m5 'undefined symbol' || true)"
+    # Gluten's own classes are resolved by libgluten.so when the JVM loads the
+    # pair, so only the symbols that must come from system libraries count.
+    undef="$(ldd -r releases/libvelox.so 2>&1 | grep 'undefined symbol' | grep -v 'gluten' | head -5 || true)"
     if [[ -n "$undef" ]]; then
         log "ERROR: libvelox.so leaves unresolved symbols: $undef"
         return 31
