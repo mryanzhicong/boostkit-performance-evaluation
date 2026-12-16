@@ -54,10 +54,11 @@ OPTIMIZED_SOURCES = {
 }
 # The tuned build keeps a second Velox tree (3rdparty extraction, gluten and velox
 # sources, the static archive) next to the base dataset footprint.  The figure is
-# the measured ingredient sum plus head room, not a round number: the aarch64
-# runner has about 310 GiB free with the dataset in place, and a 60 GiB surcharge
-# rejected it although the same load had already completed there.
-OPTIMIZED_EXTRA_DISK_BYTES = 40 * 1024**3
+# the measured ingredient sum plus head room, not a round number.  Shared runner
+# homes shrink as other cases stage their own data, so the surcharge only has to
+# cover what this variant really adds while it builds; 30 GiB leaves margin over
+# the observed velox/gluten build trees.
+OPTIMIZED_EXTRA_DISK_BYTES = 30 * 1024**3
 # Disk is a planning estimate, not a promise: the tuned tree grows while it is
 # built, so a shortfall of up to this share is reported and allowed rather than
 # rejecting a host that can clearly finish the run.
