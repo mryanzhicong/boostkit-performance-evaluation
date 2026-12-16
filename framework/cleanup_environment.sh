@@ -84,6 +84,13 @@ if command -v findmnt >/dev/null 2>&1; then
         umount --lazy --force "${mountpoint}"
     done
 fi
-find "${WORK_ROOT}" -mindepth 1 -delete
+# Service data can outlive the run that created it (MariaDB installs a mysql-owned
+# datadir), so an unprivileged sweep may leave directories behind and block the
+# next run. The dedicated runner may finish the job with passwordless sudo.
+if ! find "${WORK_ROOT}" -mindepth 1 -delete; then
+    log "some work directories are not removable by $(id -un); retrying with sudo"
+    sudo -n find "${WORK_ROOT}" -mindepth 1 -delete \
+        || fail "cannot clean ${WORK_ROOT} even with sudo"
+fi
 
 verify_clean
