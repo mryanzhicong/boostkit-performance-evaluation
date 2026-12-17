@@ -16,7 +16,10 @@ rust_optimized_effective() {
 export_optimized_rustflags() {
     rust_optimized_effective || return 0
     export RUSTFLAGS="${RUST_OPT_RUSTFLAGS}"
-    printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS}" > "${RESULTS_DIR}/benchmark-rustflags.env" || return $?
+    {
+        printf 'RUSTFLAGS=%s\n' "${RUSTFLAGS}"
+        printf 'RUST_OPT_RUSTFLAGS=%s\n' "${RUST_OPT_RUSTFLAGS}"
+    } > "${RESULTS_DIR}/benchmark-rustflags.env" || return $?
     log_message "exporting RUSTFLAGS globally for the benchmark stage: ${RUSTFLAGS}"
 }
 

@@ -363,6 +363,7 @@ def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> 
     assert "export_optimized_rustflags()" in test_sh
     assert 'export RUSTFLAGS="${RUST_OPT_RUSTFLAGS}"' in test_sh
     assert "benchmark-rustflags.env" in test_sh
+    assert "printf 'RUST_OPT_RUSTFLAGS=%s\\n'" in test_sh
     assert "rustc ${RUST_OPT_RUSTFLAGS}" in test_sh
     assert "rustflags_export" not in test_sh
     optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
@@ -381,6 +382,7 @@ def test_optimized_rustflags_are_global_in_the_build_and_the_test_stage() -> Non
     common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
     assert '-e "RUSTFLAGS=${RUSTFLAGS}"' in common
     assert '-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}"' in common
+    assert '-e "RUST_OPT_RUSTFLAGS=${RUST_OPT_RUSTFLAGS}"' in common
     # The external LLVM is wired through llvm-config instead of src/llvm-project.
     assert 'llvm-config = "${RUST_LLVM_CONFIG}"' in optimized
     assert "[target.${RUST_TARGET_TRIPLE}]" in optimized
