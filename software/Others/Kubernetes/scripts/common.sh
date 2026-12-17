@@ -389,14 +389,17 @@ shift 2
 # caller's directory; the k3s data-dir is always passed as an absolute path.
 cd /
 printf '%s\n' "$$" > "${pid_file}"
-exec "$@" > "${log_file}" 2>&1
+exec "$@" >> "${log_file}" 2>&1
 LAUNCHER
         chmod +x "${launcher}"
         local -a server_args=()
         mapfile -t server_args < <(k3s_server_args)
         log "starting a private single-node k3s server ${UNIXBENCH_K3S_VERSION} (node ${UNIXBENCH_K3S_NODE_NAME})"
+        # Redirect at the caller as well: the sudo monitor stays alive for the
+        # lifetime of the server and would otherwise hold the framework's
+        # stdout pipe open, so the build stage would hang after it has returned.
         unixbench_sudo bash "${launcher}" "${UNIXBENCH_K3S_PID_FILE}" "${UNIXBENCH_K3S_SERVER_LOG}" \
-            "${UNIXBENCH_K3S_BIN}" "${server_args[@]}" &
+            "${UNIXBENCH_K3S_BIN}" "${server_args[@]}" </dev/null >>"${UNIXBENCH_K3S_SERVER_LOG}" 2>&1 &
     fi
     for attempt in $(seq 1 60); do
         pid="$(k3s_pid || true)"
