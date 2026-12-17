@@ -146,6 +146,14 @@ configure_runtime_paths() {
     # Deterministic binary path so every stage (build/start/test/stop) finds the
     # same k3s; prepare_k3s_binary() only downloads when the path is missing.
     UNIXBENCH_K3S_BIN="${UNIXBENCH_K3S_BIN_OVERRIDE:-${UNIXBENCH_K3S_CACHE_DIR}/${UNIXBENCH_K3S_VERSION}/k3s-${EXPECTED_ARCH}}"
+    # When the shared cache is read-only for the runner user, the build stage
+    # installs k3s into the per-run workspace.  Later stages run in a fresh
+    # shell, so resolve that same fallback path again instead of reporting a
+    # missing pod because kubectl could not start.
+    if [[ -z "${UNIXBENCH_K3S_BIN_OVERRIDE:-}" && ! -x "${UNIXBENCH_K3S_BIN}" &&
+          -x "${PERF_WORK_DIR}/k3s-bin/k3s" ]]; then
+        UNIXBENCH_K3S_BIN="${PERF_WORK_DIR}/k3s-bin/k3s"
+    fi
     PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-${RESULTS_DIR}/actual-version.txt}"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR UB_RESULTDIR UB_TMPDIR UB_OUTPUT_FILE_NAME
