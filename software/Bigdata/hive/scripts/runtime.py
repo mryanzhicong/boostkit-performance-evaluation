@@ -1394,6 +1394,33 @@ class HiveRuntime:
             row_counts[table] = int(nums[-1])
             (counts_dir / f"{table}.log").write_text(f"{row_counts[table]}\n", encoding="utf-8")
 
+        # hive-testbench keeps the TEXT source tables in tpcds_text_<scale>
+        # after building the ORC warehouse; at SF100 that is another ~250 GB
+        # of dead weight on the same volume as the NameNode data dirs, which
+        # made query72 fail with ENOSPC -> SafeModeException. The verified
+        # ORC warehouse no longer reads the text tables, so reclaim the space
+        # before the benchmark queries start.
+        self.run(
+            [
+                "hive",
+                "-S",
+                "--hiveconf",
+                "hive.execution.engine=mr",
+                "--hiveconf",
+                "hive.cli.errors.ignore=false",
+                "-e",
+                f"drop database if exists tpcds_text_{self.scale} cascade;",
+            ],
+            "test-logs/drop-text-database.log",
+            timeout=900,
+        )
+        freed = self.run(
+            ["hdfs", "dfs", "-du", "-h", "/user/hive/warehouse/"],
+            "test-logs/warehouse-du-after-drop.log",
+            timeout=300,
+        )
+        print(f"[hive] warehouse after dropping the text database: {freed.strip()}", flush=True)
+
         du_out = self.run(
             ["hdfs", "dfs", "-du", "-s", "-h", f"/user/hive/warehouse/{self.db_name}.db"],
             "test-logs/hdfs-du.log",
@@ -1534,6 +1561,8 @@ class HiveRuntime:
                 reason = "timeout"
             else:
                 reason = f"failure rc={outcome['rc']}"
+            attempt_log = log_file.with_name(f"{sqlname}.attempt{attempt}.log")
+            shutil.copyfile(log_file, attempt_log)
             print(f"[hive] {sqlname} attempt {attempt} hit {reason}; retrying", flush=True)
             self._wait_for_yarn_idle(timeout_s=180)
         return attempts
@@ -1709,15 +1738,17 @@ class HiveRuntime:
                 except Exception as exc:
                     out = f"failed: {exc}\n"
                 (diag / fname).write_text(out, encoding="utf-8")
-            # The container (and with it mysqld) is about to be removed: hand
-            # the MariaDB datadir back to the Runner user so the framework-wide
-            # cleanup of the work root can delete it. While the stack runs,
-            # ownership_commands keeps the datadir mysql-owned on purpose.
+        finally:
+            self._chown_owned()
+            # Hand the MariaDB datadir back to the Runner user AFTER the
+            # general chown: ownership_commands deliberately re-assigns the
+            # datadir to the mysql user for the running phase, but at this
+            # point the container (and with it mysqld) is about to be removed
+            # and the framework-wide cleanup of the work root must be able to
+            # delete the files (deleting other-user files needs root).
             mysql_dir = self.runtime_dir / "mariadb"
             if mysql_dir.is_dir():
                 subprocess.run(["chown", "-R", f"{self.uid}:{self.gid}", str(mysql_dir)], check=False)
-        finally:
-            self._chown_owned()
 
 
 def main() -> int:
