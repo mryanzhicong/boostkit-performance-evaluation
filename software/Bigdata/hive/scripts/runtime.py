@@ -1399,7 +1399,9 @@ class HiveRuntime:
         # of dead weight on the same volume as the NameNode data dirs, which
         # made query72 fail with ENOSPC -> SafeModeException. The verified
         # ORC warehouse no longer reads the text tables, so reclaim the space
-        # before the benchmark queries start.
+        # before the benchmark queries start. The text tables are EXTERNAL
+        # over /tmp/tpcds-generate, so DROP DATABASE removes only their
+        # metadata: the generated flat files must be deleted explicitly.
         self.run(
             [
                 "hive",
@@ -1413,6 +1415,12 @@ class HiveRuntime:
             ],
             "test-logs/drop-text-database.log",
             timeout=900,
+        )
+        self.run(
+            ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/tmp/tpcds-generate"],
+            "test-logs/dsdgen-staging-cleanup.log",
+            timeout=900,
+            check=False,
         )
         # DROP DATABASE CASCADE moves every table directory into the user's
         # HDFS trash instead of freeing the volume; the ~100 GB of text data
