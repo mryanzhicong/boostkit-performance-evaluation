@@ -1584,6 +1584,10 @@ class HiveRuntime:
         if appcache.is_dir():
             for app_dir in appcache.glob("application_*"):
                 shutil.rmtree(app_dir, ignore_errors=True)
+        yarn_logs = self.work / "runtime" / "yarn" / "log"
+        if yarn_logs.is_dir():
+            for app_dir in yarn_logs.glob("application_*"):
+                shutil.rmtree(app_dir, ignore_errors=True)
         self.run(
             ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/tmp/hive/bench/_tez_session_dir/*"],
             "test-logs/tez-session-cleanup.log",
