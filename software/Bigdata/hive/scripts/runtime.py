@@ -1414,6 +1414,15 @@ class HiveRuntime:
             "test-logs/drop-text-database.log",
             timeout=900,
         )
+        # DROP DATABASE CASCADE moves every table directory into the user's
+        # HDFS trash instead of freeing the volume; the ~100 GB of text data
+        # must leave the trash too or the queries still run out of space.
+        self.run(
+            ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/user/bench/.Trash/*"],
+            "test-logs/hdfs-trash-cleanup.log",
+            timeout=900,
+            check=False,
+        )
         freed = self.run(
             ["hdfs", "dfs", "-du", "-h", "/user/hive/warehouse/"],
             "test-logs/warehouse-du-after-drop.log",
@@ -1588,6 +1597,15 @@ class HiveRuntime:
         if yarn_logs.is_dir():
             for app_dir in yarn_logs.glob("application_*"):
                 shutil.rmtree(app_dir, ignore_errors=True)
+        # Deletions from the benchmark itself (INSERT OVERWRITE staging, Tez
+        # session cleanup, text-table drops) land in the user trash on the
+        # same volume; leave nothing in it or the volume still runs out.
+        self.run(
+            ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/user/bench/.Trash/*"],
+            "test-logs/hdfs-trash-cleanup.log",
+            timeout=300,
+            check=False,
+        )
         self.run(
             ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/tmp/hive/bench/_tez_session_dir/*"],
             "test-logs/tez-session-cleanup.log",
