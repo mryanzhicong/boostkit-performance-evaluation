@@ -235,7 +235,9 @@ export RUSTFLAGS="-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=tr
 ```
 
 `common.sh` 的 `container_exec` 会把 `RUSTFLAGS` 原样带进容器的每个命令，
-所以 collector 及其派生的每个 `cargo` 都命中这组 flags；导出值同时写入
+所以 collector 及其派生的每个 `cargo` 都命中这组 flags；同一处也会把
+`RUST_OPT_RUSTFLAGS` 带进容器，因此测试进程既能读到生效的 `RUSTFLAGS`，
+也能读到用例选定的优化选项 `RUST_OPT_RUSTFLAGS`。两者同时写入
 `${RESULTS_DIR}/benchmark-rustflags.env`。除此之外一切不变：`bench_local` 的
 `Primary × Check,Debug,Opt × Full`、`bench_runtime_local` 的 5 轮、`--db`、
 解析器与指标定义都与主 README 相同。

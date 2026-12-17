@@ -365,6 +365,13 @@ container_exec() {
     if [[ -n "${RUSTFLAGS_NOT_BOOTSTRAP:-}" ]]; then
         rust_flags_env+=(-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}")
     fi
+    # Forward the selected optimization profile itself so the test process can
+    # observe which flags the case decided to apply (and not only the effective
+    # RUSTFLAGS value). Base and x86_64 fallback runs do not inject it.
+    if [[ "${PERF_VARIANT:-}" == "optimized" && "${EXPECTED_ARCH:-}" == "aarch64" \
+          && -n "${RUST_OPT_RUSTFLAGS:-}" ]]; then
+        rust_flags_env+=(-e "RUST_OPT_RUSTFLAGS=${RUST_OPT_RUSTFLAGS}")
+    fi
     docker exec "${proxy[@]}" "${rust_flags_env[@]}" \
         -e "TMPDIR=${TMPDIR}" -e "CARGO_HOME=${CARGO_HOME}" \
         -e "CARGO_NET_GIT_FETCH_WITH_CLI=true" -e "CARGO_NET_RETRY=5" \
