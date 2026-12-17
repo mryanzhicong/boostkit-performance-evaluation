@@ -1538,6 +1538,53 @@ class HiveRuntime:
             self._wait_for_yarn_idle(timeout_s=180)
         return attempts
 
+    def _relieve_namenode(self) -> None:
+        """Delete the per-query leftovers that fill the task volume.
+
+        Every finished Tez application leaves its launch cache under
+        ``runtime/yarn/local/usercache/bench/appcache/application_*`` (several
+        hundred MB of jars each) and every Hive CLI session leaves a
+        ``/tmp/hive/bench/_tez_session_dir/<session>`` directory in HDFS.
+        After ~70 queries these fill the volume that also hosts the NameNode
+        data dirs; the NN then enters resource safe mode and the next query
+        dies on SafeModeException. Deleting both between queries keeps the
+        volume below ``dfs.namenode.resource.du.reserved`` so the NN leaves
+        safe mode on its own resource check.
+        """
+        appcache = self.work / "runtime" / "yarn" / "local" / "usercache" / "bench" / "appcache"
+        if appcache.is_dir():
+            for app_dir in appcache.glob("application_*"):
+                shutil.rmtree(app_dir, ignore_errors=True)
+        self.run(
+            ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/tmp/hive/bench/_tez_session_dir/*"],
+            "test-logs/tez-session-cleanup.log",
+            timeout=300,
+            check=False,
+        )
+
+    def _wait_namenode_active(self, timeout_s: int = 600) -> None:
+        """Wait out a NameNode resource safe mode before running the next query.
+
+        A hard ``safemode leave`` would bounce straight back while the volume
+        is still low, so keep freeing the per-query caches and poll until the
+        NN's own resource check lifts safe mode.
+        """
+        deadline = time.monotonic() + timeout_s
+        while True:
+            text = self.run(
+                ["hdfs", "dfsadmin", "-safemode", "get"],
+                "test-logs/hdfs-safemode-get.log",
+                timeout=120,
+                check=False,
+            )
+            if "SAFE_MODE is ON" not in text:
+                return
+            if time.monotonic() >= deadline:
+                raise RuntimeError("HDFS NameNode stayed in safe mode; free runner resources and retry")
+            print("[hive] NameNode is in safe mode; freeing per-query caches", flush=True)
+            self._relieve_namenode()
+            time.sleep(30)
+
     def test(self) -> None:
         from results.parse_hive import find_fatal_sql_error
 
@@ -1574,6 +1621,7 @@ class HiveRuntime:
                     "-f",
                     str(qfile),
                 ]
+                self._wait_namenode_active()
                 attempts = self._run_query_with_retries(sqlname, cmd, log_file)
                 final = attempts[-1]
                 elapsed_ms = final["elapsed_ms"]
@@ -1599,6 +1647,7 @@ class HiveRuntime:
                     f"rows={result_rows} attempts={len(attempts)}",
                     flush=True,
                 )
+                self._relieve_namenode()
                 if rc != 0:
                     if fatal is not None:
                         print(f"[hive] ERROR: {sqlname} matched fatal log pattern {fatal}", flush=True)
@@ -1660,6 +1709,13 @@ class HiveRuntime:
                 except Exception as exc:
                     out = f"failed: {exc}\n"
                 (diag / fname).write_text(out, encoding="utf-8")
+            # The container (and with it mysqld) is about to be removed: hand
+            # the MariaDB datadir back to the Runner user so the framework-wide
+            # cleanup of the work root can delete it. While the stack runs,
+            # ownership_commands keeps the datadir mysql-owned on purpose.
+            mysql_dir = self.runtime_dir / "mariadb"
+            if mysql_dir.is_dir():
+                subprocess.run(["chown", "-R", f"{self.uid}:{self.gid}", str(mysql_dir)], check=False)
         finally:
             self._chown_owned()
 
