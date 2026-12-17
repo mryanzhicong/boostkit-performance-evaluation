@@ -273,7 +273,7 @@ export RUSTFLAGS="-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=tr
 
 ```bash
 SOFTWARE_VERSION=1.99.1 PERF_VARIANT=optimized \
-  software/Toolchain/rust/rust_test.sh --version 1.99.1 --variant optimized
+  software/BaseLibsAndAcceleration/rust/rust_test.sh --version 1.99.1 --variant optimized
 ```
 
 Blue 流水线（仅调优侧，不跑 base、不更新 baseline）：
