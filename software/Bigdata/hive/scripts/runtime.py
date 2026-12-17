@@ -1606,6 +1606,44 @@ class HiveRuntime:
             timeout=300,
             check=False,
         )
+        self._disk_audit()
+
+    def _disk_audit(self) -> None:
+        """Append a per-query size breakdown of every runtime subdirectory.
+
+        The volume filler between queries was not obvious from the outside;
+        this audit (one block per query in disk-audit.log inside the results)
+        records exactly which directory grows so the next fix is surgical.
+        """
+        audit = self.results / "disk-audit.log"
+        try:
+            with audit.open("a", encoding="utf-8") as handle:
+                handle.write(f"=== audit after query at {time.strftime('%F %T')} ===\n")
+                handle.write(subprocess.run(["df", "-h", "/home/runner/boostkit-perf"], capture_output=True, text=True, timeout=30).stdout)
+                for label, base in (
+                    ("work-total", self.work),
+                    ("yarn-local", self.work / "runtime/yarn/local"),
+                    ("yarn-log", self.work / "runtime/yarn/log"),
+                    ("hadoop-tmp", self.work / "runtime/hadoop-tmp"),
+                    ("hdfs-nn", self.work / "runtime/hdfs/nn"),
+                    ("hdfs-dn", self.work / "runtime/hdfs/dn"),
+                    ("packages", self.work / "packages"),
+                    ("results", self.results),
+                    ("mariadb", self.work / "runtime/mariadb"),
+                ):
+                    if Path(base).is_dir():
+                        out = subprocess.run(["du", "-sh", str(base)], capture_output=True, text=True, timeout=120)
+                        handle.write(f"{label}: {out.stdout.strip() or out.stderr.strip()}\n")
+                hdfs_du = subprocess.run(
+                    self._cmd(["hdfs", "dfs", "-du", "-h", "/tmp/hive", "/user/hive/warehouse", "/user/bench/.Trash"], as_user=True),
+                    capture_output=True,
+                    text=True,
+                    timeout=180,
+                    env=self.env,
+                )
+                handle.write(f"hdfs: {hdfs_du.stdout.strip() or hdfs_du.stderr.strip()}\n")
+        except Exception as exc:  # the audit must never break the benchmark
+            print(f"[hive] disk audit failed: {exc}", flush=True)
         self.run(
             ["hdfs", "dfs", "-rm", "-r", "-f", "-skipTrash", "/tmp/hive/bench/_tez_session_dir/*"],
             "test-logs/tez-session-cleanup.log",
