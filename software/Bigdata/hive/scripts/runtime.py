@@ -51,6 +51,10 @@ TPCDS_TABLES = (
 
 EXPECTED_QUERY_NAMES = tuple(f"query{i}" for i in range(1, 100))
 MARIADB_LOCAL_PASSWORD = "isolated-container-only"
+# q72's shuffle scratch reaches ~230 GB; the /home volume cannot hold it next
+# to the accumulated formal results, so the NodeManager also spills onto the
+# container filesystem (a different disk) via this second local dir.
+YARN_SECOND_LOCAL_DIR = "/var/lib/boostkit-yarn-local"
 
 
 def write_json(path: Path, value: Any) -> None:
@@ -876,7 +880,9 @@ class HiveRuntime:
             "yarn.nodemanager.vmem-check-enabled": "false",
             "yarn.nodemanager.pmem-check-enabled": "false",
             "yarn.application.classpath": classpath,
-            "yarn.nodemanager.local-dirs": str(self.runtime_dir / "yarn/local"),
+            "yarn.nodemanager.local-dirs": (
+                f"{self.runtime_dir}/yarn/local,{YARN_SECOND_LOCAL_DIR}"
+            ),
             "yarn.nodemanager.log-dirs": str(self.runtime_dir / "yarn/log"),
             "yarn.nodemanager.env-whitelist": (
                 "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,"
@@ -1156,6 +1162,9 @@ class HiveRuntime:
             self.run(["hdfs", "dfsadmin", "-safemode", "wait"], "start-logs/hdfs-safemode.log", timeout=600)
 
             # 3. YARN (ResourceManager + NodeManager + TimelineServer)
+            second_local = Path(YARN_SECOND_LOCAL_DIR)
+            second_local.mkdir(parents=True, exist_ok=True)
+            shutil.chown(second_local, user=self.user, group=self.user)
             for daemon in ("resourcemanager", "nodemanager", "timelineserver"):
                 self.run(["yarn", "--daemon", "start", daemon], f"start-logs/start-{daemon}.log")
             self.wait_port(8088)
@@ -1604,6 +1613,10 @@ class HiveRuntime:
         yarn_logs = self.work / "runtime" / "yarn" / "log"
         if yarn_logs.is_dir():
             for app_dir in yarn_logs.glob("application_*"):
+                shutil.rmtree(app_dir, ignore_errors=True)
+        second_appcache = Path(YARN_SECOND_LOCAL_DIR) / "usercache" / self.user / "appcache"
+        if second_appcache.is_dir():
+            for app_dir in second_appcache.glob("application_*"):
                 shutil.rmtree(app_dir, ignore_errors=True)
         # Deletions from the benchmark itself (INSERT OVERWRITE staging, Tez
         # session cleanup, text-table drops) land in the user trash on the
