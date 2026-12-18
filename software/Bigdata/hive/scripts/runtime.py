@@ -387,10 +387,21 @@ def query_timeout_seconds(sqlname: str, default: int) -> int:
 
 def session_hiveconf_args(tez_container_mb: int, reducers_max: int, sqlname: str) -> list[str]:
     """Fixed session-level --hiveconf arguments from guide section 5.6 / 7.3."""
+    # Local scratch must live on the mounted volume: the MapJoin row-container
+    # overflow of a heavy query (query72 spills ~190 GB) defaults to
+    # java.io.tmpdir inside the container, whose disk is a different and much
+    # smaller volume than the work dir.
+    work = os.environ.get("PERF_WORK_DIR", "/home/runner/boostkit-perf")
+    local_scratch = f"{work}/tmp/hive-local/{sqlname}"
     pairs = [
         ("hive.execution.engine", "tez"),
         ("hive.cbo.enable", "true"),
         ("hive.exec.compress.intermediate", "true"),
+        ("hive.exec.local.scratchdir", local_scratch),
+        ("hive.downloaded.resources.dir", f"{local_scratch}/resources"),
+        ("hive.query.log.location", f"{local_scratch}/querylog.log"),
+        ("hive.mapjoin.followby.gby.localtask.max.memory.usage", "0.30"),
+        ("hive.mapjoin.localtask.max.memory.usage", "0.30"),
         ("hive.tez.container.size", str(tez_container_mb)),
         ("tez.am.resource.memory.mb", str(tez_container_mb)),
         ("tez.task.resource.memory.mb", str(tez_container_mb)),
