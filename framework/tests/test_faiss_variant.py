@@ -8,7 +8,7 @@ import pytest
 from catalog import ROOT, validate_case
 
 
-CASE_DIR = ROOT / "software" / "AI" / "faiss"
+CASE_DIR = ROOT / "software" / "SearchRec" / "faiss"
 
 
 def test_faiss_case_uses_split_stages():

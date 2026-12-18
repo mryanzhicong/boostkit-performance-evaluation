@@ -8,7 +8,7 @@ import pytest
 from catalog import ROOT, validate_case
 
 
-CASE_DIR = ROOT / "software" / "AI" / "hnswlib"
+CASE_DIR = ROOT / "software" / "SearchRec" / "hnswlib"
 
 
 def test_case_uses_split_stages():

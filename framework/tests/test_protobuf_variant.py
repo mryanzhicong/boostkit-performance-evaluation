@@ -8,7 +8,7 @@ import pytest
 from catalog import ROOT, validate_case
 
 
-CASE_DIR = ROOT / "software" / "HPC" / "protobuf"
+CASE_DIR = ROOT / "software" / "BaseLibsAndAcceleration" / "protobuf"
 
 
 def test_protobuf_case_uses_split_stages():

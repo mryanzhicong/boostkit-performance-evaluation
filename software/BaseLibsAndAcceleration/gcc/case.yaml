@@ -1,0 +1,54 @@
+name: gcc
+category: BaseLibsAndAcceleration
+enabled: true
+versions:
+  - "14.4.0"
+  - "12.5.0"
+test_tools:
+  SPEC-CPU2017:
+    version: "1.0.5"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_gcc
+    start:
+      script: scripts/stages/start.sh
+      function: start_gcc_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_gcc_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_gcc_runtime
+  timeout_minutes: 1440
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  official_benchmark:
+    path: raw-output.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_gcc.json
+    stage: test
+    format: json
+    required: true
+  compiler_output:
+    path: spec-results
+    stage: test
+    format: directory
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit: ratio
+    direction: higher_is_better

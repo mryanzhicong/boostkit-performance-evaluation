@@ -10,7 +10,7 @@ from catalog import ROOT, validate_case
 
 @pytest.mark.parametrize("software", ["lz4", "snappy", "zstd"])
 def test_compression_variant_dispatch(software, tmp_path):
-    case_dir = ROOT / "software" / "HPC" / software
+    case_dir = ROOT / "software" / "BaseLibsAndAcceleration" / software
     case, errors = validate_case(case_dir / "case.yaml", ROOT)
     assert errors == []
     assert case is not None
@@ -42,7 +42,7 @@ def test_compression_variant_dispatch(software, tmp_path):
 
 @pytest.mark.parametrize("software", ["lz4", "snappy", "zstd"])
 def test_compression_standalone_rejects_unknown_variant(software):
-    script = ROOT / "software" / "HPC" / software / f"{software}_test.sh"
+    script = ROOT / "software" / "BaseLibsAndAcceleration" / software / f"{software}_test.sh"
     completed = subprocess.run(
         ["bash", str(script), "--variant", "unknown"],
         capture_output=True,
@@ -58,7 +58,7 @@ def test_compression_standalone_rejects_unknown_variant(software):
 ])
 @pytest.mark.parametrize("variant", ["base", "optimized"])
 def test_compression_default_results_are_separated(software, version, variant, tmp_path):
-    common = ROOT / "software" / "HPC" / software / "scripts" / "common.sh"
+    common = ROOT / "software" / "BaseLibsAndAcceleration" / software / "scripts" / "common.sh"
     completed = subprocess.run(
         [
             "bash", "-c", 'source "$1"; configure_runtime_paths; printf "%s\\n" "$RESULTS_DIR"',
