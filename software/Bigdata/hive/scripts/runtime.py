@@ -345,10 +345,24 @@ QUERY_INIT_STALL_OVERRIDES: dict[str, int] = {
     "query72": 0,
 }
 
+# Per-query overrides for STALL_FLAT_SECONDS. query72's heaviest vertex sits at a frozen
+# YARN progress (74.4%) for over 30 minutes while its tasks are still completing (the
+# captured container logs show counters advancing into task _000143), so the flat rule
+# kills a healthy run. Its own timeout (3600 s) remains the hard bound; a genuinely
+# frozen DAG still cannot outlive it.
+QUERY_FLAT_STALL_OVERRIDES: dict[str, int] = {
+    "query72": 3600,
+}
+
 
 def dag_init_stall_seconds(sqlname: str, default: int) -> int:
     """Per-query DAG-initialization stall window; 0 disables the below-ceiling rule."""
     return int(QUERY_INIT_STALL_OVERRIDES.get(sqlname, default))
+
+
+def dag_flat_stall_seconds(sqlname: str, default: int) -> int:
+    """Per-query frozen-DAG stall window; the heavy long-tail DAGs defer to their timeout."""
+    return int(QUERY_FLAT_STALL_OVERRIDES.get(sqlname, default))
 
 
 def ownership_commands(work: Path, results: Path, runtime_dir: Path, uid: int, gid: int) -> list[list[str]]:
@@ -1509,7 +1523,7 @@ class HiveRuntime:
                         progress, idle_seconds, init_window
                     )
                     if not stalled_now:
-                        stalled_now = self.is_flat_stall(idle_seconds, self.dag_flat_stall_seconds)
+                        stalled_now = self.is_flat_stall(idle_seconds, dag_flat_stall_seconds(sqlname, self.dag_flat_stall_seconds))
                     if not stalled_now:
                         continue
                     stalled.set()
@@ -1536,7 +1550,7 @@ class HiveRuntime:
                 rc = 125
                 err_handle.write(
                     "\n[hive] ERROR: DAG made no progress for "
-                    f"{self.dag_flat_stall_seconds}s; the query was killed\n"
+                    f"{dag_flat_stall_seconds(sqlname, self.dag_flat_stall_seconds)}s; the query was killed\n"
                 )
         return {
             "rc": rc,
