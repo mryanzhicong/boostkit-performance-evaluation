@@ -1,0 +1,167 @@
+{
+  "architecture": "x86_64",
+  "cores": 16,
+  "cpu_list": "0-7,72-79,192-199,264-271",
+  "duration_s": 187.207,
+  "finished_at": "2026-12-19T23:44:15Z",
+  "params": {
+    "batch_sizes": [
+      32,
+      64,
+      128
+    ],
+    "chunk": 50,
+    "inferences_per_sample": 1000,
+    "inter_threads": 16,
+    "intra_threads": 32,
+    "models": [
+      "bst_mmoe",
+      "wd_dcn"
+    ],
+    "reps": 6,
+    "seed": 42,
+    "warmups": 1
+  },
+  "results": {
+    "bst_mmoe/bs128": {
+      "direction": "lower_is_better",
+      "group": "bst_mmoe",
+      "inferences_per_sample": 1000,
+      "max": 9.2739,
+      "median": 9.009,
+      "min": 8.0823,
+      "name": "bst_mmoe/bs128/latency_ms",
+      "samples": [
+        9.2739,
+        8.8386,
+        8.0823,
+        9.0347,
+        8.9832,
+        9.2102
+      ],
+      "source_name": "bst_mmoe/bs128",
+      "subgroup": "batch 128",
+      "unit": "ms",
+      "value": 9.009
+    },
+    "bst_mmoe/bs32": {
+      "direction": "lower_is_better",
+      "group": "bst_mmoe",
+      "inferences_per_sample": 1000,
+      "max": 3.0622,
+      "median": 2.8777,
+      "min": 2.5818,
+      "name": "bst_mmoe/bs32/latency_ms",
+      "samples": [
+        2.9633,
+        2.792,
+        2.5818,
+        3.0622,
+        2.9947,
+        2.7523
+      ],
+      "source_name": "bst_mmoe/bs32",
+      "subgroup": "batch 32",
+      "unit": "ms",
+      "value": 2.8777
+    },
+    "bst_mmoe/bs64": {
+      "direction": "lower_is_better",
+      "group": "bst_mmoe",
+      "inferences_per_sample": 1000,
+      "max": 5.215,
+      "median": 4.7721,
+      "min": 4.4993,
+      "name": "bst_mmoe/bs64/latency_ms",
+      "samples": [
+        5.215,
+        4.4993,
+        4.8247,
+        4.7375,
+        4.5406,
+        4.8067
+      ],
+      "source_name": "bst_mmoe/bs64",
+      "subgroup": "batch 64",
+      "unit": "ms",
+      "value": 4.7721
+    },
+    "wd_dcn/bs128": {
+      "direction": "lower_is_better",
+      "group": "wd_dcn",
+      "inferences_per_sample": 1000,
+      "max": 3.0012,
+      "median": 2.924,
+      "min": 1.7072,
+      "name": "wd_dcn/bs128/latency_ms",
+      "samples": [
+        3.0012,
+        1.7072,
+        2.8283,
+        2.9438,
+        2.935,
+        2.9129
+      ],
+      "source_name": "wd_dcn/bs128",
+      "subgroup": "batch 128",
+      "unit": "ms",
+      "value": 2.924
+    },
+    "wd_dcn/bs32": {
+      "direction": "lower_is_better",
+      "group": "wd_dcn",
+      "inferences_per_sample": 1000,
+      "max": 1.1144,
+      "median": 1.0984,
+      "min": 0.7852,
+      "name": "wd_dcn/bs32/latency_ms",
+      "samples": [
+        0.7852,
+        1.1144,
+        1.1117,
+        1.1052,
+        1.0916,
+        1.0891
+      ],
+      "source_name": "wd_dcn/bs32",
+      "subgroup": "batch 32",
+      "unit": "ms",
+      "value": 1.0984
+    },
+    "wd_dcn/bs64": {
+      "direction": "lower_is_better",
+      "group": "wd_dcn",
+      "inferences_per_sample": 1000,
+      "max": 1.8089,
+      "median": 1.7226,
+      "min": 1.1158,
+      "name": "wd_dcn/bs64/latency_ms",
+      "samples": [
+        1.8089,
+        1.7365,
+        1.4904,
+        1.7087,
+        1.7617,
+        1.1158
+      ],
+      "source_name": "wd_dcn/bs64",
+      "subgroup": "batch 64",
+      "unit": "ms",
+      "value": 1.7226
+    }
+  },
+  "schema": 1,
+  "software": "onnxruntime",
+  "started_at": "2026-12-19T23:41:08Z",
+  "statistic": "median",
+  "summary": {
+    "fastest": "wd_dcn/bs32",
+    "metric_count": 6,
+    "samples_per_metric": 6,
+    "slowest": "bst_mmoe/bs128",
+    "total_samples": 36
+  },
+  "threads": 32,
+  "variant": "base",
+  "version": "1.26.0"
+}
