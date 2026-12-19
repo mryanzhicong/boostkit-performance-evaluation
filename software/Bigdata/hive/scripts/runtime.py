@@ -290,6 +290,7 @@ PTF_QUERY_NAMES = frozenset(
         "query67",
         "query70",
         "query86",
+        "query89",
     }
 )
 PTF_REDUCER_BYTES_PER_REDUCER = str(4 * 1024**3)
@@ -1071,7 +1072,10 @@ class HiveRuntime:
                     raise RuntimeError(f"Missing expected Hive TPC-DS query: {qfile}")
                 body = qfile.read_bytes()
                 query_manifest[qname] = hashlib.sha256(body).hexdigest()
-                if b"over (" in body or b"over(" in body:
+                # "over" and "(" may be split across lines (query89 writes
+                # `avg(x) over\n  (partition by ...)`); match case-insensitively
+                # across whitespace so no window-function query is missed.
+                if re.search(rb"over\s*\(", body, re.IGNORECASE):
                     window_queries.add(qname)
             if window_queries != set(PTF_QUERY_NAMES):
                 raise RuntimeError(
