@@ -15,9 +15,10 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 # built by the upstream maven wrapper with -Pbenchmark.
 OR_REPO_URL="${OR_REPO_URL:-https://github.com/apache/orc.git}"
 OR_REPO_FALLBACK_URLS=(
-    "https://gh-proxy.com/https://github.com/apache/orc.git"
     "https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git"
+    "https://gh-proxy.com/https://github.com/apache/orc.git"
 )
+OR_REPO_CLONE_TIMEOUT="${OR_REPO_CLONE_TIMEOUT:-180}"
 OR_TAG="v${SOFTWARE_VERSION}"
 OR_OFFLINE_DIR="${OR_OFFLINE_DIR:-/home/runner/software/orc}"
 OR_BUILD_JOBS="${OR_ORC_JOBS:-4}"

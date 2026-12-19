@@ -23,10 +23,11 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 | 严格解析器 `scripts/results/parse_benchmark.py` | 本用例自带（Python 3 标准库） | 宿主机 Framework 侧执行，不进入容器 |
 
 获取顺序：优先离线目录 `${OR_OFFLINE_DIR:-/home/runner/software/orc}/orc.git`，
-缺失时在容器内依次尝试上游 `https://github.com/apache/orc.git` 与 GitHub 镜像
-`https://gh-proxy.com/https://github.com/apache/orc.git`、
-`https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git`，克隆后 checkout
-`v2.3.1`；`git rev-parse HEAD` 与 `describe --tags --exact-match` 核对。
+缺失时在容器内先尝试 GitHub 镜像
+`https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git`、
+`https://gh-proxy.com/https://github.com/apache/orc.git`，最后回退上游
+`https://github.com/apache/orc.git`（单次克隆限时 `OR_REPO_CLONE_TIMEOUT`，默认 180 s），
+克隆后 checkout `v2.3.1`；`git rev-parse HEAD` 与 `describe --tags --exact-match` 核对。
 
 ## orc 获取、构建与容器启动
 
@@ -35,8 +36,9 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 容器内克隆并检出（**实际命令形态**）：
 
 ```bash
-git clone --no-checkout https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc" \
-  || git clone --no-checkout https://gh-proxy.com/https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc"
+git clone --no-checkout https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc" \
+  || git clone --no-checkout https://gh-proxy.com/https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc" \
+  || git clone --no-checkout https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc"
 git -C "${PERF_WORK_DIR}/src/orc" checkout --detach v2.3.1
 ```
 

@@ -49,11 +49,19 @@ acquire_upstream_source() {
         fi
     fi
     local url
-    for url in "${OR_REPO_URL}" "${OR_REPO_FALLBACK_URLS[@]}"; do
+    local -a sources=()
+    if [[ "${OR_REPO_URL}" != "https://github.com/apache/orc.git" ]]; then
+        sources+=("${OR_REPO_URL}")
+    fi
+    sources+=("${OR_REPO_FALLBACK_URLS[@]}")
+    if [[ "${OR_REPO_URL}" == "https://github.com/apache/orc.git" ]]; then
+        sources+=("${OR_REPO_URL}")
+    fi
+    for url in "${sources[@]}"; do
         [[ -n "${url}" ]] || continue
         rm -rf -- "${OR_SOURCE_DIR}"
         log_message "cloning unmodified upstream apache/orc (${OR_TAG}) inside the private container: ${url}"
-        if or_container_exec git clone --no-checkout "${url}" "${OR_SOURCE_DIR}" && \
+        if or_container_exec timeout "${OR_REPO_CLONE_TIMEOUT}" git clone --no-checkout "${url}" "${OR_SOURCE_DIR}" && \
             or_container_exec git -C "${OR_SOURCE_DIR}" checkout --detach "${OR_TAG}"; then
             return 0
         fi
