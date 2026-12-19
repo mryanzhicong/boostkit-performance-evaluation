@@ -53,7 +53,11 @@ nebulagraph_start_daemon() {
     # ("cluster.id"), so the daemon's working directory must be writable by
     # the container user: docker exec otherwise starts in the image WORKDIR
     # (/usr/local/nebula, root-owned) and storaged dies with
-    # "Open file error, file cluster.id, error Permission denied".
+    # "Open file error, file cluster.id, error Permission denied". The
+    # daemons also resolve their timezone datafile at the RELATIVE path
+    # share/resources/date_time_zonespec.csv from the same working
+    # directory, so link the image's share tree into the writable one.
+    db_exec bash -c "ln -sfn /usr/local/nebula/share '${PERF_WORK_DIR}/db-run/share'" || true
     docker exec --detach --workdir "${PERF_WORK_DIR}/db-run" "${NEBULA_DB_ID}" bash -c '
         printf "%s\n" "$$" > "$1" || exit 1
         logfile=$2
