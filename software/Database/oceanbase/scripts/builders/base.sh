@@ -273,21 +273,10 @@ capture_proxy_connection_error() {
 }
 
 # ---------------------------------------------------------------------------
-# 阶段 1：build - 部署 OceanBase observer
+# 部署与校验（base / optimized 两种构建共用，部署参数与测试契约一致）
 # ---------------------------------------------------------------------------
-build_oceanbase_base() {
-    local runner_architecture actual_version proxy_info attempt deploy_log tenant_log tenant_count
-
-    initialize_runtime || return $?
-    runner_architecture="$(uname -m)"
-    if [[ "${runner_architecture}" != "${EXPECTED_ARCH}" ]]; then
-        log_message "ERROR: expected architecture ${EXPECTED_ARCH}, runner is ${runner_architecture}"
-        return 20
-    fi
-    check_deployment_disk_space || return $?
-    install_oceanbase_dependencies || return $?
-    prepare_sysbench || return $?
-    prepare_oceanbase_packages || return $?
+deploy_oceanbase_demo() {
+    local actual_version attempt deploy_log
 
     if (echo > "/dev/tcp/${OB_HOST}/${OB_PORT}") 2>/dev/null ||
        (echo > "/dev/tcp/${OB_HOST}/${OB_PROXY_PORT}") 2>/dev/null; then
@@ -339,6 +328,12 @@ build_oceanbase_base() {
         log_message "ERROR: deployed observer reports ${actual_version:-unknown}, expected ${SOFTWARE_VERSION}"
         return 40
     fi
+}
+
+finalize_oceanbase_deployment() {
+    local actual_version proxy_info attempt deploy_log tenant_log tenant_count
+
+    deploy_log="${PERF_WORK_DIR}/obd-deploy.log"
     check_observer_data_disk || return $?
     configure_sys_tenant_memory || return $?
     check_test_tenant_memory || return $?
@@ -373,7 +368,34 @@ build_oceanbase_base() {
         return 40
     fi
 
+    actual_version="$(query_observer_version)"
+    actual_version="$(printf '%s' "${actual_version}" | grep -oE '[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+' | head -n 1 || true)"
+    if [[ "${actual_version}" != "${SOFTWARE_VERSION}" ]]; then
+        log_message "ERROR: observer reports ${actual_version:-unknown}, expected ${SOFTWARE_VERSION}"
+        return 40
+    fi
+
     mkdir -p "$(dirname "${PERF_ACTUAL_VERSION_FILE}")"
     printf '%s\n' "${actual_version}" > "${PERF_ACTUAL_VERSION_FILE}"
     log_message "OceanBase ${actual_version} and OBProxy ${OB_PROXY_VERSION} deployed"
+}
+
+# ---------------------------------------------------------------------------
+# 阶段 1：build - 部署 OceanBase observer
+# ---------------------------------------------------------------------------
+build_oceanbase_base() {
+    local runner_architecture
+
+    initialize_runtime || return $?
+    runner_architecture="$(uname -m)"
+    if [[ "${runner_architecture}" != "${EXPECTED_ARCH}" ]]; then
+        log_message "ERROR: expected architecture ${EXPECTED_ARCH}, runner is ${runner_architecture}"
+        return 20
+    fi
+    check_deployment_disk_space || return $?
+    install_oceanbase_dependencies || return $?
+    prepare_sysbench || return $?
+    prepare_oceanbase_packages || return $?
+    deploy_oceanbase_demo || return $?
+    finalize_oceanbase_deployment || return $?
 }

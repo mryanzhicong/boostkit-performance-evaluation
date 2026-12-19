@@ -7,18 +7,16 @@ Framework 通过 `case.yaml` 分别调用构建、启动、测试和停止脚本
 入口脚本也使用这些阶段函数。
 
 正式与开发工作流提供 `base`、`optimized` 下拉选项，默认 `base`。基础版调用
-`scripts/builders/base.sh` 下载官方 RPM 并以私有 OBD `demo` 部署单机集群；
-调优版入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，选择后会在
-构建阶段明确失败，不会退回基础版。启动、测试和停止阶段共用
-`scripts/stages/` 下的脚本；`scripts/common.sh` 提供阶段间一致的私有路径、
-端口派发、数据库连接与日志遮盖函数（跨阶段共用），基准执行与结果解析位于
-`scripts/results/`。
+`scripts/builders/base.sh` 下载官方 RPM 并以私有 OBD `demo` 部署单机集群。
+调优版（`optimized`）的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。
+启动、测试和停止阶段共用 `scripts/stages/` 下的脚本；`scripts/common.sh`
+提供阶段间一致的私有路径、端口派发、数据库连接与日志遮盖函数（跨阶段共用），
+基准执行与结果解析位于 `scripts/results/`。
 
 测试场景与参数参考用户提供的《OB applysrv线程优化insert性能提升5
 _20260910》：`read_only`、`insert`、`read_write`、`write_only`，每个场景
-从参考文档的并发档位中选取 1、64、256 线程，每档 300 秒。测试使用上游发布
-包，不应用文档中的 `log_apply_thread_factor` 优化补丁，也不修改系统内核、
-BIOS、swap、SELinux 或防火墙。
+从参考文档的并发档位中选取 1、64、256 线程，每档 300 秒。基础版只使用上游
+发布包，不修改系统内核、BIOS、swap、SELinux 或防火墙。
 
 ## 安装与部署
 
@@ -55,7 +53,9 @@ OBD 的 `--home_path` 为 `${PERF_WORK_DIR}/ob`。脚本在部署前检查
 
 参考文档在 2.9T NVMe 上固定配置 `datafile_size: 2000G`、
 `log_disk_size: 500G`。本用例沿用固定容量方式，但按两台 Runner 的磁盘空间
-统一设为 512G 数据文件和 128G 日志盘；不启用测试期间的自动扩容。
+统一设为 256G 数据文件和 128G 日志盘；不启用测试期间的自动扩容。Sysbench
+每个场景只准备 500,000 行数据，实际占用远小于该容量，磁盘容量不改变测试
+口径。
 
 openEuler 上 OBD 可能自动选择 el7 镜像。脚本明确从 OceanBase 官方 el8 仓库
 用 `dnf download` 下载两个固定版本的 RPM，然后以 `obd mirror clone` 导入本次
@@ -92,7 +92,7 @@ obd demo -c oceanbase-ce,obproxy-ce \
   --oceanbase-ce.root_password=<本次任务生成的随机密码> \
   --oceanbase-ce.memory_limit=64G \
   --oceanbase-ce.system_memory=8G \
-  --oceanbase-ce.datafile_size=512G \
+  --oceanbase-ce.datafile_size=256G \
   --oceanbase-ce.log_disk_size=128G \
   --obproxy-ce.version=4.3.6.1 \
   --obproxy-ce.proxy_mem_limited=8G \
@@ -110,9 +110,9 @@ obd cluster tenant create demo -n test --memory-size=32G
 ```
 
 日志盘固定为 128G：32G 测试租户默认需要 96G 日志盘配额，系统租户还占用一部分。
-部署前脚本要求工作目录所在文件系统至少有 672G 可用空间（512G 数据文件、
+部署前脚本要求工作目录所在文件系统至少有 416G 可用空间（256G 数据文件、
 128G 日志盘，以及 32G 其他文件余量）；部署后从 `GV$OB_SERVERS` 核实
-数据盘容量至少 512G、日志盘剩余配额至少 96G。任何一项不足都立即停止，
+数据盘容量至少 256G、日志盘剩余配额至少 96G。任何一项不足都立即停止，
 不进入建租户和长时间性能测试。
 
 该命令以固定内存额度创建 MySQL 模式 `test` 租户。脚本从系统租户查询
@@ -182,9 +182,9 @@ bash software/Database/oceanbase/oceanbase_test.sh \
   --results-dir /home/runner/boostkit-perf/oceanbase/results/4.2.5.6
 ```
 
-独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；不指定时调优版
-结果位于该版本下的 `optimized/` 子目录。目前调优版只验证入口与明确失败行为，
-不执行性能测试；正式工作流中调优版归档到
+独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；选择
+`optimized` 时结果位于该版本下的 `optimized/` 子目录。两种变体都执行相同的
+build、start、test、stop 流程；正式工作流中 `optimized` 结果归档到
 `Database/oceanbase/4.2.5.6/optimized/<时间戳_Run ID>/`，且不会更新基础版的
 `baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择。
 
