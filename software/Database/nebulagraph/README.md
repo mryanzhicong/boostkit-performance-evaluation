@@ -13,7 +13,7 @@
 | Driver Java | BiSheng JDK 8u482-b13，架构后缀 `x64` 或 `aarch64` | `/home/runner/software/neo4j/bisheng-jdk-8u482-b13-linux-<后缀>.tar.gz` |
 | Driver 容器 | openEuler 24.03 LTS SP4 官方 Docker 归档 | `/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<架构>.tar.xz` |
 
-预置路径可用 `NEBULA_PACKAGE_DIR`、`NEBULA_LDBC_DIR`、`NEBULA_DATASET_DIR`、`NEBULA_IMAGE_DIR` 覆盖。镜像优先复用同 ID 的本地镜像，缺失时加载预置 TAR 或按平台 manifest 拉取。归档和二进制缺失时从相应官方链接下载并检查固定 SHA-256。 [镜像清单](scripts/images.txt) [基础构建及下载地址](scripts/builders/base.sh) [厂商 connector](https://github.com/vesoft-inc/ldbc_snb_interactive_implementations/tree/663aa8dee51905a8774b432815d67249a8f7dffc/nebula)
+预置路径可用 `NEBULA_PACKAGE_DIR`、`NEBULA_LDBC_DIR`、`NEBULA_DATASET_DIR`、`NEBULA_IMAGE_DIR` 覆盖。镜像优先复用同 ID 的本地镜像，缺失时加载预置 TAR 或按平台 manifest digest 从 `docker.io` 拉取；直连失败时依次回退到 `docker.1ms.run`、`docker.m.daocloud.io` 的同 digest 镜像。归档和二进制缺失时从相应官方链接下载并检查固定 SHA-256。 [镜像清单](scripts/images.txt) [基础构建及下载地址](scripts/builders/base.sh) [厂商 connector](https://github.com/vesoft-inc/ldbc_snb_interactive_implementations/tree/663aa8dee51905a8774b432815d67249a8f7dffc/nebula)
 
 ## 构建与容器
 

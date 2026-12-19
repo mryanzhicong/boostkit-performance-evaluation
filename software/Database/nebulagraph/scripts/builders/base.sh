@@ -28,7 +28,7 @@ nebulagraph_copy_input() {
 }
 
 nebulagraph_images() {
-    local arch role digest config archive driver_archive driver_sha output reference
+    local arch role digest config archive driver_archive driver_sha output reference registry pulled
     declare -gA NEBULA_IMAGES=()
     case "${EXPECTED_ARCH}" in
         x86_64)
@@ -47,7 +47,15 @@ nebulagraph_images() {
             if [[ -f "${archive}" ]]; then
                 docker load --input "${archive}" || return 30
             else
-                docker pull --platform "linux/${NEBULA_OCI_ARCH}" "docker.io/vesoft/nebula-${role}@${digest}" || return 30
+                pulled=0
+                for registry in docker.io docker.1ms.run docker.m.daocloud.io; do
+                    if docker pull --platform "linux/${NEBULA_OCI_ARCH}" "${registry}/vesoft/nebula-${role}@${digest}"; then
+                        pulled=1
+                        break
+                    fi
+                    log_message "WARNING: ${registry} pull failed for nebula-${role}; trying next registry"
+                done
+                [[ "${pulled}" -eq 1 ]] || return 30
             fi
         fi
         [[ "$(docker image inspect --format '{{.Architecture}}' "${config}")" == "${NEBULA_OCI_ARCH}" ]] || return 30
