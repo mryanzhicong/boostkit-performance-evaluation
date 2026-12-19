@@ -81,13 +81,16 @@ def _install_fake_docker(tmp_path: Path) -> str:
 def run_shell(
     script: str, tmp_path: Path, mode: str = "start", **extra: str
 ) -> subprocess.CompletedProcess[str]:
+    machine = os.uname().machine
+    image_arch = {"aarch64": "arm64", "x86_64": "amd64"}.get(machine, machine)
     environment = os.environ | {
         "PATH": _install_fake_docker(tmp_path),
         "PERF_RUN_ID": "unit-test",
-        "EXPECTED_ARCH": os.uname().machine,
+        "EXPECTED_ARCH": machine,
         "DOCKER_CALLS": str(tmp_path / "docker-calls.log"),
         "PERF_PROXY": "",
         "FAKE_DOCKER_MODE": mode,
+        "IMAGE_ARCH": image_arch,
     } | extra
     return subprocess.run(
         ["bash", "-c", script], env=environment,
