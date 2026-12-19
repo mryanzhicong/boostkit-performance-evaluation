@@ -25,7 +25,7 @@
 
 `build` 创建容器并记录 CID，后续阶段复用这两个容器。普通命令使用 Runner UID/GID，工作目录和结果目录以原路径挂载。数据库监听任务网络的 `neo4j-db:39687`，HTTP 监听数据库容器内的 `127.0.0.1:39474`。任务网络由运行 ID 命名，两个容器的 `nofile` 软硬上限均为 1,048,576。
 
-下例为直连环境。`TASK=boostkit-neo4j-${EXPECTED_ARCH}-${PERF_RUN_ID}`，`DB_IMAGE` 为上表的镜像 ID，`DRIVER_IMAGE` 为校验后使用 `docker load --input` 加载的 openEuler 镜像 ID。Neo4j 本地镜像缺失时，脚本通过 `docker load --input` 读取预置包，或通过 `docker pull docker.io/library/neo4j@<manifest>` 拉取，并核对对应 ID 和架构。
+下例为直连环境。`TASK=boostkit-neo4j-${EXPECTED_ARCH}-${PERF_RUN_ID}`，`DB_IMAGE` 为上表的镜像 ID，`DRIVER_IMAGE` 为校验后使用 `docker load --input` 加载的 openEuler 镜像 ID。Neo4j 本地镜像缺失时，脚本通过 `docker load --input` 读取预置包，或按 manifest digest 从 `docker.io` 拉取；直连失败时回退到 `docker.1ms.run` 的同 digest 镜像，并核对对应 ID 和架构。
 
 ```bash
 docker network create --label "boostkit.neo4j.run-id=${PERF_RUN_ID}" "${TASK}-network"

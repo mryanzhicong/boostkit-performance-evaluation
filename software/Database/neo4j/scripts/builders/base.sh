@@ -44,7 +44,10 @@ neo4j_images() {
         if [[ -f "${db_archive}" ]]; then
             docker load --input "${db_archive}" || return 30
         else
-            docker pull "docker.io/library/neo4j@${db_digest}" || return 30
+            if ! docker pull "docker.io/library/neo4j@${db_digest}"; then
+                log_message 'WARNING: docker.io pull failed; retrying via docker.1ms.run'
+                docker pull "docker.1ms.run/library/neo4j@${db_digest}" || return 30
+            fi
         fi
     fi
     [[ "$(docker image inspect --format '{{.Architecture}}' "${DB_IMAGE}")" == "${DOCKER_ARCH}" ]] || return 30
