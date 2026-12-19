@@ -132,7 +132,7 @@ docker run -d --name "boostkit-unixbench-aarch64-<运行 ID>" --hostname unixben
 脱离 Workflow 执行完整流程（需在具备 Docker 的 Runner 上以 `runner` 用户执行）：
 
 ```bash
-bash software/Others/Docker/Docker_test.sh \
+bash software/Virtualization/Docker/Docker_test.sh \
   --version 6.0.1 \
   --variant base \
   --results-dir /home/runner/unixbench-results/6.0.1
