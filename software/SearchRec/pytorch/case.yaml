@@ -1,0 +1,54 @@
+name: pytorch
+category: SearchRec
+enabled: true
+versions:
+  - "2.16.0"
+test_tools:
+  torch:
+    version: "2.16.0+cpu wheel (download.pytorch.org/whl/cpu)"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_pytorch
+    start:
+      script: scripts/stages/start.sh
+      function: start_pytorch_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_pytorch_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_pytorch_runtime
+  timeout_minutes: 180
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  official_benchmark:
+    path: raw-output.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_pytorch.json
+    stage: test
+    format: json
+    required: true
+  run_samples:
+    path: runs
+    stage: test
+    format: directory
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: scenario
