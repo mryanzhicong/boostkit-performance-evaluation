@@ -1,0 +1,342 @@
+EAL: Detected CPU lcores: 384
+EAL: Detected NUMA nodes: 8
+EAL: Detected static linkage of DPDK
+EAL: Multi-process socket /home/runner/boostkit-perf/dpdk/26.11.0/x86_64/50505101191-1/run/dpdk/cpu-50505101191-1-hash-run3/mp_socket
+EAL: Selected IOVA mode 'VA'
+APP: HPET is not enabled, using TSC as default timer
+RTE>>hash_perf_autotest
+
+Without locks in the code
+
+ALL ELEMENTS IN PRIMARY LOCATION
+Measuring performance, please wait........................................
+Results (in CPU cycles/operation)
+-----------------------------------
+
+ Operations without data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 81                70                36                86                
+8                 87                73                36                97                
+16                93                106               49                120               
+32                100               185               70                176               
+48                110               181               71                237               
+64                130               338               111               332               
+9                 88                95                47                110               
+13                92                110               48                122               
+37                114               182               76                195               
+40                110               168               73                198               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 73                58                28                72                
+8                 76                59                28                78                
+16                75                72                35                96                
+32                77                92                47                117               
+48                78                104               45                139               
+64                80                132               68                175               
+9                 75                74                36                94                
+13                77                72                39                95                
+37                77                91                47                112               
+40                77                93                49                122               
+
+ Operations with 8-byte data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 85                74                37                96                
+8                 84                74                36                88                
+16                95                105               50                124               
+32                103               160               68                168               
+48                115               184               72                236               
+64                132               338               111               336               
+9                 84                92                48                126               
+13                97                108               49                118               
+37                113               168               75                192               
+40                115               179               75                203               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 75                55                27                75                
+8                 72                57                26                72                
+16                74                67                36                100               
+32                72                88                47                115               
+48                74                105               45                138               
+64                76                129               67                174               
+9                 71                69                36                91                
+13                74                68                37                100               
+37                76                89                48                110               
+40                73                90                46                121               
+
+ELEMENTS IN PRIMARY OR SECONDARY LOCATION
+Measuring performance, please wait........................................
+Results (in CPU cycles/operation)
+-----------------------------------
+
+ Operations without data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 89                76                37                99                
+8                 91                80                44                107               
+16                98                110               48                129               
+32                112               159               69                160               
+48                125               180               71                245               
+64                146               336               110               329               
+9                 92                96                46                116               
+13                103               119               50                121               
+37                119               175               77                187               
+40                119               170               74                199               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 86                63                30                84                
+8                 86                62                29                82                
+16                83                75                37                98                
+32                86                92                50                121               
+48                85                107               45                149               
+64                86                131               67                172               
+9                 87                75                38                99                
+13                86                76                39                102               
+37                86                94                48                123               
+40                85                95                51                125               
+
+ Operations with 8-byte data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 95                77                39                102               
+8                 95                79                39                102               
+16                102               110               49                118               
+32                111               157               70                168               
+48                124               185               72                243               
+64                143               334               112               339               
+9                 91                94                48                118               
+13                101               115               51                126               
+37                121               173               76                202               
+40                122               174               75                197               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 80                59                28                79                
+8                 80                61                28                79                
+16                81                71                34                93                
+32                83                89                48                117               
+48                82                107               45                142               
+64                83                131               66                173               
+9                 80                72                36                96                
+13                84                71                39                98                
+37                84                90                47                124               
+40                82                90                49                120               
+
+With locks in the code
+
+ALL ELEMENTS IN PRIMARY LOCATION
+Measuring performance, please wait........................................
+Results (in CPU cycles/operation)
+-----------------------------------
+
+ Operations without data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 90                78                37                104               
+8                 91                81                38                106               
+16                99                116               50                119               
+32                104               165               68                188               
+48                119               193               71                275               
+64                137               350               111               345               
+9                 89                107               50                125               
+13                96                120               51                120               
+37                113               185               76                209               
+40                114               181               76                220               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 83                67                29                80                
+8                 82                66                28                80                
+16                84                79                35                111               
+32                83                109               48                140               
+48                85                119               46                170               
+64                86                136               67                196               
+9                 85                82                38                114               
+13                82                83                37                111               
+37                88                113               48                142               
+40                87                109               50                137               
+
+ Operations with 8-byte data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 90                81                38                96                
+8                 92                82                38                96                
+16                98                115               48                129               
+32                107               162               70                174               
+48                123               190               72                250               
+64                143               349               112               348               
+9                 88                109               48                113               
+13                96                121               51                120               
+37                115               176               75                211               
+40                116               176               75                219               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 81                65                27                82                
+8                 77                64                26                78                
+16                81                75                35                106               
+32                78                104               48                141               
+48                78                115               45                172               
+64                81                135               68                193               
+9                 80                80                39                118               
+13                78                80                36                112               
+37                79                109               48                138               
+40                80                105               49                138               
+
+ELEMENTS IN PRIMARY OR SECONDARY LOCATION
+Measuring performance, please wait........................................
+Results (in CPU cycles/operation)
+-----------------------------------
+
+ Operations without data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 97                82                38                102               
+8                 99                86                38                102               
+16                107               122               51                139               
+32                114               163               68                168               
+48                124               198               71                275               
+64                145               351               111               339               
+9                 95                109               47                134               
+13                107               128               52                130               
+37                120               183               75                211               
+40                120               184               75                215               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 90                69                30                84                
+8                 90                70                29                87                
+16                91                84                38                111               
+32                94                108               49                137               
+48                93                119               45                171               
+64                93                138               67                189               
+9                 92                84                36                104               
+13                91                86                39                116               
+37                95                112               50                140               
+40                96                114               50                142               
+
+ Operations with 8-byte data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 95                87                38                103               
+8                 96                88                38                104               
+16                104               116               49                125               
+32                113               171               69                174               
+48                127               194               72                254               
+64                146               343               111               344               
+9                 100               108               50                137               
+13                103               120               51                130               
+37                123               180               76                216               
+40                125               179               76                224               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 89                67                29                91                
+8                 88                65                29                88                
+16                86                85                37                121               
+32                86                106               48                144               
+48                89                117               45                167               
+64                88                134               68                191               
+9                 87                83                36                111               
+13                87                83                37                113               
+37                90                110               48                140               
+40                90                110               50                143               
+
+ EXTENDABLE BUCKETS PERFORMANCE
+Measuring performance, please wait........................................
+Results (in CPU cycles/operation)
+-----------------------------------
+
+ Operations without data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 180               83                49                109               
+8                 191               85                50                106               
+16                195               126               58                151               
+32                207               177               80                209               
+48                212               198               77                280               
+64                232               363               119               388               
+9                 186               111               58                148               
+13                191               136               60                147               
+37                211               193               85                244               
+40                215               191               83                237               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 176               69                39                97                
+8                 185               68                39                97                
+16                180               86                44                122               
+32                181               102               59                149               
+48                177               115               51                166               
+64                185               140               74                193               
+9                 180               92                48                121               
+13                180               89                47                125               
+37                184               104               58                147               
+40                179               105               58                146               
+
+ Operations with 8-byte data
+
+Without pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 182               84                49                112               
+8                 191               85                50                109               
+16                199               125               59                143               
+32                205               176               80                202               
+48                214               199               77                273               
+64                234               363               117               391               
+9                 187               111               58                149               
+13                194               134               60                139               
+37                217               190               84                256               
+40                215               189               84                244               
+
+With pre-computed hash values
+
+Keysize           Add               Lookup            Lookup_bulk       Delete            
+4                 171               66                38                94                
+8                 179               65                37                100               
+16                177               81                44                123               
+32                172               99                59                146               
+48                173               116               50                166               
+64                179               137               72                187               
+9                 173               85                45                127               
+13                179               83                47                130               
+37                178               100               58                146               
+40                172               99                58                150               
+
+
+ *** FBK Hash function performance test results ***
+Number of ticks per lookup = 29.6709
+Test OK
+RTE>>EAL: Cannot find action: mp_eal

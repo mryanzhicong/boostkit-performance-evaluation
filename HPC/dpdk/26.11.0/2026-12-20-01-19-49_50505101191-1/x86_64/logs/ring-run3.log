@@ -1,0 +1,191 @@
+EAL: Detected CPU lcores: 384
+EAL: Detected NUMA nodes: 8
+EAL: Detected static linkage of DPDK
+EAL: Multi-process socket /home/runner/boostkit-perf/dpdk/26.11.0/x86_64/50505101191-1/run/dpdk/cpu-50505101191-1-ring-run3/mp_socket
+EAL: Selected IOVA mode 'VA'
+RTE>>ring_perf_autotest
+APP: HPET is not enabled, using TSC as default timer
+
+### Testing single element enq/deq ###
+legacy APIs - SP/SC - single - cycles per elem: 4.834
+legacy APIs - MP/MC - single - cycles per elem: 10.419
+
+### Testing burst enq/deq ###
+legacy APIs - SP/SC - burst (n:8  ) - cycles per elem: 3.101
+legacy APIs - SP/SC - burst (n:32 ) - cycles per elem: 1.754
+legacy APIs - SP/SC - burst (n:64 ) - cycles per elem: 1.532
+legacy APIs - SP/SC - burst (n:128) - cycles per elem: 1.417
+legacy APIs - SP/SC - burst (n:256) - cycles per elem: 1.403
+legacy APIs - MP/MC - burst (n:8  ) - cycles per elem: 3.542
+legacy APIs - MP/MC - burst (n:32 ) - cycles per elem: 1.870
+legacy APIs - MP/MC - burst (n:64 ) - cycles per elem: 1.579
+legacy APIs - MP/MC - burst (n:128) - cycles per elem: 1.443
+legacy APIs - MP/MC - burst (n:256) - cycles per elem: 1.403
+
+### Testing bulk enq/deq ###
+legacy APIs - SP/SC - bulk (n:8  ) - cycles per elem: 3.098
+legacy APIs - SP/SC - bulk (n:32 ) - cycles per elem: 1.735
+legacy APIs - SP/SC - bulk (n:64 ) - cycles per elem: 1.522
+legacy APIs - SP/SC - bulk (n:128) - cycles per elem: 1.412
+legacy APIs - SP/SC - bulk (n:256) - cycles per elem: 1.417
+legacy APIs - MP/MC - bulk (n:8  ) - cycles per elem: 3.697
+legacy APIs - MP/MC - bulk (n:32 ) - cycles per elem: 1.896
+legacy APIs - MP/MC - bulk (n:64 ) - cycles per elem: 1.609
+legacy APIs - MP/MC - bulk (n:128) - cycles per elem: 1.451
+legacy APIs - MP/MC - bulk (n:256) - cycles per elem: 1.436
+
+### Testing empty bulk deq ###
+legacy APIs - SP/SC - bulk (n:8  ) - cycles per elem: 0.326
+legacy APIs - MP/MC - bulk (n:8  ) - cycles per elem: 0.163
+
+### Testing using two physical cores ###
+legacy APIs - SP/SC - bulk (n:8  ) - cycles per elem: 16.423
+legacy APIs - SP/SC - bulk (n:32 ) - cycles per elem: 7.697
+legacy APIs - SP/SC - bulk (n:64 ) - cycles per elem: 5.623
+legacy APIs - SP/SC - bulk (n:128) - cycles per elem: 5.123
+legacy APIs - SP/SC - bulk (n:256) - cycles per elem: 4.815
+
+### Testing using two physical cores ###
+legacy APIs - MP/MC - bulk (n:8  ) - cycles per elem: 40.729
+legacy APIs - MP/MC - bulk (n:32 ) - cycles per elem: 12.156
+legacy APIs - MP/MC - bulk (n:64 ) - cycles per elem: 6.801
+legacy APIs - MP/MC - bulk (n:128) - cycles per elem: 5.682
+legacy APIs - MP/MC - bulk (n:256) - cycles per elem: 5.001
+
+### Testing using all worker nodes ###
+
+Bulk enq/dequeue count on size 8
+Core [1] count = 10532995
+Core [2] count = 10542679
+Total count (size: 8): 21075674
+
+Bulk enq/dequeue count on size 32
+Core [1] count = 10535677
+Core [2] count = 10544662
+Total count (size: 32): 21080339
+
+Bulk enq/dequeue count on size 64
+Core [1] count = 10543031
+Core [2] count = 10545997
+Total count (size: 64): 21089028
+
+Bulk enq/dequeue count on size 128
+Core [1] count = 10541442
+Core [2] count = 10544695
+Total count (size: 128): 21086137
+
+Bulk enq/dequeue count on size 256
+Core [1] count = 10541970
+Core [2] count = 10544340
+Total count (size: 256): 21086310
+
+### Testing single element enq/deq ###
+elem APIs (size:16B) - SP/SC - single - cycles per elem: 11.731
+elem APIs (size:16B) - MP/MC - single - cycles per elem: 11.941
+
+### Testing burst enq/deq ###
+elem APIs (size:16B) - SP/SC - burst (n:8  ) - cycles per elem: 3.127
+elem APIs (size:16B) - SP/SC - burst (n:32 ) - cycles per elem: 1.737
+elem APIs (size:16B) - SP/SC - burst (n:64 ) - cycles per elem: 1.494
+elem APIs (size:16B) - SP/SC - burst (n:128) - cycles per elem: 1.390
+elem APIs (size:16B) - SP/SC - burst (n:256) - cycles per elem: 1.346
+elem APIs (size:16B) - MP/MC - burst (n:8  ) - cycles per elem: 3.656
+elem APIs (size:16B) - MP/MC - burst (n:32 ) - cycles per elem: 1.839
+elem APIs (size:16B) - MP/MC - burst (n:64 ) - cycles per elem: 1.567
+elem APIs (size:16B) - MP/MC - burst (n:128) - cycles per elem: 1.435
+elem APIs (size:16B) - MP/MC - burst (n:256) - cycles per elem: 1.370
+
+### Testing bulk enq/deq ###
+elem APIs (size:16B) - SP/SC - bulk (n:8  ) - cycles per elem: 3.663
+elem APIs (size:16B) - SP/SC - bulk (n:32 ) - cycles per elem: 1.892
+elem APIs (size:16B) - SP/SC - bulk (n:64 ) - cycles per elem: 1.660
+elem APIs (size:16B) - SP/SC - bulk (n:128) - cycles per elem: 1.480
+elem APIs (size:16B) - SP/SC - bulk (n:256) - cycles per elem: 1.392
+elem APIs (size:16B) - MP/MC - bulk (n:8  ) - cycles per elem: 3.909
+elem APIs (size:16B) - MP/MC - bulk (n:32 ) - cycles per elem: 1.937
+elem APIs (size:16B) - MP/MC - bulk (n:64 ) - cycles per elem: 1.597
+elem APIs (size:16B) - MP/MC - bulk (n:128) - cycles per elem: 1.449
+elem APIs (size:16B) - MP/MC - bulk (n:256) - cycles per elem: 1.378
+
+### Testing empty bulk deq ###
+elem APIs (size:16B) - SP/SC - bulk (n:8  ) - cycles per elem: 0.163
+elem APIs (size:16B) - MP/MC - bulk (n:8  ) - cycles per elem: 0.244
+
+### Testing using two physical cores ###
+elem APIs (size:16B) - SP/SC - bulk (n:8  ) - cycles per elem: 21.249
+elem APIs (size:16B) - SP/SC - bulk (n:32 ) - cycles per elem: 11.379
+elem APIs (size:16B) - SP/SC - bulk (n:64 ) - cycles per elem: 9.790
+elem APIs (size:16B) - SP/SC - bulk (n:128) - cycles per elem: 9.214
+elem APIs (size:16B) - SP/SC - bulk (n:256) - cycles per elem: 8.923
+
+### Testing using two physical cores ###
+elem APIs (size:16B) - MP/MC - bulk (n:8  ) - cycles per elem: 50.796
+elem APIs (size:16B) - MP/MC - bulk (n:32 ) - cycles per elem: 19.042
+elem APIs (size:16B) - MP/MC - bulk (n:64 ) - cycles per elem: 11.980
+elem APIs (size:16B) - MP/MC - bulk (n:128) - cycles per elem: 10.111
+elem APIs (size:16B) - MP/MC - bulk (n:256) - cycles per elem: 9.223
+
+### Testing using all worker nodes ###
+
+Bulk enq/dequeue count on size 8
+Core [1] count = 10530072
+Core [2] count = 10541443
+Total count (size: 8): 21071515
+
+Bulk enq/dequeue count on size 32
+Core [1] count = 10520266
+Core [2] count = 10531085
+Total count (size: 32): 21051351
+
+Bulk enq/dequeue count on size 64
+Core [1] count = 10533220
+Core [2] count = 10542819
+Total count (size: 64): 21076039
+
+Bulk enq/dequeue count on size 128
+Core [1] count = 10535279
+Core [2] count = 10544402
+Total count (size: 128): 21079681
+
+Bulk enq/dequeue count on size 256
+Core [1] count = 10531681
+Core [2] count = 10543984
+Total count (size: 256): 21075665
+
+### Testing compression gain ###
+### Testing zero copy ###
+elem APIs (size: 8B) - burst zero copy (n:8  ) - cycles per elem: 20.958
+elem APIs (size: 8B) - burst zero copy (n:32 ) - cycles per elem: 8.320
+elem APIs (size: 8B) - burst zero copy (n:64 ) - cycles per elem: 5.622
+elem APIs (size: 8B) - burst zero copy (n:128) - cycles per elem: 4.634
+elem APIs (size: 8B) - burst zero copy (n:256) - cycles per elem: 4.518
+
+### Testing zero copy with compression (16b) ###
+elem APIs (size: 8B) - burst zero copy (n:8  ) - cycles per elem: 18.448
+elem APIs (size: 8B) - burst zero copy (n:32 ) - cycles per elem: 9.412
+elem APIs (size: 8B) - burst zero copy (n:64 ) - cycles per elem: 4.191
+elem APIs (size: 8B) - burst zero copy (n:128) - cycles per elem: 2.862
+elem APIs (size: 8B) - burst zero copy (n:256) - cycles per elem: 2.428
+
+### Testing zero copy with compression (32b) ###
+elem APIs (size: 8B) - burst zero copy (n:8  ) - cycles per elem: 18.584
+elem APIs (size: 8B) - burst zero copy (n:32 ) - cycles per elem: 8.704
+elem APIs (size: 8B) - burst zero copy (n:64 ) - cycles per elem: 4.302
+elem APIs (size: 8B) - burst zero copy (n:128) - cycles per elem: 3.283
+elem APIs (size: 8B) - burst zero copy (n:256) - cycles per elem: 2.287
+
+### Potential gain from compression (16-bit offsets) ###
+Gain of  12.0% for burst of 8   elems
+Gain of -13.1% for burst of 32  elems
+Gain of  25.5% for burst of 64  elems
+Gain of  38.2% for burst of 128 elems
+Gain of  46.2% for burst of 256 elems
+
+### Potential gain from compression (32-bit offsets) ###
+Gain of  11.3% for burst of 8   elems
+Gain of  -4.6% for burst of 32  elems
+Gain of  23.5% for burst of 64  elems
+Gain of  29.2% for burst of 128 elems
+Gain of  49.4% for burst of 256 elems
+Test OK
+RTE>>EAL: Cannot find action: mp_eal
