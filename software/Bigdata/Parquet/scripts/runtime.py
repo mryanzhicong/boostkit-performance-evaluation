@@ -424,6 +424,7 @@ class Runtime:
                                 "scale_factor": DATASET_SCALE}})
 
     def start(self):
+        global DATASET_DB
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         self.env["JMXDISABLE"] = "true"
         self.background([str(Path(self.paths["zookeeper"]) / "bin/zkServer.sh"), "start-foreground"], "zookeeper/server.log")
@@ -492,9 +493,11 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
-                 timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
-        db = DATASET_DB
+        generated = self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
+                             timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
+        match = re.search(r"Data loaded into database (\S+)", generated)
+        db = match.group(1).rstrip(".") if match else DATASET_DB
+        DATASET_DB = db
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -519,7 +522,8 @@ class Runtime:
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": DATASET_SCALE, "database": db,
                    "format": DATASET_FORMAT,
-                   "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "schema": "varchar" if "varchar" in db else "decimal",
+                   "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
