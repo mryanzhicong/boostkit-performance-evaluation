@@ -17,9 +17,8 @@ def test_case_identity_is_parquet() -> None:
     registry = (REPO / "config/categories.yaml").read_text(encoding="utf-8")
     assert any(line.strip() == f"- {NAME}" for line in registry.splitlines())
     for workflow in (
-        "performance-test.yml",
         "performance-test-blue.yml",
-        "development-performance-test.yml",
+        "performance-eval-dev.yml",
     ):
         text = (REPO / ".github/workflows" / workflow).read_text(encoding="utf-8")
         assert any(line.strip() == f"- {NAME}" for line in text.splitlines())
