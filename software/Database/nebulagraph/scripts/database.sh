@@ -48,7 +48,13 @@ nebulagraph_start_daemon() {
         graphd) binary=/usr/local/nebula/bin/nebula-graphd; extra+=(--enable_authorize=true) ;;
     esac
     [[ ! -e "${PERF_WORK_DIR}/db-run/${role}.started" ]] || return 40
-    docker exec --detach "${NEBULA_DB_ID}" bash -c '
+    mkdir -p -- "${PERF_WORK_DIR}/db-run" || return 40
+    # FileBasedClusterIdMan persists the cluster id with a RELATIVE path
+    # ("cluster.id"), so the daemon's working directory must be writable by
+    # the container user: docker exec otherwise starts in the image WORKDIR
+    # (/usr/local/nebula, root-owned) and storaged dies with
+    # "Open file error, file cluster.id, error Permission denied".
+    docker exec --detach --workdir "${PERF_WORK_DIR}/db-run" "${NEBULA_DB_ID}" bash -c '
         printf "%s\n" "$$" > "$1" || exit 1
         logfile=$2
         shift 2
