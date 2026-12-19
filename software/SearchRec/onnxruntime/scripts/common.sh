@@ -230,6 +230,14 @@ onnx_measurement_env() {
 onnx_configure_cpu_set() {
     local selection
     if [[ -n "${ONNX_CPU_LIST}" ]]; then
+        ONNX_THREADS="${ONNX_THREADS:-${ONNX_INTRA_THREADS}}"
+        ONNX_THREADS_PER_CORE="${ONNX_THREADS_PER_CORE:-2}"
+        ONNXRUNTIME_CONTAINER_EXTRA_ARGS=(
+            "--cpuset-cpus=${ONNX_CPU_LIST}"
+            "--memory=${ONNX_MEMORY_LIMIT}"
+        )
+        export ONNX_CPU_LIST ONNX_THREADS ONNX_THREADS_PER_CORE
+        export ONNXRUNTIME_CONTAINER_EXTRA_ARGS
         return 0
     fi
     selection="$(python3 "${SCRIPT_DIR}/scripts/bench/cpu_selection.py" \
