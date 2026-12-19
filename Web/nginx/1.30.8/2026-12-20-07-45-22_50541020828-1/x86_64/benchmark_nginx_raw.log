@@ -1,0 +1,30 @@
+===== scenario bench_1k file=bench_1k.html bytes=1024 threads=4 connections=100 duration=30s =====
+Running 30s test @ http://127.0.0.1:46200/bench_1k.html
+  4 threads and 100 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency   212.14us   89.69us   3.41ms   61.46%
+    Req/Sec    82.39k     7.14k   96.79k    69.42%
+  Latency Distribution
+     50%  225.00us
+     75%  277.00us
+     90%  323.00us
+     99%  426.00us
+  9837027 requests in 30.02s, 11.57GB read
+Requests/sec: 327731.70
+Transfer/sec:    394.75MB
+===== end bench_1k =====
+===== scenario bench_64k file=bench_64k.html bytes=65536 threads=4 connections=100 duration=30s =====
+Running 30s test @ http://127.0.0.1:46200/bench_64k.html
+  4 threads and 100 connections
+  Thread Stats   Avg      Stdev     Max   +/- Stdev
+    Latency     5.03ms   10.35ms  43.04ms   85.72%
+    Req/Sec    29.55k     1.74k   35.06k    68.92%
+  Latency Distribution
+     50%  426.00us
+     75%  705.00us
+     90%   23.37ms
+     99%   40.05ms
+  3527937 requests in 30.01s, 216.12GB read
+Requests/sec: 117550.83
+Transfer/sec:      7.20GB
+===== end bench_64k =====
