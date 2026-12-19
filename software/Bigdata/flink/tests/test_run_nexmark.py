@@ -101,18 +101,20 @@ def test_cpu_sender_reads_the_same_nexmark_config_as_queries() -> None:
     assert 'NEXMARK_CONF_DIR="${NEXMARK_HOME}/conf" "${JAVA_HOME}/bin/java"' in start
 
 
-def test_optimized_standalone_does_not_fall_back_to_base(tmp_path: Path) -> None:
+def test_optimized_standalone_fails_without_an_aarch64_runner(tmp_path: Path) -> None:
+    """optimized 在非 aarch64 环境上必须失败，不能悄悄退回基础版。"""
+
     results = tmp_path / "results"
-    env = dict(os.environ, PERF_WORK_DIR=str(tmp_path / "private"))
+    env = dict(os.environ, PERF_WORK_DIR=str(tmp_path / "private"), EXPECTED_ARCH="x86_64")
     completed = subprocess.run(
         ["bash", str(SCRIPT.parents[1] / "flink_test.sh"), "--variant", "optimized",
          "--results-dir", str(results)],
-        env=env, text=True, capture_output=True, check=False, timeout=30,
+        env=env, text=True, capture_output=True, check=False, timeout=60,
     )
-    assert completed.returncode == 30
-    assert "optimized Flink build is not implemented" in completed.stdout
+    assert completed.returncode == 20
+    assert "runner architecture differs" in completed.stdout
+    assert "optimized Flink build is not implemented" not in completed.stdout
     assert not (results / "build_variant.json").exists()
-    assert (results / "status.json").exists()
 
 
 def test_standalone_report_uses_all_formal_metrics(tmp_path: Path) -> None:

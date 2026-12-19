@@ -105,7 +105,7 @@ usage() {
     cat <<USAGE
 Usage: $(basename "$0") [--version 1.16.3] [--variant base|optimized] [--results-dir DIR] [--keep-workdir]
 Build Flink and upstream Nexmark, run 23 OA queries, and generate a local report.
-The optimized build is not implemented and fails explicitly.
+The optimized variant enables Kunpeng OmniStream 1.4.0 (aarch64 only).
 USAGE
 }
 
