@@ -1,0 +1,59 @@
+name: rabbitmq
+category: Bigdata
+enabled: true
+versions:
+  - "3.11.28"
+test_tools:
+  perf-test:
+    version: "2.26.0 (rabbitmq-perf-test)"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_rabbitmq
+    start:
+      script: scripts/stages/start.sh
+      function: start_rabbitmq_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_rabbitmq_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_rabbitmq_runtime
+  timeout_minutes: 120
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  server_log:
+    path: server.log
+    stage: start
+    format: text
+    required: true
+  official_benchmark:
+    path: raw-output.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_rabbitmq.json
+    stage: test
+    format: json
+    required: true
+  run_samples:
+    path: runs
+    stage: test
+    format: directory
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: scenario
