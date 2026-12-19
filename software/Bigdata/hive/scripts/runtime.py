@@ -281,16 +281,21 @@ SESSION_BASE_OVERRIDES: dict[str, str] = {
 # runtime split of the filtered input.
 PTF_QUERY_NAMES = frozenset(
     {
+        "query12",
+        "query20",
         "query36",
         "query44",
+        "query47",
         "query49",
         "query51",
         "query53",
+        "query57",
         "query63",
         "query67",
         "query70",
         "query86",
         "query89",
+        "query98",
     }
 )
 PTF_REDUCER_BYTES_PER_REDUCER = str(4 * 1024**3)
