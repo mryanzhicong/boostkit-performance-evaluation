@@ -23,7 +23,9 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 | 严格解析器 `scripts/results/parse_benchmark.py` | 本用例自带（Python 3 标准库） | 宿主机 Framework 侧执行，不进入容器 |
 
 获取顺序：优先离线目录 `${OR_OFFLINE_DIR:-/home/runner/software/orc}/orc.git`，
-缺失时在容器内克隆上游 `https://github.com/apache/orc.git` 并 checkout
+缺失时在容器内依次尝试上游 `https://github.com/apache/orc.git` 与 GitHub 镜像
+`https://gh-proxy.com/https://github.com/apache/orc.git`、
+`https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git`，克隆后 checkout
 `v2.3.1`；`git rev-parse HEAD` 与 `describe --tags --exact-match` 核对。
 
 ## orc 获取、构建与容器启动
@@ -33,7 +35,8 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 容器内克隆并检出（**实际命令形态**）：
 
 ```bash
-git clone --no-checkout https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc"
+git clone --no-checkout https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc" \
+  || git clone --no-checkout https://gh-proxy.com/https://github.com/apache/orc.git "${PERF_WORK_DIR}/src/orc"
 git -C "${PERF_WORK_DIR}/src/orc" checkout --detach v2.3.1
 ```
 
@@ -140,6 +143,7 @@ docker run --detach --name "${OR_CONTAINER_NAME}" \
 |---|---|---|
 | `build_variant.json` | 变体记录（base） | Framework build 阶段（dispatch.sh 写出） |
 | `actual-version.txt` / `source-commit.txt` | tag 核对结果与完整 commit | build 阶段 |
+| `orc-uber-jar.path` | build 阶段产出的 bench/core uber jar 绝对路径，供 start/test 阶段恢复 `OR_UBER_JAR` | build 阶段 |
 | `runs/<scenario>/warmup1.{log,json}` | 预热样本原始输出与计时 | test 阶段 |
 | `runs/<scenario>/rep<i>.{log,json}` | 第 i 次测量原始输出与计时 | test 阶段 |
 | `raw-output.log` | 全部场景 × 全部样本合并原始输出 | test 阶段 |

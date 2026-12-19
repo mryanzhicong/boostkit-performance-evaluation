@@ -1,4 +1,4 @@
-"""Check the SuperPI container lifecycle without a live Docker daemon."""
+"""Check the ORC container lifecycle without a live Docker daemon."""
 
 from __future__ import annotations
 
@@ -112,7 +112,7 @@ def test_image_uses_local_verified_sp4_archive(tmp_path: Path) -> None:
     script = _case_script(
         tmp_path,
         'prepare_or_container_image; rc=$?; printf "rc=%s\\n" "${rc}"; '
-        'printf "image=%s\\n" "${PI_CONTAINER_IMAGE}"',
+        'printf "image=%s\\n" "${OR_CONTAINER_IMAGE}"',
     )
     completed = run_shell(script, tmp_path)
     assert completed.returncode == 0, completed.stdout + completed.stderr
@@ -139,7 +139,8 @@ def test_start_mounts_private_paths_and_labels_container(tmp_path: Path) -> None
     assert "rc=0" in completed.stdout
     assert "private container is running" in completed.stdout
     calls = (tmp_path / "docker-calls.log").read_text(encoding="utf-8")
-    assert "boostkit-orc-x86_64-unit-test" in calls
+    expected_name = f"boostkit-orc-{os.uname().machine}-unit-test"
+    assert expected_name in calls
     assert "boostkit.orc.run-id=unit-test" in calls
     assert f"source={tmp_path / 'work'}" in calls
     assert f"source={tmp_path / 'results'}" in calls
@@ -190,5 +191,19 @@ def test_check_reports_missing_container_and_remove_refuses_foreign_label(
     )
     assert "rc=0" in absent.stdout
     calls = (tmp_path / "docker-calls.log").read_text(encoding="utf-8")
-    assert "stop --time 30 boostkit-orc-x86_64-unit-test" in calls
-    assert "rm boostkit-orc-x86_64-unit-test" in calls
+    expected_name = f"boostkit-orc-{os.uname().machine}-unit-test"
+    assert f"stop --time 30 {expected_name}" in calls
+    assert f"rm {expected_name}" in calls
+
+
+def test_restores_uber_jar_path_from_results_dir(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    results.mkdir(exist_ok=True)
+    jar = "/work/src/orc/java/bench/core/target/orc-benchmarks-core-1-uber.jar"
+    (results / "orc-uber-jar.path").write_text(jar + "\n", encoding="utf-8")
+    completed = run_shell(
+        _case_script(tmp_path, 'configure_runtime_paths; printf "jar=%s\\n" "${OR_UBER_JAR}"'),
+        tmp_path,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert f"jar={jar}" in completed.stdout

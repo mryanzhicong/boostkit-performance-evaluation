@@ -48,9 +48,20 @@ acquire_upstream_source() {
             return 0
         fi
     fi
-    log_message "cloning unmodified upstream apache/orc (${OR_TAG}) inside the private container"
-    or_container_exec git clone --no-checkout "${OR_REPO_URL}" "${OR_SOURCE_DIR}" || return 30
-    or_container_exec git -C "${OR_SOURCE_DIR}" checkout --detach "${OR_TAG}" || return 30
+    local url
+    for url in "${OR_REPO_URL}" "${OR_REPO_FALLBACK_URLS[@]}"; do
+        [[ -n "${url}" ]] || continue
+        rm -rf -- "${OR_SOURCE_DIR}"
+        log_message "cloning unmodified upstream apache/orc (${OR_TAG}) inside the private container: ${url}"
+        if or_container_exec git clone --no-checkout "${url}" "${OR_SOURCE_DIR}" && \
+            or_container_exec git -C "${OR_SOURCE_DIR}" checkout --detach "${OR_TAG}"; then
+            return 0
+        fi
+        rm -rf -- "${OR_SOURCE_DIR}"
+        log_message "WARNING: clone failed for ${url}; trying the next source"
+    done
+    log_message "ERROR: unable to clone apache/orc ${OR_TAG} from any source"
+    return 30
 }
 
 verify_orc_build() {
@@ -72,6 +83,7 @@ verify_orc_build() {
         return 30
     }
     OR_UBER_JAR="${uber_jar}"
+    printf '%s\n' "${OR_UBER_JAR}" > "${OR_UBER_JAR_FILE}" || return 30
     mkdir -p "$(dirname "${PERF_ACTUAL_VERSION_FILE}")"
     printf 'orc %s (%s)\n' "${SOFTWARE_VERSION}" "${full_commit}" > "${PERF_ACTUAL_VERSION_FILE}" || return 30
     printf '%s\n' "${full_commit}" > "${RESULTS_DIR}/source-commit.txt"

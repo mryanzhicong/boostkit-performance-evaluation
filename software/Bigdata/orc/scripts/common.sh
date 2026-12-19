@@ -14,6 +14,10 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 # Unmodified upstream apache/orc at the pinned tag; the benchmark uber jar is
 # built by the upstream maven wrapper with -Pbenchmark.
 OR_REPO_URL="${OR_REPO_URL:-https://github.com/apache/orc.git}"
+OR_REPO_FALLBACK_URLS=(
+    "https://gh-proxy.com/https://github.com/apache/orc.git"
+    "https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git"
+)
 OR_TAG="v${SOFTWARE_VERSION}"
 OR_OFFLINE_DIR="${OR_OFFLINE_DIR:-/home/runner/software/orc}"
 OR_BUILD_JOBS="${OR_ORC_JOBS:-4}"
@@ -91,8 +95,12 @@ configure_runtime_paths() {
     OR_DATA_DIR="${PERF_WORK_DIR}/data"
     RUNS_DIR="${RESULTS_DIR}/runs"
     LOG_DIR="${RESULTS_DIR}/logs"
+    OR_UBER_JAR_FILE="${RESULTS_DIR}/orc-uber-jar.path"
+    if [[ -z "${OR_UBER_JAR}" && -s "${OR_UBER_JAR_FILE}" ]]; then
+        OR_UBER_JAR="$(cat -- "${OR_UBER_JAR_FILE}")"
+    fi
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
-    export PERF_ACTUAL_VERSION_FILE TMPDIR OR_REPS
+    export PERF_ACTUAL_VERSION_FILE TMPDIR OR_REPS OR_UBER_JAR
 }
 
 initialize_runtime() {
