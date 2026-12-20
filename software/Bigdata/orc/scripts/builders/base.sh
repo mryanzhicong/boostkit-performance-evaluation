@@ -93,7 +93,7 @@ verify_orc_build() {
     OR_UBER_JAR="${uber_jar}"
     printf '%s\n' "${OR_UBER_JAR}" > "${OR_UBER_JAR_FILE}" || return 30
     mkdir -p "$(dirname "${PERF_ACTUAL_VERSION_FILE}")"
-    printf 'orc %s (%s)\n' "${SOFTWARE_VERSION}" "${full_commit}" > "${PERF_ACTUAL_VERSION_FILE}" || return 30
+    printf '%s\n' "${SOFTWARE_VERSION}" > "${PERF_ACTUAL_VERSION_FILE}" || return 30
     printf '%s\n' "${full_commit}" > "${RESULTS_DIR}/source-commit.txt"
     log_message "orc ${SOFTWARE_VERSION} build verified (uber jar ${OR_UBER_JAR})"
 }

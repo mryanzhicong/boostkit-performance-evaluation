@@ -144,7 +144,7 @@ docker run --detach --name "${OR_CONTAINER_NAME}" \
 | 产物 | 内容 | 生成方 |
 |---|---|---|
 | `build_variant.json` | 变体记录（base） | Framework build 阶段（dispatch.sh 写出） |
-| `actual-version.txt` / `source-commit.txt` | tag 核对结果与完整 commit | build 阶段 |
+| `actual-version.txt` / `source-commit.txt` | `actual-version.txt` 写 `2.3.1`（framework 要求与请求版本逐字一致）；`source-commit.txt` 写完整 commit | build 阶段 |
 | `orc-uber-jar.path` | build 阶段产出的 bench/core uber jar 绝对路径，供 start/test 阶段恢复 `OR_UBER_JAR` | build 阶段 |
 | `runs/<scenario>/warmup1.{log,json}` | 预热样本原始输出与计时 | test 阶段 |
 | `runs/<scenario>/rep<i>.{log,json}` | 第 i 次测量原始输出与计时 | test 阶段 |
