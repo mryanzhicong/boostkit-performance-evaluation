@@ -1,0 +1,557 @@
+Log file created at: 2026/12/19 08:58:17
+Running on machine: 1dd893759d08
+Running duration (h:mm:ss): 0:00:00
+Log line format: [IWEF]yyyymmdd hh:mm:ss.uuuuuu threadid file:line] msg
+I20261219 08:58:17.367502    38 MetaDaemon.cpp:137] localhost = "127.0.0.1":9559
+I20261219 08:58:17.370770    38 NebulaStore.cpp:48] Start the raft service...
+I20261219 08:58:17.371254    38 NebulaSnapshotManager.cpp:25] Send snapshot is rate limited to 10485760 for each part by default
+I20261219 08:58:17.483613    38 RaftexService.cpp:46] Start raft service on 9560
+I20261219 08:58:17.483796    38 NebulaStore.cpp:82] Scan the local path, and init the spaces_
+E20261219 08:58:17.483814    38 FileUtils.cpp:377] Failed to read the directory "/home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-data/meta/nebula" (2): No such file or directory
+I20261219 08:58:17.483937    38 NebulaStore.cpp:292] Init data from partManager for "127.0.0.1":9559
+I20261219 08:58:17.483944    38 NebulaStore.cpp:417] Create data space 0
+I20261219 08:58:17.490125   117 RocksEngine.cpp:107] open rocksdb on /home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-data/meta/nebula/0/data
+I20261219 08:58:17.490482    38 NebulaStore.cpp:480] Space 0, part 0 has been added, asLearner 0
+I20261219 08:58:17.490499    38 NebulaStore.cpp:75] Register handler...
+I20261219 08:58:17.490502    38 MetaDaemonInit.cpp:106] Waiting for the leader elected...
+I20261219 08:58:17.490505    38 MetaDaemonInit.cpp:118] Leader has not been elected, sleep 1s
+I20261219 08:58:18.490571    38 KVBasedClusterIdMan.h:118] There is no clusterId existed in kvstore!
+I20261219 08:58:18.490581    38 MetaDaemonInit.cpp:126] I am leader, create cluster Id
+I20261219 08:58:18.490595    38 KVBasedClusterIdMan.h:45] Create ClusterId 2935220225988823717
+I20261219 08:58:18.490664    81 KVBasedClusterIdMan.h:151] Put key __meta_cluster_id_key__, val 2935220225988823717
+I20261219 08:58:18.490752    38 RocksEngine.cpp:610] Target checkpoint data path : /home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-data/meta/nebula/0/checkpoints/META_UPGRADE_SNAPSHOT_2026_12_19_08_58_18/data
+I20261219 08:58:18.493060    38 MetaDaemonInit.cpp:169] Nebula store init succeeded, clusterId 2935220225988823717
+I20261219 08:58:18.493069    38 MetaDaemon.cpp:150] Start http service
+I20261219 08:58:18.493223    38 MetaDaemonInit.cpp:226] Starting Meta HTTP Service
+I20261219 08:58:18.495155   145 WebService.cpp:124] Web service started on HTTP[19559]
+I20261219 08:58:18.495179    38 MetaDaemonInit.cpp:192] Check root user
+I20261219 08:58:18.495198    38 RootUserMan.h:40] God user is not exists
+I20261219 08:58:18.495201    38 RootUserMan.h:58] Init root user
+I20261219 08:58:18.497273    38 MetaDaemon.cpp:193] The meta daemon start on "127.0.0.1":9559
+I20261219 08:58:18.497380    38 JobManager.cpp:64] JobManager initialized
+I20261219 08:58:18.497394   151 JobManager.cpp:150] JobManager::scheduleThread enter
+I20261219 08:58:19.831705   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:19.831774   385 HBProcessor.cpp:41] Machine "127.0.0.1":9779 is not registered
+I20261219 08:58:19.998517   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:58:19.998533   385 HBProcessor.cpp:89] Update host "127.0.0.1":9669 dir info, root path: /home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-run, data path size: 0
+I20261219 08:58:20.083678   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:20.087922   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:20.836629   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:20.836642   385 HBProcessor.cpp:41] Machine "127.0.0.1":9779 is not registered
+I20261219 08:58:21.177003   385 AuthenticationProcessor.cpp:250] Change password for user root
+I20261219 08:58:21.840276   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:21.840294   385 HBProcessor.cpp:41] Machine "127.0.0.1":9779 is not registered
+I20261219 08:58:22.844062   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:22.844075   385 HBProcessor.cpp:41] Machine "127.0.0.1":9779 is not registered
+I20261219 08:58:30.294152   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:58:30.296599   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:32.845453   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:32.845480   385 HBProcessor.cpp:52] Set clusterId for new host "127.0.0.1":9779!
+I20261219 08:58:32.845489   385 HBProcessor.cpp:89] Update host "127.0.0.1":9779 dir info, root path: /home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-run, data path size: 1
+I20261219 08:58:32.849668   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:33.742755   385 CreateSpaceProcessor.cpp:276] Create space snb_sf10
+I20261219 08:58:40.307790   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:58:40.310009   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:40.736349   385 CreateTagProcessor.cpp:87] Create Tag Comment, TagID 2
+I20261219 08:58:40.807085   385 CreateTagProcessor.cpp:87] Create Tag Forum, TagID 3
+I20261219 08:58:40.916280   385 CreateTagProcessor.cpp:87] Create Tag Tag, TagID 4
+I20261219 08:58:40.989987   385 CreateTagProcessor.cpp:87] Create Tag Organisation, TagID 5
+I20261219 08:58:41.062319   385 CreateTagProcessor.cpp:87] Create Tag Post, TagID 6
+I20261219 08:58:41.132417   385 CreateTagProcessor.cpp:87] Create Tag Person, TagID 7
+I20261219 08:58:41.202813   385 CreateTagProcessor.cpp:87] Create Tag Place, TagID 8
+I20261219 08:58:41.275458   385 CreateTagProcessor.cpp:87] Create Tag Tagclass, TagID 9
+I20261219 08:58:41.348340   385 CreateEdgeProcessor.cpp:86] Create Edge HAS_MEMBER, edgeType 10
+I20261219 08:58:41.421644   385 CreateEdgeProcessor.cpp:86] Create Edge HAS_TAG, edgeType 11
+I20261219 08:58:41.495956   385 CreateEdgeProcessor.cpp:86] Create Edge STUDY_AT, edgeType 12
+I20261219 08:58:41.569329   385 CreateEdgeProcessor.cpp:86] Create Edge IS_PART_OF, edgeType 13
+I20261219 08:58:41.640968   385 CreateEdgeProcessor.cpp:86] Create Edge IS_LOCATED_IN, edgeType 14
+I20261219 08:58:41.712424   385 CreateEdgeProcessor.cpp:86] Create Edge WORK_AT, edgeType 15
+I20261219 08:58:41.783759   385 CreateEdgeProcessor.cpp:86] Create Edge CONTAINER_OF, edgeType 16
+I20261219 08:58:41.857447   385 CreateEdgeProcessor.cpp:86] Create Edge IS_SUBCLASS_OF, edgeType 17
+I20261219 08:58:41.933274   385 CreateEdgeProcessor.cpp:86] Create Edge HAS_MODERATOR, edgeType 18
+I20261219 08:58:42.005707   385 CreateEdgeProcessor.cpp:86] Create Edge HAS_TYPE, edgeType 19
+I20261219 08:58:42.076030   385 CreateEdgeProcessor.cpp:86] Create Edge KNOWS, edgeType 20
+I20261219 08:58:42.145685   385 CreateEdgeProcessor.cpp:86] Create Edge HAS_INTEREST, edgeType 21
+I20261219 08:58:42.217634   385 CreateEdgeProcessor.cpp:86] Create Edge COMMENT_HAS_CREATOR, edgeType 22
+I20261219 08:58:42.289568   385 CreateEdgeProcessor.cpp:86] Create Edge REPLY_OF_COMMENT, edgeType 23
+I20261219 08:58:42.411247   385 CreateEdgeProcessor.cpp:86] Create Edge LIKES_COMMENT, edgeType 24
+I20261219 08:58:42.483492   385 CreateEdgeProcessor.cpp:86] Create Edge POST_HAS_CREATOR, edgeType 25
+I20261219 08:58:42.552163   385 CreateEdgeProcessor.cpp:86] Create Edge REPLY_OF_POST, edgeType 26
+I20261219 08:58:42.623273   385 CreateEdgeProcessor.cpp:86] Create Edge LIKES_POST, edgeType 27
+I20261219 08:58:42.693785   385 CreateTagIndexProcessor.cpp:219] Create Tag Index idx_place_name, tagIndex 28
+I20261219 08:58:42.763906   385 CreateTagIndexProcessor.cpp:219] Create Tag Index idx_tag_name, tagIndex 29
+I20261219 08:58:42.835950   385 CreateTagIndexProcessor.cpp:219] Create Tag Index idx_tagclass_name, tagIndex 30
+I20261219 08:58:43.557948   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:58:43.560170   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:50.318609   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:58:50.321027   385 SessionManagerProcessor.cpp:150] resp session size: 0
+I20261219 08:58:53.575680   385 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:00.331629   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:00.333247   452 SessionManagerProcessor.cpp:150] resp session size: 48
+I20261219 08:59:03.586377   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:03.587935   452 SessionManagerProcessor.cpp:150] resp session size: 48
+I20261219 08:59:10.345991   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:13.601002   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:20.355675   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:23.611614   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:30.366297   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:33.622183   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:40.376890   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:43.632774   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 08:59:50.387408   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 08:59:53.655802   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:00.397996   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:03.666447   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:10.407639   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:13.676189   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:20.418067   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:23.680611   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:30.428779   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:33.691071   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:40.435626   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:43.701592   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:00:50.443442   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:00:53.707685   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:00.454030   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:03.718353   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:10.459607   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:13.728932   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:20.470085   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:23.739575   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:30.478286   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:33.750104   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:40.488823   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:43.760679   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:01:50.496268   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:01:53.771296   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:00.507088   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:03.776149   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:10.517596   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:13.786675   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:20.528342   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:23.797314   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:30.539165   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:33.807968   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:40.549716   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:43.818526   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:02:50.560287   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:02:53.829006   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:00.570799   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:03.839641   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:10.581485   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:13.850310   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:20.592090   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:23.860954   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:30.602487   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:33.871484   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:40.613065   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:43.882078   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:03:50.623565   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:03:53.892593   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:00.634084   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:03.897198   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:10.644829   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:13.907682   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:20.655355   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:23.918296   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:30.665779   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:33.928952   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:40.676398   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:43.939556   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:04:50.687005   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:04:53.950083   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:00.690959   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:03.960731   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:10.701462   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:13.968813   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:20.712034   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:23.979370   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:30.723613   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:33.989907   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:40.734120   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:44.000480   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:05:50.744689   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:05:54.011044   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:00.748417   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:04.021556   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:10.751695   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:14.031997   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:20.762265   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:24.039692   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:30.772760   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:34.045236   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:40.783325   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:44.055879   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:06:50.793864   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:06:54.066404   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:00.804518   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:04.076036   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:10.815080   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:14.086673   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:20.825632   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:24.097318   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:30.836064   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:34.107981   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:40.846802   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:44.118575   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:07:50.857323   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:07:54.129146   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:00.867882   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:04.139650   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:10.878436   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:14.150298   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:20.888973   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:24.160921   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:30.899487   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:34.171458   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:40.909957   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:44.181962   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:08:50.920794   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:08:54.192471   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:00.931274   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:04.203078   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:10.941874   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:14.213582   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:20.952457   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:24.224155   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:30.955840   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:34.234663   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:40.966429   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:44.245206   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:09:50.977253   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:09:54.255762   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:00.987774   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:04.266238   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:10.998323   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:14.276906   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:21.008798   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:24.280421   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:31.015661   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:34.291036   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:41.026294   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:44.301697   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:10:51.037199   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:10:54.312364   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:01.047804   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:04.322893   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:11.058373   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:14.333591   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:21.068912   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:24.344271   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:31.079414   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:34.354985   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:41.090067   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:44.365742   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:11:51.100685   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:11:54.376386   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:01.111306   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:04.387071   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:11.121852   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:14.397748   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:21.132368   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:24.408403   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:31.142822   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:34.418984   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:41.153396   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:44.429505   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:12:51.164665   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:12:54.439997   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:01.175221   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:04.450623   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:11.185886   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:14.461320   452 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:21.196740   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:24.471953   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:31.216070   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:34.482494   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:41.226701   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:44.493046   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:13:51.237190   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:13:54.503613   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:01.247748   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:04.514232   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:11.258268   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:14.524890   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:21.268803   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:24.535594   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:31.279352   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:34.546226   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:41.289892   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:44.556828   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:14:51.300403   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:14:54.567492   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:01.310979   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:04.578210   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:11.321583   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:14.583691   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:21.332080   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:24.594185   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:31.335675   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:34.604779   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:41.346254   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:44.615419   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:15:51.357026   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:15:54.626015   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:01.367551   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:04.636592   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:11.378084   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:14.647194   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:21.388695   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:24.657789   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:31.399199   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:34.668345   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:41.409857   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:44.672197   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:16:51.420521   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:16:54.682825   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:01.432194   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:04.693423   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:11.442729   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:14.703974   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:21.453240   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:24.711656   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:31.463814   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:34.722486   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:41.474416   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:44.733081   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:17:51.485105   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:17:54.743754   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:01.495592   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:04.754341   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:11.506052   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:14.764946   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:21.508688   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:24.771661   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:31.519316   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:34.782261   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:41.527683   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:44.792814   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:18:51.538213   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:18:54.803313   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:01.548676   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:04.813907   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:11.559257   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:14.824460   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:21.567674   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:24.835029   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:31.578200   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:34.843662   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:41.589008   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:44.854291   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:19:51.599566   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:19:54.864948   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:01.610162   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:04.875559   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:11.620680   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:14.886205   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:21.631111   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:24.896737   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:31.641618   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:34.907414   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:41.652087   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:44.911702   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:20:51.659569   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:20:54.922305   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:01.670125   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:04.932859   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:11.680542   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:14.943352   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:21.691047   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:24.953838   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:31.701553   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:34.964363   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:41.712152   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:44.971571   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:21:51.715682   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:21:54.979687   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:01.726246   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:04.990392   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:11.736783   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:15.001166   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:21.747493   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:25.011853   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:31.759080   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:35.022367   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:41.769600   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:45.031639   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:22:51.780437   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:22:55.035741   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:01.790971   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:05.046304   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:11.801508   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:15.056826   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:21.812114   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:25.067430   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:31.822717   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:35.077941   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:41.833220   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:45.081351   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:23:51.843740   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:23:55.091992   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:01.854277   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:05.102589   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:11.864882   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:15.113153   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:21.871824   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:25.123670   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:31.882364   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:35.134290   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:41.893479   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:45.144965   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:24:51.904275   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:24:55.155558   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:01.914767   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:05.166059   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:11.925400   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:15.176518   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:21.935940   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:25.187021   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:31.946579   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:35.197515   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:41.954691   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:45.207970   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:25:51.959317   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:25:55.218405   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:01.969702   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:05.228936   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:11.980189   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:15.237521   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:21.990633   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:25.248023   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:32.001384   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:35.258646   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:42.011893   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:45.269362   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:26:52.022357   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:26:55.279920   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:02.032804   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:05.290388   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:12.043254   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:15.294536   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:22.053730   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:25.305071   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:32.064288   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:35.315569   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:42.074770   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:45.319865   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:27:52.085390   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:27:55.327723   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:02.095862   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:05.332122   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:12.106297   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:15.342644   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:22.116670   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:25.353132   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:32.127131   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:35.363333   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:42.137625   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:45.368407   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:28:52.148082   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:28:55.378957   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:02.158561   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:05.389452   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:12.169095   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:15.400005   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:22.179593   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:25.410668   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:32.188383   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:35.421279   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:42.199067   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:45.423976   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:29:52.200174   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:29:55.434417   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:02.205269   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:05.444918   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:12.215655   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:15.455405   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:22.226189   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:25.465972   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:32.236665   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:35.476615   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:42.247270   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:45.487182   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:30:52.255970   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:30:55.491693   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:02.266448   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:05.502147   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:12.276906   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:15.512714   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:22.287525   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:25.523260   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:32.297978   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:35.533970   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:42.308537   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:45.544631   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:31:52.314056   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:31:55.555217   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:02.324558   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:05.565742   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:12.335058   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:15.576294   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:22.345553   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:25.586900   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:32.356346   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:35.588351   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:42.366885   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:45.598891   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:32:52.376811   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:32:55.609530   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:02.387300   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:05.620103   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:12.395656   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:15.630625   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:22.406186   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:25.641209   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:32.416766   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:35.651759   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:42.427284   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:45.662317   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:33:52.437829   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:33:55.672804   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:02.448442   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:05.683248   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:12.459010   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:15.693835   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:22.469600   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:25.704367   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:32.480091   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:35.714994   461 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:42.487596   438 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:42.626930   438 AdminJobProcessor.cpp:27] process() op = ADD, type = STATS, paras.size()=0
+I20261219 09:34:42.627041   438 JobManager.cpp:571] Add job successfully, job id=2, job type=STATS
+I20261219 09:34:42.703246   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:43.840857   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:44.949155   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:45.725755   438 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9779, role = STORAGE
+I20261219 09:34:46.077075   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:47.208730   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:48.340310   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:49.416311   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:50.540565   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:51.701318   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:52.498023   438 HBProcessor.cpp:33] Receive heartbeat from "127.0.0.1":9669, role = GRAPH
+I20261219 09:34:52.862401   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:53.907915   438 JobManager.cpp:311] Trying to end job, spaceId=1, jobId=2, target phase status=FINISHED
+I20261219 09:34:53.907948   438 JobManager.cpp:295] cleanJob 2
+I20261219 09:34:53.975238   438 AdminJobProcessor.cpp:27] process() op = SHOW, paras.size()=1 2
+I20261219 09:34:56.331964    38 MetaDaemon.cpp:230] Signal 15(Terminated) received, stopping this server
+I20261219 09:34:56.406828    38 JobManager.cpp:138] JobManager::shutDown() begin
+I20261219 09:34:56.407775   151 JobManager.cpp:155] Detect shutdown called, exit
+I20261219 09:34:56.407843   151 JobDescription.cpp:113] Loading job description failed, error: E_JOB_NOT_IN_SPACE
+I20261219 09:34:56.407864   151 JobManager.cpp:175] Load an invalid job from space 0 jodId 0
+I20261219 09:34:56.408214    38 JobManager.cpp:146] JobManager::shutDown() end
+I20261219 09:34:56.408228    38 NebulaStore.cpp:343] Stop the raft service...
+I20261219 09:34:56.408231    38 RaftexService.cpp:67] Stopping the raftex service on port 9560
+I20261219 09:34:56.408237    38 RaftexService.cpp:77] All partitions have stopped
+I20261219 09:34:56.408242    38 NebulaStore.cpp:346] Stop kv engine...
+I20261219 09:34:56.408442    38 NebulaStore.cpp:343] Stop the raft service...
+I20261219 09:34:56.408445    38 RaftexService.cpp:67] Stopping the raftex service on port 9560
+I20261219 09:34:56.408458    38 RaftexService.cpp:77] All partitions have stopped
+I20261219 09:34:56.408460    38 NebulaStore.cpp:346] Stop kv engine...
+I20261219 09:34:56.408470    38 NebulaStore.cpp:36] Cut off the relationship with meta client
+I20261219 09:34:56.409111    38 Part.h:59] [Port: 9560, Space: 0, Part: 0] ~Part()
+I20261219 09:34:56.410343    38 RocksEngine.h:247] Release rocksdb on /home/runner/boostkit-perf/nebulagraph/3.8.0/aarch64/50466457165-1/db-data/meta/nebula/0
+I20261219 09:34:56.410743    38 NebulaStore.cpp:44] ~NebulaStore()
+I20261219 09:34:56.410795    38 MetaDaemon.cpp:215] The meta Daemon stopped
+I20261219 09:34:56.412622    38 JobManager.cpp:138] JobManager::shutDown() begin
+I20261219 09:34:56.412640    38 JobManager.cpp:141] JobManager not running, exit

@@ -1,0 +1,27 @@
+(root@nebula) [(none)]> SHOW HOSTS;
++-------------+------+----------+--------------+---------------------+------------------------+---------+
+| Host        | Port | Status   | Leader count | Leader distribution | Partition distribution | Version |
++-------------+------+----------+--------------+---------------------+------------------------+---------+
+| "127.0.0.1" | 9779 | "ONLINE" | 30           | "snb_sf10:30"       | "snb_sf10:30"          | "3.8.0" |
++-------------+------+----------+--------------+---------------------+------------------------+---------+
+Got 1 rows (time spent 673µs/876.718µs)
+
+Sun, 20 Dec 2026 00:34:15 CST
+
+
+
+Bye root!
+Sun, 20 Dec 2026 00:34:15 CST
+(root@nebula) [(none)]> USE snb_sf10; LOOKUP ON Tagclass WHERE Tagclass.name == "_boostkit_readiness_" YIELD id(vertex) AS readiness;
++-----------+
+| readiness |
++-----------+
++-----------+
+Empty set (time spent 2.612ms/2.776271ms)
+
+Sun, 20 Dec 2026 00:34:15 CST
+
+
+
+Bye root!
+Sun, 20 Dec 2026 00:34:15 CST
