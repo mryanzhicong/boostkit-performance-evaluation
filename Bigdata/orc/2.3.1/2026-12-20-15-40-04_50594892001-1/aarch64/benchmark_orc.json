@@ -1,0 +1,446 @@
+{
+  "software": "orc",
+  "category": "Bigdata",
+  "benchmark": "upstream bench/core generate/scan",
+  "generated_at": null,
+  "parameters": {
+    "measurement_reps": 5,
+    "warmup_reps": 1,
+    "offline_measurement": true,
+    "strict_parser": true,
+    "invocation": "generate/scan with the synthetic sales dataset",
+    "data_rows": 2000000,
+    "compression": {
+      "default": "zstd",
+      "json": "snappy (no zstd upstream)"
+    }
+  },
+  "scenarios": [
+    "write_orc",
+    "write_parquet",
+    "write_json",
+    "write_avro",
+    "scan_orc",
+    "scan_parquet",
+    "scan_json",
+    "scan_avro"
+  ],
+  "results": {
+    "write_orc.wall_seconds": {
+      "source_name": "write_orc.wall_seconds",
+      "scenario": "write_orc",
+      "group": "orc",
+      "kind": "write",
+      "format": "orc",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 8.874318,
+      "samples": [
+        8.874339,
+        8.924212,
+        8.874232,
+        8.874318,
+        8.874212
+      ],
+      "statistics": {
+        "min": 8.874212,
+        "max": 8.924212,
+        "mean": 8.8842626,
+        "median": 8.874318,
+        "stdev": 0.022332459
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_orc/rep1.log"
+    },
+    "write_orc.peak_rss_mib": {
+      "source_name": "write_orc.peak_rss_mib",
+      "scenario": "write_orc",
+      "group": "orc",
+      "kind": "write",
+      "format": "orc",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 367.988,
+      "samples": [
+        367.988,
+        360.316,
+        386.809,
+        383.367,
+        344.055
+      ],
+      "statistics": {
+        "min": 344.055,
+        "max": 386.809,
+        "mean": 368.507,
+        "median": 367.988,
+        "stdev": 17.471726804
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_orc/rep1.log"
+    },
+    "write_parquet.wall_seconds": {
+      "source_name": "write_parquet.wall_seconds",
+      "scenario": "write_parquet",
+      "group": "orc",
+      "kind": "write",
+      "format": "parquet",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 16.933565,
+      "samples": [
+        16.783394,
+        17.033599,
+        16.933117,
+        16.933565,
+        16.98381
+      ],
+      "statistics": {
+        "min": 16.783394,
+        "max": 17.033599,
+        "mean": 16.933497,
+        "median": 16.933565,
+        "stdev": 0.093652106
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_parquet/rep1.log"
+    },
+    "write_parquet.peak_rss_mib": {
+      "source_name": "write_parquet.peak_rss_mib",
+      "scenario": "write_parquet",
+      "group": "orc",
+      "kind": "write",
+      "format": "parquet",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 1547.93,
+      "samples": [
+        1547.93,
+        1531.684,
+        1571.047,
+        1531.453,
+        1571.723
+      ],
+      "statistics": {
+        "min": 1531.453,
+        "max": 1571.723,
+        "mean": 1550.7674,
+        "median": 1547.93,
+        "stdev": 19.972934118
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_parquet/rep1.log"
+    },
+    "write_json.wall_seconds": {
+      "source_name": "write_json.wall_seconds",
+      "scenario": "write_json",
+      "group": "orc",
+      "kind": "write",
+      "format": "json",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 46.468271,
+      "samples": [
+        47.31797,
+        46.468271,
+        46.167517,
+        46.467595,
+        46.767702
+      ],
+      "statistics": {
+        "min": 46.167517,
+        "max": 47.31797,
+        "mean": 46.637811,
+        "median": 46.468271,
+        "stdev": 0.435425562
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_json/rep1.log"
+    },
+    "write_json.peak_rss_mib": {
+      "source_name": "write_json.peak_rss_mib",
+      "scenario": "write_json",
+      "group": "orc",
+      "kind": "write",
+      "format": "json",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 1314.219,
+      "samples": [
+        1315.332,
+        1314.219,
+        1308.176,
+        1312.18,
+        1319.082
+      ],
+      "statistics": {
+        "min": 1308.176,
+        "max": 1319.082,
+        "mean": 1313.7978,
+        "median": 1314.219,
+        "stdev": 4.021065182
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_json/rep1.log"
+    },
+    "write_avro.wall_seconds": {
+      "source_name": "write_avro.wall_seconds",
+      "scenario": "write_avro",
+      "group": "orc",
+      "kind": "write",
+      "format": "avro",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 17.383719,
+      "samples": [
+        17.383863,
+        17.383677,
+        17.383719,
+        17.384216,
+        17.333854
+      ],
+      "statistics": {
+        "min": 17.333854,
+        "max": 17.384216,
+        "mean": 17.3738658,
+        "median": 17.383719,
+        "stdev": 0.022368281
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_avro/rep1.log"
+    },
+    "write_avro.peak_rss_mib": {
+      "source_name": "write_avro.peak_rss_mib",
+      "scenario": "write_avro",
+      "group": "orc",
+      "kind": "write",
+      "format": "avro",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 1333.281,
+      "samples": [
+        1328.023,
+        1310.199,
+        1337.93,
+        1333.281,
+        1334.383
+      ],
+      "statistics": {
+        "min": 1310.199,
+        "max": 1337.93,
+        "mean": 1328.7632,
+        "median": 1333.281,
+        "stdev": 10.968139186
+      },
+      "repetitions": 5,
+      "raw_log": "runs/write_avro/rep1.log"
+    },
+    "scan_orc.wall_seconds": {
+      "source_name": "scan_orc.wall_seconds",
+      "scenario": "scan_orc",
+      "group": "orc",
+      "kind": "scan",
+      "format": "orc",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 1.415416,
+      "samples": [
+        1.415389,
+        1.415459,
+        1.415416,
+        1.415412,
+        1.415533
+      ],
+      "statistics": {
+        "min": 1.415389,
+        "max": 1.415533,
+        "mean": 1.4154418,
+        "median": 1.415416,
+        "stdev": 5.691e-05
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_orc/rep1.log"
+    },
+    "scan_orc.peak_rss_mib": {
+      "source_name": "scan_orc.peak_rss_mib",
+      "scenario": "scan_orc",
+      "group": "orc",
+      "kind": "scan",
+      "format": "orc",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 409.77,
+      "samples": [
+        423.48,
+        409.77,
+        403.777,
+        400.527,
+        414.605
+      ],
+      "statistics": {
+        "min": 400.527,
+        "max": 423.48,
+        "mean": 410.4318,
+        "median": 409.77,
+        "stdev": 9.089836726
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_orc/rep1.log"
+    },
+    "scan_parquet.wall_seconds": {
+      "source_name": "scan_parquet.wall_seconds",
+      "scenario": "scan_parquet",
+      "group": "orc",
+      "kind": "scan",
+      "format": "parquet",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 7.872955,
+      "samples": [
+        7.87377,
+        7.672876,
+        7.872955,
+        7.622621,
+        7.873091
+      ],
+      "statistics": {
+        "min": 7.622621,
+        "max": 7.87377,
+        "mean": 7.7830626,
+        "median": 7.872955,
+        "stdev": 0.124796016
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_parquet/rep1.log"
+    },
+    "scan_parquet.peak_rss_mib": {
+      "source_name": "scan_parquet.peak_rss_mib",
+      "scenario": "scan_parquet",
+      "group": "orc",
+      "kind": "scan",
+      "format": "parquet",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 734.117,
+      "samples": [
+        732.43,
+        698.004,
+        736.906,
+        740.297,
+        734.117
+      ],
+      "statistics": {
+        "min": 698.004,
+        "max": 740.297,
+        "mean": 728.3508,
+        "median": 734.117,
+        "stdev": 17.224403813
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_parquet/rep1.log"
+    },
+    "scan_json.wall_seconds": {
+      "source_name": "scan_json.wall_seconds",
+      "scenario": "scan_json",
+      "group": "orc",
+      "kind": "scan",
+      "format": "json",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 22.289619,
+      "samples": [
+        22.289401,
+        22.289826,
+        22.43962,
+        22.289619,
+        22.239205
+      ],
+      "statistics": {
+        "min": 22.239205,
+        "max": 22.43962,
+        "mean": 22.3095342,
+        "median": 22.289619,
+        "stdev": 0.075925763
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_json/rep1.log"
+    },
+    "scan_json.peak_rss_mib": {
+      "source_name": "scan_json.peak_rss_mib",
+      "scenario": "scan_json",
+      "group": "orc",
+      "kind": "scan",
+      "format": "json",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 1338.145,
+      "samples": [
+        1350.664,
+        1314.281,
+        1338.145,
+        1339.777,
+        1326.59
+      ],
+      "statistics": {
+        "min": 1314.281,
+        "max": 1350.664,
+        "mean": 1333.8914,
+        "median": 1338.145,
+        "stdev": 13.891829804
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_json/rep1.log"
+    },
+    "scan_avro.wall_seconds": {
+      "source_name": "scan_avro.wall_seconds",
+      "scenario": "scan_avro",
+      "group": "orc",
+      "kind": "scan",
+      "format": "avro",
+      "unit": "s",
+      "direction": "lower_is_better",
+      "value": 5.570492,
+      "samples": [
+        5.570251,
+        5.520176,
+        5.770374,
+        5.570492,
+        5.620298
+      ],
+      "statistics": {
+        "min": 5.520176,
+        "max": 5.770374,
+        "mean": 5.6103182,
+        "median": 5.570492,
+        "stdev": 0.096221851
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_avro/rep1.log"
+    },
+    "scan_avro.peak_rss_mib": {
+      "source_name": "scan_avro.peak_rss_mib",
+      "scenario": "scan_avro",
+      "group": "orc",
+      "kind": "scan",
+      "format": "avro",
+      "unit": "MiB",
+      "direction": "lower_is_better",
+      "value": 1429.469,
+      "samples": [
+        1429.469,
+        1436.207,
+        1423.723,
+        1447.023,
+        1411.812
+      ],
+      "statistics": {
+        "min": 1411.812,
+        "max": 1447.023,
+        "mean": 1429.6468,
+        "median": 1429.469,
+        "stdev": 13.211469078
+      },
+      "repetitions": 5,
+      "raw_log": "runs/scan_avro/rep1.log"
+    }
+  }
+}
