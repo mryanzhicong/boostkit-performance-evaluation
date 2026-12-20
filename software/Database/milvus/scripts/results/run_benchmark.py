@@ -62,7 +62,10 @@ def connect_with_retry(host: str, port: str, version: str, attempts: int = 60) -
         try:
             connections.connect("default", host=host, port=port)
             server_version = utility.get_server_version()
-            if server_version.lstrip("v") != version.lstrip("v"):
+            normalized_server_version = server_version.strip()
+            if normalized_server_version.startswith("pkg/"):
+                normalized_server_version = normalized_server_version[4:]
+            if normalized_server_version.lstrip("v") != version.strip().lstrip("v"):
                 raise RuntimeError(
                     f"server version {server_version} != expected {version}")
             log(f"connected to Milvus {server_version} at {host}:{port}")
