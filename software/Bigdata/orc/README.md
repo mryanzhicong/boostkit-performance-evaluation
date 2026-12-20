@@ -14,7 +14,7 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 
 | 项目 | 来源与版本 | 本次任务内的位置 |
 |---|---|---|
-| Apache ORC（被测 + 基准工具） | [GitHub v2.3.1](https://github.com/apache/orc/releases/tag/v2.3.1)，`git checkout v2.3.1` 后 `git describe --tags --exact-match` 必须等于该 tag | `${PERF_WORK_DIR}/src/orc/` |
+| Apache ORC（被测 + 基准工具） | [GitHub v2.3.1](https://github.com/apache/orc/releases/tag/v2.3.1)，`git checkout v2.3.1` 后 `git rev-parse HEAD` 必须等于 `git rev-parse refs/tags/v2.3.1^{commit}`（同一 commit 上还有 `rel/release-2.3.1` 等别名 tag，故不按 `describe` 的单个名字判断） | `${PERF_WORK_DIR}/src/orc/` |
 | bench/core uber jar | 上游 `java/bench` 模块（`-Pbenchmark`），`./mvnw -pl bench/core -am package -Pbenchmark -DskipTests` 构建 | `java/bench/core/target/orc-benchmarks-core-*-uber.jar` |
 | Java 17（构建与运行时） | openEuler 24.03 仓库 `java-17-openjdk-devel` | 容器内系统包 |
 | Maven wrapper（mvnw） | 上游仓库自带（首次运行下载 Maven 发行版与依赖到任务私有 `~/.m2`） | `${PERF_WORK_DIR}/m2/` |
@@ -27,7 +27,7 @@ wrapper 构建 `bench/core` 官方基准 uber jar，并以**合成的 sales 数�
 `https://gh-proxy.test.osinfra.cn/https://github.com/apache/orc.git`、
 `https://gh-proxy.com/https://github.com/apache/orc.git`，最后回退上游
 `https://github.com/apache/orc.git`（单次克隆限时 `OR_REPO_CLONE_TIMEOUT`，默认 180 s），
-克隆后 checkout `v2.3.1`；`git rev-parse HEAD` 与 `describe --tags --exact-match` 核对。
+克隆后 checkout `v2.3.1`；`git rev-parse HEAD` 与 `refs/tags/v2.3.1^{commit}` 比对核对。
 
 ## orc 获取、构建与容器启动
 

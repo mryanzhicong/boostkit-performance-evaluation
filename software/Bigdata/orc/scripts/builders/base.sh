@@ -73,15 +73,15 @@ acquire_upstream_source() {
 }
 
 verify_orc_build() {
-    local uber_jar full_commit tag_output
+    local uber_jar full_commit tag_commit
     [[ -d "${OR_SOURCE_DIR}" ]] || {
         log_message "ERROR: source directory is missing: ${OR_SOURCE_DIR}"
         return 30
     }
     full_commit="$(or_container_exec git -C "${OR_SOURCE_DIR}" rev-parse HEAD)" || return 30
-    tag_output="$(or_container_exec git -C "${OR_SOURCE_DIR}" describe --tags --exact-match HEAD 2>/dev/null)" || tag_output=""
-    if [[ "${tag_output}" != "${OR_TAG}" ]]; then
-        log_message "ERROR: checked out tree (${tag_output:-no tag}) does not match ${OR_TAG}"
+    tag_commit="$(or_container_exec git -C "${OR_SOURCE_DIR}" rev-parse --verify "refs/tags/${OR_TAG}^{commit}" 2>/dev/null)" || tag_commit=""
+    if [[ -z "${tag_commit}" || "${tag_commit}" != "${full_commit}" ]]; then
+        log_message "ERROR: checked out commit (${full_commit}) is not the commit of tag ${OR_TAG} (${tag_commit:-missing})"
         return 30
     fi
     uber_jar="$(or_container_exec bash -c "ls ${OR_SOURCE_DIR}/java/bench/core/target/orc-benchmarks-core-*-uber.jar 2>/dev/null | head -n 1")" || uber_jar=""
