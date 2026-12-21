@@ -582,6 +582,7 @@ class Runtime:
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
         queries = verify_queries(folder, manifest)
         runtime = json.loads((self.results / "runtime-context.json").read_text())
+        dataset_db = runtime["dataset"]["database"]
         raw = self.results / "benchmark_spark_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():
@@ -595,7 +596,7 @@ class Runtime:
                 args = ["spark-sql", "--master", "yarn", "--deploy-mode", "client",
                         "--name", f"spark-tpcds-r{round_id}-{name}", "--driver-cores", "8",
                         "--driver-memory", "20G", "--num-executors", "200", "--executor-cores", "8",
-                        "--executor-memory", "23g", "--database", DATASET_DB,
+                        "--executor-memory", "23g", "--database", dataset_db,
                         "-f", str(folder / name)]
                 print(f"[spark] round={round_id} query={name}", flush=True)
                 row = {"query": name, "round": round_id, "phase": "warmup" if round_id == 0 else "measurement",
