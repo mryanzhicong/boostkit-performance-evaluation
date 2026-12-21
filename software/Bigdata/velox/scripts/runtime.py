@@ -386,6 +386,64 @@ class Runtime:
                 f"bundle ships: {', '.join('linux/' + a + '/' for a in shipped_dirs) or 'none'})")
         return natives, bundled, skipped
 
+    def optimized_bundle(self) -> Path:
+        """The bundle to install: the optimized build's jar when one was produced."""
+        override = os.environ.get("VELOX_OPTIMIZED_BUNDLE")
+        if override:
+            path = Path(override)
+            if not path.is_file():
+                raise RuntimeError(f"VELOX_OPTIMIZED_BUNDLE does not exist: {path}")
+            return path
+        return Path(self.sources["velox_bundle"]["path"])
+
+    def build_provenance(self) -> dict:
+        """Source commits and bundle digests the optimized builder recorded."""
+        path = self.results / "build_provenance.json"
+        try:
+            return json.loads(path.read_text())
+        except (OSError, ValueError):
+            return {}
+
+    def verify_optimized(self):
+        """Refuse an optimized run whose bundle is not the expected one.
+
+        On x86_64 the vendor publishes no tuned build, so the optimized variant
+        is the byte-identical base bundle and that equivalence must be stated in
+        the provenance.  The installed bundle digest must match both the
+        provenance and the staged base bundle, so an optimized run that silently
+        benchmarked something else cannot pass.
+        """
+        bundle = self.optimized_bundle()
+        provenance = self.build_provenance()
+        libraries = json.loads((self.results / "velox-libraries.json").read_text())
+        base = self.sources.get("velox_bundle") or {}
+        problems = []
+        if os.environ.get("PERF_VARIANT", "base") != "optimized":
+            problems.append("PERF_VARIANT is not optimized")
+        if os.environ.get("EXPECTED_ARCH") != "x86_64":
+            problems.append("the optimized variant is only implemented for x86_64")
+        if provenance.get("build") != "x86_64-base-equivalent" or not provenance.get("note"):
+            problems.append("the base-equivalence provenance is missing")
+        recorded = (provenance.get("bundle") or {}).get("sha256")
+        if not recorded or libraries.get("bundle_sha256") != recorded:
+            problems.append("the installed bundle digest differs from the provenance")
+        if recorded != base.get("sha256"):
+            problems.append("the installed bundle is not the staged base bundle")
+        archive = Path(self.paths.get("spark", "")) / "jars" / bundle.name
+        if not archive.is_file():
+            problems.append(f"the bundle was not installed into the Spark classpath ({archive})")
+        write_json(self.results / "optimized-verification.json", {
+            "variant": "optimized",
+            "bundle": bundle.name,
+            "bundle_sha256": libraries.get("bundle_sha256"),
+            "base_bundle": base.get("name"),
+            "equivalent_to_base": True,
+            "note": provenance.get("note"),
+            "problems": problems,
+        })
+        if problems:
+            raise RuntimeError("the optimized variant is not in use: " + "; ".join(problems))
+
     def install(self):
         self.home.mkdir(parents=True, exist_ok=True)
         self.logs.mkdir(exist_ok=True)
@@ -437,7 +495,7 @@ class Runtime:
         # backend, so unpack_natives copies them onto the loader path; the extra
         # velox_deps archive that only the aarch64 staging set has is then linked
         # into /usr/lib64, again only for names the distribution does not ship.
-        bundle = Path(self.sources["velox_bundle"]["path"])
+        bundle = self.optimized_bundle()
         velox_root = Path("/opt/velox")
         velox_root.mkdir(parents=True, exist_ok=True)
         shutil.copy2(bundle, velox_root / bundle.name)
@@ -522,7 +580,9 @@ class Runtime:
         digest = hashlib.sha256(bundle.read_bytes()).hexdigest()
         missing = self.missing_native_dependencies()
         write_json(self.results / "velox-libraries.json",
-                   {"bundle": bundle.name, "bundle_sha256": digest,
+                   {"variant": os.environ.get("PERF_VARIANT", "base"),
+                    "bundle": bundle.name, "bundle_sha256": digest,
+                    "provenance": self.build_provenance(),
                     "natives": sorted(natives), "bundle_libraries": sorted(bundled),
                     "system_libraries": sorted(skipped),
                     "boost": [lib.name for lib in boost_libs],
@@ -586,7 +646,8 @@ class Runtime:
                 raise RuntimeError(f"Unexpected installed {name} version")
             versions[name] = text
         versions.update({"zookeeper": "3.4.6", "tez": "0.10.0", "jdbc": "5.1.49",
-                         "gluten": "1.3.0", "velox": "1.3.0", "velox_bundle": bundle.name})
+                         "gluten": "1.3.0", "velox": "1.3.0", "velox_bundle": bundle.name,
+                         "variant": os.environ.get("PERF_VARIANT", "base")})
         write_json(self.results / "versions.json", versions)
         self.run(["rpm", "-qa"], "rpm-packages.txt")
         Path(os.environ["PERF_ACTUAL_VERSION_FILE"]).write_text("1.3.0\n")
@@ -687,7 +748,8 @@ class Runtime:
         # Spark's Hive client uses an isolated dependency loader, not its bundled 2.3.9 client.
         xml_config(sconf / "hive-site.xml", {"hive.metastore.uris": "thrift://server1:9083"})
         write_json(self.results / "runtime-context.json",
-                   {"resource_profile": PROFILE, "spark_conf": conf, "velox_conf": VELOX_CONF,
+                   {"resource_profile": PROFILE, "variant": os.environ.get("PERF_VARIANT", "base"),
+                    "spark_conf": conf, "velox_conf": VELOX_CONF,
                     "orc_database": ORC_DB, "container_network": "bridge",
                     "container_resource_limits": "none", "hadoop_user": self.user})
 

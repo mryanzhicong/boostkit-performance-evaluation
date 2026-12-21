@@ -12,8 +12,15 @@ def shell(code, **env):
     return subprocess.run(["bash", "-c", f'source "{COMMON}"; {code}'],
                           env=os.environ | env, capture_output=True, text=True)
 
-def test_optimized_does_not_fall_back(tmp_path):
-    p = shell("configure_runtime_paths", PERF_VARIANT="optimized", RESULTS_DIR=str(tmp_path))
+def test_optimized_variant_uses_its_own_build(tmp_path):
+    p = shell("configure_runtime_paths", PERF_VARIANT="optimized",
+              EXPECTED_ARCH=host_arch(), RESULTS_DIR=str(tmp_path))
+    assert p.returncode == 0, p.stderr
+    assert not (tmp_path / "build_variant.json").exists()
+
+def test_unsupported_variant_is_rejected(tmp_path):
+    p = shell("configure_runtime_paths", PERF_VARIANT="tuned",
+              EXPECTED_ARCH=host_arch(), RESULTS_DIR=str(tmp_path))
     assert p.returncode == 10
     assert not (tmp_path / "build_variant.json").exists()
 

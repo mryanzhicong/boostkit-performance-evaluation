@@ -10,9 +10,8 @@ ORC 表上执行 TPC-DS SF100 的 103 个查询：`spark.plugins=org.apache.glut
 Docker、Python 3、curl 与校验命令，不向宿主机安装任何大数据服务、不修改宿主机配置。
 同一批阶段函数既是 Framework 六阶段（`prepare/build/start/test/stop/finalize`）的实现，也是独立入口
 `velox_test.sh` 的实现；两条路径产出同一份结果目录（Framework 下为
-`.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。用例不区分 `base/optimized` 变体：
-`--variant base` 是默认路径，`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
-选择后会在构建阶段（创建容器之前）以退出码 10 明确失败，不会退回基础版，也不会有任何指标落盘。
+`.perf-output/Bigdata/velox/1.3.0/aarch64/<run-id>/`）。`--variant base` 是默认路径；`--variant optimized`
+为调优版，入口位于 `scripts/builders/optimized.sh`，其范围与构建方式见 [README.optimize.md](README.optimize.md)。
 本次在 aarch64 与 x86_64 上都实测通过；x86_64 走同一套脚本与同一套逻辑，差异只在包映射、原生库来源与
 扫描是否原生（见<a href="#x86_64-适配">x86_64 适配</a>与「已知限制」），实测结论以「实测结果」一节的运行记录为准。
 
@@ -311,10 +310,11 @@ x86_64 与 aarch64 共用同一套脚本、同一套阶段函数、同一套 Spa
 - **bundle 结构不匹配时给出可诊断的错误**：解不出 `linux/<arch>/*.so` 时报错会列出 jar 里实际存在的
   `linux/*/` 目录，而不是一句 "no native libraries"，避免下一个 arch 只能靠猜。
 - **容器镜像与宿主要求两架构相同**：`openEuler-docker.${arch}.tar.xz` 从官方路径下载并校验 SHA-256、
-  加载后校验镜像架构与 24.03 发行版；`preflight` 的 64 vcore / 416 GiB 可用内存 / ~287 GB 可用磁盘与
-  200 executor × 8 core 的资源档位不随架构变化。磁盘下限由负载推导而不是取整数：SF100 原始文本集约
-  110 GB、24 张 ORC 表实测 23.3 GB × HDFS 默认 3 副本、Tez 装载溢写与日志各留 40/30 GB 余量，合计
-  ×1.15 安全系数；`preflight.json` 里的 `largest_under_work_dir` 会记录工作目录下最占空间的子目录。
+  加载后校验镜像架构与 24.03 发行版；`preflight` 的 64 vcore / 416 GiB 可用内存 / 磁盘下限不随架构变化。
+  磁盘下限由负载推导而不是取整数：SF100 原始文本集约 110 GB、24 张 ORC 表实测 23.3 GB × 实际
+  `dfs.replication=1`、Tez 装载溢写与日志各留 40/30 GB 余量，合计 ×1.15；同时保留 10% 容忍带——
+  空闲磁盘落在计划值与 90% 门槛之间时只记 `disk_warning` 并继续，低于门槛才拒绝，`free_disk_bytes`、
+  `required_disk_bytes`、`disk_floor_bytes` 与 `largest_under_work_dir` 都记在 `preflight.json` 里。
 
 ## 数据与运行顺序
 

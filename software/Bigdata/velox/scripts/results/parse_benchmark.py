@@ -88,5 +88,6 @@ def summarize(records: list[dict], manifest: dict, runtime: dict) -> dict:
                            "query_count": 103, "warmup_rounds": 1, "measurement_rounds": 3,
                            "query_manifest": manifest, "resource_profile": runtime["resource_profile"],
                            "spark_conf": runtime["spark_conf"], "velox_conf": runtime["velox_conf"],
-                           "orc_database": runtime["orc_database"], "variant": "base"},
+                           "orc_database": runtime["orc_database"],
+                           "variant": runtime.get("variant", "base")},
             "runtime_context": runtime}
