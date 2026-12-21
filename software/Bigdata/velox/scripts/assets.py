@@ -8,6 +8,7 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import time
 
 APACHE = "https://archive.apache.org/dist/"
 GITCODE = "https://gitcode.com/helloxteen_/OmniOperatorDebugAgent/releases/download/tpcds/"
@@ -50,6 +51,10 @@ SOURCES = {
 # the bundle carries and then links the in-container Boost 1.84 build).
 VELOX_STAGED_DIR = Path("/home/runner/software/velox/packages")
 STAGED_CACHES = [VELOX_STAGED_DIR]
+# The runner keeps a writable cache of files this case downloaded once, so a
+# later run reuses them instead of fetching from an intermittent network.
+VELOX_CACHE_DIRS = [Path(os.environ.get("VELOX_CACHE_DIR", "/home/runner/software/velox/cache")),
+                    Path.home() / ".cache" / "boostkit-perf" / "velox"]
 # The operator keeps the prebuilt bundle on the pipeline server instead of the
 # offline runner cache. Copy it into the staging cache (and verify the digest)
 # before the build stage, so x86_64 runs do not depend on a manual pre-stage.
@@ -97,6 +102,57 @@ def digest(path: Path, algorithm: str = "sha256") -> str:
 
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
+
+def link_or_copy(source: Path, target: Path) -> None:
+    """Move a cached file into the run directory without rewriting its bytes."""
+    if target.exists():
+        target.unlink()
+    try:
+        os.link(source, target)
+    except OSError:
+        shutil.copyfile(source, target)
+
+
+def publish_cache(path: Path, algorithm: str, expected: str) -> None:
+    """Keep this run's download in the shared cache so later runs stay offline."""
+    for directory in VELOX_CACHE_DIRS:
+        try:
+            directory.mkdir(parents=True, exist_ok=True)
+            target = directory / path.name
+            if target.is_file() and digest(target, algorithm) == expected:
+                return
+            part = target.with_name(target.name + ".part")
+            shutil.copyfile(path, part)
+            part.rename(target)
+            print(f"[deps] cached {path.name} in {directory} for later runs", flush=True)
+            return
+        except OSError as error:
+            print(f"[deps] WARNING: cannot cache {path.name} in {directory}: {error}", flush=True)
+
+
+def _curl_fetch(url: str, part: Path, rounds: int = 6) -> bool:
+    """Download *url* to *part*, resuming after dropped or stalled transfers.
+
+    The runners reach github.com only intermittently.  A transfer that sits at
+    0 bytes or drops with a broken pipe used to fail the whole stage, so every
+    error class is retried, a stalled stream is aborted by the speed limit and
+    the partial file is resumed instead of restarted.
+    """
+    part.parent.mkdir(parents=True, exist_ok=True)
+    for attempt in range(rounds):
+        command = ["curl", "-fSL", "--retry", "5", "--retry-all-errors",
+                   "--retry-delay", "5", "--connect-timeout", "20",
+                   "--speed-limit", "1024", "--speed-time", "60",
+                   "--max-time", "1800", "-C", "-", "-o", str(part), url]
+        done = subprocess.run(command, check=False)
+        if done.returncode == 0:
+            return True
+        if done.returncode in (33, 36, 416) and part.exists():
+            part.unlink()
+        print(f"[deps] WARNING: download attempt {attempt + 1}/{rounds} for {url} "
+              f"failed with curl exit {done.returncode}; retrying", flush=True)
+        time.sleep(10)
+    return False
 
 # Disk accounting for the documented SF100 load.  The loader stages the raw text
 # set before it writes the ORC tables into HDFS, so the peak is raw text + ORC x
@@ -219,10 +275,7 @@ def stage_external(key: str, filename: str, algorithm: str, expected: str, targe
         part = target.with_name(target.name + ".part")
         target.parent.mkdir(parents=True, exist_ok=True)
         print(f"[deps] fetching {key}: {url}", flush=True)
-        try:
-            subprocess.run(["curl", "-fSL", "--retry", "2", "--connect-timeout", "15",
-                            "--max-time", "1800", "-o", str(part), url], check=True)
-        except subprocess.CalledProcessError:
+        if not _curl_fetch(url, part, rounds=2):
             if part.exists():
                 part.unlink()
             print(f"[deps] {key}: {url} not reachable", flush=True)
@@ -260,30 +313,29 @@ def download(work: Path, results: Path, arch: str) -> None:
     for key, (url, algorithm, expected) in (SOURCES | ARCH_SOURCES[arch]).items():
         target = archives / url.rsplit("/", 1)[-1]
         caches = [*[c / target.name for c in STAGED_CACHES],
+                  *[c / target.name for c in VELOX_CACHE_DIRS],
                   Path("/home/runner/software/spark/packages") / target.name]
         cached = next((c for c in caches if c.is_file() and digest(c, algorithm) == expected), None)
         target_ok = target.is_file() and digest(target, algorithm) == expected
         if cached is not None:
             print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
             if not target_ok:
-                shutil.copyfile(cached, target)
+                link_or_copy(cached, target)
         elif target_ok:
             print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
         else:
             part = target.with_name(target.name + ".part")
             print(f"[deps] downloading {key}: {url}", flush=True)
-            try:
-                subprocess.run(["curl", "-fSL", "--retry", "3", "--connect-timeout", "20",
-                                "--max-time", "1800", "-o", str(part), url], check=True)
-            except subprocess.CalledProcessError as error:
+            if not _curl_fetch(url, part):
                 raise fail(
                     f"{key}: download failed from {url}: expected {algorithm}={expected}; "
-                    f"target {target}; pre-stage the verified file in {VELOX_STAGED_DIR}") from error
+                    f"target {target}; pre-stage the verified file in {VELOX_STAGED_DIR}")
             actual = digest(part, algorithm)
             if actual != expected:
                 raise fail(f"{key}: checksum mismatch for {part}: {algorithm} expected "
                            f"{expected}, got {actual}")
             part.rename(target)
+            publish_cache(target, algorithm, expected)
         actual = digest(target, algorithm)
         if actual != expected:
             raise fail(f"{key}: checksum mismatch for {target}: {algorithm} expected "
@@ -293,13 +345,14 @@ def download(work: Path, results: Path, arch: str) -> None:
     for key, (filename, algorithm, expected) in ARCH_STAGED[arch].items():
         target = archives / filename
         expected_path = VELOX_STAGED_DIR / filename
-        cached = next((c / filename for c in STAGED_CACHES
-                       if (c / filename).is_file() and digest(c / filename, algorithm) == expected), None)
+        caches = [*[c / filename for c in STAGED_CACHES], *[c / filename for c in VELOX_CACHE_DIRS]]
+        cached = next((c for c in caches
+                       if c.is_file() and digest(c, algorithm) == expected), None)
         target_ok = target.is_file() and digest(target, algorithm) == expected
         if cached is not None:
             print(f"[deps] using pre-downloaded {key}: {cached} (local cache)", flush=True)
             if not target_ok:
-                shutil.copyfile(cached, target)
+                link_or_copy(cached, target)
         elif target_ok:
             print(f"[deps] using pre-downloaded {key}: {target} (existing download cache)", flush=True)
         else:
