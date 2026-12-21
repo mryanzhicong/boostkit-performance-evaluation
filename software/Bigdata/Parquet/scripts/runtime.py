@@ -498,6 +498,9 @@ class Runtime:
         match = re.search(r"Data loaded into database (\S+)", generated)
         db = match.group(1).rstrip(".") if match else DATASET_DB
         DATASET_DB = db
+        runtime_context = json.loads((self.results / "runtime-context.json").read_text())
+        runtime_context["dataset"]["database"] = db
+        write_json(self.results / "runtime-context.json", runtime_context)
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -582,7 +585,7 @@ class Runtime:
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
         queries = verify_queries(folder, manifest)
         runtime = json.loads((self.results / "runtime-context.json").read_text())
-        dataset_db = runtime["dataset"]["database"]
+        dataset_db = json.loads((self.results / "dataset.json").read_text())["database"]
         raw = self.results / "benchmark_spark_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():
