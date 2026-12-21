@@ -136,7 +136,15 @@ zk_exec_root() {
 
 # Shared by start and test: every stage runs in a new shell.
 zk_mntr() {
-    zk_exec bash -c "exec 3<>/dev/tcp/127.0.0.1/${ZK_CLIENT_PORT}; printf 'mntr\n' >&3; cat <&3" 2>/dev/null
+    # The ZooKeeper 4lw handler can keep the TCP connection open after writing
+    # the mntr reply, so a bare `cat <&3` can block forever (seen on x86_64).
+    # Bound the read with timeout and return whatever was captured.
+    local output=""
+    output="$(zk_exec timeout 5 bash -c \
+        "exec 3<>/dev/tcp/127.0.0.1/${ZK_CLIENT_PORT}; printf 'mntr\n' >&3; cat <&3" \
+        2>/dev/null)" || true
+    [[ -n "${output}" ]] || return 1
+    printf '%s\n' "${output}"
 }
 
 check_container() {
