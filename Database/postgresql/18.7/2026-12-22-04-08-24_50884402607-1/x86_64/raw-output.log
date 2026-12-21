@@ -1,0 +1,249 @@
+[postgresql] [2026-12-22 03:50:54] extracting PostgreSQL client sources: /home/runner/boostkit-perf/postgresql/18.7/x86_64/50884402607-1/postgresql-18.7.tar.bz2
+[postgresql] [2026-12-22 03:50:56] configuring the host pgbench client build
+[postgresql] [2026-12-22 03:51:03] building src/interfaces/libpq for the host pgbench client
+[postgresql] [2026-12-22 03:51:06] building src/common for the host pgbench client
+[postgresql] [2026-12-22 03:51:06] building src/port for the host pgbench client
+[postgresql] [2026-12-22 03:51:06] building src/bin/pgbench for the host pgbench client
+[postgresql] [2026-12-22 03:51:07] host pgbench client is ready: pgbench (PostgreSQL) 18.7
+[postgresql] [2026-12-22 03:51:07] preparing pgbench data scale=100 inside the private container
+[postgresql] [2026-12-22 03:51:12] verified prepared pgbench data: 10000000 accounts, 100 branches, 1000 tellers
+[postgresql] [2026-12-22 03:51:13] copying prepared data to /home/runner/boostkit-perf/postgresql/18.7/x86_64/50884402607-1/instances/1/snapshot (2908115371 bytes)
+max_connections=2048 shared_buffers=8GB fsync=on synchronous_commit=on
+[postgresql] [2026-12-22 03:51:15] postgresql is ready on port 35119
+[postgresql] [2026-12-22 03:51:15] verified PostgreSQL settings: max_connections=2048, shared_buffers=8GB, fsync=on, synchronous_commit=on
+2048|8GB|64MB|24GB|on|on|replica
+[postgresql] [2026-12-22 03:51:25] warming up read_only (pgbench -b select-only): 64 clients for 60 seconds
+# warmup-read_only: pgbench -b select-only, clients=64, jobs=64, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: select only>
+scaling factor: 100
+query mode: simple
+number of clients: 64
+number of threads: 64
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 8592093
+number of failed transactions: 0 (0.000%)
+latency average = 0.447 ms
+initial connection time = 53.823 ms
+tps = 143220.369157 (without initial connection time)
+[postgresql] [2026-12-22 03:52:25] testing read_only (pgbench -b select-only): 256 clients, 60 seconds
+# run-read_only-clients256: pgbench -b select-only, clients=256, jobs=256, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: select only>
+scaling factor: 100
+query mode: simple
+number of clients: 256
+number of threads: 256
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 8215387
+number of failed transactions: 0 (0.000%)
+latency average = 1.863 ms
+initial connection time = 1115.225 ms
+tps = 137405.411953 (without initial connection time)
+[postgresql] [2026-12-22 03:53:26] testing read_only (pgbench -b select-only): 128 clients, 60 seconds
+# run-read_only-clients128: pgbench -b select-only, clients=128, jobs=128, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: select only>
+scaling factor: 100
+query mode: simple
+number of clients: 128
+number of threads: 128
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 8312354
+number of failed transactions: 0 (0.000%)
+latency average = 0.921 ms
+initial connection time = 301.271 ms
+tps = 138995.504610 (without initial connection time)
+[postgresql] [2026-12-22 03:54:27] testing read_only (pgbench -b select-only): 32 clients, 60 seconds
+# run-read_only-clients32: pgbench -b select-only, clients=32, jobs=32, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: select only>
+scaling factor: 100
+query mode: simple
+number of clients: 32
+number of threads: 32
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 10526765
+number of failed transactions: 0 (0.000%)
+latency average = 0.182 ms
+initial connection time = 202.664 ms
+tps = 176038.953188 (without initial connection time)
+[postgresql] [2026-12-22 03:55:27] testing read_only (pgbench -b select-only): 1 clients, 60 seconds
+# run-read_only-clients1: pgbench -b select-only, clients=1, jobs=1, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: select only>
+scaling factor: 100
+query mode: simple
+number of clients: 1
+number of threads: 1
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1529801
+number of failed transactions: 0 (0.000%)
+latency average = 0.039 ms
+initial connection time = 2.767 ms
+tps = 25497.821386 (without initial connection time)
+[postgresql] [2026-12-22 03:56:27] restoring the prepared data snapshot before read_write
+max_connections=2048 shared_buffers=8GB fsync=on synchronous_commit=on
+[postgresql] [2026-12-22 03:56:30] postgresql is ready on port 35119
+[postgresql] [2026-12-22 03:56:30] verified PostgreSQL settings: max_connections=2048, shared_buffers=8GB, fsync=on, synchronous_commit=on
+[postgresql] [2026-12-22 03:56:40] warming up read_write (pgbench -b tpcb-like): 64 clients for 60 seconds
+# warmup-read_write: pgbench -b tpcb-like, clients=64, jobs=64, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 100
+query mode: simple
+number of clients: 64
+number of threads: 64
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1382639
+number of failed transactions: 0 (0.000%)
+latency average = 2.782 ms
+initial connection time = 72.011 ms
+tps = 23001.809898 (without initial connection time)
+[postgresql] [2026-12-22 03:57:40] testing read_write (pgbench -b tpcb-like): 256 clients, 60 seconds
+# run-read_write-clients256: pgbench -b tpcb-like, clients=256, jobs=256, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 100
+query mode: simple
+number of clients: 256
+number of threads: 256
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1057744
+number of failed transactions: 0 (0.000%)
+latency average = 14.449 ms
+initial connection time = 806.877 ms
+tps = 17717.334724 (without initial connection time)
+[postgresql] [2026-12-22 03:58:41] testing read_write (pgbench -b tpcb-like): 128 clients, 60 seconds
+# run-read_write-clients128: pgbench -b tpcb-like, clients=128, jobs=128, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 100
+query mode: simple
+number of clients: 128
+number of threads: 128
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1285754
+number of failed transactions: 0 (0.000%)
+latency average = 5.955 ms
+initial connection time = 378.283 ms
+tps = 21494.599844 (without initial connection time)
+[postgresql] [2026-12-22 03:59:41] testing read_write (pgbench -b tpcb-like): 32 clients, 60 seconds
+# run-read_write-clients32: pgbench -b tpcb-like, clients=32, jobs=32, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 100
+query mode: simple
+number of clients: 32
+number of threads: 32
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1601555
+number of failed transactions: 0 (0.000%)
+latency average = 1.195 ms
+initial connection time = 194.646 ms
+tps = 26771.310619 (without initial connection time)
+[postgresql] [2026-12-22 04:00:41] testing read_write (pgbench -b tpcb-like): 1 clients, 60 seconds
+# run-read_write-clients1: pgbench -b tpcb-like, clients=1, jobs=1, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: TPC-B (sort of)>
+scaling factor: 100
+query mode: simple
+number of clients: 1
+number of threads: 1
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 221876
+number of failed transactions: 0 (0.000%)
+latency average = 0.270 ms
+initial connection time = 2.833 ms
+tps = 3698.100364 (without initial connection time)
+[postgresql] [2026-12-22 04:01:41] restoring the prepared data snapshot before write_only
+max_connections=2048 shared_buffers=8GB fsync=on synchronous_commit=on
+[postgresql] [2026-12-22 04:01:45] postgresql is ready on port 35119
+[postgresql] [2026-12-22 04:01:45] verified PostgreSQL settings: max_connections=2048, shared_buffers=8GB, fsync=on, synchronous_commit=on
+[postgresql] [2026-12-22 04:01:55] warming up write_only (pgbench -b simple-update): 64 clients for 60 seconds
+# warmup-write_only: pgbench -b simple-update, clients=64, jobs=64, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: simple update>
+scaling factor: 100
+query mode: simple
+number of clients: 64
+number of threads: 64
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 2179559
+number of failed transactions: 0 (0.000%)
+latency average = 1.762 ms
+initial connection time = 52.359 ms
+tps = 36318.604603 (without initial connection time)
+[postgresql] [2026-12-22 04:02:56] testing write_only (pgbench -b simple-update): 256 clients, 60 seconds
+# run-write_only-clients256: pgbench -b simple-update, clients=256, jobs=256, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: simple update>
+scaling factor: 100
+query mode: simple
+number of clients: 256
+number of threads: 256
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 1894943
+number of failed transactions: 0 (0.000%)
+latency average = 8.039 ms
+initial connection time = 901.905 ms
+tps = 31844.676790 (without initial connection time)
+[postgresql] [2026-12-22 04:03:56] testing write_only (pgbench -b simple-update): 128 clients, 60 seconds
+# run-write_only-clients128: pgbench -b simple-update, clients=128, jobs=128, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: simple update>
+scaling factor: 100
+query mode: simple
+number of clients: 128
+number of threads: 128
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 2179264
+number of failed transactions: 0 (0.000%)
+latency average = 3.503 ms
+initial connection time = 462.440 ms
+tps = 36540.646108 (without initial connection time)
+[postgresql] [2026-12-22 04:04:56] testing write_only (pgbench -b simple-update): 32 clients, 60 seconds
+# run-write_only-clients32: pgbench -b simple-update, clients=32, jobs=32, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: simple update>
+scaling factor: 100
+query mode: simple
+number of clients: 32
+number of threads: 32
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 2540689
+number of failed transactions: 0 (0.000%)
+latency average = 0.753 ms
+initial connection time = 198.880 ms
+tps = 42485.187016 (without initial connection time)
+[postgresql] [2026-12-22 04:05:57] testing write_only (pgbench -b simple-update): 1 clients, 60 seconds
+# run-write_only-clients1: pgbench -b simple-update, clients=1, jobs=1, time=60, database=pgbench
+pgbench (18.7)
+transaction type: <builtin: simple update>
+scaling factor: 100
+query mode: simple
+number of clients: 1
+number of threads: 1
+maximum number of tries: 1
+duration: 60 s
+number of transactions actually processed: 335747
+number of failed transactions: 0 (0.000%)
+latency average = 0.178 ms
+initial connection time = 72.020 ms
+tps = 5602.488952 (without initial connection time)
+[postgresql] normalized 36 pgbench measurements
+[postgresql] [2026-12-22 04:06:57] single-instance PostgreSQL pgbench suite completed
