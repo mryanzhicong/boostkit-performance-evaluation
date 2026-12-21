@@ -389,11 +389,21 @@ public class ZkBench {
      * NotEmpty（递归期间又被写入，重新递归）、NoNode（并发已删）。
      */
     private static void deleteTree(ZooKeeper zk, String path, long[] counter, long t0) throws Exception {
-        List<String> kids;
-        try {
-            kids = zk.getChildren(path, false);
-        } catch (KeeperException.NoNodeException nne) {
-            return;
+        List<String> kids = null;
+        for (int attempt = 0; attempt < 30; attempt++) {
+            try {
+                kids = zk.getChildren(path, false);
+                break;
+            } catch (KeeperException.NoNodeException nne) {
+                return;
+            } catch (KeeperException.ConnectionLossException cle) {
+                // getChildren during a large cleanup can hit the same transient
+                // connection loss as delete; let the ZooKeeper client reconnect.
+                if (attempt == 29) {
+                    throw cle;
+                }
+                Thread.sleep(1000L);
+            }
         }
         for (String k : kids) {
             deleteTree(zk, path + "/" + k, counter, t0);
