@@ -1,0 +1,388 @@
+{
+  "software": "mariadb",
+  "version": "11.8.10",
+  "architecture": "x86_64",
+  "variant": "base",
+  "timestamp": "2026-12-21T20:39:39Z",
+  "parameters": {
+    "variant": "base",
+    "client": "sysbench 1.0.20 (ebf1c90) with upstream oltp lua workloads",
+    "database": "sbtest (16 tables, 1000000 rows)",
+    "scenarios": [
+      "read_only",
+      "read_write",
+      "write_only"
+    ],
+    "threads": [
+      256,
+      128,
+      32,
+      1
+    ],
+    "warmup_seconds": 60,
+    "measurement_seconds": 60,
+    "container_resources": "8U32G (NUMA node 3)"
+  },
+  "results": {
+    "sysbench read_only --threads=1: TPS": {
+      "source_name": "sysbench read_only --threads=1: TPS",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 1197.4,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads1.log"
+    },
+    "sysbench read_only --threads=1: QPS": {
+      "source_name": "sysbench read_only --threads=1: QPS",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "QPS",
+      "value": 19158.45,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads1.log"
+    },
+    "sysbench read_only --threads=1: P95 latency": {
+      "source_name": "sysbench read_only --threads=1: P95 latency",
+      "scenario": "read_only",
+      "threads": 1,
+      "source_field": "P95 latency",
+      "value": 0.86,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads1.log"
+    },
+    "sysbench read_only --threads=128: TPS": {
+      "source_name": "sysbench read_only --threads=128: TPS",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 7220.45,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads128.log"
+    },
+    "sysbench read_only --threads=128: QPS": {
+      "source_name": "sysbench read_only --threads=128: QPS",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "QPS",
+      "value": 115527.24,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads128.log"
+    },
+    "sysbench read_only --threads=128: P95 latency": {
+      "source_name": "sysbench read_only --threads=128: P95 latency",
+      "scenario": "read_only",
+      "threads": 128,
+      "source_field": "P95 latency",
+      "value": 84.47,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads128.log"
+    },
+    "sysbench read_only --threads=256: TPS": {
+      "source_name": "sysbench read_only --threads=256: TPS",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 7038.66,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads256.log"
+    },
+    "sysbench read_only --threads=256: QPS": {
+      "source_name": "sysbench read_only --threads=256: QPS",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "QPS",
+      "value": 112618.59,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads256.log"
+    },
+    "sysbench read_only --threads=256: P95 latency": {
+      "source_name": "sysbench read_only --threads=256: P95 latency",
+      "scenario": "read_only",
+      "threads": 256,
+      "source_field": "P95 latency",
+      "value": 94.1,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads256.log"
+    },
+    "sysbench read_only --threads=32: TPS": {
+      "source_name": "sysbench read_only --threads=32: TPS",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 8278.91,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads32.log"
+    },
+    "sysbench read_only --threads=32: QPS": {
+      "source_name": "sysbench read_only --threads=32: QPS",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "QPS",
+      "value": 132462.64,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads32.log"
+    },
+    "sysbench read_only --threads=32: P95 latency": {
+      "source_name": "sysbench read_only --threads=32: P95 latency",
+      "scenario": "read_only",
+      "threads": 32,
+      "source_field": "P95 latency",
+      "value": 1.61,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_only-threads32.log"
+    },
+    "sysbench read_write --threads=1: TPS": {
+      "source_name": "sysbench read_write --threads=1: TPS",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 876.28,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads1.log"
+    },
+    "sysbench read_write --threads=1: QPS": {
+      "source_name": "sysbench read_write --threads=1: QPS",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "QPS",
+      "value": 17525.65,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads1.log"
+    },
+    "sysbench read_write --threads=1: P95 latency": {
+      "source_name": "sysbench read_write --threads=1: P95 latency",
+      "scenario": "read_write",
+      "threads": 1,
+      "source_field": "P95 latency",
+      "value": 1.27,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads1.log"
+    },
+    "sysbench read_write --threads=128: TPS": {
+      "source_name": "sysbench read_write --threads=128: TPS",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 3072.76,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads128.log"
+    },
+    "sysbench read_write --threads=128: QPS": {
+      "source_name": "sysbench read_write --threads=128: QPS",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "QPS",
+      "value": 61714.42,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads128.log"
+    },
+    "sysbench read_write --threads=128: P95 latency": {
+      "source_name": "sysbench read_write --threads=128: P95 latency",
+      "scenario": "read_write",
+      "threads": 128,
+      "source_field": "P95 latency",
+      "value": 167.44,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads128.log"
+    },
+    "sysbench read_write --threads=256: TPS": {
+      "source_name": "sysbench read_write --threads=256: TPS",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 2210.0,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads256.log"
+    },
+    "sysbench read_write --threads=256: QPS": {
+      "source_name": "sysbench read_write --threads=256: QPS",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "QPS",
+      "value": 44556.35,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads256.log"
+    },
+    "sysbench read_write --threads=256: P95 latency": {
+      "source_name": "sysbench read_write --threads=256: P95 latency",
+      "scenario": "read_write",
+      "threads": 256,
+      "source_field": "P95 latency",
+      "value": 369.77,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads256.log"
+    },
+    "sysbench read_write --threads=32: TPS": {
+      "source_name": "sysbench read_write --threads=32: TPS",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 4360.78,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads32.log"
+    },
+    "sysbench read_write --threads=32: QPS": {
+      "source_name": "sysbench read_write --threads=32: QPS",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "QPS",
+      "value": 87296.4,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads32.log"
+    },
+    "sysbench read_write --threads=32: P95 latency": {
+      "source_name": "sysbench read_write --threads=32: P95 latency",
+      "scenario": "read_write",
+      "threads": 32,
+      "source_field": "P95 latency",
+      "value": 73.13,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-read_write-threads32.log"
+    },
+    "sysbench write_only --threads=1: TPS": {
+      "source_name": "sysbench write_only --threads=1: TPS",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "TPS",
+      "value": 3158.06,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads1.log"
+    },
+    "sysbench write_only --threads=1: QPS": {
+      "source_name": "sysbench write_only --threads=1: QPS",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "QPS",
+      "value": 18948.36,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads1.log"
+    },
+    "sysbench write_only --threads=1: P95 latency": {
+      "source_name": "sysbench write_only --threads=1: P95 latency",
+      "scenario": "write_only",
+      "threads": 1,
+      "source_field": "P95 latency",
+      "value": 0.41,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads1.log"
+    },
+    "sysbench write_only --threads=128: TPS": {
+      "source_name": "sysbench write_only --threads=128: TPS",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "TPS",
+      "value": 8326.64,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads128.log"
+    },
+    "sysbench write_only --threads=128: QPS": {
+      "source_name": "sysbench write_only --threads=128: QPS",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "QPS",
+      "value": 49959.87,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads128.log"
+    },
+    "sysbench write_only --threads=128: P95 latency": {
+      "source_name": "sysbench write_only --threads=128: P95 latency",
+      "scenario": "write_only",
+      "threads": 128,
+      "source_field": "P95 latency",
+      "value": 61.08,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads128.log"
+    },
+    "sysbench write_only --threads=256: TPS": {
+      "source_name": "sysbench write_only --threads=256: TPS",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "TPS",
+      "value": 8464.01,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads256.log"
+    },
+    "sysbench write_only --threads=256: QPS": {
+      "source_name": "sysbench write_only --threads=256: QPS",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "QPS",
+      "value": 50784.08,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads256.log"
+    },
+    "sysbench write_only --threads=256: P95 latency": {
+      "source_name": "sysbench write_only --threads=256: P95 latency",
+      "scenario": "write_only",
+      "threads": 256,
+      "source_field": "P95 latency",
+      "value": 82.96,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads256.log"
+    },
+    "sysbench write_only --threads=32: TPS": {
+      "source_name": "sysbench write_only --threads=32: TPS",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "TPS",
+      "value": 10461.14,
+      "unit": "transactions/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads32.log"
+    },
+    "sysbench write_only --threads=32: QPS": {
+      "source_name": "sysbench write_only --threads=32: QPS",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "QPS",
+      "value": 62766.85,
+      "unit": "queries/s",
+      "direction": "higher_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads32.log"
+    },
+    "sysbench write_only --threads=32: P95 latency": {
+      "source_name": "sysbench write_only --threads=32: P95 latency",
+      "scenario": "write_only",
+      "threads": 32,
+      "source_field": "P95 latency",
+      "value": 18.28,
+      "unit": "ms",
+      "direction": "lower_is_better",
+      "source_file": "sysbench-runs/run-write_only-threads32.log"
+    }
+  }
+}
