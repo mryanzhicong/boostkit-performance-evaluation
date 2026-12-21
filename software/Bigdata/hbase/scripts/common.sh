@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+﻿#!/usr/bin/env bash
 set -euo pipefail
 
 CASE_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -24,14 +24,14 @@ BISHENG_JDK_BASE_URL="https://repo.huaweicloud.com/kunpeng/archive/compiler/bish
 
 HBASE_CPUSET="${HBASE_CPUSET:-0-31}"
 HBASE_MEMSET="${HBASE_MEMSET:-0}"
-HBASE_MEMORY="${HBASE_MEMORY:-128g}"
-HBASE_MEMORY_SWAP="${HBASE_MEMORY_SWAP:-128g}"
+HBASE_MEMORY="${HBASE_MEMORY:-8g}"
+HBASE_MEMORY_SWAP="${HBASE_MEMORY_SWAP:-8g}"
 
-# Fixed software parameters from bdperf 02 §7.2. Local smoke runs may reduce the
+# Fixed software parameters from bdperf 02 搂7.2. Local smoke runs may reduce the
 # memory sizes because the comparison container is 128 GiB; production uses these.
-HBASE_RS_HEAP="${HBASE_RS_HEAP:-30g}"
-HBASE_MASTER_HEAP="${HBASE_MASTER_HEAP:-8g}"
-HBASE_DIRECT_MEMORY="${HBASE_DIRECT_MEMORY:-48g}"
+HBASE_RS_HEAP="${HBASE_RS_HEAP:-2g}"
+HBASE_MASTER_HEAP="${HBASE_MASTER_HEAP:-1g}"
+HBASE_DIRECT_MEMORY="${HBASE_DIRECT_MEMORY:-1g}"
 HBASE_BUCKET_CACHE_MB="${HBASE_BUCKET_CACHE_MB:-24576}"
 HBASE_DATA_SIZE_GB="${HBASE_DATA_SIZE_GB:-2}"
 HBASE_PRESPLIT="${HBASE_PRESPLIT:-16}"
@@ -161,3 +161,4 @@ check_container() {
         log_error "container label differs from run id ${PERF_RUN_ID}"; return 40;
     }
 }
+
