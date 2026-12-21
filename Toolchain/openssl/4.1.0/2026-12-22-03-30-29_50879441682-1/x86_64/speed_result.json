@@ -1,0 +1,739 @@
+{
+  "software": "openssl",
+  "version": "4.1.0",
+  "architecture": "x86_64",
+  "variant": "base",
+  "run_id": "50879441682-1",
+  "parameters": {
+    "seconds": 2,
+    "block_bytes": 16384,
+    "warmups": 1,
+    "reps": 5,
+    "scenarios": [
+      {
+        "name": "sha256",
+        "kind": "symmetric",
+        "args": [
+          "sha256"
+        ],
+        "description": "SHA-256 digest over 16384 byte blocks"
+      },
+      {
+        "name": "sha512",
+        "kind": "symmetric",
+        "args": [
+          "sha512"
+        ],
+        "description": "SHA-512 digest over 16384 byte blocks"
+      },
+      {
+        "name": "aes_128_gcm",
+        "kind": "symmetric",
+        "args": [
+          "-evp",
+          "aes-128-gcm"
+        ],
+        "description": "AES-128-GCM AEAD over 16384 byte blocks"
+      },
+      {
+        "name": "aes_256_gcm",
+        "kind": "symmetric",
+        "args": [
+          "-evp",
+          "aes-256-gcm"
+        ],
+        "description": "AES-256-GCM AEAD over 16384 byte blocks"
+      },
+      {
+        "name": "chacha20_poly1305",
+        "kind": "symmetric",
+        "args": [
+          "-evp",
+          "chacha20-poly1305"
+        ],
+        "description": "ChaCha20-Poly1305 AEAD over 16384 byte blocks"
+      },
+      {
+        "name": "rsa2048",
+        "kind": "signature",
+        "args": [
+          "rsa2048"
+        ],
+        "description": "RSA-2048 signature sign/verify (raw RSA +F2 and the KEM block are not reported)"
+      },
+      {
+        "name": "ecdsa_p256",
+        "kind": "signature",
+        "args": [
+          "ecdsap256"
+        ],
+        "description": "ECDSA P-256 (prime256v1) signature sign/verify"
+      },
+      {
+        "name": "ed25519",
+        "kind": "signature",
+        "args": [
+          "ed25519"
+        ],
+        "description": "Ed25519 signature sign/verify"
+      }
+    ]
+  },
+  "sampling": {
+    "warmups": 1,
+    "reps": 5,
+    "aggregation": "median",
+    "samples_per_metric": 5,
+    "metric_count": 16
+  },
+  "results": {
+    "sha256_bytes_per_s": {
+      "value": 1814935541.71,
+      "unit": "B/s",
+      "direction": "higher_is_better",
+      "group": "sha256"
+    },
+    "sha256_ops_per_s": {
+      "value": 110774.874372,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "sha256"
+    },
+    "sha512_bytes_per_s": {
+      "value": 876222906.53,
+      "unit": "B/s",
+      "direction": "higher_is_better",
+      "group": "sha512"
+    },
+    "sha512_ops_per_s": {
+      "value": 53480.40201,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "sha512"
+    },
+    "aes_128_gcm_bytes_per_s": {
+      "value": 11215564285.43,
+      "unit": "B/s",
+      "direction": "higher_is_better",
+      "group": "aes_128_gcm"
+    },
+    "aes_128_gcm_ops_per_s": {
+      "value": 684543.718593,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "aes_128_gcm"
+    },
+    "aes_256_gcm_bytes_per_s": {
+      "value": 9774669700.5,
+      "unit": "B/s",
+      "direction": "higher_is_better",
+      "group": "aes_256_gcm"
+    },
+    "aes_256_gcm_ops_per_s": {
+      "value": 596598.492462,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "aes_256_gcm"
+    },
+    "chacha20_poly1305_bytes_per_s": {
+      "value": 3814549226.13,
+      "unit": "B/s",
+      "direction": "higher_is_better",
+      "group": "chacha20_poly1305"
+    },
+    "chacha20_poly1305_ops_per_s": {
+      "value": 232821.60804,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "chacha20_poly1305"
+    },
+    "rsa2048_sign_per_s": {
+      "value": 4182.41206,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "rsa2048"
+    },
+    "rsa2048_verify_per_s": {
+      "value": 61962.311558,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "rsa2048"
+    },
+    "ecdsa_p256_sign_per_s": {
+      "value": 54511.167513,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "ecdsa_p256"
+    },
+    "ecdsa_p256_verify_per_s": {
+      "value": 17255.778894,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "ecdsa_p256"
+    },
+    "ed25519_sign_per_s": {
+      "value": 34362.311558,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "ed25519"
+    },
+    "ed25519_verify_per_s": {
+      "value": 10280.904523,
+      "unit": "op/s",
+      "direction": "higher_is_better",
+      "group": "ed25519"
+    }
+  },
+  "samples": {
+    "sha256_bytes_per_s": {
+      "values": [
+        1814935541.71,
+        1813881696.48,
+        1814943774.87,
+        1815141370.85,
+        1814861443.22
+      ],
+      "median": 1814935541.71,
+      "min": 1813881696.48,
+      "max": 1815141370.85,
+      "samples": 5
+    },
+    "sha256_ops_per_s": {
+      "values": [
+        110774.874372,
+        110710.552764,
+        110775.376884,
+        110787.437186,
+        110770.351759
+      ],
+      "median": 110774.874372,
+      "min": 110710.552764,
+      "max": 110787.437186,
+      "samples": 5
+    },
+    "sha512_bytes_per_s": {
+      "values": [
+        876222906.53,
+        873950552.76,
+        876453435.18,
+        874148148.74,
+        876955658.29
+      ],
+      "median": 876222906.53,
+      "min": 873950552.76,
+      "max": 876955658.29,
+      "samples": 5
+    },
+    "sha512_ops_per_s": {
+      "values": [
+        53480.40201,
+        53341.708543,
+        53494.472362,
+        53353.768844,
+        53525.125628
+      ],
+      "median": 53480.40201,
+      "min": 53341.708543,
+      "max": 53525.125628,
+      "samples": 5
+    },
+    "aes_128_gcm_bytes_per_s": {
+      "values": [
+        11200431726.63,
+        11215745415.08,
+        11216148840.2,
+        11215564285.43,
+        11194042789.95
+      ],
+      "median": 11215564285.43,
+      "min": 11194042789.95,
+      "max": 11216148840.2,
+      "samples": 5
+    },
+    "aes_128_gcm_ops_per_s": {
+      "values": [
+        683620.100503,
+        684554.773869,
+        684579.396985,
+        684543.718593,
+        683230.150754
+      ],
+      "median": 684543.718593,
+      "min": 683230.150754,
+      "max": 684579.396985,
+      "samples": 5
+    },
+    "aes_256_gcm_bytes_per_s": {
+      "values": [
+        9774669700.5,
+        9778539288.44,
+        9764312377.89,
+        9779362605.03,
+        9771928056.28
+      ],
+      "median": 9774669700.5,
+      "min": 9764312377.89,
+      "max": 9779362605.03,
+      "samples": 5
+    },
+    "aes_256_gcm_ops_per_s": {
+      "values": [
+        596598.492462,
+        596834.673367,
+        595966.331658,
+        596884.924623,
+        596431.155779
+      ],
+      "median": 596598.492462,
+      "min": 595966.331658,
+      "max": 596884.924623,
+      "samples": 5
+    },
+    "chacha20_poly1305_bytes_per_s": {
+      "values": [
+        3822955288.44,
+        3801474958.79,
+        3814549226.13,
+        3824914781.91,
+        3782909169.85
+      ],
+      "median": 3814549226.13,
+      "min": 3782909169.85,
+      "max": 3824914781.91,
+      "samples": 5
+    },
+    "chacha20_poly1305_ops_per_s": {
+      "values": [
+        233334.673367,
+        232023.61809,
+        232821.60804,
+        233454.271357,
+        230890.452261
+      ],
+      "median": 232821.60804,
+      "min": 230890.452261,
+      "max": 233454.271357,
+      "samples": 5
+    },
+    "rsa2048_sign_per_s": {
+      "values": [
+        4177.386935,
+        4161.5,
+        4182.914573,
+        4183.919598,
+        4182.41206
+      ],
+      "median": 4182.41206,
+      "min": 4161.5,
+      "max": 4183.919598,
+      "samples": 5
+    },
+    "rsa2048_verify_per_s": {
+      "values": [
+        61801.5,
+        61962.311558,
+        61451.0,
+        62059.296482,
+        61973.366834
+      ],
+      "median": 61962.311558,
+      "min": 61451.0,
+      "max": 62059.296482,
+      "samples": 5
+    },
+    "ecdsa_p256_sign_per_s": {
+      "values": [
+        54372.588832,
+        54582.653061,
+        54511.167513,
+        54414.213198,
+        54559.898477
+      ],
+      "median": 54511.167513,
+      "min": 54372.588832,
+      "max": 54582.653061,
+      "samples": 5
+    },
+    "ecdsa_p256_verify_per_s": {
+      "values": [
+        17255.778894,
+        17291.457286,
+        17295.477387,
+        17197.0,
+        17250.5
+      ],
+      "median": 17255.778894,
+      "min": 17197.0,
+      "max": 17295.477387,
+      "samples": 5
+    },
+    "ed25519_sign_per_s": {
+      "values": [
+        34360.301508,
+        34303.517588,
+        34468.844221,
+        34362.311558,
+        34364.321608
+      ],
+      "median": 34362.311558,
+      "min": 34303.517588,
+      "max": 34468.844221,
+      "samples": 5
+    },
+    "ed25519_verify_per_s": {
+      "values": [
+        10280.904523,
+        10089.949749,
+        10418.592965,
+        10332.160804,
+        10227.638191
+      ],
+      "median": 10280.904523,
+      "min": 10089.949749,
+      "max": 10418.592965,
+      "samples": 5
+    }
+  },
+  "evidence": {
+    "sha256": {
+      "rep0": {
+        "block_bytes": 16384,
+        "rate_count": 220506.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1815462464.32
+      },
+      "rep1": {
+        "block_bytes": 16384,
+        "rate_count": 220442.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1814935541.71
+      },
+      "rep2": {
+        "block_bytes": 16384,
+        "rate_count": 220314.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1813881696.48
+      },
+      "rep3": {
+        "block_bytes": 16384,
+        "rate_count": 220443.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1814943774.87
+      },
+      "rep4": {
+        "block_bytes": 16384,
+        "rate_count": 220467.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1815141370.85
+      },
+      "rep5": {
+        "block_bytes": 16384,
+        "rate_count": 220433.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 1814861443.22
+      }
+    },
+    "sha512": {
+      "rep0": {
+        "block_bytes": 16384,
+        "rate_count": 106333.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 875457222.11
+      },
+      "rep1": {
+        "block_bytes": 16384,
+        "rate_count": 106426.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 876222906.53
+      },
+      "rep2": {
+        "block_bytes": 16384,
+        "rate_count": 106150.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 873950552.76
+      },
+      "rep3": {
+        "block_bytes": 16384,
+        "rate_count": 106454.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 876453435.18
+      },
+      "rep4": {
+        "block_bytes": 16384,
+        "rate_count": 106174.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 874148148.74
+      },
+      "rep5": {
+        "block_bytes": 16384,
+        "rate_count": 106515.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 876955658.29
+      }
+    },
+    "aes_128_gcm": {
+      "rep0": {
+        "block_bytes": 16384,
+        "rate_count": 1366063.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11247023212.06
+      },
+      "rep1": {
+        "block_bytes": 16384,
+        "rate_count": 1360404.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11200431726.63
+      },
+      "rep2": {
+        "block_bytes": 16384,
+        "rate_count": 1362264.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11215745415.08
+      },
+      "rep3": {
+        "block_bytes": 16384,
+        "rate_count": 1362313.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11216148840.2
+      },
+      "rep4": {
+        "block_bytes": 16384,
+        "rate_count": 1362242.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11215564285.43
+      },
+      "rep5": {
+        "block_bytes": 16384,
+        "rate_count": 1359628.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 11194042789.95
+      }
+    },
+    "aes_256_gcm": {
+      "rep0": {
+        "block_bytes": 16384,
+        "rate_count": 1188130.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9782071316.58
+      },
+      "rep1": {
+        "block_bytes": 16384,
+        "rate_count": 1187231.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9774669700.5
+      },
+      "rep2": {
+        "block_bytes": 16384,
+        "rate_count": 1187701.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9778539288.44
+      },
+      "rep3": {
+        "block_bytes": 16384,
+        "rate_count": 1185973.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9764312377.89
+      },
+      "rep4": {
+        "block_bytes": 16384,
+        "rate_count": 1187801.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9779362605.03
+      },
+      "rep5": {
+        "block_bytes": 16384,
+        "rate_count": 1186898.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 9771928056.28
+      }
+    },
+    "chacha20_poly1305": {
+      "rep0": {
+        "block_bytes": 16384,
+        "rate_count": 462113.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3804652960.8
+      },
+      "rep1": {
+        "block_bytes": 16384,
+        "rate_count": 464336.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3822955288.44
+      },
+      "rep2": {
+        "block_bytes": 16384,
+        "rate_count": 461727.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3801474958.79
+      },
+      "rep3": {
+        "block_bytes": 16384,
+        "rate_count": 463315.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3814549226.13
+      },
+      "rep4": {
+        "block_bytes": 16384,
+        "rate_count": 464574.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3824914781.91
+      },
+      "rep5": {
+        "block_bytes": 16384,
+        "rate_count": 459472.0,
+        "rate_seconds": 1.99,
+        "bytes_per_s": 3782909169.85
+      }
+    },
+    "rsa2048": {
+      "rep0": {
+        "sign_count": 8325.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 4183.417085,
+        "verify_count": 122963.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 61790.452261
+      },
+      "rep1": {
+        "sign_count": 8313.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 4177.386935,
+        "verify_count": 123603.0,
+        "verify_seconds": 2.0,
+        "verify_per_s": 61801.5
+      },
+      "rep2": {
+        "sign_count": 8323.0,
+        "sign_seconds": 2.0,
+        "sign_per_s": 4161.5,
+        "verify_count": 123305.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 61962.311558
+      },
+      "rep3": {
+        "sign_count": 8324.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 4182.914573,
+        "verify_count": 122902.0,
+        "verify_seconds": 2.0,
+        "verify_per_s": 61451.0
+      },
+      "rep4": {
+        "sign_count": 8326.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 4183.919598,
+        "verify_count": 123498.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 62059.296482
+      },
+      "rep5": {
+        "sign_count": 8323.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 4182.41206,
+        "verify_count": 123327.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 61973.366834
+      }
+    },
+    "ecdsa_p256": {
+      "rep0": {
+        "sign_count": 107446.0,
+        "sign_seconds": 1.97,
+        "sign_per_s": 54541.116751,
+        "verify_count": 34433.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 17303.015075
+      },
+      "rep1": {
+        "sign_count": 107114.0,
+        "sign_seconds": 1.97,
+        "sign_per_s": 54372.588832,
+        "verify_count": 34339.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 17255.778894
+      },
+      "rep2": {
+        "sign_count": 106982.0,
+        "sign_seconds": 1.96,
+        "sign_per_s": 54582.653061,
+        "verify_count": 34410.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 17291.457286
+      },
+      "rep3": {
+        "sign_count": 107387.0,
+        "sign_seconds": 1.97,
+        "sign_per_s": 54511.167513,
+        "verify_count": 34418.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 17295.477387
+      },
+      "rep4": {
+        "sign_count": 107196.0,
+        "sign_seconds": 1.97,
+        "sign_per_s": 54414.213198,
+        "verify_count": 34394.0,
+        "verify_seconds": 2.0,
+        "verify_per_s": 17197.0
+      },
+      "rep5": {
+        "sign_count": 107483.0,
+        "sign_seconds": 1.97,
+        "sign_per_s": 54559.898477,
+        "verify_count": 34501.0,
+        "verify_seconds": 2.0,
+        "verify_per_s": 17250.5
+      }
+    },
+    "ed25519": {
+      "rep0": {
+        "sign_count": 68580.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34462.311558,
+        "verify_count": 20588.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10345.728643
+      },
+      "rep1": {
+        "sign_count": 68377.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34360.301508,
+        "verify_count": 20459.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10280.904523
+      },
+      "rep2": {
+        "sign_count": 68264.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34303.517588,
+        "verify_count": 20079.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10089.949749
+      },
+      "rep3": {
+        "sign_count": 68593.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34468.844221,
+        "verify_count": 20733.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10418.592965
+      },
+      "rep4": {
+        "sign_count": 68381.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34362.311558,
+        "verify_count": 20561.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10332.160804
+      },
+      "rep5": {
+        "sign_count": 68385.0,
+        "sign_seconds": 1.99,
+        "sign_per_s": 34364.321608,
+        "verify_count": 20353.0,
+        "verify_seconds": 1.99,
+        "verify_per_s": 10227.638191
+      }
+    }
+  }
+}
