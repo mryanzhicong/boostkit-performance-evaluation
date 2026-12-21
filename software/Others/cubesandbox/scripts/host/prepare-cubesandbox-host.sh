@@ -18,7 +18,11 @@ MIRROR="${CUBESANDBOX_MIRROR:-cn}"
 log() { printf '[prepare-host] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"; }
 die() { log "ERROR: $*"; exit 1; }
 
-[[ "$(uname -m)" == aarch64 ]] || die 'CubeSandbox requires an aarch64 host'
+case "$(uname -m)" in
+    x86_64) asset_arch=amd64 ;;
+    aarch64) asset_arch=arm64 ;;
+    *) die 'CubeSandbox requires an aarch64 or x86_64 host' ;;
+esac
 [[ -c /dev/kvm ]] || die '/dev/kvm is missing; enable virtualization in the BIOS and load kvm'
 sudo -n true 2>/dev/null || die 'passwordless sudo is required'
 command -v docker >/dev/null || die 'docker is required'
@@ -32,7 +36,7 @@ if ! docker compose version >/dev/null 2>&1; then
     log 'installing the docker compose v2.30.3 plugin'
     sudo -n mkdir -p /usr/local/lib/docker/cli-plugins
     sudo -n curl -fsSL -o /usr/local/lib/docker/cli-plugins/docker-compose \
-        https://github.com/docker/compose/releases/download/v2.30.3/docker-compose-linux-aarch64
+        "https://github.com/docker/compose/releases/download/v2.30.3/docker-compose-linux-${asset_arch}"
     sudo -n chmod +x /usr/local/lib/docker/cli-plugins/docker-compose
 fi
 
@@ -50,7 +54,7 @@ fi
 if ! curl -fsS --max-time 5 http://127.0.0.1:3000/health >/dev/null 2>&1; then
     pkg_dir="${HOME}/cubesandbox-install"
     mkdir -p "${pkg_dir}"
-    asset="cube-sandbox-one-click-v${SOFTWARE_VERSION}-arm64.tar.gz"
+    asset="cube-sandbox-one-click-v${SOFTWARE_VERSION}-${asset_arch}.tar.gz"
     url="https://github.com/TencentCloud/CubeSandbox/releases/download/v${SOFTWARE_VERSION}/${asset}"
     [[ -s "${pkg_dir}/${asset}" ]] || curl -fsSL --retry 3 -o "${pkg_dir}/${asset}" "${url}"
     sha256sum "${pkg_dir}/${asset}"

@@ -54,6 +54,8 @@ CUBESANDBOX_DATA_SIZE="${CUBESANDBOX_DATA_SIZE:-200G}"
 CUBESANDBOX_GO_VERSION="${CUBESANDBOX_GO_VERSION:-1.25.0}"
 CUBESANDBOX_GO_SIZE=57159737
 CUBESANDBOX_GO_SHA256="05de75d6994a2783699815ee553bd5a9327d8b79991de36e38b66862782f54ae"
+CUBESANDBOX_GO_AMD64_SIZE=59659213
+CUBESANDBOX_GO_AMD64_SHA256="2852af0cb20a13139b3448992e69b868e50ed0f8a1e5940ee1de9e19a123b613"
 # examples/cube-bench declares `go 1.25.0` in its go.mod, so an older toolchain
 # would try to download a newer one at build time and fail on an offline runner.
 CUBESANDBOX_GOPROXY="${CUBESANDBOX_GOPROXY:-https://goproxy.cn,direct https://mirrors.aliyun.com/goproxy/,direct}"
@@ -180,15 +182,22 @@ ensure_go() {
     fi
     local root="${PERF_WORK_DIR}/goroot"
     if [[ ! -x "${root}/go/bin/go" ]] || ! go_supports_cube_bench "${root}/go/bin/go"; then
-        local name tarball url tried=0
-        name="go${CUBESANDBOX_GO_VERSION}.linux-arm64.tar.gz"
+        local name tarball url tried=0 go_arch go_sha256 go_size
+        go_arch="$(cubesandbox_go_arch)" || { log 'ERROR: unsupported Go architecture'; return 30; }
+        go_sha256="$(cubesandbox_go_sha256 "${go_arch}")" || return 30
+        go_size="$(cubesandbox_go_size "${go_arch}")" || return 30
+        name="go${CUBESANDBOX_GO_VERSION}.linux-${go_arch}.tar.gz"
         mkdir -p "${root}" || return 30
         if [[ -s "$(cached_artifact "${name}")" ]]; then
             fetch_artifact "${name}" "https://dl.google.com/go/${name}" \
-                "${CUBESANDBOX_GO_SHA256}" "${CUBESANDBOX_GO_SIZE}" || return 30
+                "${go_sha256}" "${go_size}" || return 30
             tarball="${FETCHED_ARTIFACT}"
         else
-            for url in "${CUBESANDBOX_GO_MIRRORS[@]}"; do
+            for url in \
+                "https://mirrors.aliyun.com/golang/go${CUBESANDBOX_GO_VERSION}.linux-${go_arch}.tar.gz" \
+                "https://golang.google.cn/dl/go${CUBESANDBOX_GO_VERSION}.linux-${go_arch}.tar.gz" \
+                "https://dl.google.com/go/go${CUBESANDBOX_GO_VERSION}.linux-${go_arch}.tar.gz" \
+                "https://mirrors.huaweicloud.com/golang/go${CUBESANDBOX_GO_VERSION}.linux-${go_arch}.tar.gz"; do
                 tried=1
                 if with_network_proxy curl -fsSL --retry 2 --max-time 1800 \
                     -o "${PERF_WORK_DIR}/${name}.part" "${url}"; then
@@ -201,10 +210,10 @@ ensure_go() {
                 log 'ERROR: no Go mirror responded'; return 30
             }
             tarball="${PERF_WORK_DIR}/${name}"
-            printf '%s  %s\n' "${CUBESANDBOX_GO_SHA256}" "${tarball}" | sha256sum -c - >/dev/null 2>&1 || {
+            printf '%s  %s\n' "${go_sha256}" "${tarball}" | sha256sum -c - >/dev/null 2>&1 || {
                 log 'ERROR: Go toolchain checksum mismatch'; return 30
             }
-            if [[ "$(stat -c %s "${tarball}")" != "${CUBESANDBOX_GO_SIZE}" ]]; then
+            if [[ "$(stat -c %s "${tarball}")" != "${go_size}" ]]; then
                 log 'ERROR: Go toolchain size mismatch'; return 30
             fi
             stage_into_cache "${tarball}" "${name}"
@@ -225,7 +234,7 @@ build_cube_bench() {
     for proxy in ${CUBESANDBOX_GOPROXY}; do
         log "go build with GOPROXY=${proxy}"
         if ( cd "${CUBESANDBOX_SOURCE_DIR}/examples/cube-bench" && \
-             CGO_ENABLED=0 GOOS=linux GOARCH=arm64 GOTOOLCHAIN=local GOPROXY="${proxy}" \
+             CGO_ENABLED=0 GOOS=linux GOARCH="$(cubesandbox_go_arch)" GOTOOLCHAIN=local GOPROXY="${proxy}" \
                go build -trimpath -buildvcs=false -o "${CUBESANDBOX_CUBE_BENCH}" . ); then
             built=1
             break
@@ -244,6 +253,30 @@ normalize_arch() {
         x86_64|amd64) printf 'x86_64\n' ;;
         aarch64|arm64) printf 'aarch64\n' ;;
         *) printf '%s\n' "${1,,}" ;;
+    esac
+}
+
+cubesandbox_go_arch() {
+    case "${EXPECTED_ARCH}" in
+        aarch64) printf 'arm64\n' ;;
+        x86_64) printf 'amd64\n' ;;
+        *) return 1 ;;
+    esac
+}
+
+cubesandbox_go_sha256() {
+    case "$1" in
+        arm64) printf '%s\n' "${CUBESANDBOX_GO_SHA256}" ;;
+        amd64) printf '%s\n' "${CUBESANDBOX_GO_AMD64_SHA256}" ;;
+        *) return 1 ;;
+    esac
+}
+
+cubesandbox_go_size() {
+    case "$1" in
+        arm64) printf '%s\n' "${CUBESANDBOX_GO_SIZE}" ;;
+        amd64) printf '%s\n' "${CUBESANDBOX_GO_AMD64_SIZE}" ;;
+        *) return 1 ;;
     esac
 }
 
@@ -273,7 +306,9 @@ configure_runtime_paths() {
 
 host_preflight() {
     local status=0
-    [[ "${EXPECTED_ARCH}" == aarch64 ]] || { log 'ERROR: this case targets aarch64 hosts only'; status=30; }
+    [[ "${EXPECTED_ARCH}" == aarch64 || "${EXPECTED_ARCH}" == x86_64 ]] || {
+        log 'ERROR: this case supports aarch64 and x86_64 hosts only'; status=30;
+    }
     [[ -c /dev/kvm ]] || { log 'ERROR: /dev/kvm is missing; KVM is required'; status=30; }
     sudo -n test -r /dev/kvm >/dev/null 2>&1 || {
         log 'ERROR: the runner cannot read /dev/kvm (add the user to the kvm group or grant passwordless sudo)'
@@ -291,7 +326,7 @@ host_preflight() {
         log "ERROR: glibc ${glibc} is older than 2.31"; status=30
     fi
     [[ "${status}" -eq 0 ]] || return "${status}"
-    log "host preflight passed: aarch64, /dev/kvm, sudo, docker, python3, glibc ${glibc}"
+    log "host preflight passed: ${EXPECTED_ARCH}, /dev/kvm, sudo, docker, python3, glibc ${glibc}"
 }
 
 ensure_docker_compose() {
@@ -300,7 +335,13 @@ ensure_docker_compose() {
         return 0
     fi
     local target=/usr/local/lib/docker/cli-plugins/docker-compose
-    local name=docker-compose-linux-aarch64
+    local compose_arch name
+    case "${EXPECTED_ARCH}" in
+        aarch64) compose_arch=aarch64 ;;
+        x86_64) compose_arch=x86_64 ;;
+        *) log "ERROR: unsupported compose architecture: ${EXPECTED_ARCH}"; return 30 ;;
+    esac
+    name="docker-compose-linux-${compose_arch}"
     local cached="${CUBESANDBOX_ARCHIVE_DIR}/${name}"
     local rel="https://github.com/docker/compose/releases/download/v2.30.3/${name}"
     log 'installing the docker compose v2.30.3 plugin (missing on this host)'
