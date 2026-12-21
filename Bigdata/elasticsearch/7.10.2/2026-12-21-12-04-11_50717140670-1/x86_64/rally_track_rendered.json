@@ -1,0 +1,947 @@
+{
+  "version": 2,
+  "description": "POIs from Geonames",
+  "data-url": "http://benchmarks.elasticsearch.org.s3.amazonaws.com/corpora/geonames",
+  "indices": [
+    {
+      "name": "geonames",
+      "body": "index.json"
+    }
+  ],
+  "corpora": [
+    {
+      "name": "geonames",
+      "base-url": "https://rally-tracks.elastic.co/geonames",
+      "documents": [
+        {
+          "source-file": "documents-2.json.bz2",
+          "document-count": 11396503,
+          "compressed-bytes": 265208777,
+          "uncompressed-bytes": 3547613828
+        }
+      ]
+    }
+  ],
+  "operations": [
+    {
+      "name": "index-append",
+      "operation-type": "bulk",
+      "bulk-size": 5000,
+      "ingest-percentage": 100
+    },
+    {
+      "name": "index-update",
+      "operation-type": "bulk",
+      "bulk-size": 5000,
+      "ingest-percentage": 100,
+      "conflicts": "random",
+      "on-conflict": "index",
+      "conflict-probability": 25,
+      "recency": 0
+    },
+    {
+      "name": "default",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    {
+      "name": "term",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "term": {
+            "country_code.raw": "AT"
+          }
+        }
+      }
+    },
+    {
+      "name": "phrase",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_phrase": {
+            "name": "Sankt Georgen"
+          }
+        }
+      }
+    },
+    {
+      "name": "country_agg_uncached",
+      "operation-type": "search",
+      "body": {
+        "size": 0,
+        "aggs": {
+          "country_population": {
+            "terms": {
+              "field": "country_code.raw"
+            },
+            "aggs": {
+              "sum_population": {
+                "sum": {
+                  "field": "population"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "country_agg_cached",
+      "operation-type": "search",
+      "cache": true,
+      "body": {
+        "size": 0,
+        "aggs": {
+          "country_population": {
+            "terms": {
+              "field": "country_code.raw"
+            },
+            "aggs": {
+              "sum_population": {
+                "sum": {
+                  "field": "population"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "scroll",
+      "operation-type": "search",
+      "pages": 25,
+      "results-per-page": 1000,
+      "body": {
+        "query": {
+          "match_all": {}
+        }
+      }
+    },
+    {
+      "name": "expression",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "function_score": {
+            "query": {
+              "match_all": {}
+            },
+            "functions": [
+              {
+                "script_score": {
+                  "script": {
+                    "source": "abs(ln(abs(doc['population']) + 1) + doc['location'].lon + doc['location'].lat) * _score",
+                    "lang": "expression"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "painless_static",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "function_score": {
+            "query": {
+              "match_all": {}
+            },
+            "functions": [
+              {
+                "script_score": {
+                  "script": {
+                    "source": "Math.abs(Math.log(Math.abs((int)((List)doc.population).get(0)) + 1) + (double)(doc.location.lon) * (double)(doc.location.lat))/_score",
+                    "lang": "painless"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "painless_dynamic",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "function_score": {
+            "query": {
+              "match_all": {}
+            },
+            "functions": [
+              {
+                "script_score": {
+                  "script": {
+                    "source": "Math.abs(Math.log(Math.abs(doc['population'].value) + 1) + doc['location'].lon * doc['location'].lat)/_score",
+                    "lang": "painless"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    {
+      "name": "decay_geo_gauss_function_score",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "function_score": {
+            "query": {
+              "match_all": {}
+            },
+            "gauss": {
+              "location": {
+                "origin": "52.37, 4.8951",
+                "scale": "500km",
+                "offset": "0km",
+                "decay": 0.1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "decay_geo_gauss_script_score",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "script_score": {
+            "query": {
+              "match_all": {}
+            },
+            "script": {
+              "source": "decayGeoGauss(params.origin, params.scale, params.offset, params.decay, doc['location'].value)",
+              "params": {
+                "origin": "52.37, 4.8951",
+                "scale": "500km",
+                "offset": "0km",
+                "decay": 0.1
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "field_value_function_score",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "function_score": {
+            "query": {
+              "match_all": {}
+            },
+            "field_value_factor": {
+              "field": "population",
+              "factor": 1.2,
+              "modifier": "log2p"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "field_value_script_score",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "script_score": {
+            "query": {
+              "match_all": {}
+            },
+            "script": {
+              "source": "Math.log10(doc['population'].value * 1.2 + 2)"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "large_terms",
+      "operation-type": "search",
+      "param-source": "pure-terms-query-source"
+    },
+    {
+      "name": "large_filtered_terms",
+      "operation-type": "search",
+      "param-source": "filtered-terms-query-source"
+    },
+    {
+      "name": "large_prohibited_terms",
+      "operation-type": "search",
+      "param-source": "prohibited-terms-query-source"
+    },
+    {
+      "name": "desc_sort_population",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "population": "desc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "asc_sort_population",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "population": "asc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "asc_sort_with_after_population",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "population": "asc"
+          }
+        ],
+        "search_after": [
+          1000000
+        ]
+      }
+    },
+    {
+      "name": "desc_sort_geonameid",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "geonameid": "desc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "desc_sort_with_after_geonameid",
+      "operation-type": "search",
+      "body": {
+        "track_total_hits": false,
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "geonameid": "desc"
+          }
+        ],
+        "search_after": [
+          5000000
+        ]
+      }
+    },
+    {
+      "name": "asc_sort_geonameid",
+      "operation-type": "search",
+      "body": {
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "geonameid": "asc"
+          }
+        ]
+      }
+    },
+    {
+      "name": "asc_sort_with_after_geonameid",
+      "operation-type": "search",
+      "body": {
+        "track_total_hits": false,
+        "query": {
+          "match_all": {}
+        },
+        "sort": [
+          {
+            "geonameid": "asc"
+          }
+        ],
+        "search_after": [
+          5000000
+        ]
+      }
+    },
+    {
+      "name": "significant_text_selective",
+      "operation-type": "search",
+      "body": {
+        "size": 0,
+        "query": {
+          "match": {
+            "alternatenames": "street"
+          }
+        },
+        "aggs": {
+          "sig": {
+            "significant_text": {
+              "field": "alternatenames"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "significant_text_sampled_selective",
+      "operation-type": "search",
+      "body": {
+        "size": 0,
+        "query": {
+          "match": {
+            "alternatenames": "street"
+          }
+        },
+        "aggs": {
+          "s": {
+            "sampler": {
+              "shard_size": 100
+            },
+            "aggs": {
+              "sig": {
+                "significant_text": {
+                  "field": "alternatenames"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "significant_text_unselective",
+      "operation-type": "search",
+      "body": {
+        "size": 0,
+        "query": {
+          "match": {
+            "timezone": "America"
+          }
+        },
+        "aggs": {
+          "sig": {
+            "significant_text": {
+              "field": "alternatenames"
+            }
+          }
+        }
+      }
+    },
+    {
+      "name": "significant_text_sampled_unselective",
+      "operation-type": "search",
+      "body": {
+        "size": 0,
+        "query": {
+          "match": {
+            "timezone": "America"
+          }
+        },
+        "aggs": {
+          "s": {
+            "sampler": {
+              "shard_size": 100
+            },
+            "aggs": {
+              "sig": {
+                "significant_text": {
+                  "field": "alternatenames"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ],
+  "challenges": [
+    {
+      "name": "append-no-conflicts",
+      "description": "Indexes the whole document corpus using Elasticsearch default settings. We only adjust the number of replicas as we benchmark a single node cluster and Rally will only start the benchmark if the cluster turns green. Document ids are unique so all index operations are append only. After that a couple of queries are run.",
+      "default": true,
+      "schedule": [
+        {
+          "operation": "delete-index"
+        },
+        {
+          "operation": {
+            "operation-type": "create-index",
+            "settings": {}
+          }
+        },
+        {
+          "name": "check-cluster-health",
+          "operation": {
+            "operation-type": "cluster-health",
+            "index": "geonames",
+            "request-params": {
+              "wait_for_status": "green",
+              "wait_for_no_relocating_shards": "true"
+            },
+            "retry-until-success": true
+          }
+        },
+        {
+          "operation": "index-append",
+          "warmup-time-period": 120,
+          "clients": 8,
+          "ignore-response-error-level": "non-fatal"
+        },
+        {
+          "name": "refresh-after-index",
+          "operation": "refresh"
+        },
+        {
+          "operation": {
+            "operation-type": "force-merge",
+            "request-timeout": 7200
+          }
+        },
+        {
+          "name": "refresh-after-force-merge",
+          "operation": "refresh"
+        },
+        {
+          "name": "wait-until-merges-finish",
+          "operation": {
+            "operation-type": "index-stats",
+            "index": "_all",
+            "condition": {
+              "path": "_all.total.merges.current",
+              "expected-value": 0
+            },
+            "retry-until-success": true,
+            "include-in-reporting": false
+          }
+        },
+        {
+          "operation": "index-stats",
+          "warmup-iterations": 500,
+          "iterations": 1000,
+          "target-throughput": 90
+        },
+        {
+          "operation": "node-stats",
+          "warmup-iterations": 100,
+          "iterations": 1000,
+          "target-throughput": 90
+        },
+        {
+          "operation": "default",
+          "warmup-iterations": 500,
+          "iterations": 1000,
+          "target-throughput": 50
+        },
+        {
+          "operation": "term",
+          "warmup-iterations": 500,
+          "iterations": 1000,
+          "target-throughput": 100
+        },
+        {
+          "operation": "phrase",
+          "warmup-iterations": 500,
+          "iterations": 1000,
+          "target-throughput": 110
+        },
+        {
+          "operation": "country_agg_uncached",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 3
+        },
+        {
+          "operation": "country_agg_cached",
+          "warmup-iterations": 1000,
+          "iterations": 1000,
+          "target-throughput": 100
+        },
+        {
+          "operation": "scroll",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "#COMMENT": "Throughput is considered per request. So we issue one scroll request per second which will retrieve 25 pages",
+          "target-throughput": 0.8
+        },
+        {
+          "operation": "expression",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "painless_static",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.4
+        },
+        {
+          "operation": "painless_dynamic",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.4
+        },
+        {
+          "operation": "decay_geo_gauss_function_score",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1
+        },
+        {
+          "operation": "decay_geo_gauss_script_score",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1
+        },
+        {
+          "operation": "field_value_function_score",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "field_value_script_score",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "large_terms",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.1
+        },
+        {
+          "operation": "large_filtered_terms",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.1
+        },
+        {
+          "operation": "large_prohibited_terms",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.1
+        },
+        {
+          "operation": "desc_sort_population",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "asc_sort_population",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "asc_sort_with_after_population",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 1.5
+        },
+        {
+          "operation": "desc_sort_geonameid",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 6
+        },
+        {
+          "operation": "desc_sort_with_after_geonameid",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 6
+        },
+        {
+          "operation": "asc_sort_geonameid",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 6
+        },
+        {
+          "operation": "asc_sort_with_after_geonameid",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 6
+        }
+      ]
+    },
+    {
+      "name": "append-no-conflicts-index-only",
+      "description": "Indexes the whole document corpus using Elasticsearch default settings. We only adjust the number of replicas as we benchmark a single node cluster and Rally will only start the benchmark if the cluster turns green. Document ids are unique so all index operations are append only.",
+      "schedule": [
+        {
+          "operation": "delete-index"
+        },
+        {
+          "operation": {
+            "operation-type": "create-index",
+            "settings": {}
+          }
+        },
+        {
+          "name": "check-cluster-health",
+          "operation": {
+            "operation-type": "cluster-health",
+            "index": "geonames",
+            "request-params": {
+              "wait_for_status": "green",
+              "wait_for_no_relocating_shards": "true"
+            },
+            "retry-until-success": true
+          }
+        },
+        {
+          "operation": "index-append",
+          "warmup-time-period": 120,
+          "clients": 8,
+          "ignore-response-error-level": "non-fatal"
+        },
+        {
+          "operation": {
+            "operation-type": "force-merge",
+            "request-timeout": 7200
+          }
+        },
+        {
+          "name": "wait-until-merges-finish",
+          "operation": {
+            "operation-type": "index-stats",
+            "index": "_all",
+            "condition": {
+              "path": "_all.total.merges.current",
+              "expected-value": 0
+            },
+            "retry-until-success": true,
+            "include-in-reporting": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "append-sorted-no-conflicts",
+      "description": "Indexes the whole document corpus in an index sorted by country_code field in ascending order. Document ids are unique so all index operations are append only.",
+      "user-info": "This challenge is deprecated and will be removed soon. Use the corresponding challenge in http_logs to benchmark sorted indices.",
+      "schedule": [
+        {
+          "operation": "delete-index"
+        },
+        {
+          "operation": {
+            "operation-type": "create-index",
+            "settings": {
+              "index.sort.field": [
+                "country_code.raw",
+                "admin1_code.raw"
+              ],
+              "index.sort.order": [
+                "asc",
+                "asc"
+              ]
+            }
+          }
+        },
+        {
+          "name": "check-cluster-health",
+          "operation": {
+            "operation-type": "cluster-health",
+            "index": "geonames",
+            "request-params": {
+              "wait_for_status": "green",
+              "wait_for_no_relocating_shards": "true"
+            },
+            "retry-until-success": true
+          }
+        },
+        {
+          "operation": "index-append",
+          "warmup-time-period": 120,
+          "clients": 8,
+          "ignore-response-error-level": "non-fatal"
+        },
+        {
+          "operation": {
+            "operation-type": "force-merge",
+            "request-timeout": 7200
+          }
+        },
+        {
+          "name": "wait-until-merges-finish",
+          "operation": {
+            "operation-type": "index-stats",
+            "index": "_all",
+            "condition": {
+              "path": "_all.total.merges.current",
+              "expected-value": 0
+            },
+            "retry-until-success": true,
+            "include-in-reporting": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "append-fast-with-conflicts",
+      "description": "Indexes the whole document corpus using a setup that will lead to a larger indexing throughput than the default settings. Rally will produce duplicate ids in 25% of all documents (not configurable) so we can simulate a scenario with appends most of the time and some updates in between.",
+      "schedule": [
+        {
+          "operation": "delete-index"
+        },
+        {
+          "operation": {
+            "operation-type": "create-index",
+            "settings": {
+              "index.refresh_interval": "30s",
+              "index.number_of_shards": 5,
+              "index.translog.flush_threshold_size": "4g"
+            }
+          }
+        },
+        {
+          "name": "check-cluster-health",
+          "operation": {
+            "operation-type": "cluster-health",
+            "index": "geonames",
+            "request-params": {
+              "wait_for_status": "green",
+              "wait_for_no_relocating_shards": "true"
+            },
+            "retry-until-success": true
+          }
+        },
+        {
+          "operation": "index-update",
+          "warmup-time-period": 45,
+          "clients": 8,
+          "ignore-response-error-level": "non-fatal"
+        },
+        {
+          "operation": {
+            "operation-type": "force-merge",
+            "request-timeout": 7200
+          }
+        },
+        {
+          "name": "wait-until-merges-finish",
+          "operation": {
+            "operation-type": "index-stats",
+            "index": "_all",
+            "condition": {
+              "path": "_all.total.merges.current",
+              "expected-value": 0
+            },
+            "retry-until-success": true,
+            "include-in-reporting": false
+          }
+        }
+      ]
+    },
+    {
+      "name": "significant-text",
+      "description": "Indexes the whole document corpus using Elasticsearch default settings. We only adjust the number of replicas as we benchmark a single node cluster and Rally will only start the benchmark if the cluster turns green. Document ids are unique so all index operations are append only.",
+      "schedule": [
+        {
+          "operation": "delete-index"
+        },
+        {
+          "operation": {
+            "operation-type": "create-index",
+            "settings": {}
+          }
+        },
+        {
+          "name": "check-cluster-health",
+          "operation": {
+            "operation-type": "cluster-health",
+            "index": "geonames",
+            "request-params": {
+              "wait_for_status": "green",
+              "wait_for_no_relocating_shards": "true"
+            },
+            "retry-until-success": true
+          }
+        },
+        {
+          "operation": "index-append",
+          "warmup-time-period": 120,
+          "clients": 8
+        },
+        {
+          "operation": {
+            "operation-type": "force-merge",
+            "request-timeout": 7200
+          }
+        },
+        {
+          "name": "wait-until-merges-finish",
+          "operation": {
+            "operation-type": "index-stats",
+            "index": "_all",
+            "condition": {
+              "path": "_all.total.merges.current",
+              "expected-value": 0
+            },
+            "retry-until-success": true,
+            "include-in-reporting": false
+          }
+        },
+        {
+          "operation": "significant_text_selective",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 2
+        },
+        {
+          "operation": "significant_text_sampled_selective",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 20
+        },
+        {
+          "operation": "significant_text_unselective",
+          "warmup-iterations": 50,
+          "iterations": 20,
+          "target-throughput": 0.04
+        },
+        {
+          "operation": "significant_text_sampled_unselective",
+          "warmup-iterations": 200,
+          "iterations": 100,
+          "target-throughput": 6
+        }
+      ]
+    }
+  ]
+}
