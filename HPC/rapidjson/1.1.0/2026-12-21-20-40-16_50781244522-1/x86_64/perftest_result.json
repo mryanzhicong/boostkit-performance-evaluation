@@ -1,0 +1,558 @@
+{
+  "software": "rapidjson",
+  "version": "1.1.0",
+  "architecture": "x86_64",
+  "variant": "base",
+  "run_id": "50781244522-1",
+  "parameters": {
+    "gtest_repeat": 5,
+    "warmups": 1,
+    "reps": 5,
+    "corpora": {
+      "sample": {
+        "path": "bin/data/sample.json",
+        "bytes": 687491,
+        "sha256": "9a56aaca1ad7363e1c7852ad12a336980e789db91bd9aabad64eea702320ab6f"
+      },
+      "paragraphs": {
+        "path": "bin/types/paragraphs.json",
+        "bytes": 33764,
+        "sha256": "2a37599db74922aae1e7bcd692751660d3a3fea4ae8dd13c99d1c3063585c1a5"
+      }
+    },
+    "scenarios": [
+      {
+        "name": "dom_parse",
+        "case": "DocumentParse_MemoryPoolAllocator",
+        "corpus": "sample",
+        "iterations": 1000
+      },
+      {
+        "name": "dom_parse_insitu",
+        "case": "DocumentParseInsitu_MemoryPoolAllocator",
+        "corpus": "sample",
+        "iterations": 1000
+      },
+      {
+        "name": "dom_parse_encoded_stream",
+        "case": "DocumentParseEncodedInputStream_MemoryStream",
+        "corpus": "sample",
+        "iterations": 1000
+      },
+      {
+        "name": "sax_parse",
+        "case": "ReaderParse_DummyHandler",
+        "corpus": "sample",
+        "iterations": 1000
+      },
+      {
+        "name": "sax_parse_paragraphs",
+        "case": "ReaderParse_DummyHandler_Paragraphs",
+        "corpus": "paragraphs",
+        "iterations": 10000
+      },
+      {
+        "name": "writer_string_buffer",
+        "case": "Writer_StringBuffer",
+        "corpus": "sample",
+        "iterations": 1000
+      },
+      {
+        "name": "writer_string_buffer_paragraphs",
+        "case": "Writer_StringBuffer_Paragraphs",
+        "corpus": "paragraphs",
+        "iterations": 10000
+      },
+      {
+        "name": "pretty_writer_string_buffer",
+        "case": "PrettyWriter_StringBuffer",
+        "corpus": "sample",
+        "iterations": 1000
+      }
+    ],
+    "metric_formula": {
+      "ns_per_op": "sum_ms * 1e6 / (gtest_repeat * iterations)",
+      "gb_per_s": "corpus_bytes * gtest_repeat * iterations * 1000 / (sum_ms * 1e9)"
+    }
+  },
+  "sampling": {
+    "warmups": 1,
+    "reps": 5,
+    "aggregation": "median",
+    "samples_per_metric": 5,
+    "metric_count": 16
+  },
+  "results": {
+    "dom_parse_ns_per_op": {
+      "value": 193000.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "dom_parse"
+    },
+    "dom_parse_gb_per_s": {
+      "value": 3.56213,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "dom_parse"
+    },
+    "dom_parse_insitu_ns_per_op": {
+      "value": 165400.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "dom_parse_insitu"
+    },
+    "dom_parse_insitu_gb_per_s": {
+      "value": 4.156536,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "dom_parse_insitu"
+    },
+    "dom_parse_encoded_stream_ns_per_op": {
+      "value": 305400.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "dom_parse_encoded_stream"
+    },
+    "dom_parse_encoded_stream_gb_per_s": {
+      "value": 2.251117,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "dom_parse_encoded_stream"
+    },
+    "sax_parse_ns_per_op": {
+      "value": 160200.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "sax_parse"
+    },
+    "sax_parse_gb_per_s": {
+      "value": 4.291454,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "sax_parse"
+    },
+    "sax_parse_paragraphs_ns_per_op": {
+      "value": 5420.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "sax_parse_paragraphs"
+    },
+    "sax_parse_paragraphs_gb_per_s": {
+      "value": 6.22952,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "sax_parse_paragraphs"
+    },
+    "writer_string_buffer_ns_per_op": {
+      "value": 144600.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "writer_string_buffer"
+    },
+    "writer_string_buffer_gb_per_s": {
+      "value": 4.754433,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "writer_string_buffer"
+    },
+    "writer_string_buffer_paragraphs_ns_per_op": {
+      "value": 3740.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "writer_string_buffer_paragraphs"
+    },
+    "writer_string_buffer_paragraphs_gb_per_s": {
+      "value": 9.027807,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "writer_string_buffer_paragraphs"
+    },
+    "pretty_writer_string_buffer_ns_per_op": {
+      "value": 181800.0,
+      "unit": "ns/op",
+      "direction": "lower_is_better",
+      "group": "pretty_writer_string_buffer"
+    },
+    "pretty_writer_string_buffer_gb_per_s": {
+      "value": 3.781579,
+      "unit": "GB/s",
+      "direction": "higher_is_better",
+      "group": "pretty_writer_string_buffer"
+    }
+  },
+  "samples": {
+    "dom_parse_ns_per_op": {
+      "values": [
+        193000.0,
+        193200.0,
+        192600.0,
+        192800.0,
+        193000.0
+      ],
+      "median": 193000.0,
+      "min": 192600.0,
+      "max": 193200.0,
+      "samples": 5
+    },
+    "dom_parse_gb_per_s": {
+      "values": [
+        3.56213,
+        3.558442,
+        3.569528,
+        3.565825,
+        3.56213
+      ],
+      "median": 3.56213,
+      "min": 3.558442,
+      "max": 3.569528,
+      "samples": 5
+    },
+    "dom_parse_insitu_ns_per_op": {
+      "values": [
+        165400.0,
+        165400.0,
+        164600.0,
+        165200.0,
+        166400.0
+      ],
+      "median": 165400.0,
+      "min": 164600.0,
+      "max": 166400.0,
+      "samples": 5
+    },
+    "dom_parse_insitu_gb_per_s": {
+      "values": [
+        4.156536,
+        4.156536,
+        4.176738,
+        4.161568,
+        4.131556
+      ],
+      "median": 4.156536,
+      "min": 4.131556,
+      "max": 4.176738,
+      "samples": 5
+    },
+    "dom_parse_encoded_stream_ns_per_op": {
+      "values": [
+        300600.0,
+        306800.0,
+        307000.0,
+        305400.0,
+        304800.0
+      ],
+      "median": 305400.0,
+      "min": 300600.0,
+      "max": 307000.0,
+      "samples": 5
+    },
+    "dom_parse_encoded_stream_gb_per_s": {
+      "values": [
+        2.287063,
+        2.240844,
+        2.239384,
+        2.251117,
+        2.255548
+      ],
+      "median": 2.251117,
+      "min": 2.239384,
+      "max": 2.287063,
+      "samples": 5
+    },
+    "sax_parse_ns_per_op": {
+      "values": [
+        161400.0,
+        160200.0,
+        161400.0,
+        160000.0,
+        159400.0
+      ],
+      "median": 160200.0,
+      "min": 159400.0,
+      "max": 161400.0,
+      "samples": 5
+    },
+    "sax_parse_gb_per_s": {
+      "values": [
+        4.259548,
+        4.291454,
+        4.259548,
+        4.296819,
+        4.312992
+      ],
+      "median": 4.291454,
+      "min": 4.259548,
+      "max": 4.312992,
+      "samples": 5
+    },
+    "sax_parse_paragraphs_ns_per_op": {
+      "values": [
+        5420.0,
+        5420.0,
+        5420.0,
+        5400.0,
+        5440.0
+      ],
+      "median": 5420.0,
+      "min": 5400.0,
+      "max": 5440.0,
+      "samples": 5
+    },
+    "sax_parse_paragraphs_gb_per_s": {
+      "values": [
+        6.22952,
+        6.22952,
+        6.22952,
+        6.252593,
+        6.206618
+      ],
+      "median": 6.22952,
+      "min": 6.206618,
+      "max": 6.252593,
+      "samples": 5
+    },
+    "writer_string_buffer_ns_per_op": {
+      "values": [
+        144800.0,
+        144000.0,
+        144800.0,
+        144600.0,
+        144400.0
+      ],
+      "median": 144600.0,
+      "min": 144000.0,
+      "max": 144800.0,
+      "samples": 5
+    },
+    "writer_string_buffer_gb_per_s": {
+      "values": [
+        4.747866,
+        4.774243,
+        4.747866,
+        4.754433,
+        4.761018
+      ],
+      "median": 4.754433,
+      "min": 4.747866,
+      "max": 4.774243,
+      "samples": 5
+    },
+    "writer_string_buffer_paragraphs_ns_per_op": {
+      "values": [
+        3840.0,
+        3680.0,
+        3700.0,
+        3980.0,
+        3740.0
+      ],
+      "median": 3740.0,
+      "min": 3680.0,
+      "max": 3980.0,
+      "samples": 5
+    },
+    "writer_string_buffer_paragraphs_gb_per_s": {
+      "values": [
+        8.792708,
+        9.175,
+        9.125405,
+        8.483417,
+        9.027807
+      ],
+      "median": 9.027807,
+      "min": 8.483417,
+      "max": 9.175,
+      "samples": 5
+    },
+    "pretty_writer_string_buffer_ns_per_op": {
+      "values": [
+        183200.0,
+        181800.0,
+        181800.0,
+        180800.0,
+        183600.0
+      ],
+      "median": 181800.0,
+      "min": 180800.0,
+      "max": 183600.0,
+      "samples": 5
+    },
+    "pretty_writer_string_buffer_gb_per_s": {
+      "values": [
+        3.75268,
+        3.781579,
+        3.781579,
+        3.802494,
+        3.744504
+      ],
+      "median": 3.781579,
+      "min": 3.744504,
+      "max": 3.802494,
+      "samples": 5
+    }
+  },
+  "evidence": {
+    "gtest_repeat": 5,
+    "architecture_suffixes": {
+      "dom_parse": "SSE42",
+      "dom_parse_insitu": "SSE42",
+      "dom_parse_encoded_stream": "SSE42",
+      "sax_parse": "SSE42",
+      "sax_parse_paragraphs": "SSE42",
+      "writer_string_buffer": "SSE42",
+      "writer_string_buffer_paragraphs": "SSE42",
+      "pretty_writer_string_buffer": "SSE42"
+    },
+    "iterations": {
+      "dom_parse": 1000,
+      "dom_parse_insitu": 1000,
+      "dom_parse_encoded_stream": 1000,
+      "sax_parse": 1000,
+      "sax_parse_paragraphs": 10000,
+      "writer_string_buffer": 1000,
+      "writer_string_buffer_paragraphs": 10000,
+      "pretty_writer_string_buffer": 1000
+    },
+    "corpus_bytes": {
+      "dom_parse": 687491,
+      "dom_parse_insitu": 687491,
+      "dom_parse_encoded_stream": 687491,
+      "sax_parse": 687491,
+      "sax_parse_paragraphs": 33764,
+      "writer_string_buffer": 687491,
+      "writer_string_buffer_paragraphs": 33764,
+      "pretty_writer_string_buffer": 687491
+    },
+    "ms_total_sum": {
+      "dom_parse": {
+        "rep0": 964,
+        "rep1": 965,
+        "rep2": 966,
+        "rep3": 963,
+        "rep4": 964,
+        "rep5": 965
+      },
+      "dom_parse_insitu": {
+        "rep0": 828,
+        "rep1": 827,
+        "rep2": 827,
+        "rep3": 823,
+        "rep4": 826,
+        "rep5": 832
+      },
+      "dom_parse_encoded_stream": {
+        "rep0": 1528,
+        "rep1": 1503,
+        "rep2": 1534,
+        "rep3": 1535,
+        "rep4": 1527,
+        "rep5": 1524
+      },
+      "sax_parse": {
+        "rep0": 802,
+        "rep1": 807,
+        "rep2": 801,
+        "rep3": 807,
+        "rep4": 800,
+        "rep5": 797
+      },
+      "sax_parse_paragraphs": {
+        "rep0": 271,
+        "rep1": 271,
+        "rep2": 271,
+        "rep3": 271,
+        "rep4": 270,
+        "rep5": 272
+      },
+      "writer_string_buffer": {
+        "rep0": 723,
+        "rep1": 724,
+        "rep2": 720,
+        "rep3": 724,
+        "rep4": 723,
+        "rep5": 722
+      },
+      "writer_string_buffer_paragraphs": {
+        "rep0": 190,
+        "rep1": 192,
+        "rep2": 184,
+        "rep3": 185,
+        "rep4": 199,
+        "rep5": 187
+      },
+      "pretty_writer_string_buffer": {
+        "rep0": 907,
+        "rep1": 916,
+        "rep2": 909,
+        "rep3": 909,
+        "rep4": 904,
+        "rep5": 918
+      }
+    },
+    "xml_testcase": {
+      "dom_parse": {
+        "rep0": "DocumentParse_MemoryPoolAllocator_SSE42",
+        "rep1": "DocumentParse_MemoryPoolAllocator_SSE42",
+        "rep2": "DocumentParse_MemoryPoolAllocator_SSE42",
+        "rep3": "DocumentParse_MemoryPoolAllocator_SSE42",
+        "rep4": "DocumentParse_MemoryPoolAllocator_SSE42",
+        "rep5": "DocumentParse_MemoryPoolAllocator_SSE42"
+      },
+      "dom_parse_insitu": {
+        "rep0": "DocumentParseInsitu_MemoryPoolAllocator_SSE42",
+        "rep1": "DocumentParseInsitu_MemoryPoolAllocator_SSE42",
+        "rep2": "DocumentParseInsitu_MemoryPoolAllocator_SSE42",
+        "rep3": "DocumentParseInsitu_MemoryPoolAllocator_SSE42",
+        "rep4": "DocumentParseInsitu_MemoryPoolAllocator_SSE42",
+        "rep5": "DocumentParseInsitu_MemoryPoolAllocator_SSE42"
+      },
+      "dom_parse_encoded_stream": {
+        "rep0": "DocumentParseEncodedInputStream_MemoryStream_SSE42",
+        "rep1": "DocumentParseEncodedInputStream_MemoryStream_SSE42",
+        "rep2": "DocumentParseEncodedInputStream_MemoryStream_SSE42",
+        "rep3": "DocumentParseEncodedInputStream_MemoryStream_SSE42",
+        "rep4": "DocumentParseEncodedInputStream_MemoryStream_SSE42",
+        "rep5": "DocumentParseEncodedInputStream_MemoryStream_SSE42"
+      },
+      "sax_parse": {
+        "rep0": "ReaderParse_DummyHandler_SSE42",
+        "rep1": "ReaderParse_DummyHandler_SSE42",
+        "rep2": "ReaderParse_DummyHandler_SSE42",
+        "rep3": "ReaderParse_DummyHandler_SSE42",
+        "rep4": "ReaderParse_DummyHandler_SSE42",
+        "rep5": "ReaderParse_DummyHandler_SSE42"
+      },
+      "sax_parse_paragraphs": {
+        "rep0": "ReaderParse_DummyHandler_Paragraphs_SSE42",
+        "rep1": "ReaderParse_DummyHandler_Paragraphs_SSE42",
+        "rep2": "ReaderParse_DummyHandler_Paragraphs_SSE42",
+        "rep3": "ReaderParse_DummyHandler_Paragraphs_SSE42",
+        "rep4": "ReaderParse_DummyHandler_Paragraphs_SSE42",
+        "rep5": "ReaderParse_DummyHandler_Paragraphs_SSE42"
+      },
+      "writer_string_buffer": {
+        "rep0": "Writer_StringBuffer_SSE42",
+        "rep1": "Writer_StringBuffer_SSE42",
+        "rep2": "Writer_StringBuffer_SSE42",
+        "rep3": "Writer_StringBuffer_SSE42",
+        "rep4": "Writer_StringBuffer_SSE42",
+        "rep5": "Writer_StringBuffer_SSE42"
+      },
+      "writer_string_buffer_paragraphs": {
+        "rep0": "Writer_StringBuffer_Paragraphs_SSE42",
+        "rep1": "Writer_StringBuffer_Paragraphs_SSE42",
+        "rep2": "Writer_StringBuffer_Paragraphs_SSE42",
+        "rep3": "Writer_StringBuffer_Paragraphs_SSE42",
+        "rep4": "Writer_StringBuffer_Paragraphs_SSE42",
+        "rep5": "Writer_StringBuffer_Paragraphs_SSE42"
+      },
+      "pretty_writer_string_buffer": {
+        "rep0": "PrettyWriter_StringBuffer_SSE42",
+        "rep1": "PrettyWriter_StringBuffer_SSE42",
+        "rep2": "PrettyWriter_StringBuffer_SSE42",
+        "rep3": "PrettyWriter_StringBuffer_SSE42",
+        "rep4": "PrettyWriter_StringBuffer_SSE42",
+        "rep5": "PrettyWriter_StringBuffer_SSE42"
+      }
+    }
+  }
+}
