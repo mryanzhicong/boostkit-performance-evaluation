@@ -552,19 +552,53 @@ mysql_afot_bootstrap_build() {
     log_message "bootstrap server: $("$(mysql_afot_bootstrap_dir)/bin/mysqld" --version 2>/dev/null)"
 }
 
+mysql_afot_mysqld_pids() {
+    ps -eo pid=,stat=,comm= | awk '$3 == "mysqld" && $2 !~ /^Z/ {print $1}'
+}
+
+mysql_afot_signal_mysqld() {
+    local signal="$1"
+    shift
+    local -a runner=()
+    if [[ "$(id -u)" -ne 0 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        runner=(sudo -n)
+    fi
+    "${runner[@]}" kill "-${signal}" "$@" 2>/dev/null || true
+}
+
+mysql_afot_stop_mysqld_services() {
+    local service
+    local -a runner=()
+    if [[ "$(id -u)" -ne 0 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
+        runner=(sudo -n)
+    fi
+    command -v systemctl >/dev/null 2>&1 || return 0
+    for service in mysqld mysql mariadb; do
+        if "${runner[@]}" systemctl is-active --quiet "${service}" 2>/dev/null; then
+            log_message "stopping the host ${service} service"
+            "${runner[@]}" systemctl stop "${service}" 2>/dev/null || true
+        fi
+    done
+}
+
 mysql_afot_clear_stray_servers() {
-    local pids pid waited=0
+    local pids waited=0
+    mysql_afot_stop_mysqld_services
     while :; do
-        pids="$(ps -eo pid=,args= | awk '/[m]ysqld/ && /boostkit-perf\/mysql/ {print $1}' | tr '\n' ' ')"
+        pids="$(mysql_afot_mysqld_pids | tr '\n' ' ')"
         if [[ -z "${pids// /}" ]]; then
             return 0
         fi
-        (( waited == 0 )) && log_message "warning: stray mysqld still running after dataset preparation: ${pids}"
-        for pid in ${pids}; do
-            kill -9 "${pid}" 2>/dev/null || true
-        done
+        if (( waited == 0 )); then
+            log_message "warning: stray mysqld still running after dataset preparation: ${pids}"
+            ps -eo pid=,ppid=,lstart=,args= | awk '/[m]ysqld/ {print}' | tee -a "${RESULTS_DIR}/build/profile-dataset.log" >&2 || true
+        fi
+        mysql_afot_signal_mysqld TERM ${pids}
         sleep 2
         waited=$((waited + 2))
+        if (( waited == 10 )); then
+            mysql_afot_signal_mysqld KILL ${pids}
+        fi
         if (( waited >= 120 )); then
             log_message "ERROR: cannot stop the leftover mysqld processes: ${pids}"
             return 40
@@ -589,9 +623,9 @@ mysql_afot_prepare_dataset() {
         return 40
     fi
     mysql_afot_clear_stray_servers || return 40
-    if pgrep -x mysqld >/dev/null 2>&1; then
+    if [[ -n "$(mysql_afot_mysqld_pids)" ]]; then
         log_message "ERROR: a mysqld is still running after dataset preparation; A-FOT refuses to start with one present"
-        ps -eo pid=,args= | awk '/[m]ysqld/ {print}' | tee -a "${log}" >&2
+        ps -eo pid=,ppid=,lstart=,args= | awk '/[m]ysqld/ {print}' | tee -a "${log}" >&2
         return 40
     fi
     rm -rf -- "${bootstrap_dir}" || return 30
