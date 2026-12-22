@@ -263,6 +263,7 @@ Blue 流水线会在构建阶段之前执行 `scripts/prefetch.sh`，把下列�
 | A-FOT | `A-FOT/` 检出目录与 `A-FOT.bundle` |
 | Sysbench 1.0.20 | `sysbench-1.0.20.bundle` |
 | LuaJIT v2.1 | `luajit-v2.1.bundle` |
+| 容器运行时 RPM | `rpm/libaio-*.rpm`、`rpm/numactl-libs-*.rpm`（从 openEuler 24.03 LTS SP4 容器镜像仓库下载） |
 
 预取脚本是幂等的：已有且校验通过的归档/bundle 不重复下载，损坏或过期的会被替换。
 它只在 aarch64 上执行，其他架构直接成功返回。可单独运行：

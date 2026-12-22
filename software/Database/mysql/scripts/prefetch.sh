@@ -175,6 +175,61 @@ prefetch_luajit() {
     log_message "prefetched LuaJIT bundle: ${bundle}"
 }
 
+prefetch_container_rpms() {
+    local rpm_dir="${MYSQL_OFFLINE_RPM_DIR}"
+    local image_archive="${MYSQL_IMAGE_ARCHIVE_DIR}/openEuler-docker.${EXPECTED_ARCH}.tar.xz"
+    local image_name=""
+    local load_output
+    local proxy_option=""
+    local dnf_command
+
+    if ! mkdir -p "${rpm_dir}"; then
+        log_message "ERROR: cannot create the container RPM directory ${rpm_dir}"
+        return 30
+    fi
+    if compgen -G "${rpm_dir}/libaio-*.rpm" >/dev/null && \
+       compgen -G "${rpm_dir}/numactl-libs-*.rpm" >/dev/null; then
+        log_message "prefetched container RPMs are ready: ${rpm_dir}"
+        return 0
+    fi
+    if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
+        log_message "WARNING: Docker is unavailable; skipping container RPM prefetch"
+        return 0
+    fi
+    image_name="$(docker images --format '{{.Repository}}:{{.Tag}}' | awk 'tolower($0) ~ /openeuler/ {print; exit}')"
+    if [[ -z "${image_name}" ]]; then
+        if [[ ! -s "${image_archive}" ]]; then
+            log_message "WARNING: openEuler container image archive is missing: ${image_archive}; skipping container RPM prefetch"
+            return 0
+        fi
+        log_message "loading openEuler container image for RPM prefetch: ${image_archive}"
+        load_output="$(docker load --input "${image_archive}")" || {
+            log_message "ERROR: cannot load the openEuler container image for RPM prefetch"
+            return 30
+        }
+        image_name="$(printf '%s\n' "${load_output}" | sed -nE 's/^Loaded image( ID)?: (.+)$/\2/p' | tail -n 1)"
+    fi
+    if [[ -z "${image_name}" ]]; then
+        log_message "ERROR: cannot determine the loaded openEuler image name for RPM prefetch"
+        return 30
+    fi
+    [[ -z "${PERF_PROXY:-}" ]] || proxy_option="--setopt=proxy=${PERF_PROXY}"
+    dnf_command="sed -i -e '/^meta/ s/^/#/' -e 's|repo.openeuler.org|repo.huaweicloud.com/openeuler|g' /etc/yum.repos.d/openEuler.repo && dnf install -y --downloadonly --downloaddir=/out ${proxy_option} --setopt=install_weak_deps=False libaio numactl-libs"
+    log_message "prefetching container runtime RPMs into ${rpm_dir} using ${image_name}"
+    if ! docker run --rm --network=host --user 0 \
+        --mount "type=bind,source=${rpm_dir},target=/out" \
+        "${image_name}" sh -c "${dnf_command}"; then
+        log_message "WARNING: dnf download-only failed; the container runtime RPMs will be fetched at start"
+        return 0
+    fi
+    if ! compgen -G "${rpm_dir}/libaio-*.rpm" >/dev/null || \
+       ! compgen -G "${rpm_dir}/numactl-libs-*.rpm" >/dev/null; then
+        log_message "WARNING: prefetched RPM directory does not contain libaio and numactl-libs; the start stage may use the network"
+        return 0
+    fi
+    log_message "prefetched container RPMs: ${rpm_dir}"
+}
+
 main() {
     if [[ "${EXPECTED_ARCH}" != "${MYSQL_OPTIMIZED_ARCH}" ]]; then
         log_message "NOTICE: offline prefetch targets ${MYSQL_OPTIMIZED_ARCH} only; skipping for ${EXPECTED_ARCH}"
@@ -192,6 +247,7 @@ main() {
         "${MYSQL_OPTIMIZED_COMPILER_URL}" || return $?
     prefetch_archive "${MYSQL_OPTIMIZED_BOOST_ARCHIVE}" \
         "${MYSQL_OPTIMIZED_BOOST_URL}" "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}" || return $?
+    prefetch_container_rpms || return $?
     prefetch_afot || return $?
     prefetch_sysbench || return $?
     prefetch_luajit || return $?

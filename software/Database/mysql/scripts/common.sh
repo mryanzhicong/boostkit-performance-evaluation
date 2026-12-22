@@ -33,6 +33,11 @@ MYSQL_CA_ANCHORS_DIR="${MYSQL_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
 # to the normal download path so a run never depends on the prefetch step.
 MYSQL_OFFLINE_DIR="${MYSQL_OFFLINE_DIR:-/home/runner/software/mysql}"
 export MYSQL_OFFLINE_DIR
+# Container runtime packages prefetched for the private openEuler image.  The
+# image does not carry libaio/libnuma, and installing them from the network at
+# start time would make the measured pipeline depend on a mirror.
+MYSQL_OFFLINE_RPM_DIR="${MYSQL_OFFLINE_RPM_DIR:-${MYSQL_OFFLINE_DIR}/rpm}"
+export MYSQL_OFFLINE_RPM_DIR
 # The tuning every variant starts from; copied into the task directory so the
 # server reads it through --defaults-file instead of an implicit /etc/my.cnf.
 MYSQL_CONFIG_TEMPLATE="${SCRIPT_DIR}/scripts/config/mysql-8.0.cnf"
@@ -395,6 +400,30 @@ mysql_verify_installed_artifact() {
     export MYSQL_INSTALLED_BANNER MYSQL_INSTALLED_SHA256
 }
 
+# Install the runtime packages that were prefetched into
+# ${MYSQL_OFFLINE_DIR}/rpm.  The directory is bind-mounted read-only at
+# /opt/mysql-offline in the private container.  Returns 1 when no prefetched
+# RPMs are present so the caller can fall back to the network path; any other
+# non-zero value is a real installation failure.
+install_mysql_container_offline_rpms() {
+    local container="$1"
+
+    if ! docker exec "${container}" sh -c 'ls /opt/mysql-offline/rpm/*.rpm >/dev/null 2>&1'; then
+        return 1
+    fi
+    log_message "installing MySQL runtime libraries from prefetched RPMs in the container"
+    docker exec --user 0 "${container}" sh -c \
+        "dnf --disablerepo='*' --setopt=install_weak_deps=False --setopt=tsflags=noscripts install -y /opt/mysql-offline/rpm/*.rpm" || {
+        log_message "ERROR: failed to install MySQL runtime libraries from the prefetched RPMs"
+        return 30
+    }
+    docker exec --user 0 "${container}" ldconfig || {
+        log_message "ERROR: failed to refresh the container linker cache"
+        return 30
+    }
+    return 0
+}
+
 # The optimized package links more runtime libraries than the official tarball.
 # Read what the deployed binary is missing inside the private container and let
 # dnf resolve those capabilities, so the package set follows the artifact
@@ -546,9 +575,10 @@ prepare_mysql_container_image() {
 }
 
 require_mysql_container() {
-    local cpu_set numa_node
+    local cpu_set numa_node offline_rpm_status=0
     local -a dnf_options=()
     local -a cert_mount=()
+    local -a offline_mount=()
 
     if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
         log_message "ERROR: an accessible Docker daemon is required for the MySQL 8U32G container"
@@ -576,6 +606,9 @@ require_mysql_container() {
         fi
         cert_mount+=(--mount "type=bind,source=${MYSQL_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly")
     fi
+    if [[ -d "${MYSQL_OFFLINE_DIR}" ]]; then
+        offline_mount=(--mount "type=bind,source=${MYSQL_OFFLINE_DIR},target=/opt/mysql-offline,readonly")
+    fi
     log_message "starting 8U32G MySQL container ${MYSQL_CONTAINER_NAME}: CPUs ${cpu_set}, NUMA ${numa_node}"
     docker run --detach --name "${MYSQL_CONTAINER_NAME}" \
         --label "boostkit.mysql.run-id=${PERF_RUN_ID}" \
@@ -585,6 +618,7 @@ require_mysql_container() {
         --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}" \
         --mount type=bind,source=/etc/passwd,target=/etc/passwd,readonly \
         --mount type=bind,source=/etc/group,target=/etc/group,readonly \
+        "${offline_mount[@]}" \
         "${cert_mount[@]}" \
         "${MYSQL_CONTAINER_IMAGE}" sleep infinity >/dev/null || return 40
     if [[ -n "${PERF_PROXY:-}" ]]; then
@@ -603,13 +637,18 @@ require_mysql_container() {
         return 30
     }
     if ! docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --version >/dev/null 2>&1; then
-        if [[ "${PERF_VARIANT}" == optimized ]]; then
-            install_mysql_optimized_container_libraries || return $?
-        else
-            log_message "installing missing MySQL runtime libraries in the private container"
-            [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
-            docker exec --user 0 "${MYSQL_CONTAINER_NAME}" \
-                dnf "${dnf_options[@]}" install -y libaio numactl-libs || return 30
+        install_mysql_container_offline_rpms "${MYSQL_CONTAINER_NAME}" || offline_rpm_status=$?
+        if [[ "${offline_rpm_status}" -eq 1 ]]; then
+            if [[ "${PERF_VARIANT}" == optimized ]]; then
+                install_mysql_optimized_container_libraries || return $?
+            else
+                log_message "installing missing MySQL runtime libraries in the private container"
+                [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
+                docker exec --user 0 "${MYSQL_CONTAINER_NAME}" \
+                    dnf "${dnf_options[@]}" install -y libaio numactl-libs || return 30
+            fi
+        elif [[ "${offline_rpm_status}" -ne 0 ]]; then
+            return "${offline_rpm_status}"
         fi
         docker exec "${MYSQL_CONTAINER_NAME}" "${MYSQLD_BIN}" --version >/dev/null 2>&1 || {
             log_message "ERROR: MySQL binary cannot run in ${MYSQL_CONTAINER_IMAGE}"
