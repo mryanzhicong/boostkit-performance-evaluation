@@ -195,6 +195,10 @@ main() {
     prefetch_afot || return $?
     prefetch_sysbench || return $?
     prefetch_luajit || return $?
+    log_message "diagnostic: mysqld-related processes:"
+    ps -eo pid=,ppid=,pgid=,sid=,lstart=,args= | awk '/[m]ysqld/ {print}' >&2 || true
+    log_message "diagnostic: docker containers:"
+    docker ps -a --format '{{.ID}} {{.Names}} {{.Status}} {{.Image}}' >&2 || true
     log_message "all offline dependencies are ready under ${MYSQL_OFFLINE_DIR}"
 }
 
