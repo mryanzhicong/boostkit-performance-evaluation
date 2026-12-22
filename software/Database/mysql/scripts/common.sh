@@ -27,6 +27,12 @@ MYSQL_DATA_ROOT="${MYSQL_DATA_ROOT:-}"
 MYSQL_PREPARED_STMT_LIMIT=1048576
 MYSQL_IMAGE_ARCHIVE_DIR="${MYSQL_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 MYSQL_CA_ANCHORS_DIR="${MYSQL_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
+# Shared, read-only input directory on the runner.  Dependencies that were
+# prefetched by scripts/prefetch.sh are read from here instead of being
+# downloaded while the pipeline is measuring; anything missing still falls back
+# to the normal download path so a run never depends on the prefetch step.
+MYSQL_OFFLINE_DIR="${MYSQL_OFFLINE_DIR:-/home/runner/software/mysql}"
+export MYSQL_OFFLINE_DIR
 # The tuning every variant starts from; copied into the task directory so the
 # server reads it through --defaults-file instead of an implicit /etc/my.cnf.
 MYSQL_CONFIG_TEMPLATE="${SCRIPT_DIR}/scripts/config/mysql-8.0.cnf"

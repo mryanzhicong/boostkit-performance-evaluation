@@ -47,6 +47,14 @@ set -euo pipefail
 MYSQL_AFOT_DATASET_TABLES=20
 MYSQL_AFOT_DATASET_ROWS=1000000
 
+# Resolved archive paths.  Each fetch function prefers the prefetched copy in
+# MYSQL_OFFLINE_DIR and otherwise downloads into the task work directory; these
+# globals keep the path that was actually used so provenance hashes the file
+# that was built from.
+MYSQL_AFOT_SOURCE_ARCHIVE_PATH=""
+MYSQL_AFOT_COMPILER_ARCHIVE_PATH=""
+MYSQL_AFOT_BOOST_ARCHIVE_PATH=""
+
 mysql_optimized_is_aarch64() {
     [[ "${EXPECTED_ARCH}" == "${MYSQL_OPTIMIZED_ARCH}" ]]
 }
@@ -182,12 +190,34 @@ mysql_afot_download() {
     return 30
 }
 
+# Resolve an archive to the path the build should use: the prefetched copy in
+# MYSQL_OFFLINE_DIR when present, otherwise a download into `destination`.
+# Only the chosen path goes to stdout; all diagnostics go to stderr so callers
+# can capture the result with $(...).
+mysql_afot_archive_path() {
+    local name="$1" destination="$2"
+    shift 2
+    local offline="${MYSQL_OFFLINE_DIR}/${name}"
+
+    if [[ -s "${offline}" ]]; then
+        log_message "using prefetched archive ${offline}" >&2
+        printf '%s\n' "${offline}"
+        return 0
+    fi
+    mysql_afot_download "${destination}" "$@" >&2 || return $?
+    printf '%s\n' "${destination}"
+}
+
 mysql_afot_extract_percona_archive() {
     local archive="$1" extracted
     log_message "extracting $(basename "${archive}")"
     if ! tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}"; then
-        rm -f -- "${archive}"
-        log_message "ERROR: $(basename "${archive}") is not a usable archive; dropping it"
+        if [[ "${archive}" != "${MYSQL_OFFLINE_DIR}/"* ]]; then
+            rm -f -- "${archive}"
+            log_message "ERROR: $(basename "${archive}") is not a usable archive; dropping it"
+        else
+            log_message "ERROR: $(basename "${archive}") is not a usable archive; keeping the prefetched copy"
+        fi
         return 30
     fi
     extracted="$(find "${MYSQL_AFOT_WORK_DIR}" -maxdepth 1 -type d -name 'percona-server*' | head -n 1)"
@@ -210,20 +240,30 @@ mysql_afot_clone_percona() {
 }
 
 mysql_afot_fetch_percona() {
-    local archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
+    local archive
 
     if [[ -d "${MYSQL_AFOT_SOURCE_DIR}/.git" || -f "${MYSQL_AFOT_SOURCE_DIR}/MYSQL_VERSION" ]]; then
         log_message "reusing the Percona source tree at ${MYSQL_AFOT_SOURCE_DIR}"
-    elif mysql_afot_download "${archive}" \
-        "${MYSQL_OPTIMIZED_SOURCE_URL}" "${MYSQL_OPTIMIZED_SOURCE_FALLBACK_URL}" && \
-        mysql_afot_extract_percona_archive "${archive}"; then
-        log_message "Percona source unpacked from ${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
+        if [[ -s "${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}" ]]; then
+            MYSQL_AFOT_SOURCE_ARCHIVE_PATH="${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
+        else
+            MYSQL_AFOT_SOURCE_ARCHIVE_PATH="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
+        fi
     else
-        log_message "NOTICE: the Percona archive is unavailable; falling back to a shallow git clone"
-        mysql_afot_clone_percona || {
-            log_message "ERROR: cannot obtain the Percona source for ${MYSQL_OPTIMIZED_SOURCE_TAG}"
-            return 30
-        }
+        archive="$(mysql_afot_archive_path \
+            "${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}" \
+            "${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}" \
+            "${MYSQL_OPTIMIZED_SOURCE_URL}" "${MYSQL_OPTIMIZED_SOURCE_FALLBACK_URL}")" || return $?
+        MYSQL_AFOT_SOURCE_ARCHIVE_PATH="${archive}"
+        if mysql_afot_extract_percona_archive "${archive}"; then
+            log_message "Percona source unpacked from $(basename "${archive}")"
+        else
+            log_message "NOTICE: the Percona archive is unavailable; falling back to a shallow git clone"
+            mysql_afot_clone_percona || {
+                log_message "ERROR: cannot obtain the Percona source for ${MYSQL_OPTIMIZED_SOURCE_TAG}"
+                return 30
+            }
+        fi
     fi
 
     # MySQL 8.0 carries its version in MYSQL_VERSION (not VERSION), and Percona
@@ -241,13 +281,22 @@ mysql_afot_fetch_percona() {
 }
 
 mysql_afot_fetch_compiler() {
-    local archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
+    local archive
     local gcc_version
 
     if [[ -x "${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" ]]; then
         log_message "reusing the A-FOT compiler at ${MYSQL_AFOT_COMPILER_DIR}"
+        if [[ -s "${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}" ]]; then
+            MYSQL_AFOT_COMPILER_ARCHIVE_PATH="${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
+        else
+            MYSQL_AFOT_COMPILER_ARCHIVE_PATH="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
+        fi
     else
-        mysql_afot_download "${archive}" "${MYSQL_OPTIMIZED_COMPILER_URL}" || return $?
+        archive="$(mysql_afot_archive_path \
+            "${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}" \
+            "${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}" \
+            "${MYSQL_OPTIMIZED_COMPILER_URL}")" || return $?
+        MYSQL_AFOT_COMPILER_ARCHIVE_PATH="${archive}"
         log_message "extracting $(basename "${archive}")"
         tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}" || return 30
         if [[ ! -x "${MYSQL_AFOT_COMPILER_DIR}/bin/gcc" ]]; then
@@ -264,14 +313,22 @@ mysql_afot_fetch_compiler() {
 }
 
 mysql_afot_fetch_boost() {
-    local archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
+    local archive
 
     if [[ -f "${MYSQL_AFOT_BOOST_DIR}/boost/version.hpp" ]]; then
         log_message "reusing Boost at ${MYSQL_AFOT_BOOST_DIR}"
+        if [[ -s "${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}" ]]; then
+            MYSQL_AFOT_BOOST_ARCHIVE_PATH="${MYSQL_OFFLINE_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
+        else
+            MYSQL_AFOT_BOOST_ARCHIVE_PATH="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
+        fi
         return 0
     fi
-    mysql_afot_download "${archive}" \
-        "${MYSQL_OPTIMIZED_BOOST_URL}" "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}" || return $?
+    archive="$(mysql_afot_archive_path \
+        "${MYSQL_OPTIMIZED_BOOST_ARCHIVE}" \
+        "${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}" \
+        "${MYSQL_OPTIMIZED_BOOST_URL}" "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}")" || return $?
+    MYSQL_AFOT_BOOST_ARCHIVE_PATH="${archive}"
     log_message "extracting $(basename "${archive}")"
     tar -xzf "${archive}" -C "${MYSQL_AFOT_WORK_DIR}" || return 30
     if [[ ! -f "${MYSQL_AFOT_BOOST_DIR}/boost/version.hpp" ]]; then
@@ -282,10 +339,22 @@ mysql_afot_fetch_boost() {
 }
 
 mysql_afot_fetch_tool() {
+    local bundle="${MYSQL_OFFLINE_DIR}/A-FOT.bundle"
+    local offline_checkout="${MYSQL_OFFLINE_DIR}/A-FOT"
+
     if [[ -d "${MYSQL_AFOT_REPO_DIR}/.git" ]]; then
         log_message "reusing the A-FOT checkout at ${MYSQL_AFOT_REPO_DIR}"
+    elif [[ -d "${offline_checkout}/.git" ]]; then
+        log_message "copying the prefetched A-FOT checkout ${offline_checkout}"
+        rm -rf -- "${MYSQL_AFOT_REPO_DIR}"
+        cp -a -- "${offline_checkout}" "${MYSQL_AFOT_REPO_DIR}" || return 30
+    elif [[ -s "${bundle}" ]]; then
+        log_message "cloning A-FOT from the prefetched bundle ${bundle}"
+        rm -rf -- "${MYSQL_AFOT_REPO_DIR}"
+        git clone --quiet "${bundle}" "${MYSQL_AFOT_REPO_DIR}" || return 30
     else
         log_message "cloning ${MYSQL_OPTIMIZED_AFOT_REPO} (${MYSQL_OPTIMIZED_AFOT_BRANCH})"
+        rm -rf -- "${MYSQL_AFOT_REPO_DIR}"
         git clone --quiet --depth 1 --branch "${MYSQL_OPTIMIZED_AFOT_BRANCH}" \
             "${MYSQL_OPTIMIZED_AFOT_REPO}" "${MYSQL_AFOT_REPO_DIR}" || return 30
     fi
@@ -877,9 +946,9 @@ mysql_afot_build() {
     mysql_afot_collect_evidence || return $?
     mysql_afot_verify_install || return $?
 
-    percona_archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}"
-    compiler_archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}"
-    boost_archive="${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}"
+    percona_archive="${MYSQL_AFOT_SOURCE_ARCHIVE_PATH:-${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}}"
+    compiler_archive="${MYSQL_AFOT_COMPILER_ARCHIVE_PATH:-${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}}"
+    boost_archive="${MYSQL_AFOT_BOOST_ARCHIVE_PATH:-${MYSQL_AFOT_WORK_DIR}/${MYSQL_OPTIMIZED_BOOST_ARCHIVE}}"
     mysql_optimized_write_actual_version "${SOFTWARE_VERSION}" || return 40
     mysql_optimized_write_source_record \
         "$(sha256sum "${percona_archive}" | awk '{print $1}')" \

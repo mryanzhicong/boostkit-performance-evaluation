@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# ==============================================================================
+# mysql 8.0.43 optimized -- prefetch every offline dependency on the runner.
+# ==============================================================================
+# The Blue pipeline runs this script before the measured build/start/test
+# stages so the runner never has to download large archives or clone
+# repositories while the benchmark is running.  Everything is written to the
+# shared, read-only-for-the-build input directory MYSQL_OFFLINE_DIR; the
+# builder scripts read that directory first and only fall back to the network
+# when a file is missing.
+#
+# It is idempotent: an already-valid archive/bundle is left untouched, and a
+# truncated or stale one is replaced.  It only runs on the A-FOT architecture
+# (aarch64); other architectures exit successfully without doing anything.
+source "$(dirname "${BASH_SOURCE[0]}")/builders/optimized.sh"
+
+# Keep these in sync with prepare_sysbench.sh: the prefetched bundles must
+# contain exactly the pinned commits the build expects.
+sysbench_repository="https://github.com/akopytov/sysbench.git"
+sysbench_ref="1.0.20"
+sysbench_commit="ebf1c90"
+luajit_repository="https://github.com/LuaJIT/LuaJIT.git"
+luajit_commit="c6ffc141a8762b41703f9287d63d93622a13dd8f"
+
+prefetch_archive() {
+    local name="$1"
+    shift
+    local destination="${MYSQL_OFFLINE_DIR}/${name}"
+
+    if [[ -s "${destination}" ]]; then
+        if tar -tzf "${destination}" >/dev/null 2>&1; then
+            log_message "prefetched archive is ready: ${destination}"
+            return 0
+        fi
+        log_message "WARNING: ${destination} is not a readable gzip archive; removing it"
+        rm -f -- "${destination}"
+    fi
+    mysql_afot_download "${destination}" "$@" || return $?
+    if ! tar -tzf "${destination}" >/dev/null 2>&1; then
+        rm -f -- "${destination}"
+        log_message "ERROR: downloaded ${destination} is not a readable gzip archive"
+        return 30
+    fi
+    log_message "prefetched archive: ${destination}"
+}
+
+prefetch_afot() {
+    local checkout="${MYSQL_OFFLINE_DIR}/A-FOT"
+    local bundle="${MYSQL_OFFLINE_DIR}/A-FOT.bundle"
+
+    if [[ -d "${checkout}/.git" && -x "${checkout}/a-fot" && -s "${checkout}/auto_cfgo.sh" ]]; then
+        log_message "prefetched A-FOT checkout is ready: ${checkout}"
+    else
+        rm -rf -- "${checkout}"
+        if [[ -s "${bundle}" ]] && git clone --quiet "${bundle}" "${checkout}"; then
+            log_message "restored A-FOT checkout from ${bundle}"
+        else
+            log_message "cloning A-FOT ${MYSQL_OPTIMIZED_AFOT_REPO} (${MYSQL_OPTIMIZED_AFOT_BRANCH})"
+            git clone --quiet --branch "${MYSQL_OPTIMIZED_AFOT_BRANCH}" \
+                "${MYSQL_OPTIMIZED_AFOT_REPO}" "${checkout}" || return 30
+        fi
+    fi
+    if [[ ! -x "${checkout}/a-fot" || ! -s "${checkout}/auto_cfgo.sh" ]]; then
+        log_message "ERROR: ${checkout} does not contain a-fot and auto_cfgo.sh"
+        return 30
+    fi
+    if [[ ! -s "${bundle}" ]] || \
+       ! git -C "${checkout}" bundle verify "${bundle}" >/dev/null 2>&1; then
+        git -C "${checkout}" bundle create "${bundle}.part" --all || return 30
+        mv -f -- "${bundle}.part" "${bundle}" || return 30
+    fi
+    log_message "prefetched A-FOT bundle: ${bundle} (commit $(git -C "${checkout}" rev-parse HEAD))"
+}
+
+prefetch_sysbench() {
+    local bundle="${MYSQL_OFFLINE_DIR}/sysbench-1.0.20.bundle"
+    local temporary
+
+    if [[ -s "${bundle}" ]]; then
+        temporary="$(mktemp -d)"
+        if git clone --quiet --branch "${sysbench_ref}" \
+               "${bundle}" "${temporary}/sysbench" 2>/dev/null && \
+           [[ "$(git -C "${temporary}/sysbench" rev-parse --short=7 HEAD)" == "${sysbench_commit}" ]]; then
+            rm -rf -- "${temporary}"
+            log_message "prefetched Sysbench bundle is ready: ${bundle}"
+            return 0
+        fi
+        rm -rf -- "${temporary}"
+        log_message "WARNING: ${bundle} is stale or unreadable; recreating it"
+        rm -f -- "${bundle}"
+    fi
+    temporary="$(mktemp -d)"
+    if ! git clone --quiet --depth 1 --branch "${sysbench_ref}" \
+        "${sysbench_repository}" "${temporary}/sysbench"; then
+        rm -rf -- "${temporary}"
+        log_message "ERROR: cannot clone Sysbench ${sysbench_ref}"
+        return 30
+    fi
+    if [[ "$(git -C "${temporary}/sysbench" rev-parse --short=7 HEAD)" != "${sysbench_commit}" ]]; then
+        rm -rf -- "${temporary}"
+        log_message "ERROR: Sysbench ${sysbench_ref} resolved to an unexpected commit"
+        return 30
+    fi
+    git -C "${temporary}/sysbench" bundle create "${bundle}.part" --all || {
+        rm -rf -- "${temporary}"
+        rm -f -- "${bundle}.part"
+        return 30
+    }
+    mv -f -- "${bundle}.part" "${bundle}" || {
+        rm -rf -- "${temporary}"
+        return 30
+    }
+    rm -rf -- "${temporary}"
+    log_message "prefetched Sysbench bundle: ${bundle}"
+}
+
+prefetch_luajit() {
+    local bundle="${MYSQL_OFFLINE_DIR}/luajit-v2.1.bundle"
+    local temporary
+
+    if [[ -s "${bundle}" ]]; then
+        temporary="$(mktemp -d)"
+        git init -q "${temporary}"
+        if git -C "${temporary}" fetch --quiet "${bundle}" "${luajit_commit}" 2>/dev/null; then
+            rm -rf -- "${temporary}"
+            log_message "prefetched LuaJIT bundle is ready: ${bundle}"
+            return 0
+        fi
+        rm -rf -- "${temporary}"
+        log_message "WARNING: ${bundle} does not contain ${luajit_commit}; recreating it"
+        rm -f -- "${bundle}"
+    fi
+    temporary="$(mktemp -d)"
+    if ! git clone --quiet "${luajit_repository}" "${temporary}/luajit"; then
+        rm -rf -- "${temporary}"
+        log_message "ERROR: cannot clone LuaJIT"
+        return 30
+    fi
+    if ! git -C "${temporary}/luajit" cat-file -e "${luajit_commit}^{commit}" 2>/dev/null; then
+        if ! git -C "${temporary}/luajit" fetch --quiet origin "${luajit_commit}"; then
+            rm -rf -- "${temporary}"
+            log_message "ERROR: LuaJIT commit ${luajit_commit} is unavailable"
+            return 30
+        fi
+    fi
+    git -C "${temporary}/luajit" checkout --quiet --detach "${luajit_commit}" || {
+        rm -rf -- "${temporary}"
+        return 30
+    }
+    git -C "${temporary}/luajit" branch -f prefetched "${luajit_commit}" || {
+        rm -rf -- "${temporary}"
+        return 30
+    }
+    git -C "${temporary}/luajit" bundle create "${bundle}.part" \
+        refs/heads/prefetched || {
+        rm -rf -- "${temporary}"
+        rm -f -- "${bundle}.part"
+        return 30
+    }
+    mv -f -- "${bundle}.part" "${bundle}" || {
+        rm -rf -- "${temporary}"
+        return 30
+    }
+    rm -rf -- "${temporary}"
+    log_message "prefetched LuaJIT bundle: ${bundle}"
+}
+
+main() {
+    if [[ "${EXPECTED_ARCH}" != "${MYSQL_OPTIMIZED_ARCH}" ]]; then
+        log_message "NOTICE: offline prefetch targets ${MYSQL_OPTIMIZED_ARCH} only; skipping for ${EXPECTED_ARCH}"
+        return 0
+    fi
+    if ! mkdir -p "${MYSQL_OFFLINE_DIR}"; then
+        log_message "ERROR: cannot create the offline dependency directory ${MYSQL_OFFLINE_DIR}"
+        return 30
+    fi
+    log_message "prefetching MySQL optimized dependencies into ${MYSQL_OFFLINE_DIR}"
+
+    prefetch_archive "${MYSQL_OPTIMIZED_SOURCE_ARCHIVE}" \
+        "${MYSQL_OPTIMIZED_SOURCE_URL}" "${MYSQL_OPTIMIZED_SOURCE_FALLBACK_URL}" || return $?
+    prefetch_archive "${MYSQL_OPTIMIZED_COMPILER_ARCHIVE}" \
+        "${MYSQL_OPTIMIZED_COMPILER_URL}" || return $?
+    prefetch_archive "${MYSQL_OPTIMIZED_BOOST_ARCHIVE}" \
+        "${MYSQL_OPTIMIZED_BOOST_URL}" "${MYSQL_OPTIMIZED_BOOST_FALLBACK_URL}" || return $?
+    prefetch_afot || return $?
+    prefetch_sysbench || return $?
+    prefetch_luajit || return $?
+    log_message "all offline dependencies are ready under ${MYSQL_OFFLINE_DIR}"
+}
+
+main "$@"

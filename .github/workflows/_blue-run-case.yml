@@ -33,6 +33,10 @@ on:
       variant:
         required: true
         type: string
+      prefetch_only:
+        required: false
+        type: boolean
+        default: false
 
 jobs:
   performance:
@@ -69,7 +73,18 @@ jobs:
           assert sys.version_info >= (3, 11), sys.version;
           assert yaml.__version__ == '6.0.2', yaml.__version__;
           print(f'Python {sys.version.split()[0]}, PyYAML {yaml.__version__}')"
+      - name: Prefetch offline dependencies
+        shell: bash
+        run: |
+          case_directory="$(dirname '${{ inputs.case_path }}')"
+          prefetch_script="${case_directory}/scripts/prefetch.sh"
+          if [[ -f "${prefetch_script}" ]]; then
+            bash "${prefetch_script}"
+          else
+            echo "No prefetch script for ${{ inputs.case_path }}; continuing without prefetch"
+          fi
       - name: Prepare task and capture environment
+        if: ${{ !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -78,6 +93,7 @@ jobs:
           --run-id '${{ inputs.run_id }}'
           --stage prepare
       - name: Build, install and validate software
+        if: ${{ !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -86,6 +102,7 @@ jobs:
           --run-id '${{ inputs.run_id }}'
           --stage build
       - name: Run software start stage
+        if: ${{ !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -94,6 +111,7 @@ jobs:
           --run-id '${{ inputs.run_id }}'
           --stage start
       - name: Execute performance tests
+        if: ${{ !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -102,7 +120,7 @@ jobs:
           --run-id '${{ inputs.run_id }}'
           --stage test
       - name: Run software stop stage
-        if: always()
+        if: ${{ always() && !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -111,7 +129,7 @@ jobs:
           --run-id '${{ inputs.run_id }}'
           --stage stop
       - name: Validate results and finalize task report
-        if: always()
+        if: ${{ always() && !inputs.prefetch_only }}
         run: >-
           python3 framework/run_case.py
           --case '${{ inputs.case_path }}'
@@ -121,16 +139,16 @@ jobs:
           --stage finalize
       - name: Global cleanup after performance test
         id: post_cleanup
-        if: always()
+        if: ${{ always() && !inputs.prefetch_only }}
         run: bash framework/cleanup_environment.sh --after
       - name: Record cleanup result
-        if: always()
+        if: ${{ always() && !inputs.prefetch_only }}
         run: >-
           python3 framework/mark_cleanup.py
           --output-dir '.perf-output/${{ inputs.category }}/${{ inputs.software }}/${{ inputs.version }}/${{ inputs.architecture }}/${{ inputs.run_id }}'
           --outcome '${{ steps.post_cleanup.outcome }}'
       - name: Preserve complete result on this runner
-        if: always()
+        if: ${{ always() && !inputs.prefetch_only }}
         run: >-
           python3 .github/scripts/persist_result.py
           --source '.perf-output/${{ inputs.category }}/${{ inputs.software }}/${{ inputs.version }}/${{ inputs.architecture }}/${{ inputs.run_id }}'
