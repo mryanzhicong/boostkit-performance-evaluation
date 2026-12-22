@@ -58,14 +58,18 @@ jobs:
       - name: Install framework runtime dependencies from Huawei mirror
         shell: bash
         run: |
-          framework_deps="${RUNNER_TEMP}/boostkit-framework-deps"
-          python3 -m pip install \
-            --disable-pip-version-check \
-            --no-input \
-            --no-cache-dir \
-            -i https://mirrors.huaweicloud.com/repository/pypi/simple \
-            --target "${framework_deps}" \
-            "PyYAML==6.0.2"
+          framework_deps="/home/runner/software/boostkit-framework-deps"
+          if ! PYTHONPATH="${framework_deps}" python3 -c \
+            "import yaml; assert yaml.__version__ == '6.0.2'" >/dev/null 2>&1; then
+            mkdir -p "${framework_deps}"
+            python3 -m pip install \
+              --disable-pip-version-check \
+              --no-input \
+              --no-cache-dir \
+              -i https://mirrors.huaweicloud.com/repository/pypi/simple \
+              --target "${framework_deps}" \
+              "PyYAML==6.0.2"
+          fi
           echo "PYTHONPATH=${framework_deps}" >> "${GITHUB_ENV}"
       - name: Verify installed framework runtime
         run: >-
