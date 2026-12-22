@@ -249,6 +249,39 @@ cd "${PERF_WORK_DIR}/afot/A-FOT"
   和 `mysql-benchmark-config.log`，并把 `artifact.name`、`artifact.sha256`、
   `artifact.release`、`artifact.source_url` 写入 `results.json` 顶层。
 
+## 离线依赖预取
+
+Blue 流水线会在构建阶段之前执行 `scripts/prefetch.sh`，把下列依赖提前写入
+`${MYSQL_OFFLINE_DIR}`（默认 `/home/runner/software/mysql`）。构建阶段优先读取该目录，
+只有缺失时才回退到网络下载：
+
+| 依赖 | 预取形态 |
+|---|---|
+| Percona 源码归档 | `percona-server-Percona-Server-8.0.43-34.tar.gz` |
+| GCC 12.3.1 | `gcc-12.3.1-2025.06-aarch64-linux.tar.gz` |
+| Boost 1.77 | `boost_1_77_0.tar.gz` |
+| A-FOT | `A-FOT/` 检出目录与 `A-FOT.bundle` |
+| Sysbench 1.0.20 | `sysbench-1.0.20.bundle` |
+| LuaJIT v2.1 | `luajit-v2.1.bundle` |
+
+预取脚本是幂等的：已有且校验通过的归档/bundle 不重复下载，损坏或过期的会被替换。
+它只在 aarch64 上执行，其他架构直接成功返回。可单独运行：
+
+```bash
+bash software/Database/mysql/scripts/prefetch.sh
+```
+
+在 GitHub Actions 中可用 `prefetch_only=true` 只跑预取（跳过 build/start/test、
+结果上传与报告）：
+
+```bash
+gh workflow run performance-test-blue.yml \
+  -f software=mysql -f version=8.0.43 -f architecture=aarch64 \
+  -f variant=optimized -f prefetch_only=true --ref mysql_op
+```
+
+预取完成后，用相同参数但不带 `prefetch_only` 再触发一次即可运行优化版测量。
+
 ## 运行
 
 Framework 的构建阶段保存 `build_variant.json` 并标识 `optimized`；start、test、
@@ -273,7 +306,8 @@ bash software/Database/mysql/mysql_test.sh \
 - 仅 aarch64 有 A-FOT 构建；x86_64 的 `optimized` 是上游原版回退，结果中的
   `optimization.kind` 为 `none-on-this-architecture`，不能当成调优结果比较。
 - 构建需要 Runner 能访问 GitHub、gitcode、华为云镜像和 Boost 下载站；任一不可达
-  都会在构建阶段明确失败，不会回退基础版。
+  都会在构建阶段明确失败，不会回退基础版。首次运行前应先执行预取
+  （`prefetch_only=true`），预取完成后构建阶段不再需要这些网络访问。
 - A-FOT 的 BOLT 子阶段依赖 openEuler 提供的 `llvm-bolt` 及该 Runner 的 profile
   采集权限；缺失或权限不足时在 07~09 子阶段失败并保留日志，不写成功的
   `build_variant.json`。

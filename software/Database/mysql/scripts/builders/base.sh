@@ -30,7 +30,7 @@ fetch_mysql_archive() {
             ;;
     esac
 
-    local_archive_path="/home/runner/software/mysql/${archive_name}"
+    local_archive_path="${MYSQL_OFFLINE_DIR}/${archive_name}"
     if [[ -f "${local_archive_path}" ]]; then
         archive_path="${local_archive_path}"
         log_message "using local MySQL archive ${archive_path}" >&2

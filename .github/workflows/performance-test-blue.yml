@@ -75,6 +75,11 @@ on:
         required: true
         default: false
         type: boolean
+      prefetch_only:
+        description: "Only prefetch offline dependencies; skip build/start/test/finalize and result upload/report"
+        required: false
+        default: false
+        type: boolean
 
 permissions:
   contents: read
@@ -176,6 +181,7 @@ jobs:
       run_id: ${{ needs.prepare.outputs.result_run_id }}
       result_directory: ${{ needs.prepare.outputs.result_directory }}
       variant: ${{ inputs.variant }}
+      prefetch_only: ${{ inputs.prefetch_only }}
   performance_arm:
     name: Test ${{ matrix.software }} ${{ matrix.version }} (aarch64)
     if: needs.prepare.outputs.has_arm == 'true'
@@ -195,9 +201,10 @@ jobs:
       run_id: ${{ needs.prepare.outputs.result_run_id }}
       result_directory: ${{ needs.prepare.outputs.result_directory }}
       variant: ${{ inputs.variant }}
+      prefetch_only: ${{ inputs.prefetch_only }}
   upload_x86:
     name: Upload ${{ matrix.software }} ${{ matrix.version }} (x86_64)
-    if: always() && needs.prepare.result == 'success' && needs.performance_x86.result != 'skipped'
+    if: always() && needs.prepare.result == 'success' && needs.performance_x86.result != 'skipped' && inputs.prefetch_only != true
     needs: [prepare, performance_x86]
     strategy:
       fail-fast: false
@@ -213,7 +220,7 @@ jobs:
       variant: ${{ inputs.variant }}
   upload_arm:
     name: Upload ${{ matrix.software }} ${{ matrix.version }} (aarch64)
-    if: always() && needs.prepare.result == 'success' && needs.performance_arm.result != 'skipped'
+    if: always() && needs.prepare.result == 'success' && needs.performance_arm.result != 'skipped' && inputs.prefetch_only != true
     needs: [prepare, performance_arm]
     strategy:
       fail-fast: false
@@ -229,7 +236,7 @@ jobs:
       variant: ${{ inputs.variant }}
   report:
     name: Generate consolidated report
-    if: always() && needs.prepare.result == 'success'
+    if: always() && needs.prepare.result == 'success' && inputs.prefetch_only != true
     needs: [prepare, performance_x86, performance_arm, upload_x86, upload_arm]
     runs-on: ubuntu-latest
     permissions:

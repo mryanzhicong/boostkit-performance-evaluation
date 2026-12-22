@@ -26,6 +26,9 @@ sysbench_commit="ebf1c90"
 luajit_repository="https://github.com/LuaJIT/LuaJIT.git"
 luajit_commit="c6ffc141a8762b41703f9287d63d93622a13dd8f"
 luajit_source_directory="${work_directory}/luajit-${luajit_commit}"
+mysql_offline_dir="${MYSQL_OFFLINE_DIR:-/home/runner/software/mysql}"
+sysbench_bundle="${mysql_offline_dir}/sysbench-1.0.20.bundle"
+luajit_bundle="${mysql_offline_dir}/luajit-v2.1.bundle"
 
 for command_name in git make gcc autoreconf libtoolize pkg-config tar; do
     if ! command -v "${command_name}" >/dev/null 2>&1; then
@@ -51,10 +54,17 @@ if [[ ! -d "${mysql_library_directory}" ]]; then
 fi
 mkdir -p "${work_directory}"
 rm -rf -- "${sysbench_source_directory}"
-printf '[mysql] cloning official Sysbench %s from %s\n' \
-    "${sysbench_ref}" "${sysbench_repository}"
-git clone --quiet --depth 1 --branch "${sysbench_ref}" \
-    "${sysbench_repository}" "${sysbench_source_directory}"
+if [[ -s "${sysbench_bundle}" ]]; then
+    printf '[mysql] cloning official Sysbench %s from prefetched bundle %s\n' \
+        "${sysbench_ref}" "${sysbench_bundle}"
+    git clone --quiet --branch "${sysbench_ref}" \
+        "${sysbench_bundle}" "${sysbench_source_directory}"
+else
+    printf '[mysql] cloning official Sysbench %s from %s\n' \
+        "${sysbench_ref}" "${sysbench_repository}"
+    git clone --quiet --depth 1 --branch "${sysbench_ref}" \
+        "${sysbench_repository}" "${sysbench_source_directory}"
+fi
 
 actual_commit="$(git -C "${sysbench_source_directory}" rev-parse --short=7 HEAD)"
 if [[ "${actual_commit}" != "${sysbench_commit}" ]]; then
@@ -68,7 +78,11 @@ if [[ ! -d "${luajit_source_directory}/.git" ]]; then
     git init -q "${luajit_source_directory}"
     git -C "${luajit_source_directory}" remote add origin "${luajit_repository}"
 fi
-git -C "${luajit_source_directory}" fetch --quiet --depth 1 origin "${luajit_commit}"
+if [[ -s "${luajit_bundle}" ]]; then
+    git -C "${luajit_source_directory}" fetch --quiet "${luajit_bundle}" "${luajit_commit}"
+else
+    git -C "${luajit_source_directory}" fetch --quiet --depth 1 origin "${luajit_commit}"
+fi
 git -C "${luajit_source_directory}" checkout --quiet --detach FETCH_HEAD
 actual_commit="$(git -C "${luajit_source_directory}" rev-parse HEAD)"
 if [[ "${actual_commit}" != "${luajit_commit}" ]]; then
