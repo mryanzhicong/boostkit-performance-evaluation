@@ -182,6 +182,7 @@ prefetch_container_rpms() {
     local load_output
     local proxy_option=""
     local dnf_command
+    local rpms_ready=0
 
     if ! mkdir -p "${rpm_dir}"; then
         log_message "ERROR: cannot create the container RPM directory ${rpm_dir}"
@@ -190,9 +191,9 @@ prefetch_container_rpms() {
     if compgen -G "${rpm_dir}/libaio-*oe2403sp4*.rpm" >/dev/null && \
        compgen -G "${rpm_dir}/numactl-libs-*oe2403sp4*.rpm" >/dev/null; then
         log_message "prefetched container RPMs are ready: ${rpm_dir}"
-        return 0
+        rpms_ready=1
     fi
-    if compgen -G "${rpm_dir}/*.rpm" >/dev/null; then
+    if [[ "${rpms_ready}" -eq 0 ]] && compgen -G "${rpm_dir}/*.rpm" >/dev/null; then
         log_message "removing container RPMs that do not match openEuler 24.03 LTS SP4"
         rm -f -- "${rpm_dir}"/*.rpm
     fi
@@ -217,19 +218,21 @@ prefetch_container_rpms() {
         log_message "ERROR: cannot determine the loaded openEuler image name for RPM prefetch"
         return 30
     fi
-    [[ -z "${PERF_PROXY:-}" ]] || proxy_option="--setopt=proxy=${PERF_PROXY}"
-    dnf_command="sed -i -e '/^meta/ s/^/#/' -e 's|repo.openeuler.org|repo.huaweicloud.com/openeuler|g' /etc/yum.repos.d/openEuler.repo && dnf install -y --downloadonly --downloaddir=/out ${proxy_option} --setopt=install_weak_deps=False libaio numactl-libs"
-    log_message "prefetching container runtime RPMs into ${rpm_dir} using ${image_name}"
-    if ! docker run --rm --network=host --user 0 \
-        --mount "type=bind,source=${rpm_dir},target=/out" \
-        "${image_name}" sh -c "${dnf_command}"; then
-        log_message "WARNING: dnf download-only failed; the container runtime RPMs will be fetched at start"
-        return 0
-    fi
-    if ! compgen -G "${rpm_dir}/libaio-*oe2403sp4*.rpm" >/dev/null || \
-       ! compgen -G "${rpm_dir}/numactl-libs-*oe2403sp4*.rpm" >/dev/null; then
-        log_message "WARNING: prefetched RPM directory does not contain libaio and numactl-libs; the start stage may use the network"
-        return 0
+    if [[ "${rpms_ready}" -eq 0 ]]; then
+        [[ -z "${PERF_PROXY:-}" ]] || proxy_option="--setopt=proxy=${PERF_PROXY}"
+        dnf_command="sed -i -e '/^meta/ s/^/#/' -e 's|repo.openeuler.org|repo.huaweicloud.com/openeuler|g' /etc/yum.repos.d/openEuler.repo && dnf install -y --downloadonly --downloaddir=/out ${proxy_option} --setopt=install_weak_deps=False libaio numactl-libs"
+        log_message "prefetching container runtime RPMs into ${rpm_dir} using ${image_name}"
+        if ! docker run --rm --network=host --user 0 \
+            --mount "type=bind,source=${rpm_dir},target=/out" \
+            "${image_name}" sh -c "${dnf_command}"; then
+            log_message "WARNING: dnf download-only failed; the container runtime RPMs will be fetched at start"
+            return 0
+        fi
+        if ! compgen -G "${rpm_dir}/libaio-*oe2403sp4*.rpm" >/dev/null || \
+           ! compgen -G "${rpm_dir}/numactl-libs-*oe2403sp4*.rpm" >/dev/null; then
+            log_message "WARNING: prefetched RPM directory does not contain libaio and numactl-libs; the start stage may use the network"
+            return 0
+        fi
     fi
     log_message "verifying the prefetched container RPMs install with the network disabled"
     docker run --rm --network=none --user 0 \
