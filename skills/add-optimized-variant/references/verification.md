@@ -1,6 +1,6 @@
 # 验证清单
 
-分五层，逐层给证据；没跑过就是“未验证”，不能写成通过。命令以 `software/AI/numpy` 为例，替换 `<sw>`。
+分五层，逐层给证据；没跑过就是“未验证”，不能写成通过。命令以 `software/BaseLibsAndAcceleration/numpy` 为例，替换 `<sw>`。
 
 ## L0 静态与结构
 

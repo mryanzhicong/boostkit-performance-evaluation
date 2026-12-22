@@ -11,7 +11,7 @@ description: "把某个组件的优化方案（优化源码/分支、构建开�
 - 优化版结果与基础版（`variant=base`）**互不污染**，且两变体的容器启动参数完全一致；
 - README、`case.yaml`、解析器和回归测试同步更新，读者不打开脚本也能复现。
 
-参考实现：`software/AI/numpy`（优化版 NumPy 2.4.3 的鲲鹏分支，取点为 master 尖端），完整实现见分支 `numpy_op` 的 `d4fd761e add numpy kp optimize way`（该提交含 9 个文件、约 1400 行改动）；其他分支上 `optimized.sh` 可能仍是“显式返回 10”的桩，用 `scripts/check_optimized_case.py` 判定即可。本 Skill 里出现的函数名、变量名和退出码都以该用例为准；接入其他组件时按同样形态改名，不要照抄 `numpy` 字面量。
+参考实现：`software/BaseLibsAndAcceleration/numpy`（优化版 NumPy 2.4.3 的鲲鹏分支，取点为 master 尖端），完整实现见分支 `numpy_op` 的 `d4fd761e add numpy kp optimize way`（该提交含 9 个文件、约 1400 行改动）；其他分支上 `optimized.sh` 可能仍是“显式返回 10”的桩，用 `scripts/check_optimized_case.py` 判定即可。本 Skill 里出现的函数名、变量名和退出码都以该用例为准；接入其他组件时按同样形态改名，不要照抄 `numpy` 字面量。
 
 `SKILL_DIR` 指本 Skill 所在目录。交付时把 `SKILL.md`、`references/`、`assets/`、`scripts/` 一起带上，不要只留一份摘要。
 

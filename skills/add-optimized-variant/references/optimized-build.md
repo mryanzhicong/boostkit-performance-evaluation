@@ -1,6 +1,6 @@
 # 优化版构建实现
 
-以 `software/AI/numpy` 为参考。下文用 `<sw>`/`<SW>` 表示组件名（小写/大写），`<NAME>` 表示 `case.yaml` 里 `test_tools` 的条目名。原则：**只在构建阶段分流**，`start`/`test`/`stop` 与解析逻辑共用，靠 `EXPECTED` 变量感知取点。
+以 `software/BaseLibsAndAcceleration/numpy` 为参考。下文用 `<sw>`/`<SW>` 表示组件名（小写/大写），`<NAME>` 表示 `case.yaml` 里 `test_tools` 的条目名。原则：**只在构建阶段分流**，`start`/`test`/`stop` 与解析逻辑共用，靠 `EXPECTED` 变量感知取点。
 
 ## 1. 目录与命名
 

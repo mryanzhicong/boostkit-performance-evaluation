@@ -5,7 +5,7 @@ This is a structural check only: it cannot prove that the container build or
 the benchmark run succeeds. Runtime validation stays on the Runner.
 
 Usage:
-    python3 check_optimized_case.py --case software/AI/numpy
+    python3 check_optimized_case.py --case software/BaseLibsAndAcceleration/numpy
 """
 
 from __future__ import annotations
@@ -201,7 +201,7 @@ def check_case(case_dir: Path) -> Report:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--case", required=True, help="case directory, e.g. software/AI/numpy")
+    parser.add_argument("--case", required=True, help="case directory, e.g. software/BaseLibsAndAcceleration/numpy")
     args = parser.parse_args()
 
     case_dir = Path(args.case).resolve()
