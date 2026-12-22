@@ -195,19 +195,15 @@ main() {
     prefetch_afot || return $?
     prefetch_sysbench || return $?
     prefetch_luajit || return $?
-    log_message "diagnostic: mysqld process tree:"
-    while read -r diagnostic_pid diagnostic_ppid diagnostic_pgid diagnostic_sid diagnostic_args; do
-        log_message "diagnostic: mysqld pid=${diagnostic_pid} ppid=${diagnostic_ppid} pgid=${diagnostic_pgid} sid=${diagnostic_sid} args=${diagnostic_args}"
-        log_message "diagnostic: parent: $(ps -o pid=,ppid=,pgid=,sid=,user=,lstart=,args= -p "${diagnostic_ppid}" 2>/dev/null)"
-        log_message "diagnostic: session members:"
-        ps -eo pid=,ppid=,pgid=,sid=,user=,lstart=,args= | awk -v s="${diagnostic_sid}" '$4 == s {print}' >&2 || true
-    done < <(ps -eo pid=,ppid=,pgid=,sid=,args= | awk '$5 == "mysqld" {print}')
-    log_message "diagnostic: systemd mysql units:"
-    systemctl list-units --all --no-pager 2>/dev/null | grep -Ei 'mysql|maria' >&2 || true
-    log_message "diagnostic: mysqld/supervisor processes:"
-    ps -eo pid=,ppid=,pgid=,sid=,user=,lstart=,args= | grep -E 'mysqld|supervisor' | grep -v grep >&2 || true
-    log_message "diagnostic: docker containers:"
-    docker ps -a --format '{{.ID}} {{.Names}} {{.Status}} {{.Image}}' >&2 || true
+    local sleep_bin test_pid
+    sleep_bin="$(command -v sleep)"
+    cp -f -- "${sleep_bin}" /tmp/sleep-afot-test
+    /tmp/sleep-afot-test 5 &
+    test_pid=$!
+    sleep 0.2
+    log_message "diagnostic: renamed process comm=$(ps -o comm= -p "${test_pid}" 2>/dev/null) pidof=$(pidof sleep-afot-test 2>/dev/null || true) pgrep=$(pgrep -x sleep-afot-test 2>/dev/null || true)"
+    kill "${test_pid}" 2>/dev/null || true
+    rm -f -- /tmp/sleep-afot-test
     log_message "all offline dependencies are ready under ${MYSQL_OFFLINE_DIR}"
 }
 

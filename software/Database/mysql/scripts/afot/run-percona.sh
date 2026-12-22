@@ -31,7 +31,8 @@ tmp_dir="${profile_root}/tmp"
 error_log="${log_dir}/mysqld.err"
 pid_file="${run_dir}/mysqld.pid"
 socket_path="${run_dir}/mysqld.sock"
-mysqld_bin="${MYSQL_INSTALL_PATH}/bin/mysqld"
+mysqld_original="${MYSQL_INSTALL_PATH}/bin/mysqld"
+mysqld_bin="${MYSQL_INSTALL_PATH}/bin/${MYSQL_AFOT_PROCESS_NAME:?}"
 mysql_bin="${MYSQL_INSTALL_PATH}/bin/mysql"
 mysqladmin_bin="${MYSQL_INSTALL_PATH}/bin/mysqladmin"
 
@@ -54,6 +55,17 @@ fail() {
     log_error "$1"
     mysql_server_error_summary
     exit 1
+}
+
+prepare_process_binary() {
+    [[ -x "${mysqld_original}" ]] || fail "mysqld binary is missing: ${mysqld_original}"
+    if [[ "${mysqld_original}" == "${mysqld_bin}" ]]; then
+        return
+    fi
+    if ! ln -f -- "${mysqld_original}" "${mysqld_bin}" 2>/dev/null; then
+        cp -f -- "${mysqld_original}" "${mysqld_bin}" || fail "cannot prepare ${mysqld_bin}"
+        chmod 0755 "${mysqld_bin}" || fail "cannot make ${mysqld_bin} executable"
+    fi
 }
 
 mysqld_pids() {
@@ -240,6 +252,8 @@ run_benchmark() {
     run_case read_write "${SYSBENCH_TIME_READ_WRITE:-180}" "${SYSBENCH_THREADS_READ_WRITE:-256}"
     run_case write_only "${SYSBENCH_TIME_WRITE_ONLY:-180}" "${SYSBENCH_THREADS_WRITE_ONLY:-512}"
 }
+
+prepare_process_binary
 
 case "${mode}" in
     --prepare)

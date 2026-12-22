@@ -453,6 +453,7 @@ mysql_afot_write_env() {
         printf "MYSQL_CONFIG_FILE='%s'\n" "${MYSQL_AFOT_WORK_DIR}/my.cnf"
         printf "AFOT_PROFILING_ROOT='%s'\n" "${MYSQL_AFOT_WORK_DIR}/profiling"
         printf "AFOT_DATASET_DIR='%s'\n" "${MYSQL_AFOT_DATASET_DIR}"
+        printf "MYSQL_AFOT_PROCESS_NAME='%s'\n" "${MYSQL_AFOT_PROCESS_NAME}"
     } >> "${env_file}" || return 30
     chmod 0640 "${env_file}" || return 30
     log_message "profiling pins mysqld to CPUs ${cpu_set} and Sysbench to ${sysbench_cpus} (NUMA ${cpu_node})"
@@ -488,7 +489,7 @@ mysql_afot_write_config() {
         printf 'run_script=%s\n' "${MYSQL_AFOT_RUN_SCRIPT}"
         printf 'compiler=gcc\n'
         printf 'compiler_path=%s\n' "${MYSQL_AFOT_COMPILER_DIR}"
-        printf 'application_name=mysqld\n'
+        printf 'application_name=%s\n' "${MYSQL_AFOT_PROCESS_NAME}"
         printf 'bin_file=%s\n' "${MYSQLD_BIN}"
         printf 'stable_root=%s/\n' "${PERF_WORK_DIR}"
         printf 'cleanup_backup_dirs=\n'
@@ -553,7 +554,7 @@ mysql_afot_bootstrap_build() {
 }
 
 mysql_afot_mysqld_pids() {
-    ps -eo pid=,stat=,comm= | awk '$3 == "mysqld" && $2 !~ /^Z/ {print $1}'
+    ps -eo pid=,stat=,comm= | awk -v name="${MYSQL_AFOT_PROCESS_NAME}" '$3 == name && $2 !~ /^Z/ {print $1}'
 }
 
 mysql_afot_signal_mysqld() {
@@ -566,32 +567,16 @@ mysql_afot_signal_mysqld() {
     "${runner[@]}" kill "-${signal}" "$@" 2>/dev/null || true
 }
 
-mysql_afot_stop_mysqld_services() {
-    local service
-    local -a runner=()
-    if [[ "$(id -u)" -ne 0 ]] && command -v sudo >/dev/null 2>&1 && sudo -n true 2>/dev/null; then
-        runner=(sudo -n)
-    fi
-    command -v systemctl >/dev/null 2>&1 || return 0
-    for service in mysqld mysql mariadb; do
-        if "${runner[@]}" systemctl is-active --quiet "${service}" 2>/dev/null; then
-            log_message "stopping the host ${service} service"
-            "${runner[@]}" systemctl stop "${service}" 2>/dev/null || true
-        fi
-    done
-}
-
 mysql_afot_clear_stray_servers() {
     local pids waited=0
-    mysql_afot_stop_mysqld_services
     while :; do
         pids="$(mysql_afot_mysqld_pids | tr '\n' ' ')"
         if [[ -z "${pids// /}" ]]; then
             return 0
         fi
         if (( waited == 0 )); then
-            log_message "warning: stray mysqld still running after dataset preparation: ${pids}"
-            ps -eo pid=,ppid=,lstart=,args= | awk '/[m]ysqld/ {print}' | tee -a "${RESULTS_DIR}/build/profile-dataset.log" >&2 || true
+            log_message "warning: stray ${MYSQL_AFOT_PROCESS_NAME} still running after dataset preparation: ${pids}"
+            pgrep -a -x "${MYSQL_AFOT_PROCESS_NAME}" | tee -a "${RESULTS_DIR}/build/profile-dataset.log" >&2 || true
         fi
         mysql_afot_signal_mysqld TERM ${pids}
         sleep 2
@@ -600,7 +585,7 @@ mysql_afot_clear_stray_servers() {
             mysql_afot_signal_mysqld KILL ${pids}
         fi
         if (( waited >= 120 )); then
-            log_message "ERROR: cannot stop the leftover mysqld processes: ${pids}"
+            log_message "ERROR: cannot stop the leftover ${MYSQL_AFOT_PROCESS_NAME} processes: ${pids}"
             return 40
         fi
     done
@@ -624,8 +609,8 @@ mysql_afot_prepare_dataset() {
     fi
     mysql_afot_clear_stray_servers || return 40
     if [[ -n "$(mysql_afot_mysqld_pids)" ]]; then
-        log_message "ERROR: a mysqld is still running after dataset preparation; A-FOT refuses to start with one present"
-        ps -eo pid=,ppid=,lstart=,args= | awk '/[m]ysqld/ {print}' | tee -a "${log}" >&2
+        log_message "ERROR: a ${MYSQL_AFOT_PROCESS_NAME} is still running after dataset preparation; A-FOT refuses to start with one present"
+        pgrep -a -x "${MYSQL_AFOT_PROCESS_NAME}" | tee -a "${log}" >&2 || true
         return 40
     fi
     rm -rf -- "${bootstrap_dir}" || return 30
