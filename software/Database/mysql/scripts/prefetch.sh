@@ -187,16 +187,20 @@ prefetch_container_rpms() {
         log_message "ERROR: cannot create the container RPM directory ${rpm_dir}"
         return 30
     fi
-    if compgen -G "${rpm_dir}/libaio-*.rpm" >/dev/null && \
-       compgen -G "${rpm_dir}/numactl-libs-*.rpm" >/dev/null; then
+    if compgen -G "${rpm_dir}/libaio-*oe2403sp4*.rpm" >/dev/null && \
+       compgen -G "${rpm_dir}/numactl-libs-*oe2403sp4*.rpm" >/dev/null; then
         log_message "prefetched container RPMs are ready: ${rpm_dir}"
         return 0
+    fi
+    if compgen -G "${rpm_dir}/*.rpm" >/dev/null; then
+        log_message "removing container RPMs that do not match openEuler 24.03 LTS SP4"
+        rm -f -- "${rpm_dir}"/*.rpm
     fi
     if ! command -v docker >/dev/null 2>&1 || ! docker info >/dev/null 2>&1; then
         log_message "WARNING: Docker is unavailable; skipping container RPM prefetch"
         return 0
     fi
-    image_name="$(docker images --format '{{.Repository}}:{{.Tag}}' | awk 'tolower($0) ~ /openeuler/ {print; exit}')"
+    image_name="$(docker images --format '{{.Repository}}:{{.Tag}}' | awk 'tolower($0) ~ /openeuler-24\.03-lts-sp4/ {print; exit}')"
     if [[ -z "${image_name}" ]]; then
         if [[ ! -s "${image_archive}" ]]; then
             log_message "WARNING: openEuler container image archive is missing: ${image_archive}; skipping container RPM prefetch"
@@ -222,8 +226,8 @@ prefetch_container_rpms() {
         log_message "WARNING: dnf download-only failed; the container runtime RPMs will be fetched at start"
         return 0
     fi
-    if ! compgen -G "${rpm_dir}/libaio-*.rpm" >/dev/null || \
-       ! compgen -G "${rpm_dir}/numactl-libs-*.rpm" >/dev/null; then
+    if ! compgen -G "${rpm_dir}/libaio-*oe2403sp4*.rpm" >/dev/null || \
+       ! compgen -G "${rpm_dir}/numactl-libs-*oe2403sp4*.rpm" >/dev/null; then
         log_message "WARNING: prefetched RPM directory does not contain libaio and numactl-libs; the start stage may use the network"
         return 0
     fi
