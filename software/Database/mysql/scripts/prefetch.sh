@@ -195,15 +195,6 @@ main() {
     prefetch_afot || return $?
     prefetch_sysbench || return $?
     prefetch_luajit || return $?
-    local sleep_bin test_pid
-    sleep_bin="$(command -v sleep)"
-    cp -f -- "${sleep_bin}" /tmp/sleep-afot-test
-    /tmp/sleep-afot-test 5 &
-    test_pid=$!
-    sleep 0.2
-    log_message "diagnostic: renamed process comm=$(ps -o comm= -p "${test_pid}" 2>/dev/null) pidof=$(pidof sleep-afot-test 2>/dev/null || true) pgrep=$(pgrep -x sleep-afot-test 2>/dev/null || true)"
-    kill "${test_pid}" 2>/dev/null || true
-    rm -f -- /tmp/sleep-afot-test
     log_message "all offline dependencies are ready under ${MYSQL_OFFLINE_DIR}"
 }
 
