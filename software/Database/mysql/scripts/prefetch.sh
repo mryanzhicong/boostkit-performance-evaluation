@@ -90,7 +90,7 @@ prefetch_sysbench() {
         rm -f -- "${bundle}"
     fi
     temporary="$(mktemp -d)"
-    if ! git clone --quiet --depth 1 --branch "${sysbench_ref}" \
+    if ! git clone --quiet --branch "${sysbench_ref}" \
         "${sysbench_repository}" "${temporary}/sysbench"; then
         rm -rf -- "${temporary}"
         log_message "ERROR: cannot clone Sysbench ${sysbench_ref}"
@@ -110,6 +110,16 @@ prefetch_sysbench() {
         rm -rf -- "${temporary}"
         return 30
     }
+    rm -rf -- "${temporary}"
+    temporary="$(mktemp -d)"
+    if ! git clone --quiet --branch "${sysbench_ref}" \
+           "${bundle}" "${temporary}/sysbench" 2>/dev/null || \
+       [[ "$(git -C "${temporary}/sysbench" rev-parse --short=7 HEAD)" != "${sysbench_commit}" ]]; then
+        rm -rf -- "${temporary}"
+        rm -f -- "${bundle}"
+        log_message "ERROR: created Sysbench bundle cannot be cloned"
+        return 30
+    fi
     rm -rf -- "${temporary}"
     log_message "prefetched Sysbench bundle: ${bundle}"
 }
