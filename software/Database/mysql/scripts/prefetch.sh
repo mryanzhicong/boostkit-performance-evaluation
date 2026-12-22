@@ -231,6 +231,14 @@ prefetch_container_rpms() {
         log_message "WARNING: prefetched RPM directory does not contain libaio and numactl-libs; the start stage may use the network"
         return 0
     fi
+    log_message "verifying the prefetched container RPMs install with the network disabled"
+    docker run --rm --network=none --user 0 \
+        --mount "type=bind,source=${rpm_dir},target=/out,readonly" \
+        "${image_name}" sh -c \
+        "dnf --disablerepo='*' --setopt=install_weak_deps=False --setopt=tsflags=noscripts install -y /out/*.rpm && ldconfig" || {
+        log_message "ERROR: prefetched container RPMs cannot be installed offline"
+        return 30
+    }
     log_message "prefetched container RPMs: ${rpm_dir}"
 }
 
