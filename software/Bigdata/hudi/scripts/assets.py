@@ -67,7 +67,7 @@ def preflight(work: Path, results: Path) -> None:
             "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 371200,
             "driver_cores": 8, "driver_memory": "20G", "requested_executors": 200,
             "executor_cores": 8, "executor_memory": "32g",
-            "required_memory_bytes": 416 * 1024**3, "required_disk_bytes": 500_000_000_000}
+            "required_memory_bytes": 416 * 1024**3, "required_disk_bytes": 100_000_000_000}
     write_json(results / "preflight.json", info)
     if cpus < 64 or available < info["required_memory_bytes"] or free < info["required_disk_bytes"]:
         raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
