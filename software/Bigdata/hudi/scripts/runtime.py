@@ -514,7 +514,7 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", "10"], "data-generation.log", timeout=6 * 3600, cwd=bench)
+        self.run(["bash", "tpcds-setup.sh", "10"], "data-generation.log", timeout=12 * 3600, cwd=bench)
         db = ORC_DB
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
