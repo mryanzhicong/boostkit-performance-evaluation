@@ -363,6 +363,7 @@ class Runtime:
                 fixed["dfs.namenode.checkpoint.dir"] = str(self.work / "hdfs/checkpoint")
                 fixed["dfs.journalnode.edits.dir"] = str(self.work / "hdfs/journal")
             if component == "yarn-site":
+                fixed["yarn.nodemanager.disk-health-checker.max-disk-utilization-per-disk-percentage"] = "98.0"
                 fixed["yarn.nodemanager.env-whitelist"] = "JAVA_HOME,HADOOP_HOME,HADOOP_COMMON_HOME,HADOOP_HDFS_HOME,HADOOP_CONF_DIR,HADOOP_YARN_HOME,HADOOP_MAPRED_HOME,PATH,LANG,TZ"
                 # The Apache binary ships no aarch64 leveldbjni, so the default
                 # LeveldbTimelineStore cannot start; the history server is not
