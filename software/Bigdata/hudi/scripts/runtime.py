@@ -232,7 +232,7 @@ class Runtime:
                  / "application_0_0001/container_0_0001_01_000001")
         probe.mkdir(parents=True)
         self.run(["./dsdgen", "-dir", str(probe), "-table", "call_center", "-force", "Y",
-                  "-scale", "100", "-parallel", "100", "-child", "1"],
+                  "-scale", "10", "-parallel", "100", "-child", "1"],
                  "dsdgen-probe.log", cwd=tools, as_user=False, timeout=600)
         if not list(probe.glob("call_center_*.dat")):
             raise RuntimeError("Rebuilt dsdgen produced no rows")
@@ -513,7 +513,7 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600, cwd=bench)
+        self.run(["bash", "tpcds-setup.sh", "10"], "data-generation.log", timeout=6 * 3600, cwd=bench)
         db = ORC_DB
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
@@ -537,7 +537,7 @@ class Runtime:
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
-        write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
+        write_json(self.results / "dataset.json", {"scale_factor": 10, "database": db, "format": "orc",
                    "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
