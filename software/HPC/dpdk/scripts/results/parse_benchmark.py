@@ -47,7 +47,6 @@ RING_CYCLES_RE = re.compile(
 )
 RING_TOTAL_RE = re.compile(r"^Total count \(size:\s*(\d+)\):\s*(\d+)$")
 MEMCPY_CELL_RE = re.compile(r"(\d+)\s*-\s*(\d+)\s*\(([^)]+%)\)")
-MEMCPY_ROW_RE = re.compile(r"^(C)?\s*(\d+)\s+(.*)$")
 MEMCPY_EXEC_RE = re.compile(r"^([A-Za-z ]+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)$")
 MEMPOOL_SECTION_RE = re.compile(
     r"^start performance test (?:for (\S+)|\(using ([^,]+),)\s*(without cache|with cache|with user-owned cache)\)?$"
@@ -77,6 +76,29 @@ def ticks_to_ns(ticks: float, tsc_hz: int) -> float:
     if not math.isfinite(ticks) or ticks < 0:
         raise ValueError(f"invalid ticks value: {ticks}")
     return round(ticks * 1_000_000_000.0 / float(tsc_hz), 6)
+
+
+def parse_memcpy_row(raw_line: str) -> tuple[bool, int, str] | None:
+    """Split a fixed-width DPDK memcpy row.
+
+    Upstream prints the size with ``%7u`` (or ``C%6u``) and immediately prints
+    the first timing value.  Three-digit x86 tick values therefore concatenate
+    with four-digit sizes (for example ``2560104 -``), so whitespace-based
+    splitting drops valid rows.  The upstream columns are fixed width; parse
+    the size by its column, not by a delimiter.
+    """
+    row = raw_line.rstrip("\r\n")
+    if not row.strip():
+        return None
+    if row.startswith("C"):
+        prefix, rest = row[1:7], row[7:]
+        is_constant = True
+    else:
+        prefix, rest = row[:7], row[7:]
+        is_constant = False
+    if len(prefix) < 6 or not prefix.strip().isdigit():
+        return None
+    return is_constant, int(prefix), rest
 
 
 def parse_hash_log(text: str) -> dict[str, tuple[float, str]]:
@@ -266,14 +288,13 @@ def parse_memcpy_log(text: str, tsc_hz: int) -> tuple[dict[str, dict[str, Any]],
                 }
             continue
         if align is not None:
-            rm = MEMCPY_ROW_RE.match(line)
-            if not rm:
+            row = parse_memcpy_row(raw_line)
+            if row is None:
                 continue
-            is_const, size_s, rest = rm.groups()
+            is_const, size, rest = row
             cells = MEMCPY_CELL_RE.findall(rest)
             if len(cells) != 4:
                 continue
-            size = int(size_s)
             kind = "constant" if is_const else "variable"
             valid_sizes = MEMCPY_CONST_SIZES if is_const else MEMCPY_VAR_SIZES
             if size not in valid_sizes:
