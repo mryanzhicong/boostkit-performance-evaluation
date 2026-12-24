@@ -64,6 +64,17 @@ build_dpdk_base() {
         log "ERROR: extracted DPDK VERSION is ${source_version}, expected ${SOFTWARE_VERSION}"
         return 30
     }
+    log 'patching memcpy perf output to 1-decimal precision (sub-tick cache-to-cache measurements on aarch64)'
+    cat > "${PERF_WORK_DIR}/memcpy-precision.sed" <<'SEDEOF'
+s|printf("%3.0f -", (double)total_time  / TEST_ITERATIONS);|printf("%5.1f -", (double)total_time  / TEST_ITERATIONS);|
+s|printf("%3.0f",   (double)total_time2 / TEST_ITERATIONS);|printf("%5.1f",   (double)total_time2 / TEST_ITERATIONS);|
+SEDEOF
+    container_exec sed -i -f "${PERF_WORK_DIR}/memcpy-precision.sed" "${DPDK_SOURCE_DIR}/app/test/test_memcpy_perf.c" || return 30
+    container_exec grep -qF '%5.1f -' "${DPDK_SOURCE_DIR}/app/test/test_memcpy_perf.c" || {
+        log 'ERROR: memcpy perf decimal-precision patch did not apply'
+        return 30
+    }
+
     log 'configuring minimal CPU-side DPDK 26.11.0 with meson (-Dplatform=generic)'
     set +e
     container_exec meson setup "${DPDK_BUILD_DIR}" "${DPDK_SOURCE_DIR}" \
