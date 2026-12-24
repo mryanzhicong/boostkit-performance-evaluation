@@ -46,7 +46,7 @@ RING_CYCLES_RE = re.compile(
     r"\s*-\s*cycles per elem:\s*([0-9]+(?:\.[0-9]+)?)$"
 )
 RING_TOTAL_RE = re.compile(r"^Total count \(size:\s*(\d+)\):\s*(\d+)$")
-MEMCPY_CELL_RE = re.compile(r"(\d+)\s*-\s*(\d+)\s*\(([^)]+%)\)")
+MEMCPY_CELL_RE = re.compile(r"([0-9.]+)\s*-\s*([0-9.]+)\s*\(([^)]+%)\)")
 MEMCPY_EXEC_RE = re.compile(r"^([A-Za-z ]+?)\s*=\s*([0-9]+(?:\.[0-9]+)?)$")
 MEMPOOL_SECTION_RE = re.compile(
     r"^start performance test (?:for (\S+)|\(using ([^,]+),)\s*(without cache|with cache|with user-owned cache)\)?$"
@@ -301,8 +301,8 @@ def parse_memcpy_log(text: str, tsc_hz: int) -> tuple[dict[str, dict[str, Any]],
                 raise ValueError(f"unexpected memcpy {kind} size: {size}")
             subgroup = f"{align}/{kind}"
             for scenario, (rte_s, std_s, _pct) in zip(MEMCPY_SCENARIOS, cells, strict=True):
-                rte_ticks = float(int(rte_s))
-                std_ticks = float(int(std_s))
+                rte_ticks = float(rte_s)
+                std_ticks = float(std_s)
                 rte_key = f"memcpy/{subgroup}/{size}B/{scenario}/rte_memcpy"
                 std_key = f"memcpy/{subgroup}/{size}B/{scenario}/glibc_memcpy"
                 if rte_key in results or std_key in results:
