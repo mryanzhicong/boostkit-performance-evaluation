@@ -257,7 +257,9 @@ def test_parser_computes_median_and_converts_ticks_to_ns(tmp_path: Path) -> None
         hash_ticks=(10, 14, 12),
         ring_cycles=(2.0, 4.0, 3.0),
         ring_count=100_000,
-        memcpy_ticks=(9, 10),
+        # Three-digit tick values concatenate with four-digit sizes in upstream
+        # output (e.g. "   2560123 -124"); parsing must use the fixed columns.
+        memcpy_ticks=(123, 124),
         zero_small_memcpy=True,
         cache_line_burst=16,
         mempool_rate=500_000_000,
@@ -295,6 +297,8 @@ def test_parser_computes_median_and_converts_ticks_to_ns(tmp_path: Path) -> None
     m_zero = parsed["results"]["memcpy/aligned/variable/1B/cache_to_cache/rte_memcpy"]
     assert m_zero["value"] == 0.0
     assert m_zero["unit"] == "ns"
+    m_concat = parsed["results"]["memcpy/aligned/variable/2560B/cache_to_cache/rte_memcpy"]
+    assert m_concat["value"] == 1230.0
 
 
 def test_parser_rejects_failed_or_incomplete_logs(tmp_path: Path) -> None:
