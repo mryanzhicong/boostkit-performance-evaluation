@@ -23,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
-HUDI_DB = "tpcds_hudi_orc_100"
-ORC_DB = "tpcds_bin_partitioned_decimal_orc_100"
+HUDI_DB = "tpcds_hudi_orc_2"
+ORC_DB = "tpcds_bin_partitioned_varchar_orc_2"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1", "spark.sql.orc.impl": "native",
@@ -541,7 +541,7 @@ class Runtime:
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": 2, "database": db, "format": "orc",
-                   "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "schema": "varchar", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
