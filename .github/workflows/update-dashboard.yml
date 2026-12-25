@@ -60,7 +60,6 @@ jobs:
           df -h /home/runner
           stat -f -c '%a * %S' /home/runner | awk '{printf "%.1f GB free\n", $1*$2/1024/1024/1024}'
 
-  update-dashboard-placeholder:
   update-dashboard:
     runs-on: ubuntu-latest
     steps:
