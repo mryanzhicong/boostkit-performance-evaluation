@@ -48,7 +48,24 @@ jobs:
       PERF_DIRECT_NETWORK: "true"
       SONIC_GO_PROXY: https://repo.huaweicloud.com/repository/goproxy/
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (attempt 1)
+        id: checkout_1
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry (transient runner network)
+        if: steps.checkout_1.outcome == 'failure'
+        run: sleep 60
+      - name: Checkout (attempt 2)
+        if: steps.checkout_1.outcome == 'failure'
+        id: checkout_2
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry 2
+        if: steps.checkout_2.outcome == 'failure'
+        run: sleep 120
+      - name: Checkout (attempt 3)
+        if: steps.checkout_2.outcome == 'failure'
+        uses: actions/checkout@v4
       - name: Global cleanup before performance test
         run: bash framework/cleanup_environment.sh --before
       - name: Install framework runtime dependencies from Huawei mirror
