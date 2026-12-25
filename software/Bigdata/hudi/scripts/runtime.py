@@ -23,8 +23,8 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
-HUDI_DB = "tpcds_hudi_orc_2"
-ORC_DB = "tpcds_bin_partitioned_decimal_orc_2"
+HUDI_DB = "tpcds_hudi_orc_100"
+ORC_DB = "tpcds_bin_partitioned_decimal_orc_100"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1", "spark.sql.orc.impl": "native",
