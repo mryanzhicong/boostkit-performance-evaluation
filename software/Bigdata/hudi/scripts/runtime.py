@@ -359,7 +359,9 @@ class Runtime:
                 k = k.replace("hadoop.proxyuser.root.", f"hadoop.proxyuser.{self.user}.")
                 fixed[k] = v
             if component == "hdfs-site":
-                fixed["dfs.namenode.http-address"] = "server1:50070"`n                fixed["dfs.datanode.du.reserved"] = "0"`n                fixed["dfs.datanode.duplicated.storage.capable"] = "true"
+                fixed["dfs.namenode.http-address"] = "server1:50070"
+                fixed["dfs.datanode.du.reserved"] = "0"
+                fixed["dfs.datanode.duplicated.storage.capable"] = "true"
                 fixed["dfs.namenode.checkpoint.dir"] = str(self.work / "hdfs/checkpoint")
                 fixed["dfs.journalnode.edits.dir"] = str(self.work / "hdfs/journal")
             if component == "yarn-site":
