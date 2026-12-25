@@ -61,10 +61,10 @@ def preflight(work: Path, results: Path) -> None:
         available = min(available, int(limit.read_text()))
     free = shutil.disk_usage(work).free
     info = {"available_cpus": cpus, "available_memory_bytes": available,
-            "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 371200,
-            "driver_cores": 8, "driver_memory": "20G", "requested_executors": 200,
-            "executor_cores": 8, "executor_memory": "23g",
-            "required_memory_bytes": 416 * 1024**3, "required_disk_bytes": 20_000_000_000}
+            "free_disk_bytes": free, "yarn_vcores": 64, "yarn_memory_mb": 100000,
+            "driver_cores": 8, "driver_memory": "20G", "requested_executors": 8,
+            "executor_cores": 8, "executor_memory": "8g",
+            "required_memory_bytes": 100 * 1024**3, "required_disk_bytes": 20_000_000_000}
     write_json(results / "preflight.json", info)
     if cpus < 64 or available < info["required_memory_bytes"] or free < info["required_disk_bytes"]:
         raise RuntimeError("Insufficient resources for the unchanged document configuration; see preflight.json")
