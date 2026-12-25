@@ -60,6 +60,19 @@ jobs:
           fi
           sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
           sudo virsh version 2>&1 | head -3 || echo "libvirt install failed"
+      - name: Repair work-root ownership and verify venv
+        run: |
+          echo "=== ownership before ==="
+          ls -ldn /home/runner/boostkit-perf 2>/dev/null || echo "(missing)"
+          RUNNER_UID=$(id -u); RUNNER_GID=$(id -g)
+          sudo mkdir -p /home/runner/boostkit-perf
+          sudo chown -R "$RUNNER_UID:$RUNNER_GID" /home/runner/boostkit-perf
+          echo "=== ownership after ==="
+          ls -ldn /home/runner/boostkit-perf
+          echo "=== venv self-test ==="
+          rm -rf /tmp/venv-selftest
+          python3 -m venv /tmp/venv-selftest && echo VENV_OK || echo VENV_FAIL
+          rm -rf /tmp/venv-selftest
       - name: Disk after
         run: |
           df -h /home/runner
