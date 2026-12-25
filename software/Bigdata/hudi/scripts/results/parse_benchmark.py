@@ -83,7 +83,7 @@ def summarize(records: list[dict], manifest: dict, runtime: dict) -> dict:
             "row_counts": [groups[name][r]["row_count"] for r in range(4)],
         }
     return {"software": "hudi", "version": "0.15.0", "results": metrics,
-            "parameters": {"scale_factor": 100, "format": "hudi-cow", "schema": "decimal",
+            "parameters": {"scale_factor": 2, "format": "hudi-cow", "schema": "varchar",
                            "query_count": 103, "warmup_rounds": 1, "measurement_rounds": 3,
                            "query_manifest": manifest, "resource_profile": runtime["resource_profile"],
                            "spark_conf": runtime["spark_conf"], "hudi_conf": runtime["hudi_conf"],
