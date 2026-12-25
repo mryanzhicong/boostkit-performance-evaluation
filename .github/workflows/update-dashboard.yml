@@ -73,6 +73,28 @@ jobs:
           rm -rf /tmp/venv-selftest
           python3 -m venv /tmp/venv-selftest && echo VENV_OK || echo VENV_FAIL
           rm -rf /tmp/venv-selftest
+      - name: Diagnose and retarget work root off tmpfs
+        run: |
+          echo "=== /dev/shm state ==="
+          df -h /dev/shm || true
+          echo "=== venv test on tmpfs ==="
+          rm -rf /dev/shm/venv-selftest 2>/dev/null
+          python3 -m venv /dev/shm/venv-selftest 2>&1 | tail -3 && echo SHM_VENV_OK || echo SHM_VENV_FAIL
+          rm -rf /dev/shm/venv-selftest 2>/dev/null
+          echo "=== retarget work root to physical disk ==="
+          if [ -L /home/runner/boostkit-perf ] && readlink /home/runner/boostkit-perf | grep -q "/dev/shm"; then
+            sudo mkdir -p /home/runner/boostkit-perf-data
+            sudo chown "$(id -u):$(id -g)" /home/runner/boostkit-perf-data
+            sudo rm /home/runner/boostkit-perf
+            sudo ln -s /home/runner/boostkit-perf-data /home/runner/boostkit-perf
+            echo "retargeted -> /home/runner/boostkit-perf-data"
+          fi
+          ls -ldn /home/runner/boostkit-perf
+          df -h /home/runner/boostkit-perf-data | tail -1
+          echo "=== venv test on physical ==="
+          rm -rf /home/runner/boostkit-perf-data/venv-selftest
+          python3 -m venv /home/runner/boostkit-perf-data/venv-selftest && echo PHYS_VENV_OK || echo PHYS_VENV_FAIL
+          rm -rf /home/runner/boostkit-perf-data/venv-selftest
       - name: Disk after
         run: |
           df -h /home/runner
