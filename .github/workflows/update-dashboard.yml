@@ -51,7 +51,7 @@ jobs:
         run: |
           if ! command -v virsh >/dev/null 2>&1; then
             sudo apt-get update -qq || true
-            sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-kvm || sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm || true
+            sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-system-x86 || sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm || true
           fi
           sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
           sudo virsh version 2>&1 || echo "libvirt install failed"
