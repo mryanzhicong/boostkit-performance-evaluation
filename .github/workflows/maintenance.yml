@@ -1,0 +1,81 @@
+name: Runner Maintenance
+
+on:
+  workflow_dispatch:
+    inputs:
+      clean_boostkit_perf:
+        description: "Clean /home/runner/boostkit-perf historical artifacts"
+        type: boolean
+        default: true
+      install_libvirt:
+        description: "Install and start libvirt"
+        type: boolean
+        default: true
+      inspect_kill_source:
+        description: "Inspect processes/cron/timers for external kill source"
+        type: boolean
+        default: true
+
+jobs:
+  maintain:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Disk usage before
+        run: |
+          df -h /home/runner || true
+          echo "--- top-level usage of /home/runner ---"
+          sudo du -x -d1 -h /home/runner 2>/dev/null | sort -rh | head -20 || true
+
+      - name: Inspect external kill source
+        if: ${{ inputs.inspect_kill_source }}
+        run: |
+          echo "=== cron entries ==="
+          sudo crontab -l 2>/dev/null || echo "(no root crontab)"
+          for u in $(cut -d: -f1 /etc/passwd); do
+            c=$(crontab -l -u "$u" 2>/dev/null) && [ -n "$c" ] && echo "--- $u ---" && echo "$c"
+          done || true
+          echo "=== systemd timers ==="
+          systemctl list-timers --all --no-pager 2>/dev/null | head -20 || true
+          echo "=== processes matching kill/purge/clean ==="
+          ps aux | grep -Ei 'kill|purge|clean|reap' | grep -v grep || true
+          echo "=== recent dmesg OOM/kill records ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed process|oom' | tail -10 || true
+
+      - name: Clean boostkit-perf historical artifacts
+        if: ${{ inputs.clean_boostkit_perf }}
+        run: |
+          TARGET=/home/runner/boostkit-perf
+          if [ -d "$TARGET" ]; then
+            echo "--- usage before ---"
+            sudo du -sh "$TARGET" || true
+            sudo find "$TARGET" -mindepth 2 -maxdepth 5 -type d -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+            sudo find "$TARGET" -mindepth 1 -type f -mmin +30 -delete 2>/dev/null || true
+            echo "--- usage after ---"
+            sudo du -sh "$TARGET" 2>/dev/null || echo "(removed)"
+          else
+            echo "$TARGET does not exist"
+          fi
+          # also clear stale workspace leftovers that pin old commits
+          sudo rm -rf /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output 2>/dev/null || true
+
+      - name: Install and start libvirt
+        if: ${{ inputs.install_libvirt }}
+        run: |
+          if ! command -v virsh >/dev/null 2>&1; then
+            sudo apt-get update -qq || sudo dnf makecache || true
+            sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-kvm 2>/dev/null \
+              || sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm 2>/dev/null || true
+          fi
+          sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
+          sudo systemctl enable libvirtd 2>/dev/null || true
+          echo "=== virsh version ==="
+          sudo virsh version 2>&1 || echo "libvirt install failed"
+          echo "=== default network ==="
+          sudo virsh net-start default 2>/dev/null || true
+          sudo virsh net-list --all 2>&1 || true
+
+      - name: Disk usage after
+        run: |
+          df -h /home/runner
+          echo "--- free disk bytes for preflight comparison ---"
+          stat -f -c '%a * %S' /home/runner | awk '{printf "%.1f GB free\n", $1*$2/1024/1024/1024}'
