@@ -24,7 +24,11 @@ concurrency:
 
 jobs:
   maintenance:
-    runs-on: [self-hosted]
+    runs-on: [self-hosted, '${{ matrix.runner }}']
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [PERF_RUNNER_ARM64, PERF_RUNNER_X86_64]
     steps:
       - name: Inspect external kill source
         run: |
@@ -50,15 +54,16 @@ jobs:
       - name: Install libvirt
         run: |
           if ! command -v virsh >/dev/null 2>&1; then
-            sudo apt-get update -qq || true
-            sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-system-x86 || sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm || true
+            (sudo apt-get update -qq && sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-system-x86) 2>/dev/null \
+              || (sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm) 2>/dev/null \
+              || (sudo yum install -y libvirt qemu-kvm) 2>/dev/null || true
           fi
           sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
-          sudo virsh version 2>&1 || echo "libvirt install failed"
+          sudo virsh version 2>&1 | head -3 || echo "libvirt install failed"
       - name: Disk after
         run: |
           df -h /home/runner
-          stat -f -c '%a * %S' /home/runner | awk '{printf "%.1f GB free\n", $1*$2/1024/1024/1024}'
+          echo "free_bytes=$(stat -f -c '%a' /home/runner 2>/dev/null)"
 
   update-dashboard:
     runs-on: ubuntu-latest
