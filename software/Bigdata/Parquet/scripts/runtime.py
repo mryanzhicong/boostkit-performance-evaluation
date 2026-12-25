@@ -28,8 +28,8 @@ REFERENCE = Path(__file__).parent / "reference"
 # 和库名 ``tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}``，因此只传
 # FORMAT=parquet 即可，不需要改写工具包里的 DDL。
 DATASET_FORMAT = "parquet"
-DATASET_SCALE = 100
-DATASET_DB = f"tpcds_bin_partitioned_decimal_{DATASET_FORMAT}_{DATASET_SCALE}"
+DATASET_SCALE = 2
+DATASET_DB = f"tpcds_bin_partitioned_varchar_{DATASET_FORMAT}_{DATASET_SCALE}"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1",
@@ -41,9 +41,9 @@ SPARK_CONF = {
     "spark.network.timeout": "600", "spark.sql.broadcastTimeout": "600",
     "spark.locality.wait": "0", "spark.sql.sources.parallelPartitionDiscovery.parallelism": "60",
 }
-PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
-           "driver_memory": "20G", "requested_executors": 200,
-           "executor_cores": 8, "executor_memory": "23g"}
+PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 100000, "driver_cores": 8,
+           "driver_memory": "20G", "requested_executors": 8,
+           "executor_cores": 8, "executor_memory": "8g"}
 
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
