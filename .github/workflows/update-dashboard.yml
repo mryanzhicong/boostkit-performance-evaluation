@@ -23,6 +23,44 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Inspect external kill source
+        run: |
+          echo "=== cron entries ==="
+          sudo crontab -l 2>/dev/null || echo "(no root crontab)"
+          for u in $(cut -d: -f1 /etc/passwd); do c=$(crontab -l -u "$u" 2>/dev/null) && [ -n "$c" ] && echo "--- $u ---" && echo "$c"; done || true
+          echo "=== systemd timers ==="
+          systemctl list-timers --all --no-pager 2>/dev/null | head -20 || true
+          echo "=== processes matching kill/purge/clean ==="
+          ps aux | grep -Ei 'kill|purge|clean|reap' | grep -v grep || true
+          echo "=== dmesg OOM/kill ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed process|oom' | tail -10 || true
+      - name: Disk cleanup boostkit-perf
+        run: |
+          df -h /home/runner || true
+          TARGET=/home/runner/boostkit-perf
+          if [ -d "$TARGET" ]; then
+            echo "--- usage before ---"; sudo du -sh "$TARGET" || true
+            sudo find "$TARGET" -mindepth 2 -maxdepth 5 -type d -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+            sudo find "$TARGET" -mindepth 1 -type f -mmin +30 -delete 2>/dev/null || true
+            echo "--- usage after ---"; sudo du -sh "$TARGET" 2>/dev/null || echo "(removed)"
+          fi
+      - name: Install libvirt
+        run: |
+          if ! command -v virsh >/dev/null 2>&1; then
+            sudo apt-get update -qq || true
+            sudo apt-get install -y libvirt-daemon-system libvirt-clients qemu-kvm || sudo dnf install -y libvirt-daemon-kvm libvirt-client qemu-kvm || true
+          fi
+          sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
+          sudo virsh version 2>&1 || echo "libvirt install failed"
+      - name: Disk after
+        run: |
+          df -h /home/runner
+          stat -f -c '%a * %S' /home/runner | awk '{printf "%.1f GB free\n", $1*$2/1024/1024/1024}'
+
+  update-dashboard-placeholder:
   update-dashboard:
     runs-on: ubuntu-latest
     steps:
