@@ -95,6 +95,16 @@ jobs:
           rm -rf /home/runner/boostkit-perf-data/venv-selftest
           python3 -m venv /home/runner/boostkit-perf-data/venv-selftest && echo PHYS_VENV_OK || echo PHYS_VENV_FAIL
           rm -rf /home/runner/boostkit-perf-data/venv-selftest
+      - name: Memory pressure snapshot
+        run: |
+          echo "=== free -g ==="
+          free -g
+          echo "=== top memory consumers ==="
+          ps aux --sort=-rss | head -12
+          echo "=== cgroup memory peaks ==="
+          for f in /sys/fs/cgroup/system.slice/*/memory.peak; do peak=$(cat "$f" 2>/dev/null); [ -n "$peak" ] && echo "$peak $f"; done 2>/dev/null | sort -rn | head -6
+          echo "=== other actor containers running ==="
+          docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | head -8
       - name: Disk after
         run: |
           df -h /home/runner
