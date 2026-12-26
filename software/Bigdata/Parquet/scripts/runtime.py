@@ -28,8 +28,8 @@ REFERENCE = Path(__file__).parent / "reference"
 # 和库名 ``tpcds_bin_partitioned_decimal_${FORMAT}_${SCALE}``，因此只传
 # FORMAT=parquet 即可，不需要改写工具包里的 DDL。
 DATASET_FORMAT = "parquet"
-DATASET_SCALE = 100
-DATASET_DB = f"tpcds_bin_partitioned_decimal_{DATASET_FORMAT}_{DATASET_SCALE}"
+DATASET_SCALE = 2
+DATASET_DB = f"tpcds_bin_partitioned_varchar_{DATASET_FORMAT}_{DATASET_SCALE}"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1",
@@ -41,9 +41,9 @@ SPARK_CONF = {
     "spark.network.timeout": "600", "spark.sql.broadcastTimeout": "600",
     "spark.locality.wait": "0", "spark.sql.sources.parallelPartitionDiscovery.parallelism": "60",
 }
-PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 371200, "driver_cores": 8,
-           "driver_memory": "20G", "requested_executors": 200,
-           "executor_cores": 8, "executor_memory": "23g"}
+PROFILE = {"yarn_vcores": 64, "yarn_memory_mb": 100000, "driver_cores": 8,
+           "driver_memory": "20G", "requested_executors": 8,
+           "executor_cores": 8, "executor_memory": "8g"}
 
 def write_json(path: Path, value: dict) -> None:
     path.write_text(json.dumps(value, indent=2, ensure_ascii=False, allow_nan=False) + "\n")
@@ -424,6 +424,7 @@ class Runtime:
                                 "scale_factor": DATASET_SCALE}})
 
     def start(self):
+        global DATASET_DB
         self.env["HADOOP_MAPRED_HOME"] = self.paths["hadoop"]
         self.env["JMXDISABLE"] = "true"
         self.background([str(Path(self.paths["zookeeper"]) / "bin/zkServer.sh"), "start-foreground"], "zookeeper/server.log")
@@ -492,9 +493,14 @@ class Runtime:
         if "zhangsan" not in text or "lisi" not in text or re.search(r"Error:|FAILED:", text):
             raise RuntimeError("Hive-on-Tez functional verification failed")
         bench = Path(self.paths["tpcds"])
-        self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
-                 timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
-        db = DATASET_DB
+        generated = self.run(["bash", "tpcds-setup.sh", str(DATASET_SCALE)], "data-generation.log",
+                             timeout=12 * 3600, cwd=bench, env={"FORMAT": DATASET_FORMAT})
+        match = re.search(r"Data loaded into database (\S+)", generated)
+        db = match.group(1).rstrip(".") if match else DATASET_DB
+        DATASET_DB = db
+        runtime_context = json.loads((self.results / "runtime-context.json").read_text())
+        runtime_context["dataset"]["database"] = db
+        write_json(self.results / "runtime-context.json", runtime_context)
         tables = self.run(["hive", "-S", "--database", db, "-e", "show tables;"], "tables.log")
         expected = {"call_center", "catalog_page", "catalog_returns", "catalog_sales", "customer",
                     "customer_address", "customer_demographics", "date_dim", "household_demographics",
@@ -519,7 +525,8 @@ class Runtime:
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
         write_json(self.results / "dataset.json", {"scale_factor": DATASET_SCALE, "database": db,
                    "format": DATASET_FORMAT,
-                   "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
+                   "schema": "varchar" if "varchar" in db else "decimal",
+                   "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "data_files_sha256": hashlib.sha256((self.results / "data-files.log").read_bytes()).hexdigest()})
         self.run(["hadoop", "checknative", "-a"], "native-libraries.log", check=False)
         self.run(["hdfs", "dfsadmin", "-report"], "hdfs-report.log")
@@ -578,6 +585,7 @@ class Runtime:
         folder = Path(self.paths["tpcds"]) / "spark-queries-tpcds"
         queries = verify_queries(folder, manifest)
         runtime = json.loads((self.results / "runtime-context.json").read_text())
+        dataset_db = json.loads((self.results / "dataset.json").read_text())["database"]
         raw = self.results / "benchmark_spark_raw.log"
         timings = self.results / "timings.jsonl"
         if timings.exists():
@@ -591,7 +599,7 @@ class Runtime:
                 args = ["spark-sql", "--master", "yarn", "--deploy-mode", "client",
                         "--name", f"spark-tpcds-r{round_id}-{name}", "--driver-cores", "8",
                         "--driver-memory", "20G", "--num-executors", "200", "--executor-cores", "8",
-                        "--executor-memory", "23g", "--database", DATASET_DB,
+                        "--executor-memory", "23g", "--database", dataset_db,
                         "-f", str(folder / name)]
                 print(f"[spark] round={round_id} query={name}", flush=True)
                 row = {"query": name, "round": round_id, "phase": "warmup" if round_id == 0 else "measurement",

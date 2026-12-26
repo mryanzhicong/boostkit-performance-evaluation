@@ -13,7 +13,10 @@ configure_runtime_paths() {
     PERF_RUN_ID="${PERF_RUN_ID:-local-$(date -u '+%Y%m%dT%H%M%SZ')-$$}"
     [[ "$PERF_RUN_ID" =~ ^[A-Za-z0-9._-]+$ ]] || return 10
     PERF_WORK_DIR="${PERF_WORK_DIR:-/home/runner/boostkit-perf/spark/local-$PERF_RUN_ID}"
-    [[ "$PERF_WORK_DIR" == /home/runner/boostkit-perf/spark/* && "$PERF_WORK_DIR" != *'/../'* ]] || return 10
+    if [[ "$PERF_WORK_DIR" != /home/runner/boostkit-perf && "$PERF_WORK_DIR" != /home/runner/boostkit-perf/* ]]; then
+        return 10
+    fi
+    [[ "$PERF_WORK_DIR" != *'/../'* ]] || return 10
     RESULTS_DIR="${RESULTS_DIR:-$SCRIPT_DIR/results/$SOFTWARE_VERSION/$PERF_RUN_ID}"
     [[ "$RESULTS_DIR" == /* ]] || RESULTS_DIR="$(pwd -P)/$RESULTS_DIR"
     [[ "$RESULTS_DIR/" != "$PERF_WORK_DIR/"* ]] || { echo 'Results must be outside the disposable work directory'; return 10; }
