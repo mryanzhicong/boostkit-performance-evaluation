@@ -105,7 +105,26 @@ jobs:
           for f in /sys/fs/cgroup/system.slice/*/memory.peak; do peak=$(cat "$f" 2>/dev/null); [ -n "$peak" ] && echo "$peak $f"; done 2>/dev/null | sort -rn | head -6
           echo "=== other actor containers running ==="
           docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | head -8
-      - name: Kill-source deep probe
+      - name: Kill-source deep probe v2
+        run: |
+          echo "=== all cron files ==="
+          ls -la /etc/cron.d/ 2>/dev/null || echo "(no /etc/cron.d)"
+          for f in /etc/cron.d/* /var/spool/cron/*; do [ -f "$f" ] && echo "--- $f ---" && cat "$f"; done 2>/dev/null || true
+          echo "=== root crontab ==="
+          crontab -l 2>/dev/null || echo "(none)"
+          echo "=== retest script content ==="
+          head -50 /root/retest-x86-v8-20261225.sh 2>/dev/null || echo "(script gone)"
+          echo "=== sweeper-like processes ==="
+          ps aux | grep -Ei 'sweep|reap|prune|watchdog' | grep -v grep | head -8 || true
+          echo "=== dmesg kill records (latest) ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed process|oom-kill' | tail -14 || true
+          echo "=== stale boostkit containers ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(none)"
+          echo "=== remove stale containers older than 1 day ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' | grep -E 'days?|weeks?' | sed 's/ |.*//' | while read -r c; do echo "removing stale $c"; docker rm -f "$c" 2>/dev/null || true; done
+          echo "=== memory after cleanup ==="
+          free -g
+      - name: Kill-source deep probe OLD
         run: |
           echo "=== all cron files ==="
           ls -la /etc/cron.d/ 2>/dev/null
