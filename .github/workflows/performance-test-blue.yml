@@ -164,7 +164,23 @@ jobs:
       result_run_id: ${{ steps.result_directory.outputs.run_id }}
       result_directory: ${{ steps.result_directory.outputs.value }}
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (attempt 1)
+        id: checkout_1
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry
+        if: steps.checkout_1.outcome == 'failure'
+        run: sleep 60
+      - name: Checkout (attempt 2)
+        if: steps.checkout_1.outcome == 'failure'
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry 2
+        if: steps.checkout_2.outcome == 'failure'
+        run: sleep 120
+      - name: Checkout (attempt 3)
+        if: steps.checkout_2.outcome == 'failure'
+        uses: actions/checkout@v4
       - name: Allocate UTC+8 result directory
         id: result_directory
         shell: bash
@@ -308,7 +324,23 @@ jobs:
       actions: read
       contents: write
     steps:
-      - uses: actions/checkout@v4
+      - name: Checkout (attempt 1)
+        id: checkout_1
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry
+        if: steps.checkout_1.outcome == 'failure'
+        run: sleep 60
+      - name: Checkout (attempt 2)
+        if: steps.checkout_1.outcome == 'failure'
+        uses: actions/checkout@v4
+        continue-on-error: true
+      - name: Wait before checkout retry 2
+        if: steps.checkout_2.outcome == 'failure'
+        run: sleep 120
+      - name: Checkout (attempt 3)
+        if: steps.checkout_2.outcome == 'failure'
+        uses: actions/checkout@v4
       - name: Require successful architecture uploads
         env:
           X86_UPLOAD_RESULT: ${{ needs.upload_x86.result }}
