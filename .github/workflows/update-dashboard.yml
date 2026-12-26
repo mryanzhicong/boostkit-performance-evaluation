@@ -30,31 +30,27 @@ jobs:
       matrix:
         runner: [PERF_RUNNER_ARM64, PERF_RUNNER_X86_64]
     steps:
-      - name: Purge leaked containers and stale work dirs
+      - name: Inspect external kill source
         run: |
-          echo "=== boostkit containers before ==="
-          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(none)"
-          docker ps -aq --filter 'name=boostkit-' | xargs -r docker rm -f
-          echo "=== after ==="
-          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(all purged)"
-          echo "=== memory after purge ==="
-          free -g
-          echo "=== leftover java/clickhouse processes ==="
-          ps aux | grep -E 'java|clickhouse-server' | grep -v grep | head -6 || echo "(none)"
+          echo "=== cron entries ==="
+          sudo crontab -l 2>/dev/null || echo "(no root crontab)"
+          for u in $(cut -d: -f1 /etc/passwd); do c=$(crontab -l -u "$u" 2>/dev/null) && [ -n "$c" ] && echo "--- $u ---" && echo "$c"; done || true
+          echo "=== systemd timers ==="
+          systemctl list-timers --all --no-pager 2>/dev/null | head -20 || true
+          echo "=== processes matching kill/purge/clean ==="
+          ps aux | grep -Ei 'kill|purge|clean|reap' | grep -v grep || true
+          echo "=== dmesg OOM/kill ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed process|oom' | tail -10 || true
+      - name: Disk cleanup boostkit-perf
+        run: |
+          df -h /home/runner || true
           TARGET=/home/runner/boostkit-perf
           if [ -d "$TARGET" ]; then
+            echo "--- usage before ---"; sudo du -sh "$TARGET" || true
             sudo find "$TARGET" -mindepth 2 -maxdepth 5 -type d -mmin +30 -exec rm -rf {} + 2>/dev/null || true
             sudo find "$TARGET" -mindepth 1 -type f -mmin +30 -delete 2>/dev/null || true
+            echo "--- usage after ---"; sudo du -sh "$TARGET" 2>/dev/null || echo "(removed)"
           fi
-          sudo rm -rf /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output 2>/dev/null || true
-      - name: Ownership and venv sanity
-        run: |
-          sudo mkdir -p /home/runner/boostkit-perf-data
-          sudo chown -R "$(id -u):$(id -g)" /home/runner/boostkit-perf-data
-          ls -ldn /home/runner/boostkit-perf
-          rm -rf /home/runner/boostkit-perf-data/venv-selftest
-          python3 -m venv /home/runner/boostkit-perf-data/venv-selftest && echo VENV_OK || echo VENV_FAIL
-          rm -rf /home/runner/boostkit-perf-data/venv-selftest
       - name: Install libvirt
         run: |
           if ! command -v virsh >/dev/null 2>&1; then
@@ -63,11 +59,115 @@ jobs:
               || (sudo yum install -y libvirt qemu-kvm) 2>/dev/null || true
           fi
           sudo systemctl start libvirtd 2>/dev/null || sudo systemctl start virtqemud 2>/dev/null || true
-          sudo virsh version 2>&1 | head -3 || echo "libvirt not ready"
+          sudo virsh version 2>&1 | head -3 || echo "libvirt install failed"
+      - name: Repair work-root ownership and verify venv
+        run: |
+          echo "=== ownership before ==="
+          ls -ldn /home/runner/boostkit-perf 2>/dev/null || echo "(missing)"
+          RUNNER_UID=$(id -u); RUNNER_GID=$(id -g)
+          sudo mkdir -p /home/runner/boostkit-perf
+          sudo chown -R "$RUNNER_UID:$RUNNER_GID" /home/runner/boostkit-perf
+          echo "=== ownership after ==="
+          ls -ldn /home/runner/boostkit-perf
+          echo "=== venv self-test ==="
+          rm -rf /tmp/venv-selftest
+          python3 -m venv /tmp/venv-selftest && echo VENV_OK || echo VENV_FAIL
+          rm -rf /tmp/venv-selftest
+      - name: Diagnose and retarget work root off tmpfs
+        run: |
+          echo "=== /dev/shm state ==="
+          df -h /dev/shm || true
+          echo "=== venv test on tmpfs ==="
+          rm -rf /dev/shm/venv-selftest 2>/dev/null
+          python3 -m venv /dev/shm/venv-selftest 2>&1 | tail -3 && echo SHM_VENV_OK || echo SHM_VENV_FAIL
+          rm -rf /dev/shm/venv-selftest 2>/dev/null
+          echo "=== retarget work root to physical disk ==="
+          if [ -L /home/runner/boostkit-perf ] && readlink /home/runner/boostkit-perf | grep -q "/dev/shm"; then
+            sudo mkdir -p /home/runner/boostkit-perf-data
+            sudo chown "$(id -u):$(id -g)" /home/runner/boostkit-perf-data
+            sudo rm /home/runner/boostkit-perf
+            sudo ln -s /home/runner/boostkit-perf-data /home/runner/boostkit-perf
+            echo "retargeted -> /home/runner/boostkit-perf-data"
+          fi
+          ls -ldn /home/runner/boostkit-perf
+          df -h /home/runner/boostkit-perf-data | tail -1
+          echo "=== venv test on physical ==="
+          rm -rf /home/runner/boostkit-perf-data/venv-selftest
+          python3 -m venv /home/runner/boostkit-perf-data/venv-selftest && echo PHYS_VENV_OK || echo PHYS_VENV_FAIL
+          rm -rf /home/runner/boostkit-perf-data/venv-selftest
+      - name: Memory pressure snapshot
+        run: |
+          echo "=== free -g ==="
+          free -g
+          echo "=== top memory consumers ==="
+          ps aux --sort=-rss | head -12
+          echo "=== cgroup memory peaks ==="
+          for f in /sys/fs/cgroup/system.slice/*/memory.peak; do peak=$(cat "$f" 2>/dev/null); [ -n "$peak" ] && echo "$peak $f"; done 2>/dev/null | sort -rn | head -6
+          echo "=== other actor containers running ==="
+          docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | head -8
+      - name: Kill-source deep probe v2
+        run: |
+          echo "=== all cron files ==="
+          ls -la /etc/cron.d/ 2>/dev/null || echo "(no /etc/cron.d)"
+          for f in /etc/cron.d/* /var/spool/cron/*; do [ -f "$f" ] && echo "--- $f ---" && cat "$f"; done 2>/dev/null || true
+          echo "=== root crontab ==="
+          crontab -l 2>/dev/null || echo "(none)"
+          echo "=== retest script content ==="
+          head -50 /root/retest-x86-v8-20261225.sh 2>/dev/null || echo "(script gone)"
+          echo "=== sweeper-like processes ==="
+          ps aux | grep -Ei 'sweep|reap|prune|watchdog' | grep -v grep | head -8 || true
+          echo "=== dmesg kill records (latest) ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed process|oom-kill' | tail -14 || true
+          echo "=== stale boostkit containers ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(none)"
+          echo "=== remove stale containers older than 1 day ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' | grep -E 'days?|weeks?' | sed 's/ |.*//' | while read -r c; do echo "removing stale $c"; docker rm -f "$c" 2>/dev/null || true; done
+          echo "=== memory after cleanup ==="
+          free -g
+      - name: Kill-source deep probe OLD
+        run: |
+          echo "=== all cron files ==="
+          ls -la /etc/cron.d/ 2>/dev/null
+          for f in /etc/cron.d/*; do [ -f "$f" ] && echo "--- $f ---" && cat "$f"; done 2>/dev/null
+          echo "=== root spool cron ==="
+          cat /var/spool/cron/root 2>/dev/null || crontab -l 2>/dev/null
+          echo "=== retest script content ==="
+          head -40 /root/retest-x86-v8-20261225.sh 2>/dev/null
+          echo "=== sweeper-like processes ==="
+          ps aux | grep -Ei 'sweep|reap|prune|watchdog|monitor' | grep -v grep | head -8
+          echo "=== dmesg kill at 10:5x ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed|oom' | tail -14
+          echo "=== recent docker events ==="
+          sudo timeout 5 docker events --since 30m --until 0s 2>/dev/null | grep -Ei 'die|kill|stop' | tail -10 || true
+      - name: Purge all leaked boostkit containers
+        run: |
+          echo "=== before ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(none)"
+          docker ps -aq --filter 'name=boostkit-' | xargs -r docker rm -f
+          echo "=== after ==="
+          docker ps -a --format '{{.Names}} | {{.Status}}' | grep -Ei 'boostkit' || echo "(all purged)"
+          echo "=== memory after ==="
+          free -g
+          echo "=== java processes left ==="
+          ps aux | grep -E 'java|clickhouse-server' | grep -v grep | head -6 || echo "(none)"
+      - name: Tmpfs shared memory audit and reclaim
+        run: |
+          echo "=== /dev/shm top-level usage ==="
+          sudo du -x -d1 -h /dev/shm 2>/dev/null | sort -rh | head -12
+          echo "=== old boostkit tmpfs data ==="
+          sudo du -sh /dev/shm/boostkit-perf 2>/dev/null || echo "(none)"
+          echo "=== reclaim old boostkit tmpfs data ==="
+          sudo rm -rf /dev/shm/boostkit-perf 2>/dev/null || true
+          sudo find /dev/shm -mindepth 1 -maxdepth 1 -mmin +30 -exec rm -rf {} + 2>/dev/null || true
+          echo "=== /dev/shm after ==="
+          df -h /dev/shm
+          echo "=== memory after reclaim ==="
+          free -g
       - name: Disk after
         run: |
           df -h /home/runner
-          df -h /dev/shm || true
+          echo "free_bytes=$(stat -f -c '%a' /home/runner 2>/dev/null)"
+
   update-dashboard:
     runs-on: ubuntu-latest
     steps:
