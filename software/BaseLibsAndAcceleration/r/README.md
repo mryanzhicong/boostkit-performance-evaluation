@@ -139,3 +139,273 @@ PERF_REPS=5 bash r_test.sh --results-dir /tmp/r-results
 
 R 采用 GPL-2 / GPL-3（见源码包 `COPYING`）；本目录自写的 benchmark 脚本与适配脚本跟随仓库
 既有用例的 MIT 许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43598114774-1`（结果目录时间 2026-11-14 21:13:47 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43598114774（attempt 1）
+- 版本记录时间：`2026-11-14T13:11:50Z`
+- 版本：请求 `4.6.2` / 实际 `4.6.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：r 4.6.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/r/4.6.2/2026-11-14-21-13-47_43598114774-1/aarch64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### crossprod_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossprod_large | 0.815269 | s | 越小越好 |
+| crossprod_large_rss | 79.891 | MiB | 越小越好 |
+
+#### crossprod_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossprod_small | 0.164582 | s | 越小越好 |
+| crossprod_small_rss | 50.59 | MiB | 越小越好 |
+
+#### lapply_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| lapply_large | 0.665161 | s | 越小越好 |
+| lapply_large_rss | 126.414 | MiB | 越小越好 |
+
+#### lapply_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| lapply_small | 0.214651 | s | 越小越好 |
+| lapply_small_rss | 68.898 | MiB | 越小越好 |
+
+#### matvec_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matvec_large | 0.164582 | s | 越小越好 |
+| matvec_large_rss | 81.289 | MiB | 越小越好 |
+
+#### matvec_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matvec_small | 0.114859 | s | 越小越好 |
+| matvec_small_rss | 50.75 | MiB | 越小越好 |
+
+#### paste_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| paste_large | 0.665529 | s | 越小越好 |
+| paste_large_rss | 156.918 | MiB | 越小越好 |
+
+#### paste_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| paste_small | 0.214731 | s | 越小越好 |
+| paste_small_rss | 78.113 | MiB | 越小越好 |
+
+#### rowsum_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rowsum_large | 0.214696 | s | 越小越好 |
+| rowsum_large_rss | 108.844 | MiB | 越小越好 |
+
+#### rowsum_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rowsum_small | 0.164629 | s | 越小越好 |
+| rowsum_small_rss | 77.914 | MiB | 越小越好 |
+
+#### solve_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| solve_large | 0.565 | s | 越小越好 |
+| solve_large_rss | 84.617 | MiB | 越小越好 |
+
+#### solve_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| solve_small | 0.164567 | s | 越小越好 |
+| solve_small_rss | 51.609 | MiB | 越小越好 |
+
+#### sort_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_large | 0.51497 | s | 越小越好 |
+| sort_large_rss | 168.824 | MiB | 越小越好 |
+
+#### sort_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_small | 0.214841 | s | 越小越好 |
+| sort_small_rss | 77.273 | MiB | 越小越好 |
+
+#### vector_arith_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| vector_arith_large | 0.565411 | s | 越小越好 |
+| vector_arith_large_rss | 428.242 | MiB | 越小越好 |
+
+#### vector_arith_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| vector_arith_small | 0.264708 | s | 越小越好 |
+| vector_arith_small_rss | 141.809 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42526868912-1`（结果目录时间 2026-11-09 05:53:49 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42526868912（attempt 1）
+- 版本记录时间：`2026-11-08T21:50:03Z`
+- 版本：请求 `4.6.2` / 实际 `4.6.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：r 4.6.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/r/4.6.2/2026-11-09-05-53-49_42526868912-1/x86_64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### crossprod_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossprod_large | 0.866109 | s | 越小越好 |
+| crossprod_large_rss | 80.805 | MiB | 越小越好 |
+
+#### crossprod_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossprod_small | 0.164774 | s | 越小越好 |
+| crossprod_small_rss | 51.211 | MiB | 越小越好 |
+
+#### lapply_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| lapply_large | 0.715896 | s | 越小越好 |
+| lapply_large_rss | 127.379 | MiB | 越小越好 |
+
+#### lapply_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| lapply_small | 0.265003 | s | 越小越好 |
+| lapply_small_rss | 69.828 | MiB | 越小越好 |
+
+#### matvec_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matvec_large | 0.164818 | s | 越小越好 |
+| matvec_large_rss | 82.18 | MiB | 越小越好 |
+
+#### matvec_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matvec_small | 0.114693 | s | 越小越好 |
+| matvec_small_rss | 51.641 | MiB | 越小越好 |
+
+#### paste_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| paste_large | 0.615688 | s | 越小越好 |
+| paste_large_rss | 157.91 | MiB | 越小越好 |
+
+#### paste_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| paste_small | 0.214885 | s | 越小越好 |
+| paste_small_rss | 79.031 | MiB | 越小越好 |
+
+#### rowsum_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rowsum_large | 0.214947 | s | 越小越好 |
+| rowsum_large_rss | 109.703 | MiB | 越小越好 |
+
+#### rowsum_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rowsum_small | 0.164826 | s | 越小越好 |
+| rowsum_small_rss | 78.816 | MiB | 越小越好 |
+
+#### solve_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| solve_large | 0.4653 | s | 越小越好 |
+| solve_large_rss | 85.801 | MiB | 越小越好 |
+
+#### solve_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| solve_small | 0.164782 | s | 越小越好 |
+| solve_small_rss | 52.617 | MiB | 越小越好 |
+
+#### sort_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_large | 0.415274 | s | 越小越好 |
+| sort_large_rss | 169.695 | MiB | 越小越好 |
+
+#### sort_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_small | 0.214872 | s | 越小越好 |
+| sort_small_rss | 77.988 | MiB | 越小越好 |
+
+#### vector_arith_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| vector_arith_large | 0.565621 | s | 越小越好 |
+| vector_arith_large_rss | 429.098 | MiB | 越小越好 |
+
+#### vector_arith_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| vector_arith_small | 0.264956 | s | 越小越好 |
+| vector_arith_small_rss | 142.625 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

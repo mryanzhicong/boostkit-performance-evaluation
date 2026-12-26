@@ -300,3 +300,233 @@ docker rm -f "${SIMDJSON_CONTAINER_NAME}"
   该累加导致两条实现舍入不同、上游报 `result incorrect`（首次 aarch64 运行失败即此原因）。
   用例在 harness 中加 `-ffp-contract=off` 消除该差异；解析器的严格性不变——任何
   `error_occurred` 行仍然让 test 阶段 `return 50`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`45606958447-1`（结果目录时间 2026-11-25 20:05:51 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45606958447（attempt 1）
+- 版本记录时间：`2026-11-25T11:46:06Z`
+- 版本：请求 `4.6.11` / 实际 `4.6.11`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：benchmark_min_time=1s、parse_iterations=1000、reps=5、variant=base、warmups=1
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：google_benchmark 1.9.5、simdjson 4.6.11、simdjson_data 351949906abde446f0314bf79606fb5d884f5be7
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/simdjson/4.6.11/2026-11-25-20-05-51_45606958447-1/aarch64/normalized_result.json）
+
+指标总数：66 项（全部列出，无截断）
+
+#### bench_dom_api
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_dom_api_error_code_twitter_count_ns | 22.608604 | ns | 越小越好 |
+| bench_dom_api_error_code_twitter_default_profile_ns | 18621.975026 | ns | 越小越好 |
+| bench_dom_api_error_code_twitter_image_sizes_ns | 7912.756699 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_load_scan_ns | 216097.024691 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_load_size_scan_ns | 184411.925711 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_scan_ns | 36704.968258 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_size_scan_ns | 5542.412778 | ns | 越小越好 |
+| bench_dom_api_numbers_load_scan_ns | 230895.434211 | ns | 越小越好 |
+| bench_dom_api_numbers_load_size_scan_ns | 226489.705549 | ns | 越小越好 |
+| bench_dom_api_numbers_scan_ns | 51147.680926 | ns | 越小越好 |
+| bench_dom_api_numbers_size_scan_ns | 47348.671428 | ns | 越小越好 |
+| bench_dom_api_numbers_type_exceptions_scan_ns | 11874.637845 | ns | 越小越好 |
+| bench_dom_api_numbers_type_exceptions_size_scan_ns | 6909.004851 | ns | 越小越好 |
+| bench_dom_api_numbers_type_scan_ns | 57137.036477 | ns | 越小越好 |
+| bench_dom_api_numbers_type_size_scan_ns | 41834.05424 | ns | 越小越好 |
+| bench_dom_api_parse_surrogate_pairs_ns | 186.284018 | ns | 越小越好 |
+| bench_dom_api_recover_one_string_ns | 1.53914 | ns | 越小越好 |
+| bench_dom_api_serialize_big_string_to_string_ns | 30824.237459 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_ns | 433324.760136 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_string_builder_ns | 423497.160568 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_to_string_ns | 433414.10908 | ns | 越小越好 |
+| bench_dom_api_twitter_count_ns | 19.621803 | ns | 越小越好 |
+| bench_dom_api_twitter_default_profile_ns | 14395.305345 | ns | 越小越好 |
+| bench_dom_api_twitter_image_sizes_ns | 5666.722744 | ns | 越小越好 |
+
+#### bench_ondemand
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_ondemand_accessor_deep_runtime_at_path_deep_ns | 492.687768 | ns | 越小越好 |
+| bench_ondemand_accessor_nested_runtime_at_path_nested_ns | 395.664147 | ns | 越小越好 |
+| bench_ondemand_accessor_simple_runtime_at_path_simple_ns | 327.899638 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_dom_THREADED_ns | 172108.448877 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_dom_UNTHREADED_ns | 172519.92877 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_ondemand_THREADED_ns | 130382.297211 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_ondemand_UNTHREADED_ns | 130273.1645 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_dom_json_pointer_ns | 325997.198512 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_dom_ns | 320438.022659 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_ondemand_json_pointer_ns | 255903.539269 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_ondemand_ns | 242239.912434 | ns | 越小越好 |
+| bench_ondemand_find_tweet_simdjson_dom_ns | 308613.446562 | ns | 越小越好 |
+| bench_ondemand_find_tweet_simdjson_ondemand_ns | 188963.136509 | ns | 越小越好 |
+| bench_ondemand_json2msgpack_simdjson_dom_ns | 519813.63252 | ns | 越小越好 |
+| bench_ondemand_json2msgpack_simdjson_ondemand_ns | 429182.751572 | ns | 越小越好 |
+| bench_ondemand_kostya_simdjson_dom_ns | 96491635.625 | ns | 越小越好 |
+| bench_ondemand_kostya_simdjson_ondemand_ns | 73707941.428572 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_dom_THREADED_ns | 4968967.096774 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_dom_UNTHREADED_ns | 7223710.0 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_ondemand_THREADED_ns | 3576034.932432 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_ondemand_UNTHREADED_ns | 5550924.945055 | ns | 越小越好 |
+| bench_ondemand_large_random_simdjson_dom_ns | 84618315.294118 | ns | 越小越好 |
+| bench_ondemand_large_random_simdjson_ondemand_ns | 61501232.5 | ns | 越小越好 |
+| bench_ondemand_partial_tweets_simdjson_dom_ns | 323259.490901 | ns | 越小越好 |
+| bench_ondemand_partial_tweets_simdjson_ondemand_ns | 244172.909976 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_dom_ns | 316162.96673 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_ondemand_forward_only_ns | 241891.014075 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_ondemand_ns | 242135.007187 | ns | 越小越好 |
+
+#### bench_parse_call
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_parse_call_document_parse_error_code_ns | 142.034597 | ns | 越小越好 |
+| bench_parse_call_document_parse_exception_ns | 142.411423 | ns | 越小越好 |
+| bench_parse_call_fast_minify_gsoc_ns | 638782.965328 | ns | 越小越好 |
+| bench_parse_call_fast_minify_twitter_ns | 121118.089776 | ns | 越小越好 |
+| bench_parse_call_parse_gsoc_ns | 1202019.856522 | ns | 越小越好 |
+| bench_parse_call_parse_twitter_ns | 279948.357503 | ns | 越小越好 |
+| bench_parse_call_parser_parse_error_code_ns | 43.817341 | ns | 越小越好 |
+| bench_parse_call_parser_parse_exception_ns | 43.516411 | ns | 越小越好 |
+| bench_parse_call_unicode_validate_twitter_ns | 33242.475424 | ns | 越小越好 |
+
+#### dom_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_citm_catalog_gb_per_s | 2.540424 | GB/s | 越大越好 |
+| dom_parse_citm_catalog_stage1_gb_per_s | 4.543265 | GB/s | 越大越好 |
+| dom_parse_twitter_gb_per_s | 2.220056 | GB/s | 越大越好 |
+| dom_parse_twitter_stage1_gb_per_s | 3.96608 | GB/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| dom_parse_stream_amazon_cellphones_gb_per_s | dom_parse_stream | 2.05868 | GB/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48822063939-1`（结果目录时间 2026-12-12 00:33:08 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48822063939（attempt 1）
+- 版本记录时间：`2026-12-11T16:12:54Z`
+- 版本：请求 `4.6.11` / 实际 `4.6.11`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：benchmark_min_time=1s、parse_iterations=1000、reps=5、variant=base、warmups=1
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：google_benchmark 1.9.5、simdjson 4.6.11、simdjson_data 351949906abde446f0314bf79606fb5d884f5be7
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/simdjson/4.6.11/2026-12-12-00-33-08_48822063939-1/x86_64/normalized_result.json）
+
+指标总数：66 项（全部列出，无截断）
+
+#### bench_dom_api
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_dom_api_error_code_twitter_count_ns | 20.824285 | ns | 越小越好 |
+| bench_dom_api_error_code_twitter_default_profile_ns | 12435.128817 | ns | 越小越好 |
+| bench_dom_api_error_code_twitter_image_sizes_ns | 6181.715784 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_load_scan_ns | 133297.2526 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_load_size_scan_ns | 120428.532582 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_scan_ns | 15981.167251 | ns | 越小越好 |
+| bench_dom_api_numbers_exceptions_size_scan_ns | 3968.113089 | ns | 越小越好 |
+| bench_dom_api_numbers_load_scan_ns | 187491.66121 | ns | 越小越好 |
+| bench_dom_api_numbers_load_size_scan_ns | 182425.457426 | ns | 越小越好 |
+| bench_dom_api_numbers_scan_ns | 70100.48981 | ns | 越小越好 |
+| bench_dom_api_numbers_size_scan_ns | 68365.959762 | ns | 越小越好 |
+| bench_dom_api_numbers_type_exceptions_scan_ns | 13213.969366 | ns | 越小越好 |
+| bench_dom_api_numbers_type_exceptions_size_scan_ns | 6213.526471 | ns | 越小越好 |
+| bench_dom_api_numbers_type_scan_ns | 64605.777665 | ns | 越小越好 |
+| bench_dom_api_numbers_type_size_scan_ns | 60221.413971 | ns | 越小越好 |
+| bench_dom_api_parse_surrogate_pairs_ns | 122.442308 | ns | 越小越好 |
+| bench_dom_api_recover_one_string_ns | 1.622406 | ns | 越小越好 |
+| bench_dom_api_serialize_big_string_to_string_ns | 24347.706658 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_ns | 318654.853846 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_string_builder_ns | 307219.578502 | ns | 越小越好 |
+| bench_dom_api_serialize_twitter_to_string_ns | 317051.74683 | ns | 越小越好 |
+| bench_dom_api_twitter_count_ns | 15.707885 | ns | 越小越好 |
+| bench_dom_api_twitter_default_profile_ns | 8912.825855 | ns | 越小越好 |
+| bench_dom_api_twitter_image_sizes_ns | 4352.334765 | ns | 越小越好 |
+
+#### bench_ondemand
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_ondemand_accessor_deep_runtime_at_path_deep_ns | 291.097734 | ns | 越小越好 |
+| bench_ondemand_accessor_nested_runtime_at_path_nested_ns | 242.193314 | ns | 越小越好 |
+| bench_ondemand_accessor_simple_runtime_at_path_simple_ns | 201.112409 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_dom_THREADED_ns | 83409.163703 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_dom_UNTHREADED_ns | 83092.843877 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_ondemand_THREADED_ns | 67002.368903 | ns | 越小越好 |
+| bench_ondemand_amazon_cellphones_simdjson_ondemand_UNTHREADED_ns | 67500.227454 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_dom_json_pointer_ns | 171967.809712 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_dom_ns | 163755.514818 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_ondemand_json_pointer_ns | 114511.326824 | ns | 越小越好 |
+| bench_ondemand_distinct_user_id_simdjson_ondemand_ns | 99252.071342 | ns | 越小越好 |
+| bench_ondemand_find_tweet_simdjson_dom_ns | 156180.13251 | ns | 越小越好 |
+| bench_ondemand_find_tweet_simdjson_ondemand_ns | 67467.496566 | ns | 越小越好 |
+| bench_ondemand_json2msgpack_simdjson_dom_ns | 308334.146967 | ns | 越小越好 |
+| bench_ondemand_json2msgpack_simdjson_ondemand_ns | 242252.64449 | ns | 越小越好 |
+| bench_ondemand_kostya_simdjson_dom_ns | 62787381.153846 | ns | 越小越好 |
+| bench_ondemand_kostya_simdjson_ondemand_ns | 41315876.738095 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_dom_THREADED_ns | 5749456.877907 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_dom_UNTHREADED_ns | 3603643.454327 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_ondemand_THREADED_ns | 5210034.948424 | ns | 越小越好 |
+| bench_ondemand_large_amazon_cellphones_simdjson_ondemand_UNTHREADED_ns | 3028068.09761 | ns | 越小越好 |
+| bench_ondemand_large_random_simdjson_dom_ns | 64778331.260869 | ns | 越小越好 |
+| bench_ondemand_large_random_simdjson_ondemand_ns | 40323430.783784 | ns | 越小越好 |
+| bench_ondemand_partial_tweets_simdjson_dom_ns | 166059.510847 | ns | 越小越好 |
+| bench_ondemand_partial_tweets_simdjson_ondemand_ns | 105915.216541 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_dom_ns | 159069.230464 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_ondemand_forward_only_ns | 106504.741361 | ns | 越小越好 |
+| bench_ondemand_top_tweet_simdjson_ondemand_ns | 104018.917566 | ns | 越小越好 |
+
+#### bench_parse_call
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bench_parse_call_document_parse_error_code_ns | 113.198003 | ns | 越小越好 |
+| bench_parse_call_document_parse_exception_ns | 110.92193 | ns | 越小越好 |
+| bench_parse_call_fast_minify_gsoc_ns | 169363.897863 | ns | 越小越好 |
+| bench_parse_call_fast_minify_twitter_ns | 29624.336511 | ns | 越小越好 |
+| bench_parse_call_parse_gsoc_ns | 515789.912818 | ns | 越小越好 |
+| bench_parse_call_parse_twitter_ns | 140292.179262 | ns | 越小越好 |
+| bench_parse_call_parser_parse_error_code_ns | 33.793118 | ns | 越小越好 |
+| bench_parse_call_parser_parse_exception_ns | 33.458032 | ns | 越小越好 |
+| bench_parse_call_unicode_validate_twitter_ns | 14058.550194 | ns | 越小越好 |
+
+#### dom_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_citm_catalog_gb_per_s | 4.077431 | GB/s | 越大越好 |
+| dom_parse_citm_catalog_stage1_gb_per_s | 15.177806 | GB/s | 越大越好 |
+| dom_parse_twitter_gb_per_s | 4.508664 | GB/s | 越大越好 |
+| dom_parse_twitter_stage1_gb_per_s | 13.388348 | GB/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| dom_parse_stream_amazon_cellphones_gb_per_s | dom_parse_stream | 4.61182 | GB/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

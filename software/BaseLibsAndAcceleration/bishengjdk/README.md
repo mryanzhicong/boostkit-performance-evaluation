@@ -106,3 +106,69 @@ bash software/Toolchain/bishengjdk/bishengjdk_test.sh --version 21.0.9 --variant
 ```
 
 可用 `--results-dir <目录>` 指定持久结果目录，或用 `--keep-workdir` 保留构建树。独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；不指定时调优版结果位于该版本下的 `optimized/` 子目录。目前调优版只验证入口与明确失败行为，不执行性能测试；正式工作流中调优版归档到 `Toolchain/bishengjdk/21.0.9/optimized/<时间戳_Run ID>/`，且不会更新基础版的 `baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43261442723-1`（结果目录时间 2026-11-13 04:16:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43261442723（attempt 1）
+- 版本记录时间：`2026-11-12T20:11:32Z`
+- 版本：请求 `21.0.9` / 实际 `21.0.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：JMH 1.37
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/bishengjdk/21.0.9/2026-11-13-04-16-04_43261442723-1/aarch64/normalized_result.json）
+
+指标总数：4 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testScalarAbsDiffDouble | 1619.373740390983 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testScalarAbsDiffFloat | 1593.9571054113842 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testVectorAbsDiffDouble | 166.2937573242744 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testVectorAbsDiffFloat | 90.69546714358528 | ns/op | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43261442723-1`（结果目录时间 2026-11-13 04:16:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43261442723（attempt 1）
+- 版本记录时间：`2026-11-12T20:11:20Z`
+- 版本：请求 `21.0.9` / 实际 `21.0.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：JMH 1.37
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/bishengjdk/21.0.9/2026-11-13-04-16-04_43261442723-1/x86_64/normalized_result.json）
+
+指标总数：4 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testScalarAbsDiffDouble | 2220.6610403956824 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testScalarAbsDiffFloat | 2192.7669959700042 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testVectorAbsDiffDouble | 167.41023232445755 | ns/op | 越小越好 |
+| org.openjdk.bench.vm.compiler.FloatingScalarVectorAbsDiff.testVectorAbsDiffFloat | 91.41739177664522 | ns/op | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

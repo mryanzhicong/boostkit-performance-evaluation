@@ -195,3 +195,177 @@ cp -a software/Toolchain/nextjs /tmp/nextjs-case
   所有资产仍会被 SHA-256/SHA-512 校验，镜像被篡改会导致构建失败。
 * 并发跑其它用例会带来测量噪声（共享资源），此时样本离散度会变差，应按 `stdev`
   判断是否需要重跑，而不是只看中位数。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43586871093-1`（结果目录时间 2026-11-14 18:55:35 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43586871093（attempt 1）
+- 版本记录时间：`2026-11-14T10:48:31Z`
+- 版本：请求 `16.4.3` / 实际 `16.4.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：nextjs 16.4.3、nodejs 22.23.4、react 19.3.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/nextjs/16.4.3/2026-11-14-18-55-35_43586871093-1/aarch64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### build_dynamic_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_dynamic_500 | 5.197076 | s | 越小越好 |
+| build_dynamic_500_rss | 2488.348 | MiB | 越小越好 |
+
+#### build_incremental_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_incremental_1000 | 4.741681 | s | 越小越好 |
+| build_incremental_1000_rss | 4484.258 | MiB | 越小越好 |
+
+#### build_routes_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_routes_500 | 16.136777 | s | 越小越好 |
+| build_routes_500_rss | 2771.48 | MiB | 越小越好 |
+
+#### build_static_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_static_1000 | 7.223855 | s | 越小越好 |
+| build_static_1000_rss | 2524.008 | MiB | 越小越好 |
+
+#### build_static_3000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_static_3000 | 12.266615 | s | 越小越好 |
+| build_static_3000_rss | 2500.059 | MiB | 越小越好 |
+
+#### build_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_upstream | 4.647524 | s | 越小越好 |
+| build_upstream_rss | 2047.332 | MiB | 越小越好 |
+
+#### serve_get_100_dynamic
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_get_100_dynamic | 0.003148 | s | 越小越好 |
+| serve_get_100_dynamic_rss | 120.184 | MiB | 越小越好 |
+
+#### serve_get_100_static
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_get_100_static | 0.000943 | s | 越小越好 |
+| serve_get_100_static_rss | 96.172 | MiB | 越小越好 |
+
+#### serve_startup_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_startup_1000 | 0.313945 | s | 越小越好 |
+| serve_startup_1000_rss | 81.184 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42522289752-1`（结果目录时间 2026-11-09 05:04:30 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42522289752（attempt 1）
+- 版本记录时间：`2026-11-08T20:53:17Z`
+- 版本：请求 `16.4.3` / 实际 `16.4.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：nextjs 16.4.3、nodejs 22.23.4、react 19.3.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/nextjs/16.4.3/2026-11-09-05-04-30_42522289752-1/x86_64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### build_dynamic_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_dynamic_500 | 4.901059 | s | 越小越好 |
+| build_dynamic_500_rss | 1510.289 | MiB | 越小越好 |
+
+#### build_incremental_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_incremental_1000 | 4.615437 | s | 越小越好 |
+| build_incremental_1000_rss | 2463.145 | MiB | 越小越好 |
+
+#### build_routes_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_routes_500 | 14.243624 | s | 越小越好 |
+| build_routes_500_rss | 2368.707 | MiB | 越小越好 |
+
+#### build_static_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_static_1000 | 7.296958 | s | 越小越好 |
+| build_static_1000_rss | 1551.898 | MiB | 越小越好 |
+
+#### build_static_3000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_static_3000 | 11.463003 | s | 越小越好 |
+| build_static_3000_rss | 1554.105 | MiB | 越小越好 |
+
+#### build_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| build_upstream | 4.391429 | s | 越小越好 |
+| build_upstream_rss | 1253.184 | MiB | 越小越好 |
+
+#### serve_get_100_dynamic
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_get_100_dynamic | 0.002586 | s | 越小越好 |
+| serve_get_100_dynamic_rss | 110.953 | MiB | 越小越好 |
+
+#### serve_get_100_static
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_get_100_static | 0.000866 | s | 越小越好 |
+| serve_get_100_static_rss | 95.812 | MiB | 越小越好 |
+
+#### serve_startup_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| serve_startup_1000 | 0.321011 | s | 越小越好 |
+| serve_startup_1000_rss | 80.859 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

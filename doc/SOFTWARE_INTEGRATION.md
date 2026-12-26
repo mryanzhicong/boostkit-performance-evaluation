@@ -480,3 +480,30 @@ bash /home/runner/example-standalone-check/example_test.sh --version 1.0.0 --var
 - `case.yaml` 声明的结果、指标单位、固定参数和实际并发度。
 - 双架构报告是否只对齐同一测试项。
 - 失败测试后的服务退出状态和私有工作目录清理结果。
+
+## 6. 测试成功后把实测指标写进软件 README
+
+软件 README 的「指标与产物」一节只定义指标口径与产物清单，**不含任何实测数值**。每次正式任务
+（Blue 工作流或独立入口）成功后，必须用生成器把该次运行的 `normalized_result.json` 渲染成
+「实测结果」一节，追加到软件 README 的最后面：
+
+```bash
+python3 framework/render_readme_results.py \
+  --case software/<分类>/<软件> \
+  --results <结果目录>/<架构>/normalized_result.json \
+  --repo <owner/name>
+```
+
+`--results` 可以重复传入（每个架构一段），也可以直接给包含 `<架构>/normalized_result.json`
+的运行目录。生成段位于 `<!-- MEASURED-RESULTS:BEGIN -->` 与 `<!-- MEASURED-RESULTS:END -->`
+标记之间，重复运行整段替换、不会叠加；内容包含运行出处（run id、结果目录时间、工作流链接、
+状态、版本、环境、测试工具）和**全部指标值**（不截断、不补零、不手工改动），与 `case.yaml`
+的指标名、单位、方向保持一致。
+
+- README 已有手写「实测结果」时，生成器默认跳过；确需用产物重生成时加 `--replace-existing`
+  整段替换。
+- README 已知限制里写有「无基准数字」的用例，生成器会在落段后把该条改写为指向实测结果的说明；
+  未写实测数值的用例保留原语义。
+- 验收时把 README 末节的指标名/单位/方向与 `case.yaml` 的 `metrics` 对照，任何不一致都按
+  `case.yaml` 修正产物或 README。
+

@@ -143,3 +143,63 @@ bash software/Toolchain/gcc/gcc_test.sh \
 
 测试 GCC 12.5.0 时，将 `--version` 改为 `12.5.0`，并指定独立结果目录。
 需要排查构建时可加 `--keep-workdir` 保留 GCC 源码、构建和安装目录；SPEC 数据仍由停止阶段清理。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43259497056-1`（结果目录时间 2026-11-13 04:08:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43259497056（attempt 1）
+- 版本记录时间：`2026-11-12T18:29:50Z`
+- 版本：请求 `14.4.0` / 实际 `14.4.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：SPEC-CPU2017 1.0.5
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gcc/14.4.0/2026-11-13-04-08-25_43259497056-1/aarch64/normalized_result.json）
+
+指标总数：1 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| SPECrate2017_int_base | 1100.0 | ratio | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43259497056-1`（结果目录时间 2026-11-13 04:08:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43259497056（attempt 1）
+- 版本记录时间：`2026-11-12T18:20:26Z`
+- 版本：请求 `14.4.0` / 实际 `14.4.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：SPEC-CPU2017 1.0.5
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gcc/14.4.0/2026-11-13-04-08-25_43259497056-1/x86_64/normalized_result.json）
+
+指标总数：1 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| SPECrate2017_int_base | 1190.0 | ratio | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

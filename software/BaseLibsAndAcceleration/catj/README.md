@@ -195,3 +195,82 @@ PERF_VARIANT=optimized python3 framework/run_case.py \
   consume roughly 36 MB per sample while the evidence is retained.
 - On a shared Runner other build jobs can inflate timings; a dedicated CI Runner
   should be more stable.
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43600421818-1`（结果目录时间 2026-11-14 21:38:23 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43600421818（attempt 1）
+- 版本记录时间：`2026-11-14T13:36:09Z`
+- 版本：请求 `1.0.4` / 实际 `1.0.4`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：catj 1.0.4、node 22.23.4
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/catj/1.0.4/2026-11-14-21-38-23_43600421818-1/aarch64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### flatten_file_5000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_file_5000.peak_rss_mib | 55.996 | MiB | 越小越好 |
+| flatten_file_5000.throughput_mib_s | 4.628648851435704 | MiB/s | 越大越好 |
+| flatten_file_5000.wall_seconds | 0.128005 | s | 越小越好 |
+
+#### flatten_file_25000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_file_25000.peak_rss_mib | 76.996 | MiB | 越小越好 |
+| flatten_file_25000.throughput_mib_s | 6.982789398263506 | MiB/s | 越大越好 |
+| flatten_file_25000.wall_seconds | 0.432442 | s | 越小越好 |
+
+#### flatten_file_100000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_file_100000.peak_rss_mib | 130.516 | MiB | 越小越好 |
+| flatten_file_100000.throughput_mib_s | 7.872903742929523 | MiB/s | 越大越好 |
+| flatten_file_100000.wall_seconds | 1.548732 | s | 越小越好 |
+
+#### flatten_stdin_5000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_stdin_5000.peak_rss_mib | 52.996 | MiB | 越小越好 |
+| flatten_stdin_5000.throughput_mib_s | 4.449962043096078 | MiB/s | 越大越好 |
+| flatten_stdin_5000.wall_seconds | 0.133145 | s | 越小越好 |
+
+#### flatten_stdin_25000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_stdin_25000.peak_rss_mib | 89.449 | MiB | 越小越好 |
+| flatten_stdin_25000.throughput_mib_s | 6.822436688530809 | MiB/s | 越大越好 |
+| flatten_stdin_25000.wall_seconds | 0.442606 | s | 越小越好 |
+
+#### flatten_stdin_100000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| flatten_stdin_100000.peak_rss_mib | 138.996 | MiB | 越小越好 |
+| flatten_stdin_100000.throughput_mib_s | 7.924490923598431 | MiB/s | 越大越好 |
+| flatten_stdin_100000.wall_seconds | 1.53865 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

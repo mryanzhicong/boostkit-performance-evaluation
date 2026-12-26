@@ -176,3 +176,54 @@ bash software/Toolchain/clang/clang_test.sh \
 
 独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；调优版结果位于该版本
 下的 `optimized/` 子目录。排错时可加 `--keep-workdir` 保留 LLVM 工具链和基准源码。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43569260310-1`（结果目录时间 2026-11-14 15:12:31 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43569260310（attempt 1）
+- 版本记录时间：`2026-11-14T07:07:12Z`
+- 版本：请求 `23.1.4` / 实际 `23.1.4`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：sqlite 3.54.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/clang/23.1.4/2026-11-14-15-12-31_43569260310-1/aarch64/normalized_result.json）
+
+指标总数：15 项（全部列出，无截断）
+
+#### compile
+
+| 负载档位 | median wall time（s） | fastest wall time（s） | artifact size（KiB） |
+|---|---|---|---|
+| -O0 | 0.965 | 0.958 | 1578.0 |
+| -O2 | 11.977 | 11.96 | 1579.7 |
+| -Os | 8.427 | 8.401 | 1179.5 |
+
+> 编译耗时、运行耗时与产物大小均为越小越好。
+
+#### speedtest1
+
+| 负载档位 | median wall time（s） | fastest wall time（s） | artifact size（KiB） |
+|---|---|---|---|
+| 100 | 2.77 | 2.764 | 1314.6 |
+| 500 | 19.981 | 19.882 | 1314.6 |
+
+> 编译耗时、运行耗时与产物大小均为越小越好。
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -110,3 +110,79 @@ bash software/Toolchain/glibc/glibc_test.sh \
 正常结束后清理，结果目录保留。排查构建或测试失败时可加 `--keep-workdir` 保留
 工作目录。Framework 运行时，工作目录由 Framework 分配在
 `/home/runner/boostkit-perf/glibc/<版本>/<架构>/<运行 ID>/`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44541877111-1`（结果目录时间 2026-11-19 22:40:14 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44541877111（attempt 1）
+- 版本记录时间：`2026-11-19T14:38:33Z`
+- 版本：请求 `2.44` / 实际 `2.44`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：glibc-benchtests 2.44
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/glibc/2.44/2026-11-19-22-40-14_44541877111-1/aarch64/normalized_result.json）
+
+指标总数：4 项（全部列出，无截断）
+
+#### memcmp
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| memcmp.length=2048.align1=0.align2=0.result=0 | 23.5289 | ns | 越小越好 |
+| memcmp.length=4096.align1=0.align2=0.result=0 | 44.9083 | ns | 越小越好 |
+
+#### memcpy
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| memcpy.length=2048.align1=0.align2=0.dst_gt_src=0 | 15.5906 | ns | 越小越好 |
+| memcpy.length=4096.align1=0.align2=0.dst_gt_src=0 | 31.1597 | ns | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`44541877111-1`（结果目录时间 2026-11-19 22:40:14 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44541877111（attempt 1）
+- 版本记录时间：`2026-11-19T14:38:16Z`
+- 版本：请求 `2.44` / 实际 `2.44`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：glibc-benchtests 2.44
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/glibc/2.44/2026-11-19-22-40-14_44541877111-1/x86_64/normalized_result.json）
+
+指标总数：4 项（全部列出，无截断）
+
+#### memcmp
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| memcmp.length=2048.align1=0.align2=0.result=0 | 18.4039 | ns | 越小越好 |
+| memcmp.length=4096.align1=0.align2=0.result=0 | 37.0502 | ns | 越小越好 |
+
+#### memcpy
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| memcpy.length=2048.align1=0.align2=0.dst_gt_src=0 | 19.1846 | ns | 越小越好 |
+| memcpy.length=4096.align1=0.align2=0.dst_gt_src=0 | 35.4124 | ns | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

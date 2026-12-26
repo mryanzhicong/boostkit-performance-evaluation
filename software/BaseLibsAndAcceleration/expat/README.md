@@ -128,3 +128,183 @@ bash software/Toolchain/expat/expat_test.sh --results-dir /tmp/expat-results
 - 实体密集语料控制在 30 万次内部实体引用、扩展比约 2.6 倍以内，以避开
   expat 2.9.0 的 billion-laughs 放大保护（`XML_BLAP`）触发阈值；这属于有意的
   安全边界，而不是把解析工作量调小。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43592957148-1`（结果目录时间 2026-11-14 20:09:28 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43592957148（attempt 1）
+- 版本记录时间：`2026-11-14T12:06:21Z`
+- 版本：请求 `2.9.0` / 实际 `2.9.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：expat 2.9.0、system_c_compiler unpinned Runner cc; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/expat/2.9.0/2026-11-14-20-09-28_43592957148-1/aarch64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### upstream_benchmark_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark_namespaced | 0.81453 | s | 越小越好 |
+| upstream_benchmark_namespaced_avg_s | 0.038725 | s | 越小越好 |
+| upstream_benchmark_namespaced_mbs | 78.058687 | MiB/s | 越大越好 |
+| upstream_benchmark_namespaced_rss | 11.766 | MiB | 越小越好 |
+
+#### upstream_benchmark_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark_wide | 1.46521 | s | 越小越好 |
+| upstream_benchmark_wide_avg_s | 0.070921 | s | 越小越好 |
+| upstream_benchmark_wide_mbs | 124.546347 | MiB/s | 越大越好 |
+| upstream_benchmark_wide_rss | 11.766 | MiB | 越小越好 |
+
+#### upstream_runtests
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runtests | 14.279423 | s | 越小越好 |
+| upstream_runtests_rss | 48.047 | MiB | 越小越好 |
+| upstream_runtests_tps | 363.880249 | tests/s | 越大越好 |
+
+#### xmlwf_parse_entities
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_entities | 0.113741 | s | 越小越好 |
+| xmlwf_parse_entities_mbs | 94.980473 | MiB/s | 越大越好 |
+| xmlwf_parse_entities_rss | 23.898 | MiB | 越小越好 |
+
+#### xmlwf_parse_external_dtd
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_external_dtd | 0.031582 | s | 越小越好 |
+| xmlwf_parse_external_dtd_mbs | 114.341782 | MiB/s | 越大越好 |
+| xmlwf_parse_external_dtd_rss | 11.754 | MiB | 越小越好 |
+
+#### xmlwf_parse_huge
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_huge | 0.263882 | s | 越小越好 |
+| xmlwf_parse_huge_mbs | 140.717652 | MiB/s | 越大越好 |
+| xmlwf_parse_huge_rss | 76.227 | MiB | 越小越好 |
+
+#### xmlwf_parse_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_namespaced | 0.063677 | s | 越小越好 |
+| xmlwf_parse_namespaced_mbs | 49.924731 | MiB/s | 越大越好 |
+| xmlwf_parse_namespaced_rss | 11.766 | MiB | 越小越好 |
+
+#### xmlwf_parse_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_wide | 0.06368 | s | 越小越好 |
+| xmlwf_parse_wide_mbs | 143.28404 | MiB/s | 越大越好 |
+| xmlwf_parse_wide_rss | 20.215 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42511695331-1`（结果目录时间 2026-11-09 02:52:07 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42511695331（attempt 1）
+- 版本记录时间：`2026-11-08T18:48:16Z`
+- 版本：请求 `2.9.0` / 实际 `2.9.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：expat 2.9.0、system_c_compiler unpinned Runner cc; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/expat/2.9.0/2026-11-09-02-52-07_42511695331-1/x86_64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### upstream_benchmark_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark_namespaced | 0.614902 | s | 越小越好 |
+| upstream_benchmark_namespaced_avg_s | 0.029104 | s | 越小越好 |
+| upstream_benchmark_namespaced_mbs | 103.400448 | MiB/s | 越大越好 |
+| upstream_benchmark_namespaced_rss | 12.57 | MiB | 越小越好 |
+
+#### upstream_benchmark_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark_wide | 1.166094 | s | 越小越好 |
+| upstream_benchmark_wide_avg_s | 0.056277 | s | 越小越好 |
+| upstream_benchmark_wide_mbs | 156.493862 | MiB/s | 越大越好 |
+| upstream_benchmark_wide_rss | 12.566 | MiB | 越小越好 |
+
+#### upstream_runtests
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runtests | 12.889599 | s | 越小越好 |
+| upstream_runtests_rss | 47.789 | MiB | 越小越好 |
+| upstream_runtests_tps | 403.115721 | tests/s | 越大越好 |
+
+#### xmlwf_parse_entities
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_entities | 0.113908 | s | 越小越好 |
+| xmlwf_parse_entities_mbs | 94.841223 | MiB/s | 越大越好 |
+| xmlwf_parse_entities_rss | 23.281 | MiB | 越小越好 |
+
+#### xmlwf_parse_external_dtd
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_external_dtd | 0.031662 | s | 越小越好 |
+| xmlwf_parse_external_dtd_mbs | 114.052876 | MiB/s | 越大越好 |
+| xmlwf_parse_external_dtd_rss | 12.566 | MiB | 越小越好 |
+
+#### xmlwf_parse_huge
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_huge | 0.264254 | s | 越小越好 |
+| xmlwf_parse_huge_mbs | 140.519559 | MiB/s | 越大越好 |
+| xmlwf_parse_huge_rss | 75.902 | MiB | 越小越好 |
+
+#### xmlwf_parse_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_namespaced | 0.031682 | s | 越小越好 |
+| xmlwf_parse_namespaced_mbs | 100.342691 | MiB/s | 越大越好 |
+| xmlwf_parse_namespaced_rss | 12.434 | MiB | 越小越好 |
+
+#### xmlwf_parse_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmlwf_parse_wide | 0.063796 | s | 越小越好 |
+| xmlwf_parse_wide_mbs | 143.023507 | MiB/s | 越大越好 |
+| xmlwf_parse_wide_rss | 19.918 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

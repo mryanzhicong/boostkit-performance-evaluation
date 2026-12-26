@@ -150,3 +150,105 @@ bash software/Bigdata/daft/daft_test.sh \
 本用例随仓库保留附件原版 [`report.py`](scripts/reference/report.py) 和
 [`oob.sh`](scripts/reference/oob.sh) 供核对；正式测试使用原版
 `tpch_driver.py`，不执行附件 `oob.sh` 的宿主机 venv 部署命令。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43180898317-1`（结果目录时间 2026-11-12 16:24:26 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43180898317（attempt 1）
+- 版本记录时间：`2026-11-12T08:14:05Z`
+- 版本：请求 `0.7.2` / 实际 `0.7.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：daft_tpch 0.7.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/daft/0.7.2/2026-11-12-16-24-26_43180898317-1/aarch64/normalized_result.json）
+
+指标总数：22 项（全部列出，无截断）
+
+#### TPC-H SF100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q01/wall_time | 2.051723 | s | 越小越好 |
+| q02/wall_time | 0.570983 | s | 越小越好 |
+| q03/wall_time | 4.564876 | s | 越小越好 |
+| q04/wall_time | 2.563397 | s | 越小越好 |
+| q05/wall_time | 2.536485 | s | 越小越好 |
+| q06/wall_time | 0.897249 | s | 越小越好 |
+| q07/wall_time | 4.73223 | s | 越小越好 |
+| q08/wall_time | 3.795216 | s | 越小越好 |
+| q09/wall_time | 10.886387 | s | 越小越好 |
+| q10/wall_time | 5.203598 | s | 越小越好 |
+| q11/wall_time | 0.633139 | s | 越小越好 |
+| q12/wall_time | 2.744104 | s | 越小越好 |
+| q13/wall_time | 5.854613 | s | 越小越好 |
+| q14/wall_time | 3.557745 | s | 越小越好 |
+| q15/wall_time | 1.30337 | s | 越小越好 |
+| q16/wall_time | 3.234593 | s | 越小越好 |
+| q17/wall_time | 1.768301 | s | 越小越好 |
+| q18/wall_time | 4.576793 | s | 越小越好 |
+| q19/wall_time | 2.24473 | s | 越小越好 |
+| q20/wall_time | 1.773489 | s | 越小越好 |
+| q21/wall_time | 38.983911 | s | 越小越好 |
+| q22/wall_time | 3.410966 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42413038656-1`（结果目录时间 2026-11-08 05:08:17 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42413038656（attempt 1）
+- 版本记录时间：`2026-11-07T20:53:07Z`
+- 版本：请求 `0.7.2` / 实际 `0.7.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：daft_tpch 0.7.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/daft/0.7.2/2026-11-08-05-08-17_42413038656-1/x86_64/normalized_result.json）
+
+指标总数：22 项（全部列出，无截断）
+
+#### TPC-H SF100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q01/wall_time | 2.317106 | s | 越小越好 |
+| q02/wall_time | 0.752955 | s | 越小越好 |
+| q03/wall_time | 5.566315 | s | 越小越好 |
+| q04/wall_time | 3.36634 | s | 越小越好 |
+| q05/wall_time | 3.128086 | s | 越小越好 |
+| q06/wall_time | 1.349191 | s | 越小越好 |
+| q07/wall_time | 4.916397 | s | 越小越好 |
+| q08/wall_time | 4.687622 | s | 越小越好 |
+| q09/wall_time | 10.480953 | s | 越小越好 |
+| q10/wall_time | 6.17069 | s | 越小越好 |
+| q11/wall_time | 0.700053 | s | 越小越好 |
+| q12/wall_time | 3.31461 | s | 越小越好 |
+| q13/wall_time | 6.863418 | s | 越小越好 |
+| q14/wall_time | 4.11609 | s | 越小越好 |
+| q15/wall_time | 1.632129 | s | 越小越好 |
+| q16/wall_time | 2.814903 | s | 越小越好 |
+| q17/wall_time | 2.553982 | s | 越小越好 |
+| q18/wall_time | 4.8715 | s | 越小越好 |
+| q19/wall_time | 3.165901 | s | 越小越好 |
+| q20/wall_time | 1.790932 | s | 越小越好 |
+| q21/wall_time | 39.020537 | s | 越小越好 |
+| q22/wall_time | 5.082312 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

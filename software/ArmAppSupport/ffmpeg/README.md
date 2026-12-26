@@ -142,3 +142,67 @@ bash software/Media/ffmpeg/ffmpeg_test.sh \
 
 素材不在默认目录时可设置 `FFMPEG_VIDEO_DIR`；独立运行默认清理私有工作目录，
 需要保留现场时加 `--keep-workdir`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44524662736-1`（结果目录时间 2026-11-19 20:57:39 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44524662736（attempt 1）
+- 版本记录时间：`2026-11-19T12:32:57Z`
+- 版本：请求 `7.1.1` / 实际 `7.1.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：ffmpeg 7.1.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmAppSupport/ffmpeg/7.1.1/2026-11-19-20-57-39_44524662736-1/aarch64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### ffmpeg
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_640x360_rgb24 | 2.351802 | ms/frame | 越小越好 |
+| Film2012_640x360_rgb24 | 2.343974 | ms/frame | 越小越好 |
+| messi_640x360_rgb24 | 2.332451 | ms/frame | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`44524662736-1`（结果目录时间 2026-11-19 20:57:39 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44524662736（attempt 1）
+- 版本记录时间：`2026-11-19T12:56:12Z`
+- 版本：请求 `7.1.1` / 实际 `7.1.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：ffmpeg 7.1.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmAppSupport/ffmpeg/7.1.1/2026-11-19-20-57-39_44524662736-1/x86_64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### ffmpeg
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_640x360_rgb24 | 2.610734 | ms/frame | 越小越好 |
+| Film2012_640x360_rgb24 | 2.591771 | ms/frame | 越小越好 |
+| messi_640x360_rgb24 | 2.587546 | ms/frame | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -152,3 +152,285 @@ bash software/Toolchain/python/python_test.sh \
 - 不写 `sysctl`、`/proc/sys`、`/sys`，不修改 CPU governor、THP、hugepage、tuned
   或 BIOS/MSR 参数，不使用特权容器。
 - 静态检查只能证明脚本结构与边界；真实构建与正式双架构矩阵仍需在 Runner 上执行。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44072893375-1`（结果目录时间 2026-11-17 20:52:38 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44072893375（attempt 1）
+- 版本记录时间：`2026-11-17T11:23:10Z`
+- 版本：请求 `3.14.3` / 实际 `3.14.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：pyperformance 1.13.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/python/3.14.3/2026-11-17-20-52-38_44072893375-1/aarch64/normalized_result.json）
+
+指标总数：112 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 2to3 | 0.20859936653869227 | s | 越小越好 |
+| async_generators | 0.29027043149108067 | s | 越小越好 |
+| async_tree_cpu_io_mixed | 0.41670646448619664 | s | 越小越好 |
+| async_tree_cpu_io_mixed_tg | 0.4017558454652317 | s | 越小越好 |
+| async_tree_eager | 0.07868213375331834 | s | 越小越好 |
+| async_tree_eager_cpu_io_mixed | 0.34158629801822826 | s | 越小越好 |
+| async_tree_eager_cpu_io_mixed_tg | 0.3810513835051097 | s | 越小越好 |
+| async_tree_eager_io | 0.45100167900091037 | s | 越小越好 |
+| async_tree_eager_io_tg | 0.45630642148898914 | s | 越小越好 |
+| async_tree_eager_memoization | 0.16312471247510985 | s | 越小越好 |
+| async_tree_eager_memoization_tg | 0.20896516146603972 | s | 越小越好 |
+| async_tree_eager_tg | 0.1476467460161075 | s | 越小越好 |
+| async_tree_io | 0.45614512148313224 | s | 越小越好 |
+| async_tree_io_tg | 0.4287343149771914 | s | 越小越好 |
+| async_tree_memoization | 0.22092905489262193 | s | 越小越好 |
+| async_tree_memoization_tg | 0.222447199979797 | s | 越小越好 |
+| async_tree_none | 0.19551272102398798 | s | 越小越好 |
+| async_tree_none_tg | 0.19054314395179972 | s | 越小越好 |
+| asyncio_tcp | 0.3353503094986081 | s | 越小越好 |
+| asyncio_tcp_ssl | 1.415317565551959 | s | 越小越好 |
+| asyncio_websockets | 0.5426684860140085 | s | 越小越好 |
+| bench_mp_pool | 0.061876882376964204 | s | 越小越好 |
+| bench_thread_pool | 0.0007947029880597256 | s | 越小越好 |
+| bpe_tokeniser | 4.051259733445477 | s | 越小越好 |
+| chameleon | 0.010489969779882813 | s | 越小越好 |
+| chaos | 0.04811691310897004 | s | 越小越好 |
+| comprehensions | 1.4071717650665505e-05 | s | 越小越好 |
+| connected_components | 0.3574193399399519 | s | 越小越好 |
+| coroutines | 0.021807457313116174 | s | 越小越好 |
+| coverage | 0.07248015474760905 | s | 越小越好 |
+| create_gc_cycles | 0.002573873562141671 | s | 越小越好 |
+| crypto_pyaes | 0.0647607010032516 | s | 越小越好 |
+| dask | 0.4333394640125334 | s | 越小越好 |
+| deepcopy | 0.00019598488830752103 | s | 越小越好 |
+| deepcopy_memo | 2.272719470397533e-05 | s | 越小越好 |
+| deepcopy_reduce | 2.0427839277914472e-06 | s | 越小越好 |
+| deltablue | 0.0027118121333842282 | s | 越小越好 |
+| django_template | 0.027401548868510872 | s | 越小越好 |
+| docutils | 2.0245071420213208 | s | 越小越好 |
+| dulwich_log | 0.03164835700590629 | s | 越小越好 |
+| fannkuch | 0.3274727009702474 | s | 越小越好 |
+| float | 0.059805445722304285 | s | 越小越好 |
+| gc_traversal | 0.005134519216881017 | s | 越小越好 |
+| generators | 0.029684901994187385 | s | 越小越好 |
+| genshi_text | 0.01804660399648128 | s | 越小越好 |
+| genshi_xml | 0.038167538252309896 | s | 越小越好 |
+| go | 0.09231059497687966 | s | 越小越好 |
+| hexiom | 0.004924915032461286 | s | 越小越好 |
+| html5lib | 0.03868510661413893 | s | 越小越好 |
+| json_dumps | 0.0081258349964628 | s | 越小越好 |
+| json_loads | 2.1349592782371473e-05 | s | 越小越好 |
+| k_core | 1.7666139295324683 | s | 越小越好 |
+| logging_format | 4.797330311134828e-06 | s | 越小越好 |
+| logging_silent | 9.050374107921755e-08 | s | 越小越好 |
+| logging_simple | 4.426012365854603e-06 | s | 越小越好 |
+| mako | 0.008889273030945333 | s | 越小越好 |
+| many_optionals | 0.0005977153357434872 | s | 越小越好 |
+| mdp | 1.0212539430358447 | s | 越小越好 |
+| meteor_contest | 0.08785069501027465 | s | 越小越好 |
+| nbody | 0.08822726900689304 | s | 越小越好 |
+| nqueens | 0.06916902551893145 | s | 越小越好 |
+| pathlib | 0.011870372312841937 | s | 越小越好 |
+| pickle | 8.694950022913871e-06 | s | 越小越好 |
+| pickle_dict | 2.397055557139538e-05 | s | 越小越好 |
+| pickle_list | 3.3590568619956684e-06 | s | 越小越好 |
+| pickle_pure_python | 0.0002448201320476073 | s | 越小越好 |
+| pidigits | 0.21680161100812256 | s | 越小越好 |
+| pprint_pformat | 1.1088488714885898 | s | 越小越好 |
+| pprint_safe_repr | 0.5443333420553245 | s | 越小越好 |
+| pyflate | 0.3760745970066637 | s | 越小越好 |
+| python_startup | 0.009612198093236657 | s | 越小越好 |
+| python_startup_no_site | 0.006399149875505827 | s | 越小越好 |
+| raytrace | 0.22393196198390797 | s | 越小越好 |
+| regex_compile | 0.08439477425417863 | s | 越小越好 |
+| regex_dna | 0.14932806900469586 | s | 越小越好 |
+| regex_effbot | 0.0023278928121726493 | s | 越小越好 |
+| regex_v8 | 0.01867232993390644 | s | 越小越好 |
+| richards | 0.03761904138082173 | s | 越小越好 |
+| richards_super | 0.04200067024794407 | s | 越小越好 |
+| scimark_fft | 0.2697407819214277 | s | 越小越好 |
+| scimark_lu | 0.09985516950837336 | s | 越小越好 |
+| scimark_monte_carlo | 0.054324895987519994 | s | 越小越好 |
+| scimark_sor | 0.0962648815184366 | s | 越小越好 |
+| scimark_sparse_mat_mult | 0.004347775438873214 | s | 越小越好 |
+| shortest_path | 0.3854117704904638 | s | 越小越好 |
+| spectral_norm | 0.09228373746736906 | s | 越小越好 |
+| sphinx | 0.7746350474772044 | s | 越小越好 |
+| sqlalchemy_declarative | 0.09350330373854376 | s | 越小越好 |
+| sqlalchemy_imperative | 0.009603726273780921 | s | 越小越好 |
+| sqlglot_v2_normalize | 0.08210992946987972 | s | 越小越好 |
+| sqlglot_v2_optimize | 0.04125493661558721 | s | 越小越好 |
+| sqlglot_v2_parse | 0.0009621518343010393 | s | 越小越好 |
+| sqlglot_v2_transpile | 0.0012065936844010139 | s | 越小越好 |
+| sqlite_synth | 1.6721035080990987e-06 | s | 越小越好 |
+| subparsers | 0.007938161248603137 | s | 越小越好 |
+| sympy_expand | 0.31025928497547284 | s | 越小越好 |
+| sympy_integrate | 0.014727520559972618 | s | 越小越好 |
+| sympy_str | 0.1832324790302664 | s | 越小越好 |
+| sympy_sum | 0.09905314448405989 | s | 越小越好 |
+| telco | 0.005743101643020054 | s | 越小越好 |
+| tomli_loads | 1.7028343639685772 | s | 越小越好 |
+| tornado_http | 0.08618806322920136 | s | 越小越好 |
+| typing_runtime_protocols | 0.0001291043486730814 | s | 越小越好 |
+| unpack_sequence | 3.474166595296424e-08 | s | 越小越好 |
+| unpickle | 1.1618124364076721e-05 | s | 越小越好 |
+| unpickle_list | 4.783361706017786e-06 | s | 越小越好 |
+| unpickle_pure_python | 0.00017324861173619868 | s | 越小越好 |
+| xdsl_constant_fold | 0.03001821000361815 | s | 越小越好 |
+| xml_etree_generate | 0.06759253900963813 | s | 越小越好 |
+| xml_etree_iterparse | 0.08129707726766355 | s | 越小越好 |
+| xml_etree_parse | 0.12308210448827595 | s | 越小越好 |
+| xml_etree_process | 0.04831001137790736 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42476884540-1`（结果目录时间 2026-11-08 21:34:43 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42476884540（attempt 1）
+- 版本记录时间：`2026-11-08T11:45:08Z`
+- 版本：请求 `3.14.3` / 实际 `3.14.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：pyperformance 1.13.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/python/3.14.3/2026-11-08-21-34-43_42476884540-1/x86_64/normalized_result.json）
+
+指标总数：112 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 2to3 | 0.19296766724437475 | s | 越小越好 |
+| async_generators | 0.2781244767829776 | s | 越小越好 |
+| async_tree_cpu_io_mixed | 0.40471122204326093 | s | 越小越好 |
+| async_tree_cpu_io_mixed_tg | 0.3907469704281539 | s | 越小越好 |
+| async_tree_eager | 0.08429199305828661 | s | 越小越好 |
+| async_tree_eager_cpu_io_mixed | 0.3169507042039186 | s | 越小越好 |
+| async_tree_eager_cpu_io_mixed_tg | 0.36584706068970263 | s | 越小越好 |
+| async_tree_eager_io | 0.46808727108873427 | s | 越小越好 |
+| async_tree_eager_io_tg | 0.48761519859544933 | s | 越小越好 |
+| async_tree_eager_memoization | 0.17318628844805062 | s | 越小越好 |
+| async_tree_eager_memoization_tg | 0.21983544318936765 | s | 越小越好 |
+| async_tree_eager_tg | 0.16303750942461193 | s | 越小越好 |
+| async_tree_io | 0.46604437357746065 | s | 越小越好 |
+| async_tree_io_tg | 0.4652319187298417 | s | 越小越好 |
+| async_tree_memoization | 0.24386226432397962 | s | 越小越好 |
+| async_tree_memoization_tg | 0.24636126402765512 | s | 越小越好 |
+| async_tree_none | 0.20587051240727305 | s | 越小越好 |
+| async_tree_none_tg | 0.20473597408272326 | s | 越小越好 |
+| asyncio_tcp | 0.29610113985836506 | s | 越小越好 |
+| asyncio_tcp_ssl | 1.1490519817452878 | s | 越小越好 |
+| asyncio_websockets | 0.5134881029371172 | s | 越小越好 |
+| bench_mp_pool | 0.007802194493706338 | s | 越小越好 |
+| bench_thread_pool | 0.0010211215776507743 | s | 越小越好 |
+| bpe_tokeniser | 3.1219022704754025 | s | 越小越好 |
+| chameleon | 0.010349745411076583 | s | 越小越好 |
+| chaos | 0.0400394934695214 | s | 越小越好 |
+| comprehensions | 1.1905914860221856e-05 | s | 越小越好 |
+| connected_components | 0.35882520861923695 | s | 越小越好 |
+| coroutines | 0.017048052774043754 | s | 越小越好 |
+| coverage | 0.05504027788992971 | s | 越小越好 |
+| create_gc_cycles | 0.0017766362507245503 | s | 越小越好 |
+| crypto_pyaes | 0.051510131801478565 | s | 越小越好 |
+| dask | 0.501984401838854 | s | 越小越好 |
+| deepcopy | 0.0001923569184327789 | s | 越小越好 |
+| deepcopy_memo | 2.1812530178522138e-05 | s | 越小越好 |
+| deepcopy_reduce | 2.0924938688438033e-06 | s | 越小越好 |
+| deltablue | 0.0023706579704594333 | s | 越小越好 |
+| django_template | 0.026289228990208358 | s | 越小越好 |
+| docutils | 1.87638269062154 | s | 越小越好 |
+| dulwich_log | 0.033006743353325874 | s | 越小越好 |
+| fannkuch | 0.27051457529887557 | s | 越小越好 |
+| float | 0.04910399252548814 | s | 越小越好 |
+| gc_traversal | 0.004590546850522514 | s | 越小越好 |
+| generators | 0.0219909762381576 | s | 越小越好 |
+| genshi_text | 0.017007633607136086 | s | 越小越好 |
+| genshi_xml | 0.0389839667477645 | s | 越小越好 |
+| go | 0.08463694446254522 | s | 越小越好 |
+| hexiom | 0.004256860549503472 | s | 越小越好 |
+| html5lib | 0.038384074810892344 | s | 越小越好 |
+| json_dumps | 0.0075632619264069945 | s | 越小越好 |
+| json_loads | 1.7412063721167213e-05 | s | 越小越好 |
+| k_core | 1.7342632480431348 | s | 越小越好 |
+| logging_format | 5.0115841986553274e-06 | s | 越小越好 |
+| logging_silent | 7.524671197245425e-08 | s | 越小越好 |
+| logging_simple | 4.5734186301160665e-06 | s | 越小越好 |
+| mako | 0.008900666623958386 | s | 越小越好 |
+| many_optionals | 0.000620870191596623 | s | 越小越好 |
+| mdp | 0.8877324927598238 | s | 越小越好 |
+| meteor_contest | 0.07899854308925569 | s | 越小越好 |
+| nbody | 0.08135314378887415 | s | 越小越好 |
+| nqueens | 0.060374669497832656 | s | 越小越好 |
+| pathlib | 0.01636653472087346 | s | 越小越好 |
+| pickle | 8.520645280896133e-06 | s | 越小越好 |
+| pickle_dict | 2.152230504179897e-05 | s | 越小越好 |
+| pickle_list | 3.034470643115128e-06 | s | 越小越好 |
+| pickle_pure_python | 0.00022345472607412375 | s | 越小越好 |
+| pidigits | 0.16739979293197393 | s | 越小越好 |
+| pprint_pformat | 1.0952557679265738 | s | 越小越好 |
+| pprint_safe_repr | 0.5400276030413806 | s | 越小越好 |
+| pyflate | 0.3264338271692395 | s | 越小越好 |
+| python_startup | 0.009210504562361166 | s | 越小越好 |
+| python_startup_no_site | 0.00604462661431171 | s | 越小越好 |
+| raytrace | 0.18870233441703022 | s | 越小越好 |
+| regex_compile | 0.07692178257275373 | s | 越小越好 |
+| regex_dna | 0.13609630661085248 | s | 越小越好 |
+| regex_effbot | 0.0022755594400223345 | s | 越小越好 |
+| regex_v8 | 0.017908831679960713 | s | 越小越好 |
+| richards | 0.030984134878963232 | s | 越小越好 |
+| richards_super | 0.035045813012402505 | s | 越小越好 |
+| scimark_fft | 0.25580171635374427 | s | 越小越好 |
+| scimark_lu | 0.08032395446207374 | s | 越小越好 |
+| scimark_monte_carlo | 0.049770279321819544 | s | 越小越好 |
+| scimark_sor | 0.08768373040948063 | s | 越小越好 |
+| scimark_sparse_mat_mult | 0.004098417528439313 | s | 越小越好 |
+| shortest_path | 0.3716205982491374 | s | 越小越好 |
+| spectral_norm | 0.07964522612746805 | s | 越小越好 |
+| sphinx | 0.7098380231764168 | s | 越小越好 |
+| sqlalchemy_declarative | 0.08180207875557244 | s | 越小越好 |
+| sqlalchemy_imperative | 0.00828852791164536 | s | 越小越好 |
+| sqlglot_v2_normalize | 0.07625406770966947 | s | 越小越好 |
+| sqlglot_v2_optimize | 0.03676193201681599 | s | 越小越好 |
+| sqlglot_v2_parse | 0.0009051716260728426 | s | 越小越好 |
+| sqlglot_v2_transpile | 0.0011297361434117192 | s | 越小越好 |
+| sqlite_synth | 1.7861973553578991e-06 | s | 越小越好 |
+| subparsers | 0.007506949259550311 | s | 越小越好 |
+| sympy_expand | 0.2872435029130429 | s | 越小越好 |
+| sympy_integrate | 0.013427072379272431 | s | 越小越好 |
+| sympy_str | 0.1651413287036121 | s | 越小越好 |
+| sympy_sum | 0.0899456349434331 | s | 越小越好 |
+| telco | 0.005808172434626613 | s | 越小越好 |
+| tomli_loads | 1.5766534539870918 | s | 越小越好 |
+| tornado_http | 0.0931722124805674 | s | 越小越好 |
+| typing_runtime_protocols | 0.00011760535153371166 | s | 越小越好 |
+| unpack_sequence | 3.6740383961841874e-08 | s | 越小越好 |
+| unpickle | 1.0172441761824302e-05 | s | 越小越好 |
+| unpickle_list | 3.5944961553013855e-06 | s | 越小越好 |
+| unpickle_pure_python | 0.00015908503446553367 | s | 越小越好 |
+| xdsl_constant_fold | 0.02680119499564171 | s | 越小越好 |
+| xml_etree_generate | 0.06055435771122575 | s | 越小越好 |
+| xml_etree_iterparse | 0.062178172753192484 | s | 越小越好 |
+| xml_etree_parse | 0.09968035807833076 | s | 越小越好 |
+| xml_etree_process | 0.04362074920209125 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

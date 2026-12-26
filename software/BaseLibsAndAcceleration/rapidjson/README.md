@@ -389,3 +389,163 @@ docker rm -f "${RAPIDJSON_CONTAINER_NAME}"
 - 性能口径来自上游 RapidJSON 自己的 `test/perftest` 套件（`rapidjson` 仓库 `bin/` 目录下的官方
   语料），没有自研 benchmark 程序；与参考材料的差异仅在采样规模（每场景 1 次预热 + 5 次采样）与
   不绑核。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`45739426420-1`（结果目录时间 2026-11-26 10:34:18 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45739426420（attempt 1）
+- 版本记录时间：`2026-11-26T02:32:05Z`
+- 版本：请求 `1.1.0` / 实际 `1.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：gtest_repeat=5、reps=5、variant=base、warmups=1
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：googletest release-1.12.1、kunpeng_opti_patch v1.0.0 (boostkit/rapidjson master, 12,053 bytes)、perftest upstream test/perftest (rapidjson 1.1.0)、rapidjson 1.1.0 (commit 24b5e7a8b27f42fa16b96fc70aade9106cf7102f)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/rapidjson/1.1.0/2026-11-26-10-34-18_45739426420-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### dom_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_gb_per_s | 2.311671 | GB/s | 越大越好 |
+| dom_parse_ns_per_op | 297400.0 | ns/op | 越小越好 |
+
+#### dom_parse_encoded_stream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_encoded_stream_gb_per_s | 1.107071 | GB/s | 越大越好 |
+| dom_parse_encoded_stream_ns_per_op | 621000.0 | ns/op | 越小越好 |
+
+#### dom_parse_insitu
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_insitu_gb_per_s | 2.203497 | GB/s | 越大越好 |
+| dom_parse_insitu_ns_per_op | 312000.0 | ns/op | 越小越好 |
+
+#### pretty_writer_string_buffer
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pretty_writer_string_buffer_gb_per_s | 2.968441 | GB/s | 越大越好 |
+| pretty_writer_string_buffer_ns_per_op | 231600.0 | ns/op | 越小越好 |
+
+#### sax_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sax_parse_gb_per_s | 2.344785 | GB/s | 越大越好 |
+| sax_parse_ns_per_op | 293200.0 | ns/op | 越小越好 |
+
+#### sax_parse_paragraphs
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sax_parse_paragraphs_gb_per_s | 3.278058 | GB/s | 越大越好 |
+| sax_parse_paragraphs_ns_per_op | 10300.0 | ns/op | 越小越好 |
+
+#### writer_string_buffer
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| writer_string_buffer_gb_per_s | 3.728259 | GB/s | 越大越好 |
+| writer_string_buffer_ns_per_op | 184400.0 | ns/op | 越小越好 |
+
+#### writer_string_buffer_paragraphs
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| writer_string_buffer_paragraphs_gb_per_s | 3.926047 | GB/s | 越大越好 |
+| writer_string_buffer_paragraphs_ns_per_op | 8600.0 | ns/op | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48820905786-1`（结果目录时间 2026-12-12 00:10:23 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48820905786（attempt 1）
+- 版本记录时间：`2026-12-11T16:07:27Z`
+- 版本：请求 `1.1.0` / 实际 `1.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：gtest_repeat=5、reps=5、variant=base、warmups=1
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：googletest release-1.12.1、kunpeng_opti_patch v1.0.0 (boostkit/rapidjson master, 12,053 bytes)、perftest upstream test/perftest (rapidjson 1.1.0)、rapidjson 1.1.0 (commit 24b5e7a8b27f42fa16b96fc70aade9106cf7102f)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/rapidjson/1.1.0/2026-12-12-00-10-23_48820905786-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### dom_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_gb_per_s | 3.580682 | GB/s | 越大越好 |
+| dom_parse_ns_per_op | 192000.0 | ns/op | 越小越好 |
+
+#### dom_parse_encoded_stream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_encoded_stream_gb_per_s | 2.239384 | GB/s | 越大越好 |
+| dom_parse_encoded_stream_ns_per_op | 307000.0 | ns/op | 越小越好 |
+
+#### dom_parse_insitu
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dom_parse_insitu_gb_per_s | 4.151516 | GB/s | 越大越好 |
+| dom_parse_insitu_ns_per_op | 165600.0 | ns/op | 越小越好 |
+
+#### pretty_writer_string_buffer
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pretty_writer_string_buffer_gb_per_s | 3.756781 | GB/s | 越大越好 |
+| pretty_writer_string_buffer_ns_per_op | 183000.0 | ns/op | 越小越好 |
+
+#### sax_parse
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sax_parse_gb_per_s | 4.296819 | GB/s | 越大越好 |
+| sax_parse_ns_per_op | 160000.0 | ns/op | 越小越好 |
+
+#### sax_parse_paragraphs
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sax_parse_paragraphs_gb_per_s | 6.206618 | GB/s | 越大越好 |
+| sax_parse_paragraphs_ns_per_op | 5440.0 | ns/op | 越小越好 |
+
+#### writer_string_buffer
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| writer_string_buffer_gb_per_s | 4.754433 | GB/s | 越大越好 |
+| writer_string_buffer_ns_per_op | 144600.0 | ns/op | 越小越好 |
+
+#### writer_string_buffer_paragraphs
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| writer_string_buffer_paragraphs_gb_per_s | 9.327072 | GB/s | 越大越好 |
+| writer_string_buffer_paragraphs_ns_per_op | 3620.0 | ns/op | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

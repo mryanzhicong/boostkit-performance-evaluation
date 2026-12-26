@@ -150,3 +150,123 @@ bash software/Others/unixbench/unixbench_test.sh \
   `maxCopies => 0`（按 CPU 数）与 6.0.1 完全一致，`sed 16 => nproc` 对两者都是空操作；
   本用例保持 6.0.1 不变。
 - **SRIOV / HIBOOST**：属于宿主 BIOS 与网卡配置，不在用例脚本内修改。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`47533765381-1`（结果目录时间 2026-12-06 00:02:05 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47533765381（attempt 1）
+- 版本记录时间：`2026-12-05T15:04:16Z`
+- 版本：请求 `6.0.1` / 实际 `6.0.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：unixbench 6.0.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/unixbench/6.0.1/2026-12-06-00-02-05_47533765381-1/aarch64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### 1 copy
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 1 copy/Dhrystone 2 using register variables/index | 6523.4 | index | 越大越好 |
+| 1 copy/Double-Precision Whetstone/index | 1485.4 | index | 越大越好 |
+| 1 copy/Execl Throughput/index | 1235.7 | index | 越大越好 |
+| 1 copy/File Copy 256 bufsize 500 maxblocks/index | 2287.7 | index | 越大越好 |
+| 1 copy/File Copy 1024 bufsize 2000 maxblocks/index | 3282.8 | index | 越大越好 |
+| 1 copy/File Copy 4096 bufsize 8000 maxblocks/index | 5629.2 | index | 越大越好 |
+| 1 copy/Pipe Throughput/index | 1398.8 | index | 越大越好 |
+| 1 copy/Pipe-based Context Switching/index | 439.2 | index | 越大越好 |
+| 1 copy/Process Creation/index | 575.3 | index | 越大越好 |
+| 1 copy/Shell Scripts (1 concurrent)/index | 1937.9 | index | 越大越好 |
+| 1 copy/Shell Scripts (8 concurrent)/index | 10695.1 | index | 越大越好 |
+| 1 copy/System Benchmarks Index Score | 1929.0 | index | 越大越好 |
+| 1 copy/System Call Overhead/index | 715.6 | index | 越大越好 |
+
+#### 32 copies
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 32 copies/Dhrystone 2 using register variables/index | 107723.1 | index | 越大越好 |
+| 32 copies/Double-Precision Whetstone/index | 42903.4 | index | 越大越好 |
+| 32 copies/Execl Throughput/index | 13873.5 | index | 越大越好 |
+| 32 copies/File Copy 256 bufsize 500 maxblocks/index | 50707.2 | index | 越大越好 |
+| 32 copies/File Copy 1024 bufsize 2000 maxblocks/index | 57010.4 | index | 越大越好 |
+| 32 copies/File Copy 4096 bufsize 8000 maxblocks/index | 78295.4 | index | 越大越好 |
+| 32 copies/Pipe Throughput/index | 31747.4 | index | 越大越好 |
+| 32 copies/Pipe-based Context Switching/index | 15432.5 | index | 越大越好 |
+| 32 copies/Process Creation/index | 8302.6 | index | 越大越好 |
+| 32 copies/Shell Scripts (1 concurrent)/index | 29436.3 | index | 越大越好 |
+| 32 copies/Shell Scripts (8 concurrent)/index | 29101.1 | index | 越大越好 |
+| 32 copies/System Benchmarks Index Score | 31481.1 | index | 越大越好 |
+| 32 copies/System Call Overhead/index | 18737.2 | index | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43213001323-1`（结果目录时间 2026-11-12 20:53:41 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43213001323（attempt 1）
+- 版本记录时间：`2026-11-12T11:55:59Z`
+- 版本：请求 `6.0.1` / 实际 `6.0.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：unixbench 6.0.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/unixbench/6.0.1/2026-11-12-20-53-41_43213001323-1/x86_64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### 1 copy
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 1 copy/Dhrystone 2 using register variables/index | 4803.7 | index | 越大越好 |
+| 1 copy/Double-Precision Whetstone/index | 1728.9 | index | 越大越好 |
+| 1 copy/Execl Throughput/index | 973.9 | index | 越大越好 |
+| 1 copy/File Copy 256 bufsize 500 maxblocks/index | 1308.0 | index | 越大越好 |
+| 1 copy/File Copy 1024 bufsize 2000 maxblocks/index | 2131.3 | index | 越大越好 |
+| 1 copy/File Copy 4096 bufsize 8000 maxblocks/index | 5051.8 | index | 越大越好 |
+| 1 copy/Pipe Throughput/index | 910.3 | index | 越大越好 |
+| 1 copy/Pipe-based Context Switching/index | 275.0 | index | 越大越好 |
+| 1 copy/Process Creation/index | 765.4 | index | 越大越好 |
+| 1 copy/Shell Scripts (1 concurrent)/index | 2433.1 | index | 越大越好 |
+| 1 copy/Shell Scripts (8 concurrent)/index | 13616.7 | index | 越大越好 |
+| 1 copy/System Benchmarks Index Score | 1654.8 | index | 越大越好 |
+| 1 copy/System Call Overhead/index | 583.1 | index | 越大越好 |
+
+#### 32 copies
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| 32 copies/Dhrystone 2 using register variables/index | 122606.8 | index | 越大越好 |
+| 32 copies/Double-Precision Whetstone/index | 46294.5 | index | 越大越好 |
+| 32 copies/Execl Throughput/index | 16857.9 | index | 越大越好 |
+| 32 copies/File Copy 256 bufsize 500 maxblocks/index | 34178.7 | index | 越大越好 |
+| 32 copies/File Copy 1024 bufsize 2000 maxblocks/index | 54321.7 | index | 越大越好 |
+| 32 copies/File Copy 4096 bufsize 8000 maxblocks/index | 51809.0 | index | 越大越好 |
+| 32 copies/Pipe Throughput/index | 24190.8 | index | 越大越好 |
+| 32 copies/Pipe-based Context Switching/index | 12358.8 | index | 越大越好 |
+| 32 copies/Process Creation/index | 10697.1 | index | 越大越好 |
+| 32 copies/Shell Scripts (1 concurrent)/index | 36946.0 | index | 越大越好 |
+| 32 copies/Shell Scripts (8 concurrent)/index | 36358.4 | index | 越大越好 |
+| 32 copies/System Benchmarks Index Score | 29840.1 | index | 越大越好 |
+| 32 copies/System Call Overhead/index | 12605.5 | index | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

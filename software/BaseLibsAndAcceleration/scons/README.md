@@ -144,3 +144,137 @@ PERF_VARIANT=optimized python3 framework/run_case.py ... --stage build   # 期�
 
 SCons 使用 MIT License。本用例只下载并运行其官方源码包，不修改 SCons 源码；
 生成的 C 语料由本用例脚本生成，无第三方代码。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43599881791-1`（结果目录时间 2026-11-14 21:32:28 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43599881791（attempt 1）
+- 版本记录时间：`2026-11-14T13:29:46Z`
+- 版本：请求 `4.11.1` / 实际 `4.11.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：scons 4.11.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scons/4.11.1/2026-11-14-21-32-28_43599881791-1/aarch64/normalized_result.json）
+
+指标总数：13 项（全部列出，无截断）
+
+#### scons_clean_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_clean_100__files_per_second | 9.63744 | files/s | 越大越好 |
+| scons_clean_100__peak_rss_mib | 31.863 | MiB | 越小越好 |
+| scons_clean_100__wall_seconds | 10.3762 | s | 越小越好 |
+
+#### scons_incremental_one_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_incremental_one_100__peak_rss_mib | 26.785 | MiB | 越小越好 |
+| scons_incremental_one_100__wall_seconds | 0.414128 | s | 越小越好 |
+
+#### scons_noop_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_noop_100__peak_rss_mib | 26.785 | MiB | 越小越好 |
+| scons_noop_100__wall_seconds | 0.414105 | s | 越小越好 |
+
+#### upstream_bench_dependency_func
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_dependency_func__peak_rss_mib | 11.781 | MiB | 越小越好 |
+| upstream_bench_dependency_func__wall_seconds | 0.063689 | s | 越小越好 |
+
+#### upstream_bench_is_types
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_is_types__peak_rss_mib | 11.781 | MiB | 越小越好 |
+| upstream_bench_is_types__wall_seconds | 0.213863 | s | 越小越好 |
+
+#### upstream_bench_lvars_gvars
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_lvars_gvars__peak_rss_mib | 11.77 | MiB | 越小越好 |
+| upstream_bench_lvars_gvars__wall_seconds | 0.16383 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42533638732-1`（结果目录时间 2026-11-09 07:12:03 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42533638732（attempt 1）
+- 版本记录时间：`2026-11-08T23:08:46Z`
+- 版本：请求 `4.11.1` / 实际 `4.11.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：scons 4.11.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scons/4.11.1/2026-11-09-07-12-03_42533638732-1/x86_64/normalized_result.json）
+
+指标总数：13 项（全部列出，无截断）
+
+#### scons_clean_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_clean_100__files_per_second | 37.47602 | files/s | 越大越好 |
+| scons_clean_100__peak_rss_mib | 31.07 | MiB | 越小越好 |
+| scons_clean_100__wall_seconds | 2.668373 | s | 越小越好 |
+
+#### scons_incremental_one_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_incremental_one_100__peak_rss_mib | 27.891 | MiB | 越小越好 |
+| scons_incremental_one_100__wall_seconds | 0.214109 | s | 越小越好 |
+
+#### scons_noop_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scons_noop_100__peak_rss_mib | 27.762 | MiB | 越小越好 |
+| scons_noop_100__wall_seconds | 0.214073 | s | 越小越好 |
+
+#### upstream_bench_dependency_func
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_dependency_func__peak_rss_mib | 12.59 | MiB | 越小越好 |
+| upstream_bench_dependency_func__wall_seconds | 0.063821 | s | 越小越好 |
+
+#### upstream_bench_is_types
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_is_types__peak_rss_mib | 12.488 | MiB | 越小越好 |
+| upstream_bench_is_types__wall_seconds | 0.214086 | s | 越小越好 |
+
+#### upstream_bench_lvars_gvars
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_lvars_gvars__peak_rss_mib | 12.578 | MiB | 越小越好 |
+| upstream_bench_lvars_gvars__wall_seconds | 0.164043 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

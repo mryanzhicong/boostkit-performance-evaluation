@@ -214,3 +214,113 @@ bash software/Toolchain/react/react_test.sh \
 ## 10. 许可证
 
 React、react-dom、scheduler 采用 MIT License（Meta Platforms, Inc. 及贡献者）；Node.js 采用 MIT License；Yarn 采用 BSD 2-Clause License；JRE（OpenJDK）采用 GPL v2 + Classpath Exception。本用例自带的 SSR harness、计时与解析/报告脚本为本仓库原创，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`41712746577-1`（结果目录时间 2026-11-04 04:42:33 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41712746577（attempt 1）
+- 版本记录时间：`2026-11-03T20:31:52Z`
+- 版本：请求 `19.3.1` / 实际 `19.3.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：node 20.19.0、react 19.3.1、react-dom 19.3.1、scheduler 0.28.0、yarn 1.22.22
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/react/19.3.1/2026-11-04-04-42-33_41712746577-1/aarch64/normalized_result.json）
+
+指标总数：29 项（全部列出，无截断）
+
+#### render_to_string_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| render_to_string_100 | 0.134772287 | s | 越小越好 |
+| render_to_string_100_rps | 14839.846 | render/s | 越大越好 |
+| render_to_string_100_rss | 46.316 | MiB | 越小越好 |
+
+#### render_to_string_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| render_to_string_1000 | 0.546854948 | s | 越小越好 |
+| render_to_string_1000_rps | 1828.638 | render/s | 越大越好 |
+| render_to_string_1000_rss | 73.316 | MiB | 越小越好 |
+
+#### render_to_string_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| render_to_string_10000 | 2.213439051 | s | 越小越好 |
+| render_to_string_10000_rps | 90.357 | render/s | 越大越好 |
+| render_to_string_10000_rss | 164.41 | MiB | 越小越好 |
+
+#### static_markup_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| static_markup_100 | 0.134980746 | s | 越小越好 |
+| static_markup_100_rps | 14816.928 | render/s | 越大越好 |
+| static_markup_100_rss | 46.316 | MiB | 越小越好 |
+
+#### static_markup_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| static_markup_1000 | 0.54079522 | s | 越小越好 |
+| static_markup_1000_rps | 1849.129 | render/s | 越大越好 |
+| static_markup_1000_rss | 73.316 | MiB | 越小越好 |
+
+#### static_markup_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| static_markup_10000 | 2.171193822 | s | 越小越好 |
+| static_markup_10000_rps | 92.115 | render/s | 越大越好 |
+| static_markup_10000_rss | 201.449 | MiB | 越小越好 |
+
+#### stream_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| stream_100 | 0.598191044 | s | 越小越好 |
+| stream_100_rps | 3343.413 | render/s | 越大越好 |
+| stream_100_rss | 91.309 | MiB | 越小越好 |
+
+#### stream_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| stream_1000 | 2.40870319 | s | 越小越好 |
+| stream_1000_rps | 415.161 | render/s | 越大越好 |
+| stream_1000_rss | 82.32 | MiB | 越小越好 |
+
+#### stream_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| stream_10000 | 4.926599058 | s | 越小越好 |
+| stream_10000_rps | 40.596 | render/s | 越大越好 |
+| stream_10000_rss | 141.059 | MiB | 越小越好 |
+
+#### upstream_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_build | 71.094947 | s | 越小越好 |
+| upstream_build_rss | 1268.168 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

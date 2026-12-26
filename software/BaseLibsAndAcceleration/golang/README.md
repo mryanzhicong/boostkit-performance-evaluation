@@ -73,3 +73,131 @@ bash software/Toolchain/golang/golang_test.sh \
 不执行性能测试；正式工作流中调优版归档到
 `Toolchain/golang/1.26.9/optimized/<时间戳_Run ID>/`，且不会更新基础版的
 `baseline.json`。构建阶段保存 `build_variant.json` 以标识实际选择。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43360793600-1`（结果目录时间 2026-11-13 12:15:38 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43360793600（attempt 1）
+- 版本记录时间：`2026-11-13T03:43:39Z`
+- 版本：请求 `1.26.9` / 实际 `1.26.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：bent v0.0.0-20261009192853-4a545adeb0d5
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/golang/1.26.9/2026-11-13-12-15-38_43360793600-1/aarch64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### gonum_lapack_native
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gonum_lapack_native-Dgeev%2FCirculant5 :: BenchmarkDgeev/Circulant5-384 :: ns/op | 7840.0 | ns/op | 越小越好 |
+| gonum_lapack_native-Dlantb%2FFrobeniusLowerNonUnitN%3D10000K%3D2 :: BenchmarkDlantb/FrobeniusLowerNonUnitN=10000K=2-384 :: ns/op | 122887.0 | ns/op | 越小越好 |
+
+#### gonum_mat
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gonum_mat-CholeskyFactorize%2Fn%3D10 :: BenchmarkCholeskyFactorize/n=10-384 :: ns/op | 2713.0 | ns/op | 越小越好 |
+| gonum_mat-MarshalToVecDense10 :: BenchmarkMarshalToVecDense10-384 :: ns/op | 492.9 | ns/op | 越小越好 |
+| gonum_mat-Pool100by100Uncleared :: BenchmarkPool100by100Uncleared-384 :: ns/op | 16.53 | ns/op | 越小越好 |
+| gonum_mat-UnmarshalVecDense10 :: BenchmarkUnmarshalVecDense10-384 :: ns/op | 327.7 | ns/op | 越小越好 |
+
+#### minio
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| minio-AppendMsgBucketStats :: BenchmarkAppendMsgBucketStats-384 :: ns/op | 114.0 | ns/op | 越小越好 |
+| minio-UnmarshalBatchJobKeyRotateV1 :: BenchmarkUnmarshalBatchJobKeyRotateV1-384 :: ns/op | 196.8 | ns/op | 越小越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| bloom_bits-BitSetExtractDeposit%2Fsize%3D64%2Ffn%3DDepositTo :: BenchmarkBitSetExtractDeposit/size=64/fn=DepositTo-384 :: ns/op | bloom_bits | 18.03 | ns/op | 越小越好 |
+| commonmark_markdown-RenderSpecNoHTML :: BenchmarkRenderSpecNoHTML-384 :: ns/op | commonmark_markdown | 5407737.0 | ns/op | 越小越好 |
+| dustin_humanize-BigCommas :: BenchmarkBigCommas-384 :: ns/op | dustin_humanize | 478.9 | ns/op | 越小越好 |
+| ericlagergren_decimal-Mandelbrot_decimal_GDA_9 :: BenchmarkMandelbrot_decimal_GDA_9-384 :: ns/op | ericlagergren_decimal | 2166399843.0 | ns/op | 越小越好 |
+| ethereum_trie-DecodeShortNodeUnsafe :: BenchmarkDecodeShortNodeUnsafe-384 :: ns/op | ethereum_trie | 176.8 | ns/op | 越小越好 |
+| gproto_json-Bool :: BenchmarkBool-384 :: ns/op | gproto_json | 40.28 | ns/op | 越小越好 |
+| gproto_micro-Extension%2FGet%2FSet :: BenchmarkExtension/Get/Set-384 :: ns/op | gproto_micro | 88.08 | ns/op | 越小越好 |
+| gproto_proto-EqualWithDeeplyNestedEqual :: BenchmarkEqualWithDeeplyNestedEqual-384 :: ns/op | gproto_proto | 45360.0 | ns/op | 越小越好 |
+| gproto_reflect-Value%2FInterface :: BenchmarkValue/Interface-384 :: ns/op | gproto_reflect | 30.52 | ns/op | 越小越好 |
+| semver-CheckVersionRange :: BenchmarkCheckVersionRange-384 :: ns/op | semver | 42.33 | ns/op | 越小越好 |
+| shopify_sarama-ZstdMemoryConsumption%2Fno_drain :: BenchmarkZstdMemoryConsumption/no_drain-384 :: ns/op | shopify_sarama | 384276.0 | ns/op | 越小越好 |
+| uuid-New :: BenchmarkNew-384 :: ns/op | uuid | 433.4 | ns/op | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43360793600-1`（结果目录时间 2026-11-13 12:15:38 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43360793600（attempt 1）
+- 版本记录时间：`2026-11-13T03:43:40Z`
+- 版本：请求 `1.26.9` / 实际 `1.26.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：bent v0.0.0-20261009192853-4a545adeb0d5
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/golang/1.26.9/2026-11-13-12-15-38_43360793600-1/x86_64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### gonum_lapack_native
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gonum_lapack_native-Dgeev%2FCirculant5 :: BenchmarkDgeev/Circulant5-384 :: ns/op | 8958.0 | ns/op | 越小越好 |
+| gonum_lapack_native-Dlantb%2FFrobeniusLowerNonUnitN%3D10000K%3D2 :: BenchmarkDlantb/FrobeniusLowerNonUnitN=10000K=2-384 :: ns/op | 91649.0 | ns/op | 越小越好 |
+
+#### gonum_mat
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gonum_mat-CholeskyFactorize%2Fn%3D10 :: BenchmarkCholeskyFactorize/n=10-384 :: ns/op | 2516.0 | ns/op | 越小越好 |
+| gonum_mat-MarshalToVecDense10 :: BenchmarkMarshalToVecDense10-384 :: ns/op | 420.0 | ns/op | 越小越好 |
+| gonum_mat-Pool100by100Uncleared :: BenchmarkPool100by100Uncleared-384 :: ns/op | 13.89 | ns/op | 越小越好 |
+| gonum_mat-UnmarshalVecDense10 :: BenchmarkUnmarshalVecDense10-384 :: ns/op | 256.5 | ns/op | 越小越好 |
+
+#### minio
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| minio-AppendMsgBucketStats :: BenchmarkAppendMsgBucketStats-384 :: ns/op | 90.63 | ns/op | 越小越好 |
+| minio-UnmarshalBatchJobKeyRotateV1 :: BenchmarkUnmarshalBatchJobKeyRotateV1-384 :: ns/op | 181.7 | ns/op | 越小越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| bloom_bits-BitSetExtractDeposit%2Fsize%3D64%2Ffn%3DDepositTo :: BenchmarkBitSetExtractDeposit/size=64/fn=DepositTo-384 :: ns/op | bloom_bits | 17.6 | ns/op | 越小越好 |
+| commonmark_markdown-RenderSpecNoHTML :: BenchmarkRenderSpecNoHTML-384 :: ns/op | commonmark_markdown | 5675862.0 | ns/op | 越小越好 |
+| dustin_humanize-BigCommas :: BenchmarkBigCommas-384 :: ns/op | dustin_humanize | 326.1 | ns/op | 越小越好 |
+| ericlagergren_decimal-Mandelbrot_decimal_GDA_9 :: BenchmarkMandelbrot_decimal_GDA_9-384 :: ns/op | ericlagergren_decimal | 2949422638.0 | ns/op | 越小越好 |
+| ethereum_trie-DecodeShortNodeUnsafe :: BenchmarkDecodeShortNodeUnsafe-384 :: ns/op | ethereum_trie | 134.9 | ns/op | 越小越好 |
+| gproto_json-Bool :: BenchmarkBool-384 :: ns/op | gproto_json | 44.25 | ns/op | 越小越好 |
+| gproto_micro-Extension%2FGet%2FSet :: BenchmarkExtension/Get/Set-384 :: ns/op | gproto_micro | 80.51 | ns/op | 越小越好 |
+| gproto_proto-EqualWithDeeplyNestedEqual :: BenchmarkEqualWithDeeplyNestedEqual-384 :: ns/op | gproto_proto | 39665.0 | ns/op | 越小越好 |
+| gproto_reflect-Value%2FInterface :: BenchmarkValue/Interface-384 :: ns/op | gproto_reflect | 26.82 | ns/op | 越小越好 |
+| semver-CheckVersionRange :: BenchmarkCheckVersionRange-384 :: ns/op | semver | 37.16 | ns/op | 越小越好 |
+| shopify_sarama-ZstdMemoryConsumption%2Fno_drain :: BenchmarkZstdMemoryConsumption/no_drain-384 :: ns/op | shopify_sarama | 374320.0 | ns/op | 越小越好 |
+| uuid-New :: BenchmarkNew-384 :: ns/op | uuid | 628.0 | ns/op | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

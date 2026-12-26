@@ -272,3 +272,139 @@ build 5 s、start 0 s、test 24 s、stop 1 s、finalize 0 s。
    校验不变，错误来源不会被接受。
 8. **构建参数固定**：`OPTIMIZATION="-O2 -DNDEBUG"` 与 harness `-O2` 固化在 `common.sh`，
    两架构相同；不追加 `-march=native`，因此结果反映通用编译产物，而不是本机极限值。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43593994675-1`（结果目录时间 2026-11-14 20:21:40 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43593994675（attempt 1）
+- 版本记录时间：`2026-11-14T12:18:54Z`
+- 版本：请求 `1.5.0` / 实际 `1.5.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：hiredis_library 1.5.0 (static library built from the pinned source archive)、resp_bench case-owned harness that only uses public hiredis APIs、upstream_local_tests test.c from the pinned 1.5.0 source archive (server-free subset)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/hiredis/1.5.0/2026-11-14-20-21-40_43593994675-1/aarch64/normalized_result.json）
+
+指标总数：29 项（全部列出，无截断）
+
+#### command_format
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| format_argv_commands_per_second | 2889029.488324 | commands/s | 越大越好 |
+| format_argv_rss_mib | 1.344 | MiB | 越小越好 |
+| format_argv_wall_s | 0.346137 | s | 越小越好 |
+| format_command_commands_per_second | 1171429.307756 | commands/s | 越大越好 |
+| format_command_rss_mib | 1.535 | MiB | 越小越好 |
+| format_command_wall_s | 0.853658 | s | 越小越好 |
+
+#### resp_reader
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| reader_bulk_parse_mib_per_second | 20569.92716 | MiB/s | 越大越好 |
+| reader_bulk_replies_per_second | 82276.256189 | replies/s | 越大越好 |
+| reader_bulk_rss_mib | 17.98 | MiB | 越小越好 |
+| reader_bulk_wall_s | 0.199134 | s | 越小越好 |
+| reader_fragmented_parse_mib_per_second | 475.089472 | MiB/s | 越大越好 |
+| reader_fragmented_replies_per_second | 21827247.567029 | replies/s | 越大越好 |
+| reader_fragmented_rss_mib | 3.477 | MiB | 越小越好 |
+| reader_fragmented_wall_s | 1.172846 | s | 越小越好 |
+| reader_mixed_parse_mib_per_second | 136.903807 | MiB/s | 越大越好 |
+| reader_mixed_replies_per_second | 17256581.093798 | replies/s | 越大越好 |
+| reader_mixed_rss_mib | 2.145 | MiB | 越小越好 |
+| reader_mixed_wall_s | 0.741746 | s | 越小越好 |
+| reader_nested_parse_mib_per_second | 154.781521 | MiB/s | 越大越好 |
+| reader_nested_replies_per_second | 4426333.363764 | replies/s | 越大越好 |
+| reader_nested_rss_mib | 3.098 | MiB | 越小越好 |
+| reader_nested_wall_s | 0.361473 | s | 越小越好 |
+| reader_pipeline_parse_mib_per_second | 412.252897 | MiB/s | 越大越好 |
+| reader_pipeline_replies_per_second | 18940318.759646 | replies/s | 越大越好 |
+| reader_pipeline_rss_mib | 3.527 | MiB | 越小越好 |
+| reader_pipeline_wall_s | 0.675807 | s | 越小越好 |
+
+#### upstream_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_local_suite_rss_mib | 2.137 | MiB | 越小越好 |
+| upstream_local_suite_tests_passed | 77.0 | tests | 越大越好 |
+| upstream_local_suite_wall_s | 5.483427 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42516278636-1`（结果目录时间 2026-11-09 03:46:03 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42516278636（attempt 1）
+- 版本记录时间：`2026-11-08T19:42:23Z`
+- 版本：请求 `1.5.0` / 实际 `1.5.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：hiredis_library 1.5.0 (static library built from the pinned source archive)、resp_bench case-owned harness that only uses public hiredis APIs、upstream_local_tests test.c from the pinned 1.5.0 source archive (server-free subset)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/hiredis/1.5.0/2026-11-09-03-46-03_42516278636-1/x86_64/normalized_result.json）
+
+指标总数：29 项（全部列出，无截断）
+
+#### command_format
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| format_argv_commands_per_second | 4251176.5131 | commands/s | 越大越好 |
+| format_argv_rss_mib | 1.812 | MiB | 越小越好 |
+| format_argv_wall_s | 0.235229 | s | 越小越好 |
+| format_command_commands_per_second | 1317771.332412 | commands/s | 越大越好 |
+| format_command_rss_mib | 1.941 | MiB | 越小越好 |
+| format_command_wall_s | 0.758857 | s | 越小越好 |
+
+#### resp_reader
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| reader_bulk_parse_mib_per_second | 19055.596067 | MiB/s | 越大越好 |
+| reader_bulk_replies_per_second | 76219.185984 | replies/s | 越大越好 |
+| reader_bulk_rss_mib | 18.465 | MiB | 越小越好 |
+| reader_bulk_wall_s | 0.214959 | s | 越小越好 |
+| reader_fragmented_parse_mib_per_second | 523.6212 | MiB/s | 越大越好 |
+| reader_fragmented_replies_per_second | 24056962.376226 | replies/s | 越大越好 |
+| reader_fragmented_rss_mib | 4.0 | MiB | 越小越好 |
+| reader_fragmented_wall_s | 1.064141 | s | 越小越好 |
+| reader_mixed_parse_mib_per_second | 166.053216 | MiB/s | 越大越好 |
+| reader_mixed_replies_per_second | 20930833.406918 | replies/s | 越大越好 |
+| reader_mixed_rss_mib | 2.691 | MiB | 越小越好 |
+| reader_mixed_wall_s | 0.611538 | s | 越小越好 |
+| reader_nested_parse_mib_per_second | 195.568259 | MiB/s | 越大越好 |
+| reader_nested_replies_per_second | 5592723.86625 | replies/s | 越大越好 |
+| reader_nested_rss_mib | 3.664 | MiB | 越小越好 |
+| reader_nested_wall_s | 0.286086 | s | 越小越好 |
+| reader_pipeline_parse_mib_per_second | 451.803696 | MiB/s | 越大越好 |
+| reader_pipeline_replies_per_second | 20757418.750111 | replies/s | 越大越好 |
+| reader_pipeline_rss_mib | 4.086 | MiB | 越小越好 |
+| reader_pipeline_wall_s | 0.616647 | s | 越小越好 |
+
+#### upstream_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_local_suite_rss_mib | 0.535 | MiB | 越小越好 |
+| upstream_local_suite_tests_passed | 77.0 | tests | 越大越好 |
+| upstream_local_suite_wall_s | 0.006419 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

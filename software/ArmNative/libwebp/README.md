@@ -105,3 +105,63 @@ LIBWEBP_SAMPLES=5 ./libwebp_test.sh --keep-workdir
 - 只用开源版源码与默认构建参数，不做任何补丁或调优；
 - 单分支单提交，PR 不合并，不更新 baseline；
 - `optimized` 变体未实现，显式失败，避免把 baseline 数据挂在优化版本名下。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`42937534929-1`（结果目录时间 2026-11-11 09:22:45 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42937534929（attempt 1）
+- 版本记录时间：`2026-11-11T01:21:37Z`
+- 版本：请求 `1.2.1` / 实际 `1.2.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：libwebp 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/libwebp/1.2.1/2026-11-11-09-22-45_42937534929-1/aarch64/normalized_result.json）
+
+指标总数：2 项（全部列出，无截断）
+
+#### 无损编码
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dashboard_720p_lossless_z0 | 13.1125707 | ms | 越小越好 |
+| dashboard_lossless_z0 | 26.0135997 | ms | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42937534929-1`（结果目录时间 2026-11-11 09:22:45 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42937534929（attempt 1）
+- 版本记录时间：`2026-11-11T01:21:29Z`
+- 版本：请求 `1.2.1` / 实际 `1.2.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：libwebp 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/libwebp/1.2.1/2026-11-11-09-22-45_42937534929-1/x86_64/normalized_result.json）
+
+指标总数：2 项（全部列出，无截断）
+
+#### 无损编码
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| dashboard_720p_lossless_z0 | 12.7574925 | ms | 越小越好 |
+| dashboard_lossless_z0 | 25.48543895 | ms | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

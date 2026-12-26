@@ -138,3 +138,557 @@ bash software/Bigdata/flink/flink_test.sh \
 都执行 `stop`，生成 `results.json`、`status.json` 和 `report.md`，并只清理
 由本次入口创建的工作目录。若只想验证分流，可指定 `--variant optimized`；
 目前该变体未实现，预期返回非零且不产生 `build_variant.json`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`42788774281-1`（结果目录时间 2026-11-11 09:27:16 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42788774281（attempt 1）
+- 版本记录时间：`2026-11-10T09:40:27Z`
+- 版本：请求 `1.16.3` / 实际 `1.16.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：nexmark 0.3-SNAPSHOT
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/flink/1.16.3/2026-11-11-09-27-16_42788774281-1/aarch64/normalized_result.json）
+
+指标总数：138 项（全部列出，无截断）
+
+#### q0
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q0/core_seconds | 69.902 | core*s | 越小越好 |
+| q0/cores | 11.36 | cores | 仅展示 |
+| q0/events | 10000000 | events | 仅展示 |
+| q0/throughput | 1620000.0 | events/s | 越大越好 |
+| q0/throughput_per_core | 143060.0 | events/s/core | 越大越好 |
+| q0/time | 6.155 | s | 越小越好 |
+
+#### q1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q1/core_seconds | 70.548 | core*s | 越小越好 |
+| q1/cores | 11.43 | cores | 仅展示 |
+| q1/events | 10000000 | events | 仅展示 |
+| q1/throughput | 1620000.0 | events/s | 越大越好 |
+| q1/throughput_per_core | 141750.0 | events/s/core | 越大越好 |
+| q1/time | 6.172 | s | 越小越好 |
+
+#### q2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q2/core_seconds | 115.37 | core*s | 越小越好 |
+| q2/cores | 19.32 | cores | 仅展示 |
+| q2/events | 10000000 | events | 仅展示 |
+| q2/throughput | 1670000.0 | events/s | 越大越好 |
+| q2/throughput_per_core | 86680.0 | events/s/core | 越大越好 |
+| q2/time | 5.971 | s | 越小越好 |
+
+#### q3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q3/core_seconds | 73.647 | core*s | 越小越好 |
+| q3/cores | 11.04 | cores | 仅展示 |
+| q3/events | 10000000 | events | 仅展示 |
+| q3/throughput | 1500000.0 | events/s | 越大越好 |
+| q3/throughput_per_core | 135780.0 | events/s/core | 越大越好 |
+| q3/time | 6.668 | s | 越小越好 |
+
+#### q4
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q4/core_seconds | 325.22 | core*s | 越小越好 |
+| q4/cores | 8.49 | cores | 仅展示 |
+| q4/events | 10000000 | events | 仅展示 |
+| q4/throughput | 261019.99999999997 | events/s | 越大越好 |
+| q4/throughput_per_core | 30750.0 | events/s/core | 越大越好 |
+| q4/time | 38.311 | s | 越小越好 |
+
+#### q5
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q5/core_seconds | 173.311 | core*s | 越小越好 |
+| q5/cores | 7.96 | cores | 仅展示 |
+| q5/events | 10000000 | events | 仅展示 |
+| q5/throughput | 459220.0 | events/s | 越大越好 |
+| q5/throughput_per_core | 57700.0 | events/s/core | 越大越好 |
+| q5/time | 21.776 | s | 越小越好 |
+
+#### q7
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q7/core_seconds | 1568.106 | core*s | 越小越好 |
+| q7/cores | 2.92 | cores | 仅展示 |
+| q7/events | 10000000 | events | 仅展示 |
+| q7/throughput | 18610.0 | events/s | 越大越好 |
+| q7/throughput_per_core | 6380.0 | events/s/core | 越大越好 |
+| q7/time | 537.476 | s | 越小越好 |
+
+#### q8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q8/core_seconds | 81.54 | core*s | 越小越好 |
+| q8/cores | 11.24 | cores | 仅展示 |
+| q8/events | 10000000 | events | 仅展示 |
+| q8/throughput | 1380000.0 | events/s | 越大越好 |
+| q8/throughput_per_core | 122640.0 | events/s/core | 越大越好 |
+| q8/time | 7.254 | s | 越小越好 |
+
+#### q9
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q9/core_seconds | 662.836 | core*s | 越小越好 |
+| q9/cores | 2.74 | cores | 仅展示 |
+| q9/events | 10000000 | events | 仅展示 |
+| q9/throughput | 41350.0 | events/s | 越大越好 |
+| q9/throughput_per_core | 15090.0 | events/s/core | 越大越好 |
+| q9/time | 241.852 | s | 越小越好 |
+
+#### q10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q10/core_seconds | 180.737 | core*s | 越小越好 |
+| q10/cores | 11.86 | cores | 仅展示 |
+| q10/events | 10000000 | events | 仅展示 |
+| q10/throughput | 656340.0 | events/s | 越大越好 |
+| q10/throughput_per_core | 55330.0 | events/s/core | 越大越好 |
+| q10/time | 15.236 | s | 越小越好 |
+
+#### q11
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q11/core_seconds | 266.825 | core*s | 越小越好 |
+| q11/cores | 14.45 | cores | 仅展示 |
+| q11/events | 10000000 | events | 仅展示 |
+| q11/throughput | 541510.0 | events/s | 越大越好 |
+| q11/throughput_per_core | 37480.0 | events/s/core | 越大越好 |
+| q11/time | 18.467 | s | 越小越好 |
+
+#### q12
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q12/core_seconds | 90.894 | core*s | 越小越好 |
+| q12/cores | 13.67 | cores | 仅展示 |
+| q12/events | 10000000 | events | 仅展示 |
+| q12/throughput | 1500000.0 | events/s | 越大越好 |
+| q12/throughput_per_core | 110020.0 | events/s/core | 越大越好 |
+| q12/time | 6.649 | s | 越小越好 |
+
+#### q13
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q13/core_seconds | 95.679 | core*s | 越小越好 |
+| q13/cores | 12.49 | cores | 仅展示 |
+| q13/events | 10000000 | events | 仅展示 |
+| q13/throughput | 1310000.0 | events/s | 越大越好 |
+| q13/throughput_per_core | 104520.0 | events/s/core | 越大越好 |
+| q13/time | 7.661 | s | 越小越好 |
+
+#### q14
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q14/core_seconds | 64.927 | core*s | 越小越好 |
+| q14/cores | 10.92 | cores | 仅展示 |
+| q14/events | 10000000 | events | 仅展示 |
+| q14/throughput | 1680000.0 | events/s | 越大越好 |
+| q14/throughput_per_core | 154020.0 | events/s/core | 越大越好 |
+| q14/time | 5.944 | s | 越小越好 |
+
+#### q15
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q15/core_seconds | 152.337 | core*s | 越小越好 |
+| q15/cores | 11.11 | cores | 仅展示 |
+| q15/events | 10000000 | events | 仅展示 |
+| q15/throughput | 729550.0 | events/s | 越大越好 |
+| q15/throughput_per_core | 65640.0 | events/s/core | 越大越好 |
+| q15/time | 13.707 | s | 越小越好 |
+
+#### q16
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q16/core_seconds | 4063.226 | core*s | 越小越好 |
+| q16/cores | 59.65 | cores | 仅展示 |
+| q16/events | 10000000 | events | 仅展示 |
+| q16/throughput | 146810.0 | events/s | 越大越好 |
+| q16/throughput_per_core | 2460.0 | events/s/core | 越大越好 |
+| q16/time | 68.114 | s | 越小越好 |
+
+#### q17
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q17/core_seconds | 122.177 | core*s | 越小越好 |
+| q17/cores | 15.15 | cores | 仅展示 |
+| q17/events | 10000000 | events | 仅展示 |
+| q17/throughput | 1240000.0 | events/s | 越大越好 |
+| q17/throughput_per_core | 81850.0 | events/s/core | 越大越好 |
+| q17/time | 8.064 | s | 越小越好 |
+
+#### q18
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q18/core_seconds | 427.511 | core*s | 越小越好 |
+| q18/cores | 26.29 | cores | 仅展示 |
+| q18/events | 10000000 | events | 仅展示 |
+| q18/throughput | 614970.0 | events/s | 越大越好 |
+| q18/throughput_per_core | 23390.0 | events/s/core | 越大越好 |
+| q18/time | 16.261 | s | 越小越好 |
+
+#### q19
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q19/core_seconds | 161.615 | core*s | 越小越好 |
+| q19/cores | 11.2 | cores | 仅展示 |
+| q19/events | 10000000 | events | 仅展示 |
+| q19/throughput | 692900.0 | events/s | 越大越好 |
+| q19/throughput_per_core | 61880.0 | events/s/core | 越大越好 |
+| q19/time | 14.432 | s | 越小越好 |
+
+#### q20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q20/core_seconds | 322.447 | core*s | 越小越好 |
+| q20/cores | 8.96 | cores | 仅展示 |
+| q20/events | 10000000 | events | 仅展示 |
+| q20/throughput | 277850.0 | events/s | 越大越好 |
+| q20/throughput_per_core | 31010.0 | events/s/core | 越大越好 |
+| q20/time | 35.991 | s | 越小越好 |
+
+#### q21
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q21/core_seconds | 96.87 | core*s | 越小越好 |
+| q21/cores | 10.11 | cores | 仅展示 |
+| q21/events | 10000000 | events | 仅展示 |
+| q21/throughput | 1040000.0 | events/s | 越大越好 |
+| q21/throughput_per_core | 103230.0 | events/s/core | 越大越好 |
+| q21/time | 9.582 | s | 越小越好 |
+
+#### q22
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q22/core_seconds | 88.848 | core*s | 越小越好 |
+| q22/cores | 10.36 | cores | 仅展示 |
+| q22/events | 10000000 | events | 仅展示 |
+| q22/throughput | 1170000.0 | events/s | 越大越好 |
+| q22/throughput_per_core | 112550.0 | events/s/core | 越大越好 |
+| q22/time | 8.576 | s | 越小越好 |
+
+#### q23
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q23/core_seconds | 4136.268 | core*s | 越小越好 |
+| q23/cores | 1.81 | cores | 仅展示 |
+| q23/events | 10000000 | events | 仅展示 |
+| q23/throughput | 4370.0 | events/s | 越大越好 |
+| q23/throughput_per_core | 2420.0 | events/s/core | 越大越好 |
+| q23/time | 2287.754 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`47892447454-1`（结果目录时间 2026-12-08 03:34:16 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47892447454（attempt 1）
+- 版本记录时间：`2026-12-07T18:37:12Z`
+- 版本：请求 `1.16.3` / 实际 `1.16.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：nexmark 0.3-SNAPSHOT
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/flink/1.16.3/2026-12-08-03-34-16_47892447454-1/x86_64/normalized_result.json）
+
+指标总数：138 项（全部列出，无截断）
+
+#### q0
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q0/core_seconds | 48.424 | core*s | 越小越好 |
+| q0/cores | 9.28 | cores | 仅展示 |
+| q0/events | 10000000 | events | 仅展示 |
+| q0/throughput | 1920000.0 | events/s | 越大越好 |
+| q0/throughput_per_core | 206510.0 | events/s/core | 越大越好 |
+| q0/time | 5.216 | s | 越小越好 |
+
+#### q1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q1/core_seconds | 52.135 | core*s | 越小越好 |
+| q1/cores | 11.08 | cores | 仅展示 |
+| q1/events | 10000000 | events | 仅展示 |
+| q1/throughput | 2130000.0 | events/s | 越大越好 |
+| q1/throughput_per_core | 191810.0 | events/s/core | 越大越好 |
+| q1/time | 4.704 | s | 越小越好 |
+
+#### q2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q2/core_seconds | 57.122 | core*s | 越小越好 |
+| q2/cores | 11.62 | cores | 仅展示 |
+| q2/events | 10000000 | events | 仅展示 |
+| q2/throughput | 2029999.9999999998 | events/s | 越大越好 |
+| q2/throughput_per_core | 175060.0 | events/s/core | 越大越好 |
+| q2/time | 4.917 | s | 越小越好 |
+
+#### q3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q3/core_seconds | 54.733 | core*s | 越小越好 |
+| q3/cores | 10.93 | cores | 仅展示 |
+| q3/events | 10000000 | events | 仅展示 |
+| q3/throughput | 2000000.0 | events/s | 越大越好 |
+| q3/throughput_per_core | 182710.0 | events/s/core | 越大越好 |
+| q3/time | 5.008 | s | 越小越好 |
+
+#### q4
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q4/core_seconds | 244.189 | core*s | 越小越好 |
+| q4/cores | 9.66 | cores | 仅展示 |
+| q4/events | 10000000 | events | 仅展示 |
+| q4/throughput | 395520.0 | events/s | 越大越好 |
+| q4/throughput_per_core | 40950.0 | events/s/core | 越大越好 |
+| q4/time | 25.283 | s | 越小越好 |
+
+#### q5
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q5/core_seconds | 129.477 | core*s | 越小越好 |
+| q5/cores | 8.0 | cores | 仅展示 |
+| q5/events | 10000000 | events | 仅展示 |
+| q5/throughput | 617970.0 | events/s | 越大越好 |
+| q5/throughput_per_core | 77230.0 | events/s/core | 越大越好 |
+| q5/time | 16.182 | s | 越小越好 |
+
+#### q7
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q7/core_seconds | 467.759 | core*s | 越小越好 |
+| q7/cores | 2.34 | cores | 仅展示 |
+| q7/events | 10000000 | events | 仅展示 |
+| q7/throughput | 50030.0 | events/s | 越大越好 |
+| q7/throughput_per_core | 21380.0 | events/s/core | 越大越好 |
+| q7/time | 199.883 | s | 越小越好 |
+
+#### q8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q8/core_seconds | 54.362 | core*s | 越小越好 |
+| q8/cores | 8.64 | cores | 仅展示 |
+| q8/events | 10000000 | events | 仅展示 |
+| q8/throughput | 1590000.0 | events/s | 越大越好 |
+| q8/throughput_per_core | 183950.0 | events/s/core | 越大越好 |
+| q8/time | 6.29 | s | 越小越好 |
+
+#### q9
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q9/core_seconds | 609.385 | core*s | 越小越好 |
+| q9/cores | 2.52 | cores | 仅展示 |
+| q9/events | 10000000 | events | 仅展示 |
+| q9/throughput | 41300.0 | events/s | 越大越好 |
+| q9/throughput_per_core | 16410.0 | events/s/core | 越大越好 |
+| q9/time | 242.101 | s | 越小越好 |
+
+#### q10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q10/core_seconds | 156.107 | core*s | 越小越好 |
+| q10/cores | 10.89 | cores | 仅展示 |
+| q10/events | 10000000 | events | 仅展示 |
+| q10/throughput | 697300.0 | events/s | 越大越好 |
+| q10/throughput_per_core | 64060.0 | events/s/core | 越大越好 |
+| q10/time | 14.341 | s | 越小越好 |
+
+#### q11
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q11/core_seconds | 181.921 | core*s | 越小越好 |
+| q11/cores | 11.81 | cores | 仅展示 |
+| q11/events | 10000000 | events | 仅展示 |
+| q11/throughput | 649220.0 | events/s | 越大越好 |
+| q11/throughput_per_core | 54970.0 | events/s/core | 越大越好 |
+| q11/time | 15.403 | s | 越小越好 |
+
+#### q12
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q12/core_seconds | 79.384 | core*s | 越小越好 |
+| q12/cores | 14.49 | cores | 仅展示 |
+| q12/events | 10000000 | events | 仅展示 |
+| q12/throughput | 1820000.0 | events/s | 越大越好 |
+| q12/throughput_per_core | 125970.0 | events/s/core | 越大越好 |
+| q12/time | 5.48 | s | 越小越好 |
+
+#### q13
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q13/core_seconds | 69.919 | core*s | 越小越好 |
+| q13/cores | 12.03 | cores | 仅展示 |
+| q13/events | 10000000 | events | 仅展示 |
+| q13/throughput | 1720000.0 | events/s | 越大越好 |
+| q13/throughput_per_core | 143020.0 | events/s/core | 越大越好 |
+| q13/time | 5.814 | s | 越小越好 |
+
+#### q14
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q14/core_seconds | 54.974 | core*s | 越小越好 |
+| q14/cores | 11.0 | cores | 仅展示 |
+| q14/events | 10000000 | events | 仅展示 |
+| q14/throughput | 2000000.0 | events/s | 越大越好 |
+| q14/throughput_per_core | 181910.0 | events/s/core | 越大越好 |
+| q14/time | 4.999 | s | 越小越好 |
+
+#### q15
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q15/core_seconds | 122.483 | core*s | 越小越好 |
+| q15/cores | 11.14 | cores | 仅展示 |
+| q15/events | 10000000 | events | 仅展示 |
+| q15/throughput | 909840.0 | events/s | 越大越好 |
+| q15/throughput_per_core | 81640.0 | events/s/core | 越大越好 |
+| q15/time | 10.991 | s | 越小越好 |
+
+#### q16
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q16/core_seconds | 1882.711 | core*s | 越小越好 |
+| q16/cores | 41.14 | cores | 仅展示 |
+| q16/events | 10000000 | events | 仅展示 |
+| q16/throughput | 218540.0 | events/s | 越大越好 |
+| q16/throughput_per_core | 5310.0 | events/s/core | 越大越好 |
+| q16/time | 45.759 | s | 越小越好 |
+
+#### q17
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q17/core_seconds | 112.99 | core*s | 越小越好 |
+| q17/cores | 16.83 | cores | 仅展示 |
+| q17/events | 10000000 | events | 仅展示 |
+| q17/throughput | 1490000.0 | events/s | 越大越好 |
+| q17/throughput_per_core | 88500.0 | events/s/core | 越大越好 |
+| q17/time | 6.713 | s | 越小越好 |
+
+#### q18
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q18/core_seconds | 153.863 | core*s | 越小越好 |
+| q18/cores | 12.3 | cores | 仅展示 |
+| q18/events | 10000000 | events | 仅展示 |
+| q18/throughput | 799170.0 | events/s | 越大越好 |
+| q18/throughput_per_core | 64989.99999999999 | events/s/core | 越大越好 |
+| q18/time | 12.513 | s | 越小越好 |
+
+#### q19
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q19/core_seconds | 93.866 | core*s | 越小越好 |
+| q19/cores | 8.05 | cores | 仅展示 |
+| q19/events | 10000000 | events | 仅展示 |
+| q19/throughput | 857490.0 | events/s | 越大越好 |
+| q19/throughput_per_core | 106530.0 | events/s/core | 越大越好 |
+| q19/time | 11.662 | s | 越小越好 |
+
+#### q20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q20/core_seconds | 240.707 | core*s | 越小越好 |
+| q20/cores | 10.05 | cores | 仅展示 |
+| q20/events | 10000000 | events | 仅展示 |
+| q20/throughput | 417340.0 | events/s | 越大越好 |
+| q20/throughput_per_core | 41540.0 | events/s/core | 越大越好 |
+| q20/time | 23.961 | s | 越小越好 |
+
+#### q21
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q21/core_seconds | 82.49 | core*s | 越小越好 |
+| q21/cores | 10.52 | cores | 仅展示 |
+| q21/events | 10000000 | events | 仅展示 |
+| q21/throughput | 1280000.0 | events/s | 越大越好 |
+| q21/throughput_per_core | 121230.0 | events/s/core | 越大越好 |
+| q21/time | 7.842 | s | 越小越好 |
+
+#### q22
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q22/core_seconds | 71.403 | core*s | 越小越好 |
+| q22/cores | 11.11 | cores | 仅展示 |
+| q22/events | 10000000 | events | 仅展示 |
+| q22/throughput | 1560000.0 | events/s | 越大越好 |
+| q22/throughput_per_core | 140050.0 | events/s/core | 越大越好 |
+| q22/time | 6.424 | s | 越小越好 |
+
+#### q23
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q23/core_seconds | 5714.069 | core*s | 越小越好 |
+| q23/cores | 2.48 | cores | 仅展示 |
+| q23/events | 10000000 | events | 仅展示 |
+| q23/throughput | 4350.0 | events/s | 越大越好 |
+| q23/throughput_per_core | 1750.0 | events/s/core | 越大越好 |
+| q23/time | 2300.0 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -127,3 +127,147 @@ export PERF_REPS=5                          # 榛樿 5锛涙湰鏈洪摼璺�
 
 ## 9. 璁稿彲璇?
 CMake 閲囩敤 BSD 3-Clause License锛圞itware锛夈€傛湰鐢ㄤ緥鑷甫鐨勫伐绋嬬敓鎴愬櫒銆佽鏃朵笌瑙ｆ瀽/鎶ュ憡鑴氭湰涓烘湰浠撳簱鍘熷垱锛岄伒寰粨搴撴棦鏈夎鍙€?
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43576367289-1`（结果目录时间 2026-11-14 18:00:29 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43576367289（attempt 1）
+- 版本记录时间：`2026-11-14T09:29:40Z`
+- 版本：请求 `4.4.5` / 实际 `4.4.5`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：cmake 4.4.5、system_c_compiler unpinned Runner cc; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/cmake/4.4.5/2026-11-14-18-00-29_43576367289-1/aarch64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### clean_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_100 | 0.614393 | s | 越小越好 |
+| clean_build_100_rss | 31.168 | MiB | 越小越好 |
+
+#### clean_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_1000 | 5.270318 | s | 越小越好 |
+| clean_build_1000_rss | 67.668 | MiB | 越小越好 |
+
+#### clean_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_10000 | 80.962389 | s | 越小越好 |
+| clean_build_10000_rss | 602.367 | MiB | 越小越好 |
+
+#### configure_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| configure_100 | 0.263911 | s | 越小越好 |
+| configure_100_rss | 73.301 | MiB | 越小越好 |
+
+#### configure_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| configure_1000 | 0.364056 | s | 越小越好 |
+| configure_1000_rss | 73.305 | MiB | 越小越好 |
+
+#### configure_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| configure_10000 | 1.265048 | s | 越小越好 |
+| configure_10000_rss | 73.305 | MiB | 越小越好 |
+
+#### incremental_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_100 | 0.113757 | s | 越小越好 |
+| incremental_build_100_rss | 27.816 | MiB | 越小越好 |
+
+#### incremental_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_1000 | 0.313997 | s | 越小越好 |
+| incremental_build_1000_rss | 67.652 | MiB | 越小越好 |
+
+#### incremental_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_10000 | 12.277512 | s | 越小越好 |
+| incremental_build_10000_rss | 602.363 | MiB | 越小越好 |
+
+#### noop_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_100 | 0.031618 | s | 越小越好 |
+| noop_build_100_rss | 11.762 | MiB | 越小越好 |
+
+#### noop_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_1000 | 0.163801 | s | 越小越好 |
+| noop_build_1000_rss | 11.766 | MiB | 越小越好 |
+
+#### noop_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_10000 | 10.975879 | s | 越小越好 |
+| noop_build_10000_rss | 36.609 | MiB | 越小越好 |
+
+#### upstream_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_build | 100.181198 | s | 越小越好 |
+| upstream_build_rss | 701.094 | MiB | 越小越好 |
+
+#### upstream_configure
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_configure | 31.55214 | s | 越小越好 |
+| upstream_configure_rss | 101.375 | MiB | 越小越好 |
+
+#### upstream_incremental_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_incremental_build | 1.665554 | s | 越小越好 |
+| upstream_incremental_build_rss | 153.492 | MiB | 越小越好 |
+
+#### upstream_noop_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_noop_build | 0.314041 | s | 越小越好 |
+| upstream_noop_build_rss | 32.359 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+
