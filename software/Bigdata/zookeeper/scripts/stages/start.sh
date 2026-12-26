@@ -5,6 +5,7 @@ write_private_configs() {
     mkdir -p "${ZK_CONF_DIR}" "${ZK_DATA_DIR}" "${ZK_LOG_DIR}" "${ZK_RESULT_DIR}"
     cat > "${ZK_CONF_DIR}/zoo.cfg" <<EOF
 tickTime=2000
+snapCount=10000000
 initLimit=10
 syncLimit=5
 dataDir=${ZK_DATA_DIR}
@@ -15,8 +16,8 @@ admin.enableServer=false
 maxClientCnxns=0
 minSessionTimeout=4000
 maxSessionTimeout=60000
-autopurge.snapRetainCount=10
-autopurge.purgeInterval=6
+autopurge.snapRetainCount=5
+autopurge.purgeInterval=1
 4lw.commands.whitelist=mntr,ruok,stat,srvr,cons
 EOF
 }
