@@ -192,3 +192,368 @@ bash software/Bigdata/elasticsearch/elasticsearch_test.sh \
 - `ES_ROUNDS`：执行轮次（默认 `1`，设为 `3` 时自动取各指标中位数）；
 - `ES_CONTAINER_CPUS` / `ES_CONTAINER_MEMORY` / `ES_HEAP_SIZE`：容器配额与 ES 堆大小（默认 `64` / `256g` / `31g`）；
 - `ES_RALLY_TEST_MODE=1`：启用 ESRally `--test-mode` 快速冒烟（仅用于链路验证，不可作正式性能结果）。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`47976795475-1`（结果目录时间 2026-12-08 12:32:24 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47976795475（attempt 1）
+- 版本记录时间：`2026-12-08T03:12:54Z`
+- 版本：请求 `7.10.2` / 实际 `7.10.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：bulk_indexing_clients=8、bulk_size=5000、challenge=append-no-conflicts、elasticsearch_version=7.10.2、esrally_version=2.13.0、heap=31g、nodes=1、number_of_replicas=0、number_of_shards=5、rounds=1、track=geonames、track_branch=7、variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：esrally 2.13.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/elasticsearch/7.10.2/2026-12-08-12-32-24_47976795475-1/aarch64/normalized_result.json）
+
+指标总数：129 项（全部列出，无截断）
+
+#### cluster_stats
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| index-stats/latency_mean_ms | 1.955 | ms | 越小越好 |
+| index-stats/latency_p50_ms | 1.901 | ms | 越小越好 |
+| index-stats/latency_p90_ms | 2.76 | ms | 越小越好 |
+| index-stats/latency_p99_ms | 3.052 | ms | 越小越好 |
+| index-stats/throughput_ops_s | 90.05 | ops/s | 越大越好 |
+| node-stats/latency_mean_ms | 2.323 | ms | 越小越好 |
+| node-stats/latency_p50_ms | 2.281 | ms | 越小越好 |
+| node-stats/latency_p90_ms | 3.094 | ms | 越小越好 |
+| node-stats/latency_p99_ms | 5.835 | ms | 越小越好 |
+| node-stats/throughput_ops_s | 89.99 | ops/s | 越大越好 |
+
+#### search_agg
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| country_agg_cached/latency_mean_ms | 2.068 | ms | 越小越好 |
+| country_agg_cached/latency_p50_ms | 2.006 | ms | 越小越好 |
+| country_agg_cached/latency_p90_ms | 2.873 | ms | 越小越好 |
+| country_agg_cached/latency_p99_ms | 3.117 | ms | 越小越好 |
+| country_agg_cached/throughput_ops_s | 98.99 | ops/s | 越大越好 |
+| country_agg_uncached/latency_mean_ms | 161.591 | ms | 越小越好 |
+| country_agg_uncached/latency_p50_ms | 161.018 | ms | 越小越好 |
+| country_agg_uncached/latency_p90_ms | 164.315 | ms | 越小越好 |
+| country_agg_uncached/latency_p99_ms | 173.489 | ms | 越小越好 |
+| country_agg_uncached/throughput_ops_s | 3.0 | ops/s | 越大越好 |
+| large_filtered_terms/latency_mean_ms | 356.708 | ms | 越小越好 |
+| large_filtered_terms/latency_p50_ms | 356.182 | ms | 越小越好 |
+| large_filtered_terms/latency_p90_ms | 359.151 | ms | 越小越好 |
+| large_filtered_terms/latency_p99_ms | 364.23 | ms | 越小越好 |
+| large_filtered_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+| large_prohibited_terms/latency_mean_ms | 342.642 | ms | 越小越好 |
+| large_prohibited_terms/latency_p50_ms | 341.935 | ms | 越小越好 |
+| large_prohibited_terms/latency_p90_ms | 345.818 | ms | 越小越好 |
+| large_prohibited_terms/latency_p99_ms | 349.613 | ms | 越小越好 |
+| large_prohibited_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+| large_terms/latency_mean_ms | 352.596 | ms | 越小越好 |
+| large_terms/latency_p50_ms | 352.223 | ms | 越小越好 |
+| large_terms/latency_p90_ms | 354.956 | ms | 越小越好 |
+| large_terms/latency_p99_ms | 358.523 | ms | 越小越好 |
+| large_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+
+#### search_query
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| default/latency_mean_ms | 3.066 | ms | 越小越好 |
+| default/latency_p50_ms | 3.032 | ms | 越小越好 |
+| default/latency_p90_ms | 3.924 | ms | 越小越好 |
+| default/latency_p99_ms | 4.364 | ms | 越小越好 |
+| default/throughput_ops_s | 49.91 | ops/s | 越大越好 |
+| phrase/latency_mean_ms | 1.911 | ms | 越小越好 |
+| phrase/latency_p50_ms | 1.919 | ms | 越小越好 |
+| phrase/latency_p90_ms | 2.32 | ms | 越小越好 |
+| phrase/latency_p99_ms | 2.549 | ms | 越小越好 |
+| phrase/throughput_ops_s | 109.88 | ops/s | 越大越好 |
+| scroll/latency_mean_ms | 255.008 | ms | 越小越好 |
+| scroll/latency_p50_ms | 253.381 | ms | 越小越好 |
+| scroll/latency_p90_ms | 260.082 | ms | 越小越好 |
+| scroll/latency_p99_ms | 282.39 | ms | 越小越好 |
+| scroll/throughput_ops_s | 20.06 | ops/s | 越大越好 |
+| term/latency_mean_ms | 2.467 | ms | 越小越好 |
+| term/latency_p50_ms | 2.203 | ms | 越小越好 |
+| term/latency_p90_ms | 3.541 | ms | 越小越好 |
+| term/latency_p99_ms | 3.841 | ms | 越小越好 |
+| term/throughput_ops_s | 99.94 | ops/s | 越大越好 |
+
+#### search_script
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| decay_geo_gauss_function_score/latency_mean_ms | 343.007 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p50_ms | 342.684 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p90_ms | 345.508 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p99_ms | 348.994 | ms | 越小越好 |
+| decay_geo_gauss_function_score/throughput_ops_s | 1.0 | ops/s | 越大越好 |
+| decay_geo_gauss_script_score/latency_mean_ms | 341.28 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p50_ms | 340.213 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p90_ms | 345.195 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p99_ms | 348.73 | ms | 越小越好 |
+| decay_geo_gauss_script_score/throughput_ops_s | 1.0 | ops/s | 越大越好 |
+| expression/latency_mean_ms | 257.827 | ms | 越小越好 |
+| expression/latency_p50_ms | 256.992 | ms | 越小越好 |
+| expression/latency_p90_ms | 262.23 | ms | 越小越好 |
+| expression/latency_p99_ms | 274.239 | ms | 越小越好 |
+| expression/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| field_value_function_score/latency_mean_ms | 104.834 | ms | 越小越好 |
+| field_value_function_score/latency_p50_ms | 103.754 | ms | 越小越好 |
+| field_value_function_score/latency_p90_ms | 108.093 | ms | 越小越好 |
+| field_value_function_score/latency_p99_ms | 123.066 | ms | 越小越好 |
+| field_value_function_score/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| field_value_script_score/latency_mean_ms | 156.263 | ms | 越小越好 |
+| field_value_script_score/latency_p50_ms | 155.653 | ms | 越小越好 |
+| field_value_script_score/latency_p90_ms | 158.611 | ms | 越小越好 |
+| field_value_script_score/latency_p99_ms | 163.848 | ms | 越小越好 |
+| field_value_script_score/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| painless_dynamic/latency_mean_ms | 325.595 | ms | 越小越好 |
+| painless_dynamic/latency_p50_ms | 324.482 | ms | 越小越好 |
+| painless_dynamic/latency_p90_ms | 330.8 | ms | 越小越好 |
+| painless_dynamic/latency_p99_ms | 339.944 | ms | 越小越好 |
+| painless_dynamic/throughput_ops_s | 1.4 | ops/s | 越大越好 |
+| painless_static/latency_mean_ms | 322.961 | ms | 越小越好 |
+| painless_static/latency_p50_ms | 322.248 | ms | 越小越好 |
+| painless_static/latency_p90_ms | 326.765 | ms | 越小越好 |
+| painless_static/latency_p99_ms | 338.676 | ms | 越小越好 |
+| painless_static/throughput_ops_s | 1.4 | ops/s | 越大越好 |
+
+#### search_sort
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| asc_sort_geonameid/latency_mean_ms | 4.411 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p50_ms | 4.397 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p90_ms | 4.805 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p99_ms | 4.945 | ms | 越小越好 |
+| asc_sort_geonameid/throughput_ops_s | 6.02 | ops/s | 越大越好 |
+| asc_sort_population/latency_mean_ms | 54.42 | ms | 越小越好 |
+| asc_sort_population/latency_p50_ms | 54.239 | ms | 越小越好 |
+| asc_sort_population/latency_p90_ms | 55.846 | ms | 越小越好 |
+| asc_sort_population/latency_p99_ms | 57.742 | ms | 越小越好 |
+| asc_sort_population/throughput_ops_s | 1.51 | ops/s | 越大越好 |
+| asc_sort_with_after_geonameid/latency_mean_ms | 73.416 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p50_ms | 72.892 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p90_ms | 74.752 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p99_ms | 79.85 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/throughput_ops_s | 6.01 | ops/s | 越大越好 |
+| asc_sort_with_after_population/latency_mean_ms | 80.082 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p50_ms | 79.588 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p90_ms | 81.996 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p99_ms | 84.864 | ms | 越小越好 |
+| asc_sort_with_after_population/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| desc_sort_geonameid/latency_mean_ms | 5.067 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p50_ms | 5.134 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p90_ms | 5.473 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p99_ms | 5.767 | ms | 越小越好 |
+| desc_sort_geonameid/throughput_ops_s | 6.02 | ops/s | 越大越好 |
+| desc_sort_population/latency_mean_ms | 52.495 | ms | 越小越好 |
+| desc_sort_population/latency_p50_ms | 52.352 | ms | 越小越好 |
+| desc_sort_population/latency_p90_ms | 53.193 | ms | 越小越好 |
+| desc_sort_population/latency_p99_ms | 55.009 | ms | 越小越好 |
+| desc_sort_population/throughput_ops_s | 1.51 | ops/s | 越大越好 |
+| desc_sort_with_after_geonameid/latency_mean_ms | 78.243 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p50_ms | 77.326 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p90_ms | 79.614 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p99_ms | 102.147 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/throughput_ops_s | 6.01 | ops/s | 越大越好 |
+
+#### write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write/force_merge_duration_s | 0.913 | s | 越小越好 |
+| write/index_append_docs_per_sec | 162695.9 | docs/s | 越大越好 |
+| write/index_append_duration_s | 70.048 | s | 越小越好 |
+| write/index_append_mb_per_sec | 48.3 | MB/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`50717140670-1`（结果目录时间 2026-12-21 12:04:11 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50717140670（attempt 1）
+- 版本记录时间：`2026-12-21T02:53:28Z`
+- 版本：请求 `7.10.2` / 实际 `7.10.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：bulk_indexing_clients=8、bulk_size=5000、challenge=append-no-conflicts、elasticsearch_version=7.10.2、esrally_version=2.13.0、heap=31g、nodes=1、number_of_replicas=0、number_of_shards=5、rounds=1、track=geonames、track_branch=7、variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：esrally 2.13.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/elasticsearch/7.10.2/2026-12-21-12-04-11_50717140670-1/x86_64/normalized_result.json）
+
+指标总数：129 项（全部列出，无截断）
+
+#### cluster_stats
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| index-stats/latency_mean_ms | 2.944 | ms | 越小越好 |
+| index-stats/latency_p50_ms | 2.917 | ms | 越小越好 |
+| index-stats/latency_p90_ms | 3.78 | ms | 越小越好 |
+| index-stats/latency_p99_ms | 4.271 | ms | 越小越好 |
+| index-stats/throughput_ops_s | 90.02 | ops/s | 越大越好 |
+| node-stats/latency_mean_ms | 3.1 | ms | 越小越好 |
+| node-stats/latency_p50_ms | 3.013 | ms | 越小越好 |
+| node-stats/latency_p90_ms | 4.078 | ms | 越小越好 |
+| node-stats/latency_p99_ms | 5.87 | ms | 越小越好 |
+| node-stats/throughput_ops_s | 89.97 | ops/s | 越大越好 |
+
+#### search_agg
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| country_agg_cached/latency_mean_ms | 2.497 | ms | 越小越好 |
+| country_agg_cached/latency_p50_ms | 2.506 | ms | 越小越好 |
+| country_agg_cached/latency_p90_ms | 3.28 | ms | 越小越好 |
+| country_agg_cached/latency_p99_ms | 3.963 | ms | 越小越好 |
+| country_agg_cached/throughput_ops_s | 99.18 | ops/s | 越大越好 |
+| country_agg_uncached/latency_mean_ms | 114.376 | ms | 越小越好 |
+| country_agg_uncached/latency_p50_ms | 113.652 | ms | 越小越好 |
+| country_agg_uncached/latency_p90_ms | 116.16 | ms | 越小越好 |
+| country_agg_uncached/latency_p99_ms | 123.844 | ms | 越小越好 |
+| country_agg_uncached/throughput_ops_s | 3.0 | ops/s | 越大越好 |
+| large_filtered_terms/latency_mean_ms | 366.657 | ms | 越小越好 |
+| large_filtered_terms/latency_p50_ms | 366.138 | ms | 越小越好 |
+| large_filtered_terms/latency_p90_ms | 370.447 | ms | 越小越好 |
+| large_filtered_terms/latency_p99_ms | 376.407 | ms | 越小越好 |
+| large_filtered_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+| large_prohibited_terms/latency_mean_ms | 361.528 | ms | 越小越好 |
+| large_prohibited_terms/latency_p50_ms | 362.74 | ms | 越小越好 |
+| large_prohibited_terms/latency_p90_ms | 365.258 | ms | 越小越好 |
+| large_prohibited_terms/latency_p99_ms | 369.106 | ms | 越小越好 |
+| large_prohibited_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+| large_terms/latency_mean_ms | 364.121 | ms | 越小越好 |
+| large_terms/latency_p50_ms | 363.205 | ms | 越小越好 |
+| large_terms/latency_p90_ms | 369.289 | ms | 越小越好 |
+| large_terms/latency_p99_ms | 374.294 | ms | 越小越好 |
+| large_terms/throughput_ops_s | 1.1 | ops/s | 越大越好 |
+
+#### search_query
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| default/latency_mean_ms | 3.572 | ms | 越小越好 |
+| default/latency_p50_ms | 3.493 | ms | 越小越好 |
+| default/latency_p90_ms | 4.422 | ms | 越小越好 |
+| default/latency_p99_ms | 5.221 | ms | 越小越好 |
+| default/throughput_ops_s | 49.88 | ops/s | 越大越好 |
+| phrase/latency_mean_ms | 2.851 | ms | 越小越好 |
+| phrase/latency_p50_ms | 2.839 | ms | 越小越好 |
+| phrase/latency_p90_ms | 3.36 | ms | 越小越好 |
+| phrase/latency_p99_ms | 3.938 | ms | 越小越好 |
+| phrase/throughput_ops_s | 109.86 | ops/s | 越大越好 |
+| scroll/latency_mean_ms | 244.972 | ms | 越小越好 |
+| scroll/latency_p50_ms | 244.51 | ms | 越小越好 |
+| scroll/latency_p90_ms | 252.798 | ms | 越小越好 |
+| scroll/latency_p99_ms | 267.556 | ms | 越小越好 |
+| scroll/throughput_ops_s | 20.06 | ops/s | 越大越好 |
+| term/latency_mean_ms | 2.894 | ms | 越小越好 |
+| term/latency_p50_ms | 2.819 | ms | 越小越好 |
+| term/latency_p90_ms | 3.338 | ms | 越小越好 |
+| term/latency_p99_ms | 4.178 | ms | 越小越好 |
+| term/throughput_ops_s | 99.91 | ops/s | 越大越好 |
+
+#### search_script
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| decay_geo_gauss_function_score/latency_mean_ms | 262.899 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p50_ms | 262.007 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p90_ms | 265.571 | ms | 越小越好 |
+| decay_geo_gauss_function_score/latency_p99_ms | 272.318 | ms | 越小越好 |
+| decay_geo_gauss_function_score/throughput_ops_s | 1.0 | ops/s | 越大越好 |
+| decay_geo_gauss_script_score/latency_mean_ms | 265.801 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p50_ms | 264.875 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p90_ms | 270.756 | ms | 越小越好 |
+| decay_geo_gauss_script_score/latency_p99_ms | 279.53 | ms | 越小越好 |
+| decay_geo_gauss_script_score/throughput_ops_s | 1.0 | ops/s | 越大越好 |
+| expression/latency_mean_ms | 196.212 | ms | 越小越好 |
+| expression/latency_p50_ms | 195.01 | ms | 越小越好 |
+| expression/latency_p90_ms | 201.577 | ms | 越小越好 |
+| expression/latency_p99_ms | 211.032 | ms | 越小越好 |
+| expression/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| field_value_function_score/latency_mean_ms | 87.607 | ms | 越小越好 |
+| field_value_function_score/latency_p50_ms | 86.155 | ms | 越小越好 |
+| field_value_function_score/latency_p90_ms | 91.143 | ms | 越小越好 |
+| field_value_function_score/latency_p99_ms | 107.536 | ms | 越小越好 |
+| field_value_function_score/throughput_ops_s | 1.51 | ops/s | 越大越好 |
+| field_value_script_score/latency_mean_ms | 106.261 | ms | 越小越好 |
+| field_value_script_score/latency_p50_ms | 105.23 | ms | 越小越好 |
+| field_value_script_score/latency_p90_ms | 108.744 | ms | 越小越好 |
+| field_value_script_score/latency_p99_ms | 125.564 | ms | 越小越好 |
+| field_value_script_score/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| painless_dynamic/latency_mean_ms | 224.724 | ms | 越小越好 |
+| painless_dynamic/latency_p50_ms | 223.432 | ms | 越小越好 |
+| painless_dynamic/latency_p90_ms | 230.802 | ms | 越小越好 |
+| painless_dynamic/latency_p99_ms | 243.038 | ms | 越小越好 |
+| painless_dynamic/throughput_ops_s | 1.4 | ops/s | 越大越好 |
+| painless_static/latency_mean_ms | 226.015 | ms | 越小越好 |
+| painless_static/latency_p50_ms | 223.011 | ms | 越小越好 |
+| painless_static/latency_p90_ms | 232.365 | ms | 越小越好 |
+| painless_static/latency_p99_ms | 246.516 | ms | 越小越好 |
+| painless_static/throughput_ops_s | 1.4 | ops/s | 越大越好 |
+
+#### search_sort
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| asc_sort_geonameid/latency_mean_ms | 4.418 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p50_ms | 4.43 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p90_ms | 4.844 | ms | 越小越好 |
+| asc_sort_geonameid/latency_p99_ms | 5.137 | ms | 越小越好 |
+| asc_sort_geonameid/throughput_ops_s | 6.02 | ops/s | 越大越好 |
+| asc_sort_population/latency_mean_ms | 42.165 | ms | 越小越好 |
+| asc_sort_population/latency_p50_ms | 41.968 | ms | 越小越好 |
+| asc_sort_population/latency_p90_ms | 42.995 | ms | 越小越好 |
+| asc_sort_population/latency_p99_ms | 47.288 | ms | 越小越好 |
+| asc_sort_population/throughput_ops_s | 1.51 | ops/s | 越大越好 |
+| asc_sort_with_after_geonameid/latency_mean_ms | 57.744 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p50_ms | 57.253 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p90_ms | 58.649 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/latency_p99_ms | 73.227 | ms | 越小越好 |
+| asc_sort_with_after_geonameid/throughput_ops_s | 6.01 | ops/s | 越大越好 |
+| asc_sort_with_after_population/latency_mean_ms | 61.615 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p50_ms | 61.054 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p90_ms | 62.75 | ms | 越小越好 |
+| asc_sort_with_after_population/latency_p99_ms | 79.041 | ms | 越小越好 |
+| asc_sort_with_after_population/throughput_ops_s | 1.5 | ops/s | 越大越好 |
+| desc_sort_geonameid/latency_mean_ms | 4.902 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p50_ms | 4.902 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p90_ms | 5.427 | ms | 越小越好 |
+| desc_sort_geonameid/latency_p99_ms | 5.755 | ms | 越小越好 |
+| desc_sort_geonameid/throughput_ops_s | 6.02 | ops/s | 越大越好 |
+| desc_sort_population/latency_mean_ms | 42.892 | ms | 越小越好 |
+| desc_sort_population/latency_p50_ms | 41.467 | ms | 越小越好 |
+| desc_sort_population/latency_p90_ms | 42.749 | ms | 越小越好 |
+| desc_sort_population/latency_p99_ms | 67.335 | ms | 越小越好 |
+| desc_sort_population/throughput_ops_s | 1.51 | ops/s | 越大越好 |
+| desc_sort_with_after_geonameid/latency_mean_ms | 62.159 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p50_ms | 61.986 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p90_ms | 63.526 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/latency_p99_ms | 66.056 | ms | 越小越好 |
+| desc_sort_with_after_geonameid/throughput_ops_s | 6.01 | ops/s | 越大越好 |
+
+#### write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write/force_merge_duration_s | 0.423 | s | 越小越好 |
+| write/index_append_docs_per_sec | 207999.9 | docs/s | 越大越好 |
+| write/index_append_duration_s | 54.791 | s | 越小越好 |
+| write/index_append_mb_per_sec | 61.75 | MB/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
