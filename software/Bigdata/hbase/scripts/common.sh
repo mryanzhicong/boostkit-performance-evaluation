@@ -31,7 +31,7 @@ HBASE_MEMORY_SWAP="${HBASE_MEMORY_SWAP:-8g}"
 # memory sizes because the comparison container is 128 GiB; production uses these.
 HBASE_RS_HEAP="${HBASE_RS_HEAP:-2g}"
 HBASE_MASTER_HEAP="${HBASE_MASTER_HEAP:-1g}"
-HBASE_DIRECT_MEMORY="${HBASE_DIRECT_MEMORY:-1g}"
+HBASE_DIRECT_MEMORY="${HBASE_DIRECT_MEMORY:-24g}"
 HBASE_BUCKET_CACHE_MB="${HBASE_BUCKET_CACHE_MB:-24576}"
 HBASE_DATA_SIZE_GB="${HBASE_DATA_SIZE_GB:-2}"
 HBASE_PRESPLIT="${HBASE_PRESPLIT:-16}"
@@ -161,4 +161,3 @@ check_container() {
         log_error "container label differs from run id ${PERF_RUN_ID}"; return 40;
     }
 }
-
