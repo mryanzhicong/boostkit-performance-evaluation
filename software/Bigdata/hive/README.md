@@ -265,3 +265,148 @@ bash software/Bigdata/hive/hive_test.sh \
 ```
 
 独立入口依次执行构建、启动、测试、停止容器，并在结果目录写出 `results.json`、`build_info.json` 和 `report.md`。工作目录默认位于 `/home/runner/boostkit-perf/hive/local-<运行 ID>/`；正常或异常结束后自动清理该私有目录。需要保留容器构建产物或中间数据排查问题时添加 `--keep-workdir`。Framework 分阶段调用时，工作目录由 Framework 分配，脚本不会清理 Framework 管理的目录。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`50423560023-1`（结果目录时间 2026-12-19 12:02:32 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50423560023（attempt 1）
+- 版本记录时间：`2026-12-19T01:14:05Z`
+- 版本：请求 `3.1.0` / 实际 `3.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：container_cpus=64、container_memory=256g、database=tpcds_bin_partitioned_decimal_orc_100、hadoop=3.2.0、jdk=8u252、reducers_max=200、replication=1、scale_factor=100、tez=0.10.0、tez_container_mb=7168、variant=base、yarn_memory_mb=230000、zookeeper=3.6.2
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：hive-testbench hdp3 (TPC-DS 99 queries, ORC decimal partitioned)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/hive/3.1.0/2026-12-19-12-02-32_50423560023-1/aarch64/normalized_result.json）
+
+指标总数：104 项（全部列出，无截断）
+
+#### tpcds-99-total
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| tpcds-99-total/avg_time_s | 39.134 | s | 越小越好 |
+| tpcds-99-total/max_time_s | 452.982 | s | 越小越好 |
+| tpcds-99-total/median_time_s | 28.551 | s | 越小越好 |
+| tpcds-99-total/p95_time_s | 89.018 | s | 越小越好 |
+| tpcds-99-total/total_time_s | 3874.251 | s | 越小越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| tpcds-q01/duration_s | tpcds-q01 | 28.203 | s | 越小越好 |
+| tpcds-q02/duration_s | tpcds-q02 | 31.834 | s | 越小越好 |
+| tpcds-q03/duration_s | tpcds-q03 | 21.6 | s | 越小越好 |
+| tpcds-q04/duration_s | tpcds-q04 | 61.63 | s | 越小越好 |
+| tpcds-q05/duration_s | tpcds-q05 | 40.952 | s | 越小越好 |
+| tpcds-q06/duration_s | tpcds-q06 | 25.047 | s | 越小越好 |
+| tpcds-q07/duration_s | tpcds-q07 | 25.109 | s | 越小越好 |
+| tpcds-q08/duration_s | tpcds-q08 | 31.077 | s | 越小越好 |
+| tpcds-q09/duration_s | tpcds-q09 | 25.865 | s | 越小越好 |
+| tpcds-q10/duration_s | tpcds-q10 | 29.908 | s | 越小越好 |
+| tpcds-q11/duration_s | tpcds-q11 | 41.934 | s | 越小越好 |
+| tpcds-q12/duration_s | tpcds-q12 | 21.421 | s | 越小越好 |
+| tpcds-q13/duration_s | tpcds-q13 | 26.349 | s | 越小越好 |
+| tpcds-q14/duration_s | tpcds-q14 | 110.027 | s | 越小越好 |
+| tpcds-q15/duration_s | tpcds-q15 | 23.117 | s | 越小越好 |
+| tpcds-q16/duration_s | tpcds-q16 | 35.948 | s | 越小越好 |
+| tpcds-q17/duration_s | tpcds-q17 | 31.085 | s | 越小越好 |
+| tpcds-q18/duration_s | tpcds-q18 | 27.056 | s | 越小越好 |
+| tpcds-q19/duration_s | tpcds-q19 | 25.227 | s | 越小越好 |
+| tpcds-q20/duration_s | tpcds-q20 | 22.532 | s | 越小越好 |
+| tpcds-q21/duration_s | tpcds-q21 | 20.23 | s | 越小越好 |
+| tpcds-q22/duration_s | tpcds-q22 | 93.995 | s | 越小越好 |
+| tpcds-q23/duration_s | tpcds-q23 | 134.437 | s | 越小越好 |
+| tpcds-q24/duration_s | tpcds-q24 | 43.457 | s | 越小越好 |
+| tpcds-q25/duration_s | tpcds-q25 | 51.664 | s | 越小越好 |
+| tpcds-q26/duration_s | tpcds-q26 | 22.995 | s | 越小越好 |
+| tpcds-q27/duration_s | tpcds-q27 | 25.176 | s | 越小越好 |
+| tpcds-q28/duration_s | tpcds-q28 | 28.176 | s | 越小越好 |
+| tpcds-q29/duration_s | tpcds-q29 | 48.775 | s | 越小越好 |
+| tpcds-q30/duration_s | tpcds-q30 | 25.524 | s | 越小越好 |
+| tpcds-q31/duration_s | tpcds-q31 | 33.879 | s | 越小越好 |
+| tpcds-q32/duration_s | tpcds-q32 | 24.25 | s | 越小越好 |
+| tpcds-q33/duration_s | tpcds-q33 | 29.425 | s | 越小越好 |
+| tpcds-q34/duration_s | tpcds-q34 | 22.522 | s | 越小越好 |
+| tpcds-q35/duration_s | tpcds-q35 | 35.421 | s | 越小越好 |
+| tpcds-q36/duration_s | tpcds-q36 | 24.781 | s | 越小越好 |
+| tpcds-q37/duration_s | tpcds-q37 | 26.344 | s | 越小越好 |
+| tpcds-q38/duration_s | tpcds-q38 | 33.576 | s | 越小越好 |
+| tpcds-q39/duration_s | tpcds-q39 | 36.053 | s | 越小越好 |
+| tpcds-q40/duration_s | tpcds-q40 | 35.767 | s | 越小越好 |
+| tpcds-q41/duration_s | tpcds-q41 | 13.67 | s | 越小越好 |
+| tpcds-q42/duration_s | tpcds-q42 | 21.357 | s | 越小越好 |
+| tpcds-q43/duration_s | tpcds-q43 | 22.279 | s | 越小越好 |
+| tpcds-q44/duration_s | tpcds-q44 | 27.485 | s | 越小越好 |
+| tpcds-q45/duration_s | tpcds-q45 | 23.502 | s | 越小越好 |
+| tpcds-q46/duration_s | tpcds-q46 | 27.307 | s | 越小越好 |
+| tpcds-q47/duration_s | tpcds-q47 | 31.424 | s | 越小越好 |
+| tpcds-q48/duration_s | tpcds-q48 | 25.814 | s | 越小越好 |
+| tpcds-q49/duration_s | tpcds-q49 | 40.364 | s | 越小越好 |
+| tpcds-q50/duration_s | tpcds-q50 | 41.046 | s | 越小越好 |
+| tpcds-q51/duration_s | tpcds-q51 | 53.382 | s | 越小越好 |
+| tpcds-q52/duration_s | tpcds-q52 | 22.007 | s | 越小越好 |
+| tpcds-q53/duration_s | tpcds-q53 | 23.026 | s | 越小越好 |
+| tpcds-q54/duration_s | tpcds-q54 | 40.849 | s | 越小越好 |
+| tpcds-q55/duration_s | tpcds-q55 | 21.971 | s | 越小越好 |
+| tpcds-q56/duration_s | tpcds-q56 | 29.325 | s | 越小越好 |
+| tpcds-q57/duration_s | tpcds-q57 | 30.497 | s | 越小越好 |
+| tpcds-q58/duration_s | tpcds-q58 | 37.432 | s | 越小越好 |
+| tpcds-q59/duration_s | tpcds-q59 | 30.877 | s | 越小越好 |
+| tpcds-q60/duration_s | tpcds-q60 | 29.614 | s | 越小越好 |
+| tpcds-q61/duration_s | tpcds-q61 | 30.716 | s | 越小越好 |
+| tpcds-q62/duration_s | tpcds-q62 | 22.157 | s | 越小越好 |
+| tpcds-q63/duration_s | tpcds-q63 | 22.496 | s | 越小越好 |
+| tpcds-q64/duration_s | tpcds-q64 | 59.54 | s | 越小越好 |
+| tpcds-q65/duration_s | tpcds-q65 | 38.308 | s | 越小越好 |
+| tpcds-q66/duration_s | tpcds-q66 | 29.251 | s | 越小越好 |
+| tpcds-q67/duration_s | tpcds-q67 | 89.018 | s | 越小越好 |
+| tpcds-q68/duration_s | tpcds-q68 | 27.459 | s | 越小越好 |
+| tpcds-q69/duration_s | tpcds-q69 | 27.236 | s | 越小越好 |
+| tpcds-q70/duration_s | tpcds-q70 | 32.101 | s | 越小越好 |
+| tpcds-q71/duration_s | tpcds-q71 | 28.46 | s | 越小越好 |
+| tpcds-q72/duration_s | tpcds-q72 | 452.982 | s | 越小越好 |
+| tpcds-q73/duration_s | tpcds-q73 | 22.971 | s | 越小越好 |
+| tpcds-q74/duration_s | tpcds-q74 | 38.783 | s | 越小越好 |
+| tpcds-q75/duration_s | tpcds-q75 | 62.7 | s | 越小越好 |
+| tpcds-q76/duration_s | tpcds-q76 | 28.551 | s | 越小越好 |
+| tpcds-q77/duration_s | tpcds-q77 | 34.92 | s | 越小越好 |
+| tpcds-q78/duration_s | tpcds-q78 | 92.033 | s | 越小越好 |
+| tpcds-q79/duration_s | tpcds-q79 | 26.641 | s | 越小越好 |
+| tpcds-q80/duration_s | tpcds-q80 | 70.494 | s | 越小越好 |
+| tpcds-q81/duration_s | tpcds-q81 | 28.04 | s | 越小越好 |
+| tpcds-q82/duration_s | tpcds-q82 | 28.799 | s | 越小越好 |
+| tpcds-q83/duration_s | tpcds-q83 | 27.747 | s | 越小越好 |
+| tpcds-q84/duration_s | tpcds-q84 | 22.74 | s | 越小越好 |
+| tpcds-q85/duration_s | tpcds-q85 | 29.979 | s | 越小越好 |
+| tpcds-q86/duration_s | tpcds-q86 | 21.9 | s | 越小越好 |
+| tpcds-q87/duration_s | tpcds-q87 | 34.016 | s | 越小越好 |
+| tpcds-q88/duration_s | tpcds-q88 | 23.828 | s | 越小越好 |
+| tpcds-q89/duration_s | tpcds-q89 | 24.104 | s | 越小越好 |
+| tpcds-q90/duration_s | tpcds-q90 | 21.392 | s | 越小越好 |
+| tpcds-q91/duration_s | tpcds-q91 | 21.028 | s | 越小越好 |
+| tpcds-q92/duration_s | tpcds-q92 | 24.014 | s | 越小越好 |
+| tpcds-q93/duration_s | tpcds-q93 | 40.591 | s | 越小越好 |
+| tpcds-q94/duration_s | tpcds-q94 | 33.117 | s | 越小越好 |
+| tpcds-q95/duration_s | tpcds-q95 | 68.643 | s | 越小越好 |
+| tpcds-q96/duration_s | tpcds-q96 | 21.396 | s | 越小越好 |
+| tpcds-q97/duration_s | tpcds-q97 | 41.744 | s | 越小越好 |
+| tpcds-q98/duration_s | tpcds-q98 | 25.685 | s | 越小越好 |
+| tpcds-q99/duration_s | tpcds-q99 | 23.075 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
