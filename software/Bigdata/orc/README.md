@@ -188,3 +188,162 @@ bash software/Bigdata/orc/orc_test.sh \
 
 Apache ORC 采用 Apache 2.0 许可；本用例只克隆、构建并运行上游制品，不分发
 其二进制。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`50594892001-1`（结果目录时间 2026-12-20 15:40:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50594892001（attempt 1）
+- 版本记录时间：`2026-12-20T07:26:02Z`
+- 版本：请求 `2.3.1` / 实际 `2.3.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：orc-benchmarks-core 2.3.1 upstream bench/core uber jar
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/orc/2.3.1/2026-12-20-15-40-04_50594892001-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### scan_avro
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_avro.peak_rss_mib | 1429.469 | MiB | 越小越好 |
+| scan_avro.wall_seconds | 5.570492 | s | 越小越好 |
+
+#### scan_json
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_json.peak_rss_mib | 1338.145 | MiB | 越小越好 |
+| scan_json.wall_seconds | 22.289619 | s | 越小越好 |
+
+#### scan_orc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_orc.peak_rss_mib | 409.77 | MiB | 越小越好 |
+| scan_orc.wall_seconds | 1.415416 | s | 越小越好 |
+
+#### scan_parquet
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_parquet.peak_rss_mib | 734.117 | MiB | 越小越好 |
+| scan_parquet.wall_seconds | 7.872955 | s | 越小越好 |
+
+#### write_avro
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_avro.peak_rss_mib | 1333.281 | MiB | 越小越好 |
+| write_avro.wall_seconds | 17.383719 | s | 越小越好 |
+
+#### write_json
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_json.peak_rss_mib | 1314.219 | MiB | 越小越好 |
+| write_json.wall_seconds | 46.468271 | s | 越小越好 |
+
+#### write_orc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_orc.peak_rss_mib | 367.988 | MiB | 越小越好 |
+| write_orc.wall_seconds | 8.874318 | s | 越小越好 |
+
+#### write_parquet
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_parquet.peak_rss_mib | 1547.93 | MiB | 越小越好 |
+| write_parquet.wall_seconds | 16.933565 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`50524951581-1`（结果目录时间 2026-12-20 03:03:30 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50524951581（attempt 1）
+- 版本记录时间：`2026-12-19T18:54:04Z`
+- 版本：请求 `2.3.1` / 实际 `2.3.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：orc-benchmarks-core 2.3.1 upstream bench/core uber jar
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/orc/2.3.1/2026-12-20-03-03-30_50524951581-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### scan_avro
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_avro.peak_rss_mib | 1450.395 | MiB | 越小越好 |
+| scan_avro.wall_seconds | 4.572008 | s | 越小越好 |
+
+#### scan_json
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_json.peak_rss_mib | 1323.508 | MiB | 越小越好 |
+| scan_json.wall_seconds | 18.401863 | s | 越小越好 |
+
+#### scan_orc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_orc.peak_rss_mib | 423.934 | MiB | 越小越好 |
+| scan_orc.wall_seconds | 1.216055 | s | 越小越好 |
+
+#### scan_parquet
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| scan_parquet.peak_rss_mib | 718.852 | MiB | 越小越好 |
+| scan_parquet.wall_seconds | 6.125525 | s | 越小越好 |
+
+#### write_avro
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_avro.peak_rss_mib | 1327.715 | MiB | 越小越好 |
+| write_avro.wall_seconds | 9.183175 | s | 越小越好 |
+
+#### write_json
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_json.peak_rss_mib | 1314.434 | MiB | 越小越好 |
+| write_json.wall_seconds | 18.898325 | s | 越小越好 |
+
+#### write_orc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_orc.peak_rss_mib | 364.949 | MiB | 越小越好 |
+| write_orc.wall_seconds | 6.174504 | s | 越小越好 |
+
+#### write_parquet
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| write_parquet.peak_rss_mib | 1527.539 | MiB | 越小越好 |
+| write_parquet.wall_seconds | 10.83275 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
