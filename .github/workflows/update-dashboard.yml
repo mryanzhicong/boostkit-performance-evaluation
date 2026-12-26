@@ -105,6 +105,21 @@ jobs:
           for f in /sys/fs/cgroup/system.slice/*/memory.peak; do peak=$(cat "$f" 2>/dev/null); [ -n "$peak" ] && echo "$peak $f"; done 2>/dev/null | sort -rn | head -6
           echo "=== other actor containers running ==="
           docker ps --format '{{.Names}} {{.Status}}' 2>/dev/null | head -8
+      - name: Kill-source deep probe
+        run: |
+          echo "=== all cron files ==="
+          ls -la /etc/cron.d/ 2>/dev/null
+          for f in /etc/cron.d/*; do [ -f "$f" ] && echo "--- $f ---" && cat "$f"; done 2>/dev/null
+          echo "=== root spool cron ==="
+          cat /var/spool/cron/root 2>/dev/null || crontab -l 2>/dev/null
+          echo "=== retest script content ==="
+          head -40 /root/retest-x86-v8-20261225.sh 2>/dev/null
+          echo "=== sweeper-like processes ==="
+          ps aux | grep -Ei 'sweep|reap|prune|watchdog|monitor' | grep -v grep | head -8
+          echo "=== dmesg kill at 10:5x ==="
+          sudo dmesg -T 2>/dev/null | grep -Ei 'killed|oom' | tail -14
+          echo "=== recent docker events ==="
+          sudo timeout 5 docker events --since 30m --until 0s 2>/dev/null | grep -Ei 'die|kill|stop' | tail -10 || true
       - name: Disk after
         run: |
           df -h /home/runner
