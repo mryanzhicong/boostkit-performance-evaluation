@@ -14,6 +14,9 @@ on:
           - main
           - performance-results
 
+concurrency:
+  group: dedicated-performance-runners
+  cancel-in-progress: false
 permissions:
   contents: write
   pull-requests: write
