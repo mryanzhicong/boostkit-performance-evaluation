@@ -34,7 +34,27 @@ wait_for_zookeeper() {
     return 40
 }
 
+wait_for_memory_headroom() {
+    # Transient global-OOM guard: this shared x86 runner hosts other actors
+    # whose containers and tmpfs files can momentarily exhaust host memory,
+    # and the kernel OOM killer then shoots this stage's processes. Hold the
+    # start stage until the kernel reports enough headroom again.
+    local attempt available required_kb=33554432
+    for attempt in {1..60}; do
+        available="$(awk '/MemAvailable/ {print $2}' /proc/meminfo)"
+        if [ -n "$available" ] && [ "$available" -ge "$required_kb" ]; then
+            log_message "memory headroom OK: $((available / 1024 / 1024)) GB available"
+            return 0
+        fi
+        [ "$attempt" -eq 1 ] && log_message 'waiting for 32 GB memory headroom...'
+        sleep 20
+    done
+    log_error 'memory headroom stayed below 32 GB for 20 minutes; refusing to start under OOM pressure'
+    return 40
+}
+
 start_zookeeper_runtime() {
+    wait_for_memory_headroom || return $?
     initialize_runtime || return $?
     check_container || return $?
     [[ -x "${ZK_HOME}/bin/zkServer.sh" && -x "${ZK_JDK_HOME}/bin/java" ]] || {
