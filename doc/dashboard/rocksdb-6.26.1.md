@@ -4,8 +4,8 @@
 > - **领域**：`Database` / 数据库
 > - **当前 Base 基线**：🔴&nbsp;**0.8080**（较上次：-2.7%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 5 次（有效 Base 双架构对比 3 次）
-> - **更新时间**：`2026-12-09 14:05:57 UTC+8`
+> - **历史记录数**：共 7 次（有效 Base 双架构对比 3 次）
+> - **更新时间**：`2026-12-26 13:38:22 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -168,6 +168,8 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
+| `2026-12-15 15:03` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/rocksdb/6.26.1/optimized/2026-12-15-15-03-42_49481217193-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49481217193) |
+| `2026-12-09 21:43` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/rocksdb/6.26.1/optimized/2026-12-09-21-43-37_48271223772-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48271223772) |
 | `2026-12-01 17:24` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/rocksdb/6.26.1/optimized/2026-12-01-17-24-59_46613202667-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46613202667) |
 | `2026-11-19 21:51` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8080** | -2.7% | 6 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/rocksdb/6.26.1/2026-11-19-21-51-16_44532692100-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44532692100) |
 | `2026-11-19 01:37` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Database/rocksdb/6.26.1/2026-11-19-01-37-28_44357361126-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44357361126) |

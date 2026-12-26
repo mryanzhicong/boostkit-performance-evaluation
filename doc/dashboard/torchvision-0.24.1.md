@@ -1,11 +1,11 @@
 # torchvision `0.24.1` 历史性能趋势
 
 > [← 返回总览看板](../../DASHBOARD.md)
-> - **领域**：`AI` / AI / 搜推广
+> - **领域**：`ArmNative` / ARM原生
 > - **当前 Base 基线**：🟢&nbsp;**1.3016**（较上次：-0.2%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 2 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-09 14:05:57 UTC+8`
+> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-26 13:38:22 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -192,8 +192,9 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-19 21:11` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.3016** | -0.2% | 6 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/torchvision/0.24.1/2026-11-19-21-11-40_44528964247-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44528964247) |
-| `2026-11-12 13:09` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.3046** | — | 6 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/torchvision/0.24.1/2026-11-12-13-09-22_43158842696-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43158842696) |
+| `2026-12-20 09:28` | — | `base` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/ArmNative/torchvision/0.24.1/2026-12-20-09-28-58_50541047082-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50541047082) |
+| `2026-11-19 21:11` | [`11-19`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.3016** | -0.2% | 6 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/ArmNative/torchvision/0.24.1/2026-11-19-21-11-40_44528964247-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44528964247) |
+| `2026-11-12 13:09` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.3046** | — | 6 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/ArmNative/torchvision/0.24.1/2026-11-12-13-09-22_43158842696-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43158842696) |
 
 ---
 
