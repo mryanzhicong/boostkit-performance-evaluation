@@ -329,3 +329,182 @@ python3 "${SCRIPT_DIR}/scripts/results/standalone_runtime.py" finalize \
 ## 许可证
 
 DiskANN 上游为 MIT License；鲲鹏补丁仓 `LICENSE` 同时保留 Microsoft 与 Huawei 版权，均为 MIT。SIFT1M 数据来自 ann-benchmarks，按其上游许可使用。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`48461127557-1`（结果目录时间 2026-12-10 12:34:41 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48461127557（attempt 1）
+- 版本记录时间：`2026-12-10T04:32:33Z`
+- 版本：请求 `0.7.0` / 实际 `0.7.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：beamwidth=4、benchmark=build_disk_index + search_disk_index、build_threads=16、dataset=SIFT1M (sift-128-euclidean)、dimensions=128、index={'R': 64, 'L': 100, 'M': 1, 'QD': 64, 'search_DRAM_budget_gb': 0.5}、k=10、l_values=[10, 20, 30, 40, 50, 100]、points=1000000、queries=10000、reps=5、search_threads=8、variant=base、warmups=1
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：diskann 0.7.0、diskann_kunpeng_patch 1.0.0、sift1m sift-128-euclidean
+- 数据出处：`normalized_result.json`（results 分支 performance-results：AI/diskann/0.7.0/2026-12-10-12-34-41_48461127557-1/aarch64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### L10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L10_mean_cpu_us | 81.46 | us | 越小越好 |
+| L10_mean_ios | 10.0 | IOs/query | 越小越好 |
+| L10_mean_latency_us | 254.27 | us | 越小越好 |
+| L10_p999_latency_us | 455.0 | us | 越小越好 |
+| L10_QPS | 28803.35 | queries/s | 越大越好 |
+| L10_recall_at_10 | 84.42 | % | 越大越好 |
+
+#### L20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L20_mean_cpu_us | 115.31 | us | 越小越好 |
+| L20_mean_ios | 20.0 | IOs/query | 越小越好 |
+| L20_mean_latency_us | 362.78 | us | 越小越好 |
+| L20_p999_latency_us | 652.0 | us | 越小越好 |
+| L20_QPS | 20605.34 | queries/s | 越大越好 |
+| L20_recall_at_10 | 95.68 | % | 越大越好 |
+
+#### L30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L30_mean_cpu_us | 157.98 | us | 越小越好 |
+| L30_mean_ios | 30.0 | IOs/query | 越小越好 |
+| L30_mean_latency_us | 470.96 | us | 越小越好 |
+| L30_p999_latency_us | 793.0 | us | 越小越好 |
+| L30_QPS | 16040.79 | queries/s | 越大越好 |
+| L30_recall_at_10 | 97.71 | % | 越大越好 |
+
+#### L40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L40_mean_cpu_us | 195.75 | us | 越小越好 |
+| L40_mean_ios | 40.0 | IOs/query | 越小越好 |
+| L40_mean_latency_us | 574.08 | us | 越小越好 |
+| L40_p999_latency_us | 1008.0 | us | 越小越好 |
+| L40_QPS | 13228.81 | queries/s | 越大越好 |
+| L40_recall_at_10 | 98.55 | % | 越大越好 |
+
+#### L50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L50_mean_cpu_us | 242.5 | us | 越小越好 |
+| L50_mean_ios | 50.0 | IOs/query | 越小越好 |
+| L50_mean_latency_us | 689.98 | us | 越小越好 |
+| L50_p999_latency_us | 1149.0 | us | 越小越好 |
+| L50_QPS | 11075.82 | queries/s | 越大越好 |
+| L50_recall_at_10 | 99.05 | % | 越大越好 |
+
+#### L100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L100_mean_cpu_us | 457.67 | us | 越小越好 |
+| L100_mean_ios | 100.0 | IOs/query | 越小越好 |
+| L100_mean_latency_us | 1204.4 | us | 越小越好 |
+| L100_p999_latency_us | 1960.0 | us | 越小越好 |
+| L100_QPS | 6376.45 | queries/s | 越大越好 |
+| L100_recall_at_10 | 99.8 | % | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`49067035372-1`（结果目录时间 2026-12-13 22:12:51 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49067035372（attempt 1）
+- 版本记录时间：`2026-12-13T13:31:35Z`
+- 版本：请求 `0.7.0` / 实际 `0.7.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：beamwidth=4、benchmark=build_disk_index + search_disk_index、build_threads=16、dataset=SIFT1M (sift-128-euclidean)、dimensions=128、index={'R': 64, 'L': 100, 'M': 1, 'QD': 64, 'search_DRAM_budget_gb': 0.5}、k=10、l_values=[10, 20, 30, 40, 50, 100]、points=1000000、queries=10000、reps=5、search_threads=8、variant=base、warmups=1
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：diskann 0.7.0、diskann_kunpeng_patch 1.0.0、sift1m sift-128-euclidean
+- 数据出处：`normalized_result.json`（results 分支 performance-results：AI/diskann/0.7.0/2026-12-13-22-12-51_49067035372-1/x86_64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### L10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L10_mean_cpu_us | 62.13 | us | 越小越好 |
+| L10_mean_ios | 25.8 | IOs/query | 越小越好 |
+| L10_mean_latency_us | 3558.04 | us | 越小越好 |
+| L10_p999_latency_us | 6957.0 | us | 越小越好 |
+| L10_QPS | 2235.92 | queries/s | 越大越好 |
+| L10_recall_at_10 | 86.71 | % | 越大越好 |
+
+#### L20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L20_mean_cpu_us | 88.01 | us | 越小越好 |
+| L20_mean_ios | 34.44 | IOs/query | 越小越好 |
+| L20_mean_latency_us | 4697.84 | us | 越小越好 |
+| L20_p999_latency_us | 7580.0 | us | 越小越好 |
+| L20_QPS | 1694.72 | queries/s | 越大越好 |
+| L20_recall_at_10 | 95.82 | % | 越大越好 |
+
+#### L30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L30_mean_cpu_us | 112.87 | us | 越小越好 |
+| L30_mean_ios | 43.5 | IOs/query | 越小越好 |
+| L30_mean_latency_us | 5942.44 | us | 越小越好 |
+| L30_p999_latency_us | 8600.0 | us | 越小越好 |
+| L30_QPS | 1340.44 | queries/s | 越大越好 |
+| L30_recall_at_10 | 97.74 | % | 越大越好 |
+
+#### L40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L40_mean_cpu_us | 141.88 | us | 越小越好 |
+| L40_mean_ios | 52.98 | IOs/query | 越小越好 |
+| L40_mean_latency_us | 7213.99 | us | 越小越好 |
+| L40_p999_latency_us | 9819.0 | us | 越小越好 |
+| L40_QPS | 1104.61 | queries/s | 越大越好 |
+| L40_recall_at_10 | 98.58 | % | 越大越好 |
+
+#### L50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L50_mean_cpu_us | 171.16 | us | 越小越好 |
+| L50_mean_ios | 62.56 | IOs/query | 越小越好 |
+| L50_mean_latency_us | 8488.62 | us | 越小越好 |
+| L50_p999_latency_us | 11188.0 | us | 越小越好 |
+| L50_QPS | 939.15 | queries/s | 越大越好 |
+| L50_recall_at_10 | 99.04 | % | 越大越好 |
+
+#### L100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| L100_mean_cpu_us | 317.13 | us | 越小越好 |
+| L100_mean_ios | 111.56 | IOs/query | 越小越好 |
+| L100_mean_latency_us | 15085.15 | us | 越小越好 |
+| L100_p999_latency_us | 18254.0 | us | 越小越好 |
+| L100_QPS | 528.64 | queries/s | 越大越好 |
+| L100_recall_at_10 | 99.8 | % | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
