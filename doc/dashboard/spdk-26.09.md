@@ -1,11 +1,11 @@
 # spdk `26.09` 历史性能趋势
 
 > [← 返回总览看板](../../DASHBOARD.md)
-> - **领域**：`Acceleration` / 加速库
+> - **领域**：`BaseLibsAndAcceleration` / 基础库&加速库
 > - **当前 Base 基线**：🔴&nbsp;**0.7150**（较上次：-61.7%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 6 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-09 14:05:57 UTC+8`
+> - **历史记录数**：共 7 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-26 19:11:25 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -1035,12 +1035,13 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-26 14:48` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-26-14-48-03_45769431633-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45769431633) |
-| `2026-11-11 01:49` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-11-01-49-21_42867162660-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42867162660) |
-| `2026-11-08 23:09` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7150** | -61.7% | 40 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-08-23-09-32_42492508815-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42492508815) |
-| `2026-11-05 15:27` | [`11-05`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.8692** | — | 40 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-05-15-27-50_41984521740-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41984521740) |
-| `2026-11-03 20:44` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-03-20-44-43_41633341191-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41633341191) |
-| `2026-11-02 23:25` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/Acceleration/spdk/26.09/2026-11-02-23-25-11_41469916194-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41469916194) |
+| `2026-12-11 01:17` | — | `base` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-12-11-01-17-58_48600918861-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48600918861) |
+| `2026-11-26 14:48` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-26-14-48-03_45769431633-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45769431633) |
+| `2026-11-11 01:49` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-11-01-49-21_42867162660-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42867162660) |
+| `2026-11-08 23:09` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.7150** | -61.7% | 40 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-08-23-09-32_42492508815-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42492508815) |
+| `2026-11-05 15:27` | [`11-05`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.8692** | — | 40 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-05-15-27-50_41984521740-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41984521740) |
+| `2026-11-03 20:44` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-03-20-44-43_41633341191-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41633341191) |
+| `2026-11-02 23:25` | — | `base` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/spdk/26.09/2026-11-02-23-25-11_41469916194-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/41469916194) |
 
 ---
 

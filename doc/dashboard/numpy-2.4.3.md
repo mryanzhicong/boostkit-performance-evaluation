@@ -1,11 +1,11 @@
 # numpy `2.4.3` 历史性能趋势
 
 > [← 返回总览看板](../../DASHBOARD.md)
-> - **领域**：`AI` / AI / 搜推广
+> - **领域**：`BaseLibsAndAcceleration` / 基础库&加速库
 > - **当前 Base 基线**：🟠&nbsp;**0.8991**（较上次：+0.4%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 3 次（有效 Base 双架构对比 2 次）
-> - **更新时间**：`2026-12-09 14:05:57 UTC+8`
+> - **历史记录数**：共 4 次（有效 Base 双架构对比 2 次）
+> - **更新时间**：`2026-12-26 19:11:25 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -30191,9 +30191,10 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-11-26 09:51` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/numpy/2.4.3/optimized/2026-11-26-09-51-34_45735551350-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45735551350) |
-| `2026-11-08 22:42` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8991** | +0.4% | 1256 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/numpy/2.4.3/2026-11-08-22-42-12_42485778506-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42485778506) |
-| `2026-11-06 19:05` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8959** | — | 1256 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/numpy/2.4.3/2026-11-06-19-05-23_42201367611-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42201367611) |
+| `2026-12-12 10:58` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/numpy/2.4.3/optimized/2026-12-12-10-58-17_48920723533-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48920723533) |
+| `2026-11-26 09:51` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/numpy/2.4.3/optimized/2026-11-26-09-51-34_45735551350-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45735551350) |
+| `2026-11-08 22:42` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8991** | +0.4% | 1256 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/numpy/2.4.3/2026-11-08-22-42-12_42485778506-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42485778506) |
+| `2026-11-06 19:05` | [`11-06`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.8959** | — | 1256 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/BaseLibsAndAcceleration/numpy/2.4.3/2026-11-06-19-05-23_42201367611-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42201367611) |
 
 ---
 

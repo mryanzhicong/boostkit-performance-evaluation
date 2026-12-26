@@ -1,11 +1,11 @@
 # hnswlib `0.8.0` 历史性能趋势
 
 > [← 返回总览看板](../../DASHBOARD.md)
-> - **领域**：`AI` / AI / 搜推广
+> - **领域**：`SearchRec` / 搜广推
 > - **当前 Base 基线**：🟢&nbsp;**1.0804**（较上次：+28.8%）
 > - **当前 Optimized 基线**：—（相对 Base：—）
-> - **历史记录数**：共 6 次（有效 Base 双架构对比 3 次）
-> - **更新时间**：`2026-12-09 14:05:57 UTC+8`
+> - **历史记录数**：共 8 次（有效 Base 双架构对比 3 次）
+> - **更新时间**：`2026-12-26 19:11:25 UTC+8`
 
 <a id="overall-trend"></a>
 ## 总体 Base 基线变化趋势（`aarch64 / x86_64`）
@@ -391,12 +391,14 @@ xychart-beta
 
 | 时间（UTC+8） | 图表节点 | 口径 | 架构 | 综合得分 | 较上次变化 | 指标数 | 报告 / 流水线 |
 | :--- | :---: | :---: | :--- | :---: | :---: | :---: | :--- |
-| `2026-12-07 09:04` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/optimized/2026-12-07-09-04-12_47724580164-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47724580164) |
-| `2026-12-04 00:43` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/optimized/2026-12-04-00-43-34_47149269764-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47149269764) |
-| `2026-12-03 01:46` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/optimized/2026-12-03-01-46-23_46932987563-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46932987563) |
-| `2026-11-12 21:22` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0804** | +28.8% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/2026-11-12-21-22-53_43214275551-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43214275551) |
-| `2026-11-08 04:05` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8389** | -15.9% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/2026-11-08-04-05-03_42399669707-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42399669707) |
-| `2026-10-11 11:50` | [`10-11`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9970** | — | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/AI/hnswlib/0.8.0/2026-10-11-11-50-24_38105761079-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38105761079) |
+| `2026-12-15 10:56` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/optimized/2026-12-15-10-56-49_49448443917-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49448443917) |
+| `2026-12-09 22:23` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/optimized/2026-12-09-22-23-54_48271271219-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48271271219) |
+| `2026-12-07 09:04` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/optimized/2026-12-07-09-04-12_47724580164-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47724580164) |
+| `2026-12-04 00:43` | — | `optimized` | `x86_64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/optimized/2026-12-04-00-43-34_47149269764-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47149269764) |
+| `2026-12-03 01:46` | — | `optimized` | `aarch64` | — | — | — | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/optimized/2026-12-03-01-46-23_46932987563-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46932987563) |
+| `2026-11-12 21:22` | [`11-12`](#overall-trend) | `base` | `aarch64, x86_64` | 🟢&nbsp;**1.0804** | +28.8% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/2026-11-12-21-22-53_43214275551-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43214275551) |
+| `2026-11-08 04:05` | [`11-08`](#overall-trend) | `base` | `aarch64, x86_64` | 🔴&nbsp;**0.8389** | -15.9% | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/2026-11-08-04-05-03_42399669707-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42399669707) |
+| `2026-10-11 11:50` | [`10-11`](#overall-trend) | `base` | `aarch64, x86_64` | 🟠&nbsp;**0.9970** | — | 15 | [报告](https://github.com/mryanzhicong/boostkit-performance-evaluation/blob/performance-results/SearchRec/hnswlib/0.8.0/2026-10-11-11-50-24_38105761079-1/combined-report.md)&nbsp;·&nbsp;[CI](https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/38105761079) |
 
 ---
 
