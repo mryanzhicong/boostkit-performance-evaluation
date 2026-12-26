@@ -163,3 +163,260 @@ YARN staging 时间戳：`spark.yarn.stagingDir` 固定为 `hdfs://server1:9000/
 - [Celeborn 0.5.3 发行归档](https://archive.apache.org/dist/celeborn/celeborn-0.5.3/)
 - [Gluten 1.3.0 Celeborn 管理器源码](https://github.com/apache/incubator-gluten/blob/v1.3.0/gluten-celeborn/src-celeborn/main/java/org/apache/spark/shuffle/gluten/celeborn/CelebornShuffleManager.java)
 - [Hudi 0.15.0 文档](https://hudi.apache.org/docs/0.15.0/overview/)、[Iceberg 1.5.0 Spark 配置](https://iceberg.apache.org/docs/1.5.0/spark-configuration/)
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`48990656162-1`（结果目录时间 2026-12-13 04:59:43 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48990656162（attempt 1）
+- 版本记录时间：`2026-12-12T15:46:27Z`
+- 版本：请求 `1.0.0-SNAPSHOT` / 实际 `1.0.0-SNAPSHOT`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：hive_testbench tpcds release 2026-10-15
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/bolt/1.0.0-SNAPSHOT/2026-12-13-04-59-43_48990656162-1/aarch64/normalized_result.json）
+
+指标总数：100 项（全部列出，无截断）
+
+#### TPC-DS SF100 / bolt / ORC
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q1/query_time | 5.254 | s | 越小越好 |
+| q2/query_time | 7.16 | s | 越小越好 |
+| q3/query_time | 4.843 | s | 越小越好 |
+| q4/query_time | 22.731 | s | 越小越好 |
+| q5/query_time | 8.613 | s | 越小越好 |
+| q6/query_time | 5.875 | s | 越小越好 |
+| q7/query_time | 5.856 | s | 越小越好 |
+| q8/query_time | 5.952 | s | 越小越好 |
+| q9/query_time | 7.505 | s | 越小越好 |
+| q10/query_time | 6.574 | s | 越小越好 |
+| q11/query_time | 16.295 | s | 越小越好 |
+| q12/query_time | 5.133 | s | 越小越好 |
+| q13/query_time | 5.591 | s | 越小越好 |
+| q14a/query_time | 12.281 | s | 越小越好 |
+| q14b/query_time | 11.286 | s | 越小越好 |
+| q15/query_time | 5.479 | s | 越小越好 |
+| q16/query_time | 9.57 | s | 越小越好 |
+| q17/query_time | 6.967 | s | 越小越好 |
+| q18/query_time | 6.73 | s | 越小越好 |
+| q19/query_time | 6.108 | s | 越小越好 |
+| q20/query_time | 5.287 | s | 越小越好 |
+| q21/query_time | 4.978 | s | 越小越好 |
+| q22/query_time | 7.599 | s | 越小越好 |
+| q23a/query_time | 12.851 | s | 越小越好 |
+| q23b/query_time | 13.467 | s | 越小越好 |
+| q24a/query_time | 9.181 | s | 越小越好 |
+| q24b/query_time | 9.288 | s | 越小越好 |
+| q25/query_time | 7.493 | s | 越小越好 |
+| q26/query_time | 5.534 | s | 越小越好 |
+| q27/query_time | 5.498 | s | 越小越好 |
+| q28/query_time | 6.345 | s | 越小越好 |
+| q29/query_time | 7.705 | s | 越小越好 |
+| q30/query_time | 7.015 | s | 越小越好 |
+| q31/query_time | 8.782 | s | 越小越好 |
+| q33/query_time | 6.414 | s | 越小越好 |
+| q34/query_time | 6.238 | s | 越小越好 |
+| q35/query_time | 6.657 | s | 越小越好 |
+| q36/query_time | 5.637 | s | 越小越好 |
+| q37/query_time | 4.779 | s | 越小越好 |
+| q38/query_time | 9.859 | s | 越小越好 |
+| q39a/query_time | 6.296 | s | 越小越好 |
+| q39b/query_time | 5.709 | s | 越小越好 |
+| q40/query_time | 5.903 | s | 越小越好 |
+| q41/query_time | 5.124 | s | 越小越好 |
+| q42/query_time | 4.832 | s | 越小越好 |
+| q43/query_time | 5.327 | s | 越小越好 |
+| q44/query_time | 4.824 | s | 越小越好 |
+| q45/query_time | 5.873 | s | 越小越好 |
+| q46/query_time | 6.442 | s | 越小越好 |
+| q47/query_time | 7.372 | s | 越小越好 |
+| q48/query_time | 5.814 | s | 越小越好 |
+| q50/query_time | 6.885 | s | 越小越好 |
+| q51/query_time | 7.137 | s | 越小越好 |
+| q52/query_time | 4.753 | s | 越小越好 |
+| q53/query_time | 5.526 | s | 越小越好 |
+| q54/query_time | 7.45 | s | 越小越好 |
+| q55/query_time | 4.544 | s | 越小越好 |
+| q56/query_time | 6.291 | s | 越小越好 |
+| q57/query_time | 6.826 | s | 越小越好 |
+| q58/query_time | 6.354 | s | 越小越好 |
+| q59/query_time | 6.696 | s | 越小越好 |
+| q60/query_time | 6.578 | s | 越小越好 |
+| q61/query_time | 7.207 | s | 越小越好 |
+| q62/query_time | 5.173 | s | 越小越好 |
+| q63/query_time | 5.082 | s | 越小越好 |
+| q64/query_time | 19.337 | s | 越小越好 |
+| q65/query_time | 6.876 | s | 越小越好 |
+| q66/query_time | 6.248 | s | 越小越好 |
+| q67/query_time | 16.592 | s | 越小越好 |
+| q68/query_time | 6.412 | s | 越小越好 |
+| q69/query_time | 6.431 | s | 越小越好 |
+| q70/query_time | 7.045 | s | 越小越好 |
+| q71/query_time | 6.379 | s | 越小越好 |
+| q72/query_time | 120.455 | s | 越小越好 |
+| q73/query_time | 5.794 | s | 越小越好 |
+| q74/query_time | 11.447 | s | 越小越好 |
+| q75/query_time | 14.327 | s | 越小越好 |
+| q76/query_time | 5.822 | s | 越小越好 |
+| q77/query_time | 6.55 | s | 越小越好 |
+| q78/query_time | 15.315 | s | 越小越好 |
+| q79/query_time | 5.781 | s | 越小越好 |
+| q80/query_time | 12.049 | s | 越小越好 |
+| q81/query_time | 7.188 | s | 越小越好 |
+| q82/query_time | 4.838 | s | 越小越好 |
+| q83/query_time | 6.673 | s | 越小越好 |
+| q84/query_time | 5.792 | s | 越小越好 |
+| q85/query_time | 6.308 | s | 越小越好 |
+| q86/query_time | 5.299 | s | 越小越好 |
+| q87/query_time | 9.913 | s | 越小越好 |
+| q88/query_time | 7.328 | s | 越小越好 |
+| q89/query_time | 5.329 | s | 越小越好 |
+| q90/query_time | 5.102 | s | 越小越好 |
+| q91/query_time | 5.859 | s | 越小越好 |
+| q93/query_time | 6.801 | s | 越小越好 |
+| q94/query_time | 7.28 | s | 越小越好 |
+| q95/query_time | 8.315 | s | 越小越好 |
+| q96/query_time | 4.642 | s | 越小越好 |
+| q97/query_time | 5.883 | s | 越小越好 |
+| q98/query_time | 6.318 | s | 越小越好 |
+| q99/query_time | 5.107 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`49896816159-1`（结果目录时间 2026-12-17 10:12:55 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49896816159（attempt 1）
+- 版本记录时间：`2026-12-16T20:55:19Z`
+- 版本：请求 `1.0.0-SNAPSHOT` / 实际 `1.0.0-SNAPSHOT`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：hive_testbench tpcds release 2026-10-15
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/bolt/1.0.0-SNAPSHOT/2026-12-17-10-12-55_49896816159-1/x86_64/normalized_result.json）
+
+指标总数：100 项（全部列出，无截断）
+
+#### TPC-DS SF100 / bolt / ORC
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| q1/query_time | 6.26 | s | 越小越好 |
+| q2/query_time | 8.155 | s | 越小越好 |
+| q3/query_time | 5.053 | s | 越小越好 |
+| q4/query_time | 24.265 | s | 越小越好 |
+| q5/query_time | 8.265 | s | 越小越好 |
+| q6/query_time | 5.789 | s | 越小越好 |
+| q7/query_time | 6.013 | s | 越小越好 |
+| q8/query_time | 6.171 | s | 越小越好 |
+| q9/query_time | 9.389 | s | 越小越好 |
+| q10/query_time | 7.675 | s | 越小越好 |
+| q11/query_time | 17.65 | s | 越小越好 |
+| q12/query_time | 5.111 | s | 越小越好 |
+| q13/query_time | 6.179 | s | 越小越好 |
+| q14a/query_time | 15.988 | s | 越小越好 |
+| q14b/query_time | 13.943 | s | 越小越好 |
+| q15/query_time | 5.963 | s | 越小越好 |
+| q16/query_time | 7.877 | s | 越小越好 |
+| q17/query_time | 7.188 | s | 越小越好 |
+| q18/query_time | 7.141 | s | 越小越好 |
+| q19/query_time | 6.011 | s | 越小越好 |
+| q20/query_time | 5.158 | s | 越小越好 |
+| q21/query_time | 4.543 | s | 越小越好 |
+| q22/query_time | 10.217 | s | 越小越好 |
+| q23a/query_time | 13.227 | s | 越小越好 |
+| q23b/query_time | 13.773 | s | 越小越好 |
+| q24a/query_time | 11.135 | s | 越小越好 |
+| q24b/query_time | 11.117 | s | 越小越好 |
+| q25/query_time | 7.452 | s | 越小越好 |
+| q26/query_time | 5.798 | s | 越小越好 |
+| q27/query_time | 5.997 | s | 越小越好 |
+| q28/query_time | 8.547 | s | 越小越好 |
+| q29/query_time | 7.637 | s | 越小越好 |
+| q30/query_time | 8.35 | s | 越小越好 |
+| q31/query_time | 8.808 | s | 越小越好 |
+| q33/query_time | 6.76 | s | 越小越好 |
+| q34/query_time | 6.807 | s | 越小越好 |
+| q35/query_time | 7.745 | s | 越小越好 |
+| q36/query_time | 5.869 | s | 越小越好 |
+| q37/query_time | 4.509 | s | 越小越好 |
+| q38/query_time | 11.141 | s | 越小越好 |
+| q39a/query_time | 5.623 | s | 越小越好 |
+| q39b/query_time | 5.59 | s | 越小越好 |
+| q40/query_time | 6.263 | s | 越小越好 |
+| q41/query_time | 3.788 | s | 越小越好 |
+| q42/query_time | 4.727 | s | 越小越好 |
+| q43/query_time | 5.512 | s | 越小越好 |
+| q44/query_time | 6.625 | s | 越小越好 |
+| q45/query_time | 6.21 | s | 越小越好 |
+| q46/query_time | 6.572 | s | 越小越好 |
+| q47/query_time | 7.649 | s | 越小越好 |
+| q48/query_time | 5.994 | s | 越小越好 |
+| q50/query_time | 7.429 | s | 越小越好 |
+| q51/query_time | 7.583 | s | 越小越好 |
+| q52/query_time | 4.751 | s | 越小越好 |
+| q53/query_time | 5.426 | s | 越小越好 |
+| q54/query_time | 7.39 | s | 越小越好 |
+| q55/query_time | 4.779 | s | 越小越好 |
+| q56/query_time | 6.539 | s | 越小越好 |
+| q57/query_time | 7.256 | s | 越小越好 |
+| q58/query_time | 6.855 | s | 越小越好 |
+| q59/query_time | 6.98 | s | 越小越好 |
+| q60/query_time | 6.586 | s | 越小越好 |
+| q61/query_time | 6.714 | s | 越小越好 |
+| q62/query_time | 6.198 | s | 越小越好 |
+| q63/query_time | 5.439 | s | 越小越好 |
+| q64/query_time | 18.823 | s | 越小越好 |
+| q65/query_time | 7.219 | s | 越小越好 |
+| q66/query_time | 7.151 | s | 越小越好 |
+| q67/query_time | 13.896 | s | 越小越好 |
+| q68/query_time | 6.281 | s | 越小越好 |
+| q69/query_time | 7.56 | s | 越小越好 |
+| q70/query_time | 7.044 | s | 越小越好 |
+| q71/query_time | 6.885 | s | 越小越好 |
+| q72/query_time | 22.506 | s | 越小越好 |
+| q73/query_time | 6.56 | s | 越小越好 |
+| q74/query_time | 13.044 | s | 越小越好 |
+| q75/query_time | 10.572 | s | 越小越好 |
+| q76/query_time | 8.538 | s | 越小越好 |
+| q77/query_time | 8.235 | s | 越小越好 |
+| q78/query_time | 10.662 | s | 越小越好 |
+| q79/query_time | 6.058 | s | 越小越好 |
+| q80/query_time | 8.93 | s | 越小越好 |
+| q81/query_time | 8.356 | s | 越小越好 |
+| q82/query_time | 4.88 | s | 越小越好 |
+| q83/query_time | 6.964 | s | 越小越好 |
+| q84/query_time | 5.593 | s | 越小越好 |
+| q85/query_time | 7.184 | s | 越小越好 |
+| q86/query_time | 5.574 | s | 越小越好 |
+| q87/query_time | 10.769 | s | 越小越好 |
+| q88/query_time | 11.224 | s | 越小越好 |
+| q89/query_time | 5.704 | s | 越小越好 |
+| q90/query_time | 6.793 | s | 越小越好 |
+| q91/query_time | 6.224 | s | 越小越好 |
+| q93/query_time | 6.592 | s | 越小越好 |
+| q94/query_time | 7.565 | s | 越小越好 |
+| q95/query_time | 8.899 | s | 越小越好 |
+| q96/query_time | 6.138 | s | 越小越好 |
+| q97/query_time | 6.589 | s | 越小越好 |
+| q98/query_time | 5.811 | s | 越小越好 |
+| q99/query_time | 6.099 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
