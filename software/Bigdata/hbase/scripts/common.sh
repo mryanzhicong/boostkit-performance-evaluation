@@ -24,8 +24,8 @@ BISHENG_JDK_BASE_URL="https://repo.huaweicloud.com/kunpeng/archive/compiler/bish
 
 HBASE_CPUSET="${HBASE_CPUSET:-0-31}"
 HBASE_MEMSET="${HBASE_MEMSET:-0}"
-HBASE_MEMORY="${HBASE_MEMORY:-8g}"
-HBASE_MEMORY_SWAP="${HBASE_MEMORY_SWAP:-8g}"
+HBASE_MEMORY="${HBASE_MEMORY:-64g}"
+HBASE_MEMORY_SWAP="${HBASE_MEMORY_SWAP:-64g}"
 
 # Fixed software parameters from bdperf 02 搂7.2. Local smoke runs may reduce the
 # memory sizes because the comparison container is 128 GiB; production uses these.
