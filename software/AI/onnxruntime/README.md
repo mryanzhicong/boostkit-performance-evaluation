@@ -267,3 +267,80 @@ bash software/AI/onnxruntime/onnxruntime_test.sh \
 batch 32/64/128、每样本 1000 次推理、intra 32 / inter 16 线程、`ORT_PARALLEL` + 关闭自旋、
 随机输入在计时窗口外生成。差别只有三处并已在「已知限制」写明：绑核方式（docker cpuset 取代 numactl）、
 不做 NUMA 内存绑定、numpy 版本取实际可安装的最新 2.x。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`49120038606-1`（结果目录时间 2026-12-13 23:29:23 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49120038606（attempt 1）
+- 版本记录时间：`2026-12-13T14:14:56Z`
+- 版本：请求 `1.26.0` / 实际 `1.26.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：cpython 3.11.6、models ORT-open-box-kit、numpy 2.4.6、onnxruntime 1.26.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：AI/onnxruntime/1.26.0/2026-12-13-23-29-23_49120038606-1/aarch64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### bst_mmoe
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bst_mmoe/bs32 | 2.833 | ms | 越小越好 |
+| bst_mmoe/bs64 | 5.0494 | ms | 越小越好 |
+| bst_mmoe/bs128 | 9.3281 | ms | 越小越好 |
+
+#### wd_dcn
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| wd_dcn/bs32 | 0.8205 | ms | 越小越好 |
+| wd_dcn/bs64 | 1.0294 | ms | 越小越好 |
+| wd_dcn/bs128 | 1.5949 | ms | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`49120038606-1`（结果目录时间 2026-12-13 23:29:23 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49120038606（attempt 1）
+- 版本记录时间：`2026-12-13T15:17:23Z`
+- 版本：请求 `1.26.0` / 实际 `1.26.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：cpython 3.11.6、models ORT-open-box-kit、numpy 2.4.6、onnxruntime 1.26.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：AI/onnxruntime/1.26.0/2026-12-13-23-29-23_49120038606-1/x86_64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### bst_mmoe
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bst_mmoe/bs32 | 2.8867 | ms | 越小越好 |
+| bst_mmoe/bs64 | 4.8601 | ms | 越小越好 |
+| bst_mmoe/bs128 | 8.7145 | ms | 越小越好 |
+
+#### wd_dcn
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| wd_dcn/bs32 | 1.072 | ms | 越小越好 |
+| wd_dcn/bs64 | 1.759 | ms | 越小越好 |
+| wd_dcn/bs128 | 2.9318 | ms | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
