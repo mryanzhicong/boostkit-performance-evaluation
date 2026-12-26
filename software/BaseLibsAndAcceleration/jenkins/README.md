@@ -202,3 +202,149 @@ aarch64 正式运行的时间预期（有界）：`build` 在镜像可达时通�
 ## 10. 许可证
 
 Jenkins 核心采用 MIT License；容器内 OpenJDK 21（openEuler 构建）采用 GPLv2 + Classpath Exception。本用例自带的驱动、解析与计时脚本为本仓库原创，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43584552572-1`（结果目录时间 2026-11-14 18:22:15 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43584552572（attempt 1）
+- 版本记录时间：`2026-11-14T10:19:05Z`
+- 版本：请求 `2.588` / 实际 `2.588`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：container_image openEuler 24.03 LTS SP4、jenkins 2.588、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/jenkins/2.588/2026-11-14-18-22-15_43584552572-1/aarch64/normalized_result.json）
+
+指标总数：14 项（全部列出，无截断）
+
+#### api_list_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| api_list_200 | 0.082689 | s | 越小越好 |
+| api_list_200_rss | 520.648 | MiB | 越小越好 |
+
+#### api_scan_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| api_scan_200 | 0.79675 | s | 越小越好 |
+| api_scan_200_rss | 547.227 | MiB | 越小越好 |
+
+#### job_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_single | 0.104434 | s | 越小越好 |
+| job_single_rss | 438.0 | MiB | 越小越好 |
+
+#### job_throughput_10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_throughput_10 | 0.534488 | s | 越小越好 |
+| job_throughput_10_rss | 456.105 | MiB | 越小越好 |
+
+#### job_throughput_50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_throughput_50 | 0.607897 | s | 越小越好 |
+| job_throughput_50_rss | 543.031 | MiB | 越小越好 |
+
+#### startup_cold
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_cold | 2.340323 | s | 越小越好 |
+| startup_cold_rss | 345.129 | MiB | 越小越好 |
+
+#### startup_warm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_warm | 2.204218 | s | 越小越好 |
+| startup_warm_rss | 355.023 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42516803531-1`（结果目录时间 2026-11-09 03:53:00 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42516803531（attempt 1）
+- 版本记录时间：`2026-11-08T19:48:43Z`
+- 版本：请求 `2.588` / 实际 `2.588`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：container_image openEuler 24.03 LTS SP4、jenkins 2.588、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/jenkins/2.588/2026-11-09-03-53-00_42516803531-1/x86_64/normalized_result.json）
+
+指标总数：14 项（全部列出，无截断）
+
+#### api_list_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| api_list_200 | 0.071119 | s | 越小越好 |
+| api_list_200_rss | 414.199 | MiB | 越小越好 |
+
+#### api_scan_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| api_scan_200 | 0.845442 | s | 越小越好 |
+| api_scan_200_rss | 463.961 | MiB | 越小越好 |
+
+#### job_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_single | 0.109452 | s | 越小越好 |
+| job_single_rss | 346.277 | MiB | 越小越好 |
+
+#### job_throughput_10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_throughput_10 | 0.573603 | s | 越小越好 |
+| job_throughput_10_rss | 343.207 | MiB | 越小越好 |
+
+#### job_throughput_50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| job_throughput_50 | 0.62455 | s | 越小越好 |
+| job_throughput_50_rss | 390.688 | MiB | 越小越好 |
+
+#### startup_cold
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_cold | 2.133499 | s | 越小越好 |
+| startup_cold_rss | 291.398 | MiB | 越小越好 |
+
+#### startup_warm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_warm | 2.006208 | s | 越小越好 |
+| startup_warm_rss | 319.566 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

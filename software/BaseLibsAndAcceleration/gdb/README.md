@@ -228,3 +228,189 @@ SHA-256 校验、Framework 以及严格结果解析。
   以便复核；预热样本不参与统计，正式结论以中位数与样本分布为准。
 - 该架构以外的机器只做功能与链路验证，不作为性能结论；正式性能证据来自 GitHub Actions
   `Blue: Manual performance evaluation` 的 aarch64 运行。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43585889112-1`（结果目录时间 2026-11-14 18:39:14 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43585889112（attempt 1）
+- 版本记录时间：`2026-11-14T10:37:25Z`
+- 版本：请求 `18.1` / 实际 `18.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：GDB 18.1、GDB testsuite 18.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gdb/18.1/2026-11-14-18-39-14_43585889112-1/aarch64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### backtrace_deep_2000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| backtrace_deep_2000 | 0.144909 | s | 越小越好 |
+| backtrace_deep_2000_rss | 45.934 | MiB | 越小越好 |
+
+#### breakpoint_set_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| breakpoint_set_200 | 0.814107 | s | 越小越好 |
+| breakpoint_set_200_rss | 102.066 | MiB | 越小越好 |
+
+#### core_backtrace_2000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| core_backtrace_2000 | 0.137272 | s | 越小越好 |
+| core_backtrace_2000_rss | 45.922 | MiB | 越小越好 |
+
+#### info_functions_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| info_functions_10000 | 0.123491 | s | 越小越好 |
+| info_functions_10000_rss | 36.93 | MiB | 越小越好 |
+
+#### python_eval_5000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| python_eval_5000 | 0.204059 | s | 越小越好 |
+| python_eval_5000_rss | 102.023 | MiB | 越小越好 |
+
+#### startup_version
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_version | 0.036839 | s | 越小越好 |
+| startup_version_rss | 21.93 | MiB | 越小越好 |
+
+#### step_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| step_500 | 0.147734 | s | 越小越好 |
+| step_500_rss | 21.926 | MiB | 越小越好 |
+
+#### symbol_load_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| symbol_load_1000 | 0.04724 | s | 越小越好 |
+| symbol_load_1000_rss | 21.922 | MiB | 越小越好 |
+
+#### symbol_load_50000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| symbol_load_50000 | 0.226061 | s | 越小越好 |
+| symbol_load_50000_rss | 102.047 | MiB | 越小越好 |
+
+#### upstream_testsuite_python
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_testsuite_python | 3.363493 | s | 越小越好 |
+| upstream_testsuite_python_rss | 36.074 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42512558852-1`（结果目录时间 2026-11-09 03:03:29 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42512558852（attempt 1）
+- 版本记录时间：`2026-11-08T18:59:54Z`
+- 版本：请求 `18.1` / 实际 `18.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：GDB 18.1、GDB testsuite 18.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gdb/18.1/2026-11-09-03-03-29_42512558852-1/x86_64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### backtrace_deep_2000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| backtrace_deep_2000 | 0.135985 | s | 越小越好 |
+| backtrace_deep_2000_rss | 43.457 | MiB | 越小越好 |
+
+#### breakpoint_set_200
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| breakpoint_set_200 | 0.476808 | s | 越小越好 |
+| breakpoint_set_200_rss | 100.523 | MiB | 越小越好 |
+
+#### core_backtrace_2000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| core_backtrace_2000 | 0.129462 | s | 越小越好 |
+| core_backtrace_2000_rss | 43.465 | MiB | 越小越好 |
+
+#### info_functions_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| info_functions_10000 | 0.122027 | s | 越小越好 |
+| info_functions_10000_rss | 37.465 | MiB | 越小越好 |
+
+#### python_eval_5000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| python_eval_5000 | 0.208335 | s | 越小越好 |
+| python_eval_5000_rss | 100.551 | MiB | 越小越好 |
+
+#### startup_version
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| startup_version | 0.0386 | s | 越小越好 |
+| startup_version_rss | 22.496 | MiB | 越小越好 |
+
+#### step_500
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| step_500 | 0.140377 | s | 越小越好 |
+| step_500_rss | 22.582 | MiB | 越小越好 |
+
+#### symbol_load_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| symbol_load_1000 | 0.046348 | s | 越小越好 |
+| symbol_load_1000_rss | 22.52 | MiB | 越小越好 |
+
+#### symbol_load_50000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| symbol_load_50000 | 0.219078 | s | 越小越好 |
+| symbol_load_50000_rss | 100.523 | MiB | 越小越好 |
+
+#### upstream_testsuite_python
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_testsuite_python | 2.738582 | s | 越小越好 |
+| upstream_testsuite_python_rss | 32.98 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

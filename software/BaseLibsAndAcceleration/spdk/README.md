@@ -322,3 +322,211 @@ bash software/Acceleration/spdk/spdk_test.sh --version 26.09 --variant base
 - ISA-L：BSD-3-Clause（`isa-l/LICENSE`）
 
 本用例只下载上述上游源码并本地编译，不分发二进制；新增的脚本与文档按仓库许可证发布。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`45769431633-1`（结果目录时间 2026-11-26 14:48:03 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45769431633（attempt 1）
+- 版本记录时间：`2026-11-26T06:42:45Z`
+- 版本：请求 `26.09` / 实际 `26.09`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：bdev=Malloc、benchmark=bdevperf、io_path=SPDK userspace bdev stack、variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：DPDK 26.03.0、ISA-L 7c3479e0a9dac17f448603ec1ad64c7c625f530c、bdevperf 26.09
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/spdk/26.09/2026-11-26-14-48-03_45769431633-1/aarch64/normalized_result.json）
+
+指标总数：40 项（全部列出，无截断）
+
+#### randread_bs4k_qd1_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd1_single / avg_latency_us | 0.24 | us | 越小越好 |
+| randread_bs4k_qd1_single / IOPS | 3559356.72 | IOPS | 越大越好 |
+| randread_bs4k_qd1_single / MiB/s | 13903.74 | MiB/s | 越大越好 |
+| randread_bs4k_qd1_single / p99_latency_us | 0.31 | us | 越小越好 |
+| randread_bs4k_qd1_single / peak_rss_mib | 467.965 | MiB | 越小越好 |
+
+#### randread_bs4k_qd32_multi4
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd32_multi4 / avg_latency_us | 18.62 | us | 越小越好 |
+| randread_bs4k_qd32_multi4 / IOPS | 6839626.07 | IOPS | 越大越好 |
+| randread_bs4k_qd32_multi4 / MiB/s | 26717.29 | MiB/s | 越大越好 |
+| randread_bs4k_qd32_multi4 / p99_latency_us | 20.24 | us | 越小越好 |
+| randread_bs4k_qd32_multi4 / peak_rss_mib | 525.781 | MiB | 越小越好 |
+
+#### randread_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd32_single / avg_latency_us | 7.68 | us | 越小越好 |
+| randread_bs4k_qd32_single / IOPS | 4147300.27 | IOPS | 越大越好 |
+| randread_bs4k_qd32_single / MiB/s | 16200.39 | MiB/s | 越大越好 |
+| randread_bs4k_qd32_single / p99_latency_us | 8.32 | us | 越小越好 |
+| randread_bs4k_qd32_single / peak_rss_mib | 468.676 | MiB | 越小越好 |
+
+#### randread_bs4k_qd128_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd128_single / avg_latency_us | 33.16 | us | 越小越好 |
+| randread_bs4k_qd128_single / IOPS | 3855465.02 | IOPS | 越大越好 |
+| randread_bs4k_qd128_single / MiB/s | 15060.41 | MiB/s | 越大越好 |
+| randread_bs4k_qd128_single / p99_latency_us | 38.56 | us | 越小越好 |
+| randread_bs4k_qd128_single / peak_rss_mib | 468.707 | MiB | 越小越好 |
+
+#### randread_bs64k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs64k_qd32_single / avg_latency_us | 82.15 | us | 越小越好 |
+| randread_bs64k_qd32_single / IOPS | 389306.18 | IOPS | 越大越好 |
+| randread_bs64k_qd32_single / MiB/s | 24331.64 | MiB/s | 越大越好 |
+| randread_bs64k_qd32_single / p99_latency_us | 92.16 | us | 越小越好 |
+| randread_bs64k_qd32_single / peak_rss_mib | 468.699 | MiB | 越小越好 |
+
+#### randread_bs128k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs128k_qd32_single / avg_latency_us | 157.38 | us | 越小越好 |
+| randread_bs128k_qd32_single / IOPS | 203203.53 | IOPS | 越大越好 |
+| randread_bs128k_qd32_single / MiB/s | 25400.44 | MiB/s | 越大越好 |
+| randread_bs128k_qd32_single / p99_latency_us | 170.24 | us | 越小越好 |
+| randread_bs128k_qd32_single / peak_rss_mib | 469.453 | MiB | 越小越好 |
+
+#### randrw_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randrw_bs4k_qd32_single / avg_latency_us | 8.63 | us | 越小越好 |
+| randrw_bs4k_qd32_single / IOPS | 3689256.13 | IOPS | 越大越好 |
+| randrw_bs4k_qd32_single / MiB/s | 14411.16 | MiB/s | 越大越好 |
+| randrw_bs4k_qd32_single / p99_latency_us | 10.16 | us | 越小越好 |
+| randrw_bs4k_qd32_single / peak_rss_mib | 468.684 | MiB | 越小越好 |
+
+#### randwrite_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randwrite_bs4k_qd32_single / avg_latency_us | 5.67 | us | 越小越好 |
+| randwrite_bs4k_qd32_single / IOPS | 5611911.76 | IOPS | 越大越好 |
+| randwrite_bs4k_qd32_single / MiB/s | 21921.53 | MiB/s | 越大越好 |
+| randwrite_bs4k_qd32_single / p99_latency_us | 6.56 | us | 越小越好 |
+| randwrite_bs4k_qd32_single / peak_rss_mib | 468.707 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48600918861-1`（结果目录时间 2026-12-11 01:17:58 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48600918861（attempt 1）
+- 版本记录时间：`2026-12-10T17:12:27Z`
+- 版本：请求 `26.09` / 实际 `26.09`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：bdev=Malloc、benchmark=bdevperf、io_path=SPDK userspace bdev stack、variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：DPDK 26.03.0、ISA-L 7c3479e0a9dac17f448603ec1ad64c7c625f530c、bdevperf 26.09
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/spdk/26.09/2026-12-11-01-17-58_48600918861-1/x86_64/normalized_result.json）
+
+指标总数：40 项（全部列出，无截断）
+
+#### randread_bs4k_qd1_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd1_single / avg_latency_us | 0.18 | us | 越小越好 |
+| randread_bs4k_qd1_single / IOPS | 4437967.35 | IOPS | 越大越好 |
+| randread_bs4k_qd1_single / MiB/s | 17335.81 | MiB/s | 越大越好 |
+| randread_bs4k_qd1_single / p99_latency_us | 0.362 | us | 越小越好 |
+| randread_bs4k_qd1_single / peak_rss_mib | 446.652 | MiB | 越小越好 |
+
+#### randread_bs4k_qd32_multi4
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd32_multi4 / avg_latency_us | 12.13 | us | 越小越好 |
+| randread_bs4k_qd32_multi4 / IOPS | 10514432.31 | IOPS | 越大越好 |
+| randread_bs4k_qd32_multi4 / MiB/s | 41072.0 | MiB/s | 越大越好 |
+| randread_bs4k_qd32_multi4 / p99_latency_us | 16.64 | us | 越小越好 |
+| randread_bs4k_qd32_multi4 / peak_rss_mib | 506.809 | MiB | 越小越好 |
+
+#### randread_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd32_single / avg_latency_us | 6.72 | us | 越小越好 |
+| randread_bs4k_qd32_single / IOPS | 4732774.44 | IOPS | 越大越好 |
+| randread_bs4k_qd32_single / MiB/s | 18487.4 | MiB/s | 越大越好 |
+| randread_bs4k_qd32_single / p99_latency_us | 7.52 | us | 越小越好 |
+| randread_bs4k_qd32_single / peak_rss_mib | 446.637 | MiB | 越小越好 |
+
+#### randread_bs4k_qd128_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs4k_qd128_single / avg_latency_us | 28.86 | us | 越小越好 |
+| randread_bs4k_qd128_single / IOPS | 4428445.86 | IOPS | 越大越好 |
+| randread_bs4k_qd128_single / MiB/s | 17298.62 | MiB/s | 越大越好 |
+| randread_bs4k_qd128_single / p99_latency_us | 32.64 | us | 越小越好 |
+| randread_bs4k_qd128_single / peak_rss_mib | 446.773 | MiB | 越小越好 |
+
+#### randread_bs64k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs64k_qd32_single / avg_latency_us | 52.06 | us | 越小越好 |
+| randread_bs64k_qd32_single / IOPS | 613994.36 | IOPS | 越大越好 |
+| randread_bs64k_qd32_single / MiB/s | 38374.65 | MiB/s | 越大越好 |
+| randread_bs64k_qd32_single / p99_latency_us | 56.747 | us | 越小越好 |
+| randread_bs64k_qd32_single / peak_rss_mib | 446.746 | MiB | 越小越好 |
+
+#### randread_bs128k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randread_bs128k_qd32_single / avg_latency_us | 100.82 | us | 越小越好 |
+| randread_bs128k_qd32_single / IOPS | 317109.98 | IOPS | 越大越好 |
+| randread_bs128k_qd32_single / MiB/s | 39638.75 | MiB/s | 越大越好 |
+| randread_bs128k_qd32_single / p99_latency_us | 108.373 | us | 越小越好 |
+| randread_bs128k_qd32_single / peak_rss_mib | 446.82 | MiB | 越小越好 |
+
+#### randrw_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randrw_bs4k_qd32_single / avg_latency_us | 7.09 | us | 越小越好 |
+| randrw_bs4k_qd32_single / IOPS | 4482816.5 | IOPS | 越大越好 |
+| randrw_bs4k_qd32_single / MiB/s | 17511.0 | MiB/s | 越大越好 |
+| randrw_bs4k_qd32_single / p99_latency_us | 7.947 | us | 越小越好 |
+| randrw_bs4k_qd32_single / peak_rss_mib | 446.785 | MiB | 越小越好 |
+
+#### randwrite_bs4k_qd32_single
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| randwrite_bs4k_qd32_single / avg_latency_us | 6.94 | us | 越小越好 |
+| randwrite_bs4k_qd32_single / IOPS | 4583794.21 | IOPS | 越大越好 |
+| randwrite_bs4k_qd32_single / MiB/s | 17905.45 | MiB/s | 越大越好 |
+| randwrite_bs4k_qd32_single / p99_latency_us | 7.627 | us | 越小越好 |
+| randwrite_bs4k_qd32_single / peak_rss_mib | 446.602 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

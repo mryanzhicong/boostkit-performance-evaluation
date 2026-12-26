@@ -368,3 +368,163 @@ stderr、`+H`/`+F` 在 stdout，解析器两份都读，所以每轮必须同时
 - 与仓库内其它用例的差异：本用例没有 BoostKit 参考实现可对照（BoostKit 未发布 openssl 优化仓），
   因此不设 `optimized` 变体，也不引用任何 external patch；采样规模按本仓库契约取
   1 次预热 + 5 次采样、中位数上报，上游 CI 本身不做性能采样。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`45664392751-1`（结果目录时间 2026-11-26 01:32:07 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45664392751（attempt 1）
+- 版本记录时间：`2026-11-25T17:25:56Z`
+- 版本：请求 `4.1.0` / 实际 `4.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：block_bytes=16384、harness_jobs=8、reps=5、scenarios=['sha256', 'sha512', 'aes_128_gcm', 'aes_256_gcm', 'chacha20_poly1305', 'rsa2048', 'ecdsa_p256', 'ed25519']、seconds=2、variant=base、version=4.1.0、warmups=1
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：openssl 4.1.0 (upstream tag openssl-4.1.0, apps/speed.c with -mr)、openssl_test_suite 4.1.0 (test/run_tests.pl via make test, HARNESS_JOBS=8)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/openssl/4.1.0/2026-11-26-01-32-07_45664392751-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### aes_128_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_128_gcm_bytes_per_s | 4711211008.0 | B/s | 越大越好 |
+| aes_128_gcm_ops_per_s | 287549.5 | op/s | 越大越好 |
+
+#### aes_256_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_256_gcm_bytes_per_s | 4261305503.52 | B/s | 越大越好 |
+| aes_256_gcm_ops_per_s | 260089.447236 | op/s | 越大越好 |
+
+#### chacha20_poly1305
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| chacha20_poly1305_bytes_per_s | 1839239847.24 | B/s | 越大越好 |
+| chacha20_poly1305_ops_per_s | 112258.291457 | op/s | 越大越好 |
+
+#### ecdsa_p256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ecdsa_p256_sign_per_s | 41022.222222 | op/s | 越大越好 |
+| ecdsa_p256_verify_per_s | 11176.5 | op/s | 越大越好 |
+
+#### ed25519
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ed25519_sign_per_s | 35928.140704 | op/s | 越大越好 |
+| ed25519_verify_per_s | 11180.0 | op/s | 越大越好 |
+
+#### rsa2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rsa2048_sign_per_s | 1125.0 | op/s | 越大越好 |
+| rsa2048_verify_per_s | 43318.0 | op/s | 越大越好 |
+
+#### sha256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256_bytes_per_s | 2355047686.43 | B/s | 越大越好 |
+| sha256_ops_per_s | 143740.703518 | op/s | 越大越好 |
+
+#### sha512
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha512_bytes_per_s | 1108958038.19 | B/s | 越大越好 |
+| sha512_ops_per_s | 67685.427136 | op/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48598735327-1`（结果目录时间 2026-12-11 01:02:52 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48598735327（attempt 1）
+- 版本记录时间：`2026-12-10T16:56:44Z`
+- 版本：请求 `4.1.0` / 实际 `4.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：block_bytes=16384、harness_jobs=8、reps=5、scenarios=['sha256', 'sha512', 'aes_128_gcm', 'aes_256_gcm', 'chacha20_poly1305', 'rsa2048', 'ecdsa_p256', 'ed25519']、seconds=2、variant=base、version=4.1.0、warmups=1
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：openssl 4.1.0 (upstream tag openssl-4.1.0, apps/speed.c with -mr)、openssl_test_suite 4.1.0 (test/run_tests.pl via make test, HARNESS_JOBS=8)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/openssl/4.1.0/2026-12-11-01-02-52_48598735327-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### aes_128_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_128_gcm_bytes_per_s | 11327378910.55 | B/s | 越大越好 |
+| aes_128_gcm_ops_per_s | 691368.341709 | op/s | 越大越好 |
+
+#### aes_256_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_256_gcm_bytes_per_s | 9811430785.93 | B/s | 越大越好 |
+| aes_256_gcm_ops_per_s | 598842.211055 | op/s | 越大越好 |
+
+#### chacha20_poly1305
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| chacha20_poly1305_bytes_per_s | 3826635513.57 | B/s | 越大越好 |
+| chacha20_poly1305_ops_per_s | 233559.296482 | op/s | 越大越好 |
+
+#### ecdsa_p256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ecdsa_p256_sign_per_s | 54634.010152 | op/s | 越大越好 |
+| ecdsa_p256_verify_per_s | 17306.532663 | op/s | 越大越好 |
+
+#### ed25519
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ed25519_sign_per_s | 34469.346734 | op/s | 越大越好 |
+| ed25519_verify_per_s | 10280.0 | op/s | 越大越好 |
+
+#### rsa2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rsa2048_sign_per_s | 4189.447236 | op/s | 越大越好 |
+| rsa2048_verify_per_s | 61870.5 | op/s | 越大越好 |
+
+#### sha256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256_bytes_per_s | 1817405491.46 | B/s | 越大越好 |
+| sha256_ops_per_s | 110925.628141 | op/s | 越大越好 |
+
+#### sha512
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha512_bytes_per_s | 876535766.83 | B/s | 越大越好 |
+| sha512_ops_per_s | 53499.497487 | op/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

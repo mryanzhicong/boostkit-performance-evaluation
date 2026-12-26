@@ -107,3 +107,119 @@ bash software/Media/x265/x265_test.sh --version 4.2 \
 
 `stop` 阶段无后台服务需要停止；独立运行默认清理自身创建的私有工作目录，
 排查问题时可使用 `--keep-workdir`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44546527627-1`（结果目录时间 2026-11-20 03:50:12 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44546527627（attempt 1）
+- 版本记录时间：`2026-11-19T15:38:05Z`
+- 版本：请求 `4.2` / 实际 `4.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：x265 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/x265/4.2/2026-11-20-03-50-12_44546527627-1/aarch64/normalized_result.json）
+
+指标总数：24 项（全部列出，无截断）
+
+#### 单路
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| single/BQTerrace_1920x1080_60-dianbo/2000k/total_fps | 3.53 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/4000k/total_fps | 2.97 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/6000k/total_fps | 2.72 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/8000k/total_fps | 2.52 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/2000k/total_fps | 2.19 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/4000k/total_fps | 1.69 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/6000k/total_fps | 1.48 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/8000k/total_fps | 1.31 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/2000k/total_fps | 2.59 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/4000k/total_fps | 2.02 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/6000k/total_fps | 1.71 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/8000k/total_fps | 1.51 | fps | 越大越好 |
+
+#### 整机
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| whole_machine/BQTerrace_1920x1080_60-dianbo/2000k/total_fps | 137.13 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/4000k/total_fps | 115.56 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/6000k/total_fps | 105.17 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/8000k/total_fps | 97.76 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/2000k/total_fps | 83.06 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/4000k/total_fps | 65.05 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/6000k/total_fps | 56.4 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/8000k/total_fps | 50.47 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/2000k/total_fps | 99.83 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/4000k/total_fps | 78.15 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/6000k/total_fps | 66.84 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/8000k/total_fps | 59.09 | fps | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`44546527627-1`（结果目录时间 2026-11-20 03:50:12 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44546527627（attempt 1）
+- 版本记录时间：`2026-11-19T15:38:53Z`
+- 版本：请求 `4.2` / 实际 `4.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：x265 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/x265/4.2/2026-11-20-03-50-12_44546527627-1/x86_64/normalized_result.json）
+
+指标总数：24 项（全部列出，无截断）
+
+#### 单路
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| single/BQTerrace_1920x1080_60-dianbo/2000k/total_fps | 4.56 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/4000k/total_fps | 3.76 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/6000k/total_fps | 3.37 | fps | 越大越好 |
+| single/BQTerrace_1920x1080_60-dianbo/8000k/total_fps | 3.09 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/2000k/total_fps | 2.62 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/4000k/total_fps | 1.98 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/6000k/total_fps | 1.69 | fps | 越大越好 |
+| single/Film2012_1920x1080_25_8bit_8Mbps/8000k/total_fps | 1.5 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/2000k/total_fps | 3.17 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/4000k/total_fps | 2.4 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/6000k/total_fps | 2.0 | fps | 越大越好 |
+| single/messi_1920x1080_25_1000/8000k/total_fps | 1.75 | fps | 越大越好 |
+
+#### 整机
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| whole_machine/BQTerrace_1920x1080_60-dianbo/2000k/total_fps | 168.01 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/4000k/total_fps | 140.26 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/6000k/total_fps | 125.52 | fps | 越大越好 |
+| whole_machine/BQTerrace_1920x1080_60-dianbo/8000k/total_fps | 115.49 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/2000k/total_fps | 96.92 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/4000k/total_fps | 73.34 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/6000k/total_fps | 62.82 | fps | 越大越好 |
+| whole_machine/Film2012_1920x1080_25_8bit_8Mbps/8000k/total_fps | 55.5 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/2000k/total_fps | 118.88 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/4000k/total_fps | 90.37 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/6000k/total_fps | 75.92 | fps | 越大越好 |
+| whole_machine/messi_1920x1080_25_1000/8000k/total_fps | 66.39 | fps | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

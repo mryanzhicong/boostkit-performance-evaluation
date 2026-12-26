@@ -351,3 +351,83 @@ bash software/AI/torchvision/torchvision_test.sh \
   和 SHA-256，由独立解析器严格校验后生成 Framework 指标。
 - 驱动脚本按框架四阶段重写，但模型、权重 URL、预处理、线程、轮次、计时函数
   和指标口径保持不变。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44528964247-1`（结果目录时间 2026-11-19 21:11:40 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44528964247（attempt 1）
+- 版本记录时间：`2026-11-19T13:05:42Z`
+- 版本：请求 `0.24.1` / 实际 `0.24.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：numpy 2.4.6、pillow 13.0.0、torch 2.9.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/torchvision/0.24.1/2026-11-19-21-11-40_44528964247-1/aarch64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### mobilenet_v2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_mobilenet_v2_official_int8_b1_c1 | 15.232079 | ms/image | 越小越好 |
+| Film2012_mobilenet_v2_official_int8_b1_c1 | 15.214404 | ms/image | 越小越好 |
+| messi_mobilenet_v2_official_int8_b1_c1 | 15.218511 | ms/image | 越小越好 |
+
+#### mobilenet_v3_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_mobilenet_v3_large_official_int8_b1_c1 | 14.903964 | ms/image | 越小越好 |
+| Film2012_mobilenet_v3_large_official_int8_b1_c1 | 14.905475 | ms/image | 越小越好 |
+| messi_mobilenet_v3_large_official_int8_b1_c1 | 14.904909 | ms/image | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`50541047082-1`（结果目录时间 2026-12-20 09:28:58 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50541047082（attempt 1）
+- 版本记录时间：`2026-12-20T00:25:06Z`
+- 版本：请求 `0.24.1` / 实际 `0.24.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：numpy 2.4.6、pillow 13.0.0、torch 2.9.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/torchvision/0.24.1/2026-12-20-09-28-58_50541047082-1/x86_64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### mobilenet_v2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_mobilenet_v2_official_int8_b1_c1 | 21.543834 | ms/image | 越小越好 |
+| Film2012_mobilenet_v2_official_int8_b1_c1 | 21.518027 | ms/image | 越小越好 |
+| messi_mobilenet_v2_official_int8_b1_c1 | 21.514072 | ms/image | 越小越好 |
+
+#### mobilenet_v3_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_mobilenet_v3_large_official_int8_b1_c1 | 17.652815 | ms/image | 越小越好 |
+| Film2012_mobilenet_v3_large_official_int8_b1_c1 | 17.628273 | ms/image | 越小越好 |
+| messi_mobilenet_v3_large_official_int8_b1_c1 | 17.623432 | ms/image | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

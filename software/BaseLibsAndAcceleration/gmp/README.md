@@ -182,3 +182,213 @@ software/Toolchain/gmp/gmp_test.sh --version 6.3.0 --variant base --results-dir 
 ## 9. 许可证
 
 GMP 使用 GNU LGPL v3（部分文件为 GPL v2/v3）。本用例只下载并构建上游归档，不分发其二进制。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43591641120-1`（结果目录时间 2026-11-14 19:50:24 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43591641120（attempt 1）
+- 版本记录时间：`2026-11-14T11:49:14Z`
+- 版本：请求 `6.3.0` / 实际 `6.3.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：gmp-tune-speed 6.3.0 upstream tune/speed benchmark
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gmp/6.3.0/2026-11-14-19-50-24_43591641120-1/aarch64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### mpn_add_n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_add_n_8192.ns_per_op | 3260.0 | ns/op | 越小越好 |
+| mpn_add_n_8192.ops_per_second | 306748.466257669 | ops/s | 越大越好 |
+| mpn_add_n_8192.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpn_add_n_8192.wall_seconds | 0.007458 | s | 越小越好 |
+
+#### mpn_div_qr_2n_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_div_qr_2n_2048.ns_per_op | 12920.0 | ns/op | 越小越好 |
+| mpn_div_qr_2n_2048.ops_per_second | 77399.380804954 | ops/s | 越大越好 |
+| mpn_div_qr_2n_2048.peak_rss_mib | 11.762 | MiB | 越小越好 |
+| mpn_div_qr_2n_2048.wall_seconds | 0.007467 | s | 越小越好 |
+
+#### mpn_div_qr_2n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_div_qr_2n_8192.ns_per_op | 50780.0 | ns/op | 越小越好 |
+| mpn_div_qr_2n_8192.ops_per_second | 19692.792437968 | ops/s | 越大越好 |
+| mpn_div_qr_2n_8192.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpn_div_qr_2n_8192.wall_seconds | 0.007464 | s | 越小越好 |
+
+#### mpn_mul_n_512
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_512.ns_per_op | 43660.0 | ns/op | 越小越好 |
+| mpn_mul_n_512.ops_per_second | 22904.260192396 | ops/s | 越大越好 |
+| mpn_mul_n_512.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpn_mul_n_512.wall_seconds | 0.007463 | s | 越小越好 |
+
+#### mpn_mul_n_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_2048.ns_per_op | 315580.0 | ns/op | 越小越好 |
+| mpn_mul_n_2048.ops_per_second | 3168.768616516 | ops/s | 越大越好 |
+| mpn_mul_n_2048.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpn_mul_n_2048.wall_seconds | 0.007459 | s | 越小越好 |
+
+#### mpn_mul_n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_8192.ns_per_op | 1542010.0 | ns/op | 越小越好 |
+| mpn_mul_n_8192.ops_per_second | 648.504225005 | ops/s | 越大越好 |
+| mpn_mul_n_8192.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpn_mul_n_8192.wall_seconds | 0.031573 | s | 越小越好 |
+
+#### mpn_sqr_4096
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_sqr_4096.ns_per_op | 430840.0 | ns/op | 越小越好 |
+| mpn_sqr_4096.ops_per_second | 2321.047256522 | ops/s | 越大越好 |
+| mpn_sqr_4096.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpn_sqr_4096.wall_seconds | 0.015515 | s | 越小越好 |
+
+#### mpz_add_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpz_add_2048.ns_per_op | 816.0 | ns/op | 越小越好 |
+| mpz_add_2048.ops_per_second | 1225490.196078431 | ops/s | 越大越好 |
+| mpz_add_2048.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpz_add_2048.wall_seconds | 0.007466 | s | 越小越好 |
+
+#### mpz_add_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpz_add_8192.ns_per_op | 3283.0 | ns/op | 越小越好 |
+| mpz_add_8192.ops_per_second | 304599.451720987 | ops/s | 越大越好 |
+| mpz_add_8192.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpz_add_8192.wall_seconds | 0.00746 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42513817970-1`（结果目录时间 2026-11-09 03:15:38 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42513817970（attempt 1）
+- 版本记录时间：`2026-11-08T19:13:27Z`
+- 版本：请求 `6.3.0` / 实际 `6.3.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：gmp-tune-speed 6.3.0 upstream tune/speed benchmark
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gmp/6.3.0/2026-11-09-03-15-38_42513817970-1/x86_64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### mpn_add_n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_add_n_8192.ns_per_op | 2730.0 | ns/op | 越小越好 |
+| mpn_add_n_8192.ops_per_second | 366300.366300366 | ops/s | 越大越好 |
+| mpn_add_n_8192.peak_rss_mib | 12.469 | MiB | 越小越好 |
+| mpn_add_n_8192.wall_seconds | 0.031675 | s | 越小越好 |
+
+#### mpn_div_qr_2n_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_div_qr_2n_2048.ns_per_op | 7750.0 | ns/op | 越小越好 |
+| mpn_div_qr_2n_2048.ops_per_second | 129032.258064516 | ops/s | 越大越好 |
+| mpn_div_qr_2n_2048.peak_rss_mib | 12.609 | MiB | 越小越好 |
+| mpn_div_qr_2n_2048.wall_seconds | 0.031648 | s | 越小越好 |
+
+#### mpn_div_qr_2n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_div_qr_2n_8192.ns_per_op | 30800.0 | ns/op | 越小越好 |
+| mpn_div_qr_2n_8192.ops_per_second | 32467.532467532 | ops/s | 越大越好 |
+| mpn_div_qr_2n_8192.peak_rss_mib | 12.566 | MiB | 越小越好 |
+| mpn_div_qr_2n_8192.wall_seconds | 0.031651 | s | 越小越好 |
+
+#### mpn_mul_n_512
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_512.ns_per_op | 29630.0 | ns/op | 越小越好 |
+| mpn_mul_n_512.ops_per_second | 33749.578130273 | ops/s | 越大越好 |
+| mpn_mul_n_512.peak_rss_mib | 12.578 | MiB | 越小越好 |
+| mpn_mul_n_512.wall_seconds | 0.031691 | s | 越小越好 |
+
+#### mpn_mul_n_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_2048.ns_per_op | 209530.0 | ns/op | 越小越好 |
+| mpn_mul_n_2048.ops_per_second | 4772.586264497 | ops/s | 越大越好 |
+| mpn_mul_n_2048.peak_rss_mib | 12.566 | MiB | 越小越好 |
+| mpn_mul_n_2048.wall_seconds | 0.03167 | s | 越小越好 |
+
+#### mpn_mul_n_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_mul_n_8192.ns_per_op | 1191140.0 | ns/op | 越小越好 |
+| mpn_mul_n_8192.ops_per_second | 839.531877025 | ops/s | 越大越好 |
+| mpn_mul_n_8192.peak_rss_mib | 12.523 | MiB | 越小越好 |
+| mpn_mul_n_8192.wall_seconds | 0.063765 | s | 越小越好 |
+
+#### mpn_sqr_4096
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpn_sqr_4096.ns_per_op | 303560.0 | ns/op | 越小越好 |
+| mpn_sqr_4096.ops_per_second | 3294.241665569 | ops/s | 越大越好 |
+| mpn_sqr_4096.peak_rss_mib | 12.578 | MiB | 越小越好 |
+| mpn_sqr_4096.wall_seconds | 0.063825 | s | 越小越好 |
+
+#### mpz_add_2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpz_add_2048.ns_per_op | 872.0 | ns/op | 越小越好 |
+| mpz_add_2048.ops_per_second | 1146788.990825688 | ops/s | 越大越好 |
+| mpz_add_2048.peak_rss_mib | 12.551 | MiB | 越小越好 |
+| mpz_add_2048.wall_seconds | 0.031699 | s | 越小越好 |
+
+#### mpz_add_8192
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpz_add_8192.ns_per_op | 3105.0 | ns/op | 越小越好 |
+| mpz_add_8192.ops_per_second | 322061.191626409 | ops/s | 越大越好 |
+| mpz_add_8192.peak_rss_mib | 12.562 | MiB | 越小越好 |
+| mpz_add_8192.wall_seconds | 0.031666 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

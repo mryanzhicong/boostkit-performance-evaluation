@@ -67,3 +67,155 @@ bash software/HPC/sonic-cpp/sonic_cpp_test.sh \
 `HPC/sonic-cpp/69deb02/optimized/<时间戳_Run ID>/`。两种模式的测试负载和指标解析共用，
 构建阶段保存 `build_variant.json` 以标识实际选择。调优版不会更新基础版的
 `baseline.json`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43343305031-1`（结果目录时间 2026-11-13 09:26:09 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43343305031（attempt 1）
+- 版本记录时间：`2026-11-13T01:21:15Z`
+- 版本：请求 `69deb02` / 实际 `69deb02`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：bench 69deb02
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/sonic-cpp/69deb02/2026-11-13-09-26-09_43343305031-1/aarch64/normalized_result.json）
+
+指标总数：47 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| book/Decode_SonicDyn | 610.7506081666031 | ns | 越小越好 |
+| book/Encode_SonicDyn | 455.2051289496073 | ns | 越小越好 |
+| book/Find_SonicDyn | 199.49383385863982 | ns | 越小越好 |
+| book/Stat_SonicDyn | 92.16815142906285 | ns | 越小越好 |
+| canada/Decode_SonicDyn | 3743005.641711229 | ns | 越小越好 |
+| canada/Encode_SonicDyn | 4297888.741043998 | ns | 越小越好 |
+| canada/Find_SonicDyn | 378052.72371464164 | ns | 越小越好 |
+| canada/Stat_SonicDyn | 470916.61842252954 | ns | 越小越好 |
+| citm_catalog/Decode_SonicDyn | 1123131.7170366393 | ns | 越小越好 |
+| citm_catalog/Encode_SonicDyn | 408014.29029749165 | ns | 越小越好 |
+| citm_catalog/Find_SonicDyn | 248201.2762062236 | ns | 越小越好 |
+| citm_catalog/SonicOnDemand_Fronter | 16967.51897508322 | ns | 越小越好 |
+| citm_catalog/Stat_SonicDyn | 147550.97698119804 | ns | 越小越好 |
+| fgo/Decode_SonicDyn | 58118064.925373115 | ns | 越小越好 |
+| fgo/Encode_SonicDyn | 42654630.10309279 | ns | 越小越好 |
+| fgo/Find_SonicDyn | 28165485.033557065 | ns | 越小越好 |
+| fgo/Stat_SonicDyn | 12351357.859237542 | ns | 越小越好 |
+| github_events/Decode_SonicDyn | 41998.91208077172 | ns | 越小越好 |
+| github_events/Encode_SonicDyn | 16266.767861015569 | ns | 越小越好 |
+| github_events/Find_SonicDyn | 13362.288038496781 | ns | 越小越好 |
+| github_events/Stat_SonicDyn | 4301.538459175845 | ns | 越小越好 |
+| gsoc-2018/Decode_SonicDyn | 1124858.0819716055 | ns | 越小越好 |
+| gsoc-2018/Encode_SonicDyn | 587112.8154929575 | ns | 越小越好 |
+| gsoc-2018/Find_SonicDyn | 1419324.979702301 | ns | 越小越好 |
+| gsoc-2018/Stat_SonicDyn | 62260.2048201707 | ns | 越小越好 |
+| lottie/Decode_SonicDyn | 571212.9975362715 | ns | 越小越好 |
+| lottie/Encode_SonicDyn | 581556.4479354911 | ns | 越小越好 |
+| lottie/Find_SonicDyn | 266150.4377296328 | ns | 越小越好 |
+| lottie/Stat_SonicDyn | 163252.4308277386 | ns | 越小越好 |
+| otfcc/Decode_SonicDyn | 121351398.12500006 | ns | 越小越好 |
+| otfcc/Encode_SonicDyn | 95149725.9090908 | ns | 越小越好 |
+| otfcc/Find_SonicDyn | 985582092.4999961 | ns | 越小越好 |
+| otfcc/Stat_SonicDyn | 41546917.20000017 | ns | 越小越好 |
+| poet/Decode_SonicDyn | 1531397.0573201897 | ns | 越小越好 |
+| poet/Encode_SonicDyn | 628103.8848057606 | ns | 越小越好 |
+| poet/Find_SonicDyn | 232606.69077361445 | ns | 越小越好 |
+| poet/Stat_SonicDyn | 101157.01311491178 | ns | 越小越好 |
+| twitter/Decode_SonicDyn | 178759.74725087374 | ns | 越小越好 |
+| twitter/Encode_SonicDyn | 67563.12042323944 | ns | 越小越好 |
+| twitter/Find_SonicDyn | 71603.73871346172 | ns | 越小越好 |
+| twitter/SonicOnDemand_Normal | 31782.848221373762 | ns | 越小越好 |
+| twitter/SonicOnDemand_NotFound | 31446.391229630517 | ns | 越小越好 |
+| twitter/Stat_SonicDyn | 19123.3071163778 | ns | 越小越好 |
+| twitterescaped/Decode_SonicDyn | 388164.4226498891 | ns | 越小越好 |
+| twitterescaped/Encode_SonicDyn | 167911.44664664642 | ns | 越小越好 |
+| twitterescaped/Find_SonicDyn | 190328.7025187202 | ns | 越小越好 |
+| twitterescaped/Stat_SonicDyn | 50879.58413106173 | ns | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43343305031-1`（结果目录时间 2026-11-13 09:26:09 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43343305031（attempt 1）
+- 版本记录时间：`2026-11-13T01:16:37Z`
+- 版本：请求 `69deb02` / 实际 `69deb02`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：bench 69deb02
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/sonic-cpp/69deb02/2026-11-13-09-26-09_43343305031-1/x86_64/normalized_result.json）
+
+指标总数：47 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| book/Decode_SonicDyn | 485.56552921499906 | ns | 越小越好 |
+| book/Encode_SonicDyn | 349.382480986864 | ns | 越小越好 |
+| book/Find_SonicDyn | 167.9052165975578 | ns | 越小越好 |
+| book/Stat_SonicDyn | 88.08969348769782 | ns | 越小越好 |
+| canada/Decode_SonicDyn | 2040248.7786407743 | ns | 越小越好 |
+| canada/Encode_SonicDyn | 3716374.2753759488 | ns | 越小越好 |
+| canada/Find_SonicDyn | 486942.66063558124 | ns | 越小越好 |
+| canada/Stat_SonicDyn | 538793.7111139313 | ns | 越小越好 |
+| citm_catalog/Decode_SonicDyn | 579636.7489285218 | ns | 越小越好 |
+| citm_catalog/Encode_SonicDyn | 275517.4736186661 | ns | 越小越好 |
+| citm_catalog/Find_SonicDyn | 200597.09176537773 | ns | 越小越好 |
+| citm_catalog/SonicOnDemand_Fronter | 9323.90881816708 | ns | 越小越好 |
+| citm_catalog/Stat_SonicDyn | 135870.6686647971 | ns | 越小越好 |
+| fgo/Decode_SonicDyn | 40719686.12790697 | ns | 越小越好 |
+| fgo/Encode_SonicDyn | 33230285.95200003 | ns | 越小越好 |
+| fgo/Find_SonicDyn | 22905567.737704907 | ns | 越小越好 |
+| fgo/Stat_SonicDyn | 12395048.805309748 | ns | 越小越好 |
+| github_events/Decode_SonicDyn | 21904.598037170654 | ns | 越小越好 |
+| github_events/Encode_SonicDyn | 11984.693147972925 | ns | 越小越好 |
+| github_events/Find_SonicDyn | 9126.695729660554 | ns | 越小越好 |
+| github_events/Stat_SonicDyn | 4801.321402324736 | ns | 越小越好 |
+| gsoc-2018/Decode_SonicDyn | 579535.2338274004 | ns | 越小越好 |
+| gsoc-2018/Encode_SonicDyn | 297895.03694440477 | ns | 越小越好 |
+| gsoc-2018/Find_SonicDyn | 1014090.4047731587 | ns | 越小越好 |
+| gsoc-2018/Stat_SonicDyn | 57636.01935138572 | ns | 越小越好 |
+| lottie/Decode_SonicDyn | 415844.17607446987 | ns | 越小越好 |
+| lottie/Encode_SonicDyn | 480387.42174352123 | ns | 越小越好 |
+| lottie/Find_SonicDyn | 225844.14016331878 | ns | 越小越好 |
+| lottie/Stat_SonicDyn | 158052.61023297612 | ns | 越小越好 |
+| otfcc/Decode_SonicDyn | 93726531.74358976 | ns | 越小越好 |
+| otfcc/Encode_SonicDyn | 83505512.44000001 | ns | 越小越好 |
+| otfcc/Find_SonicDyn | 666921878.4999961 | ns | 越小越好 |
+| otfcc/Stat_SonicDyn | 53223891.48101243 | ns | 越小越好 |
+| poet/Decode_SonicDyn | 783010.8014171172 | ns | 越小越好 |
+| poet/Encode_SonicDyn | 457711.43875326903 | ns | 越小越好 |
+| poet/Find_SonicDyn | 174660.43835787434 | ns | 越小越好 |
+| poet/Stat_SonicDyn | 100163.76952612631 | ns | 越小越好 |
+| twitter/Decode_SonicDyn | 94366.47701949865 | ns | 越小越好 |
+| twitter/Encode_SonicDyn | 51622.004256491135 | ns | 越小越好 |
+| twitter/Find_SonicDyn | 51689.58186188866 | ns | 越小越好 |
+| twitter/SonicOnDemand_Normal | 15901.417383017106 | ns | 越小越好 |
+| twitter/SonicOnDemand_NotFound | 15780.113875634046 | ns | 越小越好 |
+| twitter/Stat_SonicDyn | 17162.72301549679 | ns | 越小越好 |
+| twitterescaped/Decode_SonicDyn | 254698.3271357093 | ns | 越小越好 |
+| twitterescaped/Encode_SonicDyn | 134821.4846361534 | ns | 越小越好 |
+| twitterescaped/Find_SonicDyn | 138608.24580046936 | ns | 越小越好 |
+| twitterescaped/Stat_SonicDyn | 44918.68383102465 | ns | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

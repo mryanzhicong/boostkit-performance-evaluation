@@ -199,3 +199,177 @@ GNU time 取 `%M`，口径与迁移前一致。独立入口（`php_test.sh`）�
 - PHP 本身：PHP License 3.01（见官方源码包 `LICENSE`）。
 - 本目录自写的 benchmark 脚本与生成器：跟随仓库既有用例的 MIT 许可；由
   `generate_modules.py` 生成的模块是一次性构建产物，不提交到仓库。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43586379029-1`（结果目录时间 2026-11-14 18:44:35 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43586379029（attempt 1）
+- 版本记录时间：`2026-11-14T10:43:01Z`
+- 版本：请求 `8.5.12` / 实际 `8.5.12`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：php_configure=--disable-all --enable-cli --disable-opcache-jit、variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：php 8.5.12、php_benchmarks Zend/bench.php and Zend/micro_bench.php from the same official tarball plus repository-committed workloads, see benchmarks/ and README section 3、php_source php-8.5.12.tar.gz from https://www.php.net/distributions (official SHA-256 from the php.net releases JSON)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/php/8.5.12/2026-11-14-18-44-35_43586379029-1/aarch64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### array_hash_400000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_hash_400000 | 0.064799 | s | 越小越好 |
+| array_hash_400000_rss | 41.191 | MiB | 越小越好 |
+
+#### cli_startup
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| cli_startup | 0.008456 | s | 越小越好 |
+| cli_startup_rss | 9.066 | MiB | 越小越好 |
+
+#### compute_fannkuch_9
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_fannkuch_9 | 0.265067 | s | 越小越好 |
+| compute_fannkuch_9_rss | 9.195 | MiB | 越小越好 |
+
+#### compute_nbody_100000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_nbody_100000 | 0.265037 | s | 越小越好 |
+| compute_nbody_100000_rss | 9.191 | MiB | 越小越好 |
+
+#### compute_spectral_norm_400
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_spectral_norm_400 | 0.315106 | s | 越小越好 |
+| compute_spectral_norm_400_rss | 9.191 | MiB | 越小越好 |
+
+#### include_modules_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| include_modules_1000 | 0.365126 | s | 越小越好 |
+| include_modules_1000_rss | 126.316 | MiB | 越小越好 |
+
+#### string_churn_400000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_churn_400000 | 0.064473 | s | 越小越好 |
+| string_churn_400000_rss | 151.93 | MiB | 越小越好 |
+
+#### upstream_micro_bench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_micro_bench | 1.766735 | s | 越小越好 |
+| upstream_micro_bench_rss | 9.195 | MiB | 越小越好 |
+
+#### upstream_zend_bench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_zend_bench | 0.314733 | s | 越小越好 |
+| upstream_zend_bench_rss | 13.211 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42526353384-1`（结果目录时间 2026-11-09 05:45:30 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42526353384（attempt 1）
+- 版本记录时间：`2026-11-08T21:42:57Z`
+- 版本：请求 `8.5.12` / 实际 `8.5.12`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：php_configure=--disable-all --enable-cli --disable-opcache-jit、variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：php 8.5.12、php_benchmarks Zend/bench.php and Zend/micro_bench.php from the same official tarball plus repository-committed workloads, see benchmarks/ and README section 3、php_source php-8.5.12.tar.gz from https://www.php.net/distributions (official SHA-256 from the php.net releases JSON)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/php/8.5.12/2026-11-09-05-45-30_42526353384-1/x86_64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### array_hash_400000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_hash_400000 | 0.064584 | s | 越小越好 |
+| array_hash_400000_rss | 39.594 | MiB | 越小越好 |
+
+#### cli_startup
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| cli_startup | 0.008392 | s | 越小越好 |
+| cli_startup_rss | 8.188 | MiB | 越小越好 |
+
+#### compute_fannkuch_9
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_fannkuch_9 | 0.214883 | s | 越小越好 |
+| compute_fannkuch_9_rss | 8.168 | MiB | 越小越好 |
+
+#### compute_nbody_100000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_nbody_100000 | 0.214889 | s | 越小越好 |
+| compute_nbody_100000_rss | 8.215 | MiB | 越小越好 |
+
+#### compute_spectral_norm_400
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compute_spectral_norm_400 | 0.265047 | s | 越小越好 |
+| compute_spectral_norm_400_rss | 8.145 | MiB | 越小越好 |
+
+#### include_modules_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| include_modules_1000 | 0.365227 | s | 越小越好 |
+| include_modules_1000_rss | 121.25 | MiB | 越小越好 |
+
+#### string_churn_400000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_churn_400000 | 0.11468 | s | 越小越好 |
+| string_churn_400000_rss | 149.367 | MiB | 越小越好 |
+
+#### upstream_micro_bench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_micro_bench | 1.417321 | s | 越小越好 |
+| upstream_micro_bench_rss | 8.406 | MiB | 越小越好 |
+
+#### upstream_zend_bench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_zend_bench | 0.315153 | s | 越小越好 |
+| upstream_zend_bench_rss | 13.578 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

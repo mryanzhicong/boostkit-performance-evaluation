@@ -94,3 +94,227 @@ bash software/Middleware/brpc/brpc_test.sh \
 | `p999_latency` | `99.9th-Latency` | us | 越小越好 |
 
 原版客户端用整数 `k` 输出 QPS，8 M 等大消息的非零 QPS 可能显示为 `0k`。对于非零 attachment，解析器根据同一原始摘要的吞吐量计算 QPS（`MB/s × 1048576 ÷ attachment 字节数`）；0 B 场景按原客户端 QPS 的 `k` 单位乘以 1000。原始摘要及每次结果均保留。延迟来自客户端 `LatencyRecorder` 摘要。独立运行还保存 `results.log`、环境信息和单架构报告。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43340642247-1`（结果目录时间 2026-11-13 09:08:34 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43340642247（attempt 1）
+- 版本记录时间：`2026-11-13T00:54:33Z`
+- 版本：请求 `1.17.0` / 实际 `1.17.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：example/rdma_performance 1.17.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/brpc/1.17.0/2026-11-13-09-08-34_43340642247-1/aarch64/normalized_result.json）
+
+指标总数：48 项（全部列出，无截断）
+
+#### 0B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_0B_avg_latency | 2396.0 | us | 越小越好 |
+| attachment_0B_p90_latency | 2625.6 | us | 越小越好 |
+| attachment_0B_p99_latency | 2805.2 | us | 越小越好 |
+| attachment_0B_p999_latency | 3551.0 | us | 越小越好 |
+| attachment_0B_qps | 456000.0 | requests/s | 越大越好 |
+| attachment_0B_throughput | 0.0 | MB/s | 越大越好 |
+
+#### 1024B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_1024B_avg_latency | 3202.8 | us | 越小越好 |
+| attachment_1024B_p90_latency | 3392.4 | us | 越小越好 |
+| attachment_1024B_p99_latency | 3581.2 | us | 越小越好 |
+| attachment_1024B_p999_latency | 5989.0 | us | 越小越好 |
+| attachment_1024B_qps | 317925.7856 | requests/s | 越大越好 |
+| attachment_1024B_throughput | 310.4744 | MB/s | 越大越好 |
+
+#### 4096B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_4096B_avg_latency | 5328.6 | us | 越小越好 |
+| attachment_4096B_p90_latency | 5774.0 | us | 越小越好 |
+| attachment_4096B_p99_latency | 5962.6 | us | 越小越好 |
+| attachment_4096B_p999_latency | 6093.2 | us | 越小越好 |
+| attachment_4096B_qps | 191897.90720000002 | requests/s | 越大越好 |
+| attachment_4096B_throughput | 749.6012000000001 | MB/s | 越大越好 |
+
+#### 8192B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_8192B_avg_latency | 6648.8 | us | 越小越好 |
+| attachment_8192B_p90_latency | 8240.8 | us | 越小越好 |
+| attachment_8192B_p99_latency | 8644.2 | us | 越小越好 |
+| attachment_8192B_p999_latency | 9012.8 | us | 越小越好 |
+| attachment_8192B_qps | 153145.34399999998 | requests/s | 越大越好 |
+| attachment_8192B_throughput | 1196.4479999999999 | MB/s | 越大越好 |
+
+#### 102400B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_102400B_avg_latency | 21111.6 | us | 越小越好 |
+| attachment_102400B_p90_latency | 22929.6 | us | 越小越好 |
+| attachment_102400B_p99_latency | 23619.4 | us | 越小越好 |
+| attachment_102400B_p999_latency | 24666.2 | us | 越小越好 |
+| attachment_102400B_qps | 14978.4576 | requests/s | 越大越好 |
+| attachment_102400B_throughput | 1462.74 | MB/s | 越大越好 |
+
+#### 204800B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_204800B_avg_latency | 21130.0 | us | 越小越好 |
+| attachment_204800B_p90_latency | 22079.6 | us | 越小越好 |
+| attachment_204800B_p99_latency | 22855.8 | us | 越小越好 |
+| attachment_204800B_p999_latency | 26142.6 | us | 越小越好 |
+| attachment_204800B_qps | 8129.648639999999 | requests/s | 越大越好 |
+| attachment_204800B_throughput | 1587.8220000000001 | MB/s | 越大越好 |
+
+#### 1048576B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_1048576B_avg_latency | 22168.2 | us | 越小越好 |
+| attachment_1048576B_p90_latency | 26264.2 | us | 越小越好 |
+| attachment_1048576B_p99_latency | 31278.4 | us | 越小越好 |
+| attachment_1048576B_p999_latency | 35915.0 | us | 越小越好 |
+| attachment_1048576B_qps | 1411.1559999999997 | requests/s | 越大越好 |
+| attachment_1048576B_throughput | 1411.1559999999997 | MB/s | 越大越好 |
+
+#### 8388608B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_8388608B_avg_latency | 22831.2 | us | 越小越好 |
+| attachment_8388608B_p90_latency | 27766.6 | us | 越小越好 |
+| attachment_8388608B_p99_latency | 34184.4 | us | 越小越好 |
+| attachment_8388608B_p999_latency | 39985.6 | us | 越小越好 |
+| attachment_8388608B_qps | 170.83300000000003 | requests/s | 越大越好 |
+| attachment_8388608B_throughput | 1366.6640000000002 | MB/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43340642247-1`（结果目录时间 2026-11-13 09:08:34 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43340642247（attempt 1）
+- 版本记录时间：`2026-11-13T00:54:28Z`
+- 版本：请求 `1.17.0` / 实际 `1.17.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：example/rdma_performance 1.17.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/brpc/1.17.0/2026-11-13-09-08-34_43340642247-1/x86_64/normalized_result.json）
+
+指标总数：48 项（全部列出，无截断）
+
+#### 0B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_0B_avg_latency | 1831.6 | us | 越小越好 |
+| attachment_0B_p90_latency | 1981.0 | us | 越小越好 |
+| attachment_0B_p99_latency | 2098.8 | us | 越小越好 |
+| attachment_0B_p999_latency | 2389.6 | us | 越小越好 |
+| attachment_0B_qps | 562600.0 | requests/s | 越大越好 |
+| attachment_0B_throughput | 0.0 | MB/s | 越大越好 |
+
+#### 1024B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_1024B_avg_latency | 3426.0 | us | 越小越好 |
+| attachment_1024B_p90_latency | 3685.8 | us | 越小越好 |
+| attachment_1024B_p99_latency | 3814.8 | us | 越小越好 |
+| attachment_1024B_p999_latency | 3906.6 | us | 越小越好 |
+| attachment_1024B_qps | 302569.47199999995 | requests/s | 越大越好 |
+| attachment_1024B_throughput | 295.47799999999995 | MB/s | 越大越好 |
+
+#### 4096B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_4096B_avg_latency | 7464.2 | us | 越小越好 |
+| attachment_4096B_p90_latency | 8230.6 | us | 越小越好 |
+| attachment_4096B_p99_latency | 8538.6 | us | 越小越好 |
+| attachment_4096B_p999_latency | 8945.8 | us | 越小越好 |
+| attachment_4096B_qps | 136410.2656 | requests/s | 越大越好 |
+| attachment_4096B_throughput | 532.8526 | MB/s | 越大越好 |
+
+#### 8192B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_8192B_avg_latency | 13364.8 | us | 越小越好 |
+| attachment_8192B_p90_latency | 14182.6 | us | 越小越好 |
+| attachment_8192B_p99_latency | 14432.2 | us | 越小越好 |
+| attachment_8192B_p999_latency | 14601.8 | us | 越小越好 |
+| attachment_8192B_qps | 77152.84479999999 | requests/s | 越大越好 |
+| attachment_8192B_throughput | 602.7565999999999 | MB/s | 越大越好 |
+
+#### 102400B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_102400B_avg_latency | 28759.0 | us | 越小越好 |
+| attachment_102400B_p90_latency | 30481.8 | us | 越小越好 |
+| attachment_102400B_p99_latency | 33833.6 | us | 越小越好 |
+| attachment_102400B_p999_latency | 39529.4 | us | 越小越好 |
+| attachment_102400B_qps | 11551.758335999999 | requests/s | 越大越好 |
+| attachment_102400B_throughput | 1128.1014 | MB/s | 越大越好 |
+
+#### 204800B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_204800B_avg_latency | 31772.6 | us | 越小越好 |
+| attachment_204800B_p90_latency | 34677.2 | us | 越小越好 |
+| attachment_204800B_p99_latency | 36820.0 | us | 越小越好 |
+| attachment_204800B_p999_latency | 37741.0 | us | 越小越好 |
+| attachment_204800B_qps | 5102.3872 | requests/s | 越大越好 |
+| attachment_204800B_throughput | 996.5600000000001 | MB/s | 越大越好 |
+
+#### 1048576B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_1048576B_avg_latency | 24814.0 | us | 越小越好 |
+| attachment_1048576B_p90_latency | 27264.2 | us | 越小越好 |
+| attachment_1048576B_p99_latency | 30658.6 | us | 越小越好 |
+| attachment_1048576B_p999_latency | 34987.2 | us | 越小越好 |
+| attachment_1048576B_qps | 1293.178 | requests/s | 越大越好 |
+| attachment_1048576B_throughput | 1293.178 | MB/s | 越大越好 |
+
+#### 8388608B attachment
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| attachment_8388608B_avg_latency | 27310.6 | us | 越小越好 |
+| attachment_8388608B_p90_latency | 31820.6 | us | 越小越好 |
+| attachment_8388608B_p99_latency | 35606.4 | us | 越小越好 |
+| attachment_8388608B_p999_latency | 38750.8 | us | 越小越好 |
+| attachment_8388608B_qps | 144.75225 | requests/s | 越大越好 |
+| attachment_8388608B_throughput | 1158.018 | MB/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

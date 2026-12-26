@@ -279,3 +279,107 @@ bash software/Bigdata/clickhouse/clickhouse_test.sh \
 - 数据生成依赖 tpch-kit 的 `dbgen` 与容器内 gcc/make；离线环境下需要预置
   `tpch-kit-master.zip`，否则首次运行会联网下载。
 - `optimized` 变体未实现，选择后构建阶段明确返回非零。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`47236042623-1`（结果目录时间 2026-12-04 10:14:48 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47236042623（attempt 1）
+- 版本记录时间：`2026-12-04T00:27:05Z`
+- 版本：请求 `24.5.1.1763` / 实际 `24.5.1.1763`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：clickhouse-client 24.5.1.1763、tpch-dbgen gregrahn/tpch-kit master
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/clickhouse/24.5.1.1763/2026-12-04-10-14-48_47236042623-1/aarch64/normalized_result.json）
+
+指标总数：23 项（全部列出，无截断）
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| tpch-22-total/total_time | tpch-22-total | 1337.365 | s | 越小越好 |
+| tpch-q01/duration_ms | tpch-q01 | 1287.0 | ms | 越小越好 |
+| tpch-q02/duration_ms | tpch-q02 | 2140.0 | ms | 越小越好 |
+| tpch-q03/duration_ms | tpch-q03 | 8894.0 | ms | 越小越好 |
+| tpch-q04/duration_ms | tpch-q04 | 7017.0 | ms | 越小越好 |
+| tpch-q05/duration_ms | tpch-q05 | 13653.0 | ms | 越小越好 |
+| tpch-q06/duration_ms | tpch-q06 | 319.0 | ms | 越小越好 |
+| tpch-q07/duration_ms | tpch-q07 | 13586.0 | ms | 越小越好 |
+| tpch-q08/duration_ms | tpch-q08 | 142572.0 | ms | 越小越好 |
+| tpch-q09/duration_ms | tpch-q09 | 1093839.0 | ms | 越小越好 |
+| tpch-q10/duration_ms | tpch-q10 | 4611.0 | ms | 越小越好 |
+| tpch-q11/duration_ms | tpch-q11 | 349.0 | ms | 越小越好 |
+| tpch-q12/duration_ms | tpch-q12 | 721.0 | ms | 越小越好 |
+| tpch-q13/duration_ms | tpch-q13 | 5153.0 | ms | 越小越好 |
+| tpch-q14/duration_ms | tpch-q14 | 769.0 | ms | 越小越好 |
+| tpch-q15/duration_ms | tpch-q15 | 543.0 | ms | 越小越好 |
+| tpch-q16/duration_ms | tpch-q16 | 257.0 | ms | 越小越好 |
+| tpch-q17/duration_ms | tpch-q17 | 2218.0 | ms | 越小越好 |
+| tpch-q18/duration_ms | tpch-q18 | 831.0 | ms | 越小越好 |
+| tpch-q19/duration_ms | tpch-q19 | 2815.0 | ms | 越小越好 |
+| tpch-q20/duration_ms | tpch-q20 | 324.0 | ms | 越小越好 |
+| tpch-q21/duration_ms | tpch-q21 | 33341.0 | ms | 越小越好 |
+| tpch-q22/duration_ms | tpch-q22 | 1237.0 | ms | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48587442694-1`（结果目录时间 2026-12-11 00:06:06 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48587442694（attempt 1）
+- 版本记录时间：`2026-12-10T16:03:57Z`
+- 版本：请求 `24.5.1.1763` / 实际 `24.5.1.1763`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：clickhouse-client 24.5.1.1763、tpch-dbgen gregrahn/tpch-kit master
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/clickhouse/24.5.1.1763/2026-12-11-00-06-06_48587442694-1/x86_64/normalized_result.json）
+
+指标总数：23 项（全部列出，无截断）
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| tpch-22-total/total_time | tpch-22-total | 5.402 | s | 越小越好 |
+| tpch-q01/duration_ms | tpch-q01 | 27.0 | ms | 越小越好 |
+| tpch-q02/duration_ms | tpch-q02 | 62.0 | ms | 越小越好 |
+| tpch-q03/duration_ms | tpch-q03 | 203.0 | ms | 越小越好 |
+| tpch-q04/duration_ms | tpch-q04 | 143.0 | ms | 越小越好 |
+| tpch-q05/duration_ms | tpch-q05 | 345.0 | ms | 越小越好 |
+| tpch-q06/duration_ms | tpch-q06 | 11.0 | ms | 越小越好 |
+| tpch-q07/duration_ms | tpch-q07 | 708.0 | ms | 越小越好 |
+| tpch-q08/duration_ms | tpch-q08 | 673.0 | ms | 越小越好 |
+| tpch-q09/duration_ms | tpch-q09 | 1871.0 | ms | 越小越好 |
+| tpch-q10/duration_ms | tpch-q10 | 210.0 | ms | 越小越好 |
+| tpch-q11/duration_ms | tpch-q11 | 22.0 | ms | 越小越好 |
+| tpch-q12/duration_ms | tpch-q12 | 34.0 | ms | 越小越好 |
+| tpch-q13/duration_ms | tpch-q13 | 327.0 | ms | 越小越好 |
+| tpch-q14/duration_ms | tpch-q14 | 24.0 | ms | 越小越好 |
+| tpch-q15/duration_ms | tpch-q15 | 29.0 | ms | 越小越好 |
+| tpch-q16/duration_ms | tpch-q16 | 19.0 | ms | 越小越好 |
+| tpch-q17/duration_ms | tpch-q17 | 71.0 | ms | 越小越好 |
+| tpch-q18/duration_ms | tpch-q18 | 31.0 | ms | 越小越好 |
+| tpch-q19/duration_ms | tpch-q19 | 51.0 | ms | 越小越好 |
+| tpch-q20/duration_ms | tpch-q20 | 17.0 | ms | 越小越好 |
+| tpch-q21/duration_ms | tpch-q21 | 488.0 | ms | 越小越好 |
+| tpch-q22/duration_ms | tpch-q22 | 29.0 | ms | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

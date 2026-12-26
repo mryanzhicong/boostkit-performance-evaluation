@@ -380,3 +380,79 @@ python3 "${SCRIPT_DIR}/scripts/results/parse_benchmark.py" report \
 
 Ultrascan 及其 `hsbench`/`hsdump` 遵循上游仓库许可证；本用例只新增测试编排、数据校验和
 结果解析代码。数据集由邮件提供，仅用于本仓库的性能评测，不随代码再分发。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44493874653-1`（结果目录时间 2026-11-19 18:27:16 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44493874653（attempt 1）
+- 版本记录时间：`2026-11-19T09:13:04Z`
+- 版本：请求 `5.8.0` / 实际 `5.8.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：hsbench 5.8.0、hsdump 5.8.0、ultrascan_dataset 2026-11-16 lixumc@163.com ultrascan-data.zip (2.05 GB)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/ultrascan/5.8.0/2026-11-19-18-27-16_44493874653-1/aarch64/normalized_result.json）
+
+指标总数：9 项（全部列出，无截断）
+
+#### hsbench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hsbench_meiya_wanan_2_4_block_mean_throughput_mbit_s | 10461.35 | Mbit/s | 越大越好 |
+| hsbench_qiming_core_qiming_block_mean_throughput_mbit_s | 1861.99 | Mbit/s | 越大越好 |
+| hsbench_rules_block_mean_throughput_mbit_s | 5384.59 | Mbit/s | 越大越好 |
+| hsbench_short_rules_1byte_wanan_1byte_block_mean_throughput_mbit_s | 2194.75 | Mbit/s | 越大越好 |
+| hsbench_short_rules_wanan_clone_block_mean_throughput_mbit_s | 4627.86 | Mbit/s | 越大越好 |
+| hsbench_snort_literals_alexa200_block_mean_throughput_mbit_s | 4845.59 | Mbit/s | 越大越好 |
+| hsbench_snort_pcres_alexa200_block_mean_throughput_mbit_s | 1497.8 | Mbit/s | 越大越好 |
+| hsbench_teakettle_2500_gutenberg_block_mean_throughput_mbit_s | 3225.62 | Mbit/s | 越大越好 |
+| hsbench_ubc_block_mean_throughput_mbit_s | 5470.7 | Mbit/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`44493874653-1`（结果目录时间 2026-11-19 18:27:16 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44493874653（attempt 1）
+- 版本记录时间：`2026-11-19T09:12:48Z`
+- 版本：请求 `5.8.0` / 实际 `5.8.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：hsbench 5.8.0、hsdump 5.8.0、ultrascan_dataset 2026-11-16 lixumc@163.com ultrascan-data.zip (2.05 GB)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/ultrascan/5.8.0/2026-11-19-18-27-16_44493874653-1/x86_64/normalized_result.json）
+
+指标总数：9 项（全部列出，无截断）
+
+#### hsbench
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hsbench_meiya_wanan_2_4_block_mean_throughput_mbit_s | 9193.05 | Mbit/s | 越大越好 |
+| hsbench_qiming_core_qiming_block_mean_throughput_mbit_s | 1313.02 | Mbit/s | 越大越好 |
+| hsbench_rules_block_mean_throughput_mbit_s | 6486.61 | Mbit/s | 越大越好 |
+| hsbench_short_rules_1byte_wanan_1byte_block_mean_throughput_mbit_s | 2278.95 | Mbit/s | 越大越好 |
+| hsbench_short_rules_wanan_clone_block_mean_throughput_mbit_s | 5593.58 | Mbit/s | 越大越好 |
+| hsbench_snort_literals_alexa200_block_mean_throughput_mbit_s | 6140.26 | Mbit/s | 越大越好 |
+| hsbench_snort_pcres_alexa200_block_mean_throughput_mbit_s | 1940.86 | Mbit/s | 越大越好 |
+| hsbench_teakettle_2500_gutenberg_block_mean_throughput_mbit_s | 3711.57 | Mbit/s | 越大越好 |
+| hsbench_ubc_block_mean_throughput_mbit_s | 6498.78 | Mbit/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

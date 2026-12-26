@@ -123,3 +123,71 @@ harness 按 `filename` → `alternate_filenames` 顺序解析，全部缺失时�
 - 全流程禁止 `taskset`、`numactl`、`sched_setaffinity`、`membind` 等绑核绑内存手段；
 - 只用开源版源码与默认构建参数，不做任何补丁或调优；
 - `optimized` 变体未实现，显式失败，避免把 baseline 数据挂在优化版本名下。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46586043936-1`（结果目录时间 2026-12-01 13:56:03 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46586043936（attempt 1）
+- 版本记录时间：`2026-12-01T05:53:25Z`
+- 版本：请求 `0.9.3` / 实际 `0.9.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：aom 3.2.0、libavif 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/libavif/0.9.3/2026-12-01-13-56-03_46586043936-1/aarch64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### AV1编码
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_qp20_c8 | 179.38769165 | ms | 越小越好 |
+| BQTerrace_qp32_c8 | 151.38200895 | ms | 越小越好 |
+| Film2012_qp20_c8 | 116.470776 | ms | 越小越好 |
+| Film2012_qp32_c8 | 98.25511655 | ms | 越小越好 |
+| messi_qp20_c8 | 164.71850225 | ms | 越小越好 |
+| messi_qp32_c8 | 144.58580145 | ms | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42938650263-1`（结果目录时间 2026-11-11 09:28:08 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42938650263（attempt 1）
+- 版本记录时间：`2026-11-11T01:25:39Z`
+- 版本：请求 `0.9.3` / 实际 `0.9.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：aom 3.2.0、libavif 与被测软件版本一致
+- 数据出处：`normalized_result.json`（results 分支 performance-results：ArmNative/libavif/0.9.3/2026-11-11-09-28-08_42938650263-1/x86_64/normalized_result.json）
+
+指标总数：6 项（全部列出，无截断）
+
+#### AV1编码
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| BQTerrace_qp20_c8 | 168.8523026 | ms | 越小越好 |
+| BQTerrace_qp32_c8 | 144.34203395 | ms | 越小越好 |
+| Film2012_qp20_c8 | 110.2230269 | ms | 越小越好 |
+| Film2012_qp32_c8 | 94.32966475 | ms | 越小越好 |
+| messi_qp20_c8 | 157.06405815 | ms | 越小越好 |
+| messi_qp32_c8 | 138.01789865 | ms | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

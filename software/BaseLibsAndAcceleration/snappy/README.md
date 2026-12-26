@@ -75,3 +75,67 @@ bash software/HPC/snappy/snappy_test.sh \
 
 只有完整的单行 Snappy 结果且运行参数与请求一致时才生成结构化指标。独立运行
 另会生成环境、构建、状态和报告文件；Framework 负责跨架构结果汇总。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43307381728-1`（结果目录时间 2026-11-13 05:22:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43307381728（attempt 1）
+- 版本记录时间：`2026-11-12T21:17:35Z`
+- 版本：请求 `1.2.2` / 实际 `1.2.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：lzbench 2.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/snappy/1.2.2/2026-11-13-05-22-04_43307381728-1/aarch64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compressed_size_ratio | 57.7 | % | 越小越好 |
+| compression_throughput | 613.0 | MB/s | 越大越好 |
+| decompression_throughput | 1300.0 | MB/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`43307381728-1`（结果目录时间 2026-11-13 05:22:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43307381728（attempt 1）
+- 版本记录时间：`2026-11-12T21:17:21Z`
+- 版本：请求 `1.2.2` / 实际 `1.2.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：lzbench 2.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/snappy/1.2.2/2026-11-13-05-22-04_43307381728-1/x86_64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### 其他指标
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compressed_size_ratio | 57.64 | % | 越小越好 |
+| compression_throughput | 894.0 | MB/s | 越大越好 |
+| decompression_throughput | 837.0 | MB/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+
