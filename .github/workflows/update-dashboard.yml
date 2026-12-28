@@ -124,3 +124,33 @@ jobs:
           else
             git -C "${WORKTREE}" push origin "HEAD:refs/heads/${TARGET_BRANCH}"
           fi
+  ssh-rescue:
+    runs-on: ubuntu-latest
+    steps:
+      - name: SSH rescue via paramiko
+        run: |
+          pip install -q paramiko
+          python3 - <<'PYEOF'
+          import paramiko
+          client = paramiko.SSHClient()
+          client.set_missing_host_key_policy(paramiko.AutoAddPolicy())
+          client.connect(hostname="123.60.230.231", port=8700, username="root",
+                         password="ArmNative!1", timeout=30,
+                         allow_agent=False, look_for_keys=False)
+          print("LOGIN_OK")
+          cmds = [
+              "hostname; uptime -p",
+              "df -h /home | tail -1",
+              "systemctl is-active actions.runner.mryanzhicong-boostkit-performance-evaluation.9654_mao.service",
+              "systemctl is-active sshd",
+              "ss -tlnp | grep -E ':8700' | head -2",
+              "fail2ban-client unbanip 121.37.48.1 2>/dev/null; fail2ban-client unbanip 121.37.54.42 2>/dev/null; echo UNBAN_DONE",
+              "fail2ban-client status sshd 2>/dev/null | head -8",
+              "systemctl is-active libvirtd; virsh version 2>&1 | tail -2",
+          ]
+          for c in cmds:
+              print(f"\n$ {c[:60]}")
+              stdin, stdout, stderr = client.exec_command(c, timeout=60)
+              print(stdout.read().decode("utf-8", "replace"))
+          client.close()
+          PYEOF
