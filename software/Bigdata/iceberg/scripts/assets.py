@@ -35,7 +35,7 @@ SOURCES = {
 # smaller development box (PERF_REQUIRED_CPUS, PERF_REQUIRED_MEMORY_GIB, PERF_REQUIRED_DISK_GB).
 ARCH_REQUIREMENTS = {
     "aarch64": {"cpus": 64, "memory_bytes": 416 * 1024**3, "disk_bytes": 500_000_000_000},
-    "x86_64": {"cpus": 64, "memory_bytes": 416 * 1024**3, "disk_bytes": 500_000_000_000},
+    "x86_64": {"cpus": 64, "memory_bytes": 416 * 1024**3, "disk_bytes": 150_000_000_000},
 }
 
 ARCH_SOURCES = {
