@@ -23,14 +23,17 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
-ICEBERG_DB = "tpcds_iceberg_orc_100"
+ICEBERG_DB = f"tpcds_iceberg_orc_{GEN_SCALE}"
 # The frozen 103-query set and the Iceberg migration work on the decimal ORC schema.
 # The x86_64 hive-testbench archive bakes DATABASE=tpcds_bin_partitioned_varchar_orc_${SCALE}
 # into tpcds-setup.sh, while its aarch64 counterpart uses the decimal schema, so the
 # generator's own default cannot be trusted: configure_tpcds_setup() rewrites that line to
 # read HIVE_DB_NAME and start() injects this value. Without it the setup script creates the
 # varchar database and every later Hive lookup fails with "Database does not exist".
-ORC_DB = "tpcds_bin_partitioned_decimal_orc_100"
+# Dataset scale adapts to the runner: aarch64 (2.5TB) keeps TPC-DS SF100;
+# x86_64 (622GB shared /home) uses SF20 so generation + ORC copies fit.
+GEN_SCALE = "20" if os.environ.get("EXPECTED_ARCH") == "x86_64" else "100"
+ORC_DB = f"tpcds_bin_partitioned_decimal_orc_{GEN_SCALE}"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
     "spark.task.cpus": "1", "spark.sql.orc.impl": "native",
@@ -560,7 +563,7 @@ class Runtime:
             # DATABASE= line keep this run on ORC_DB (see ORC_DB above).
             # SF100 generation is the only step that can approach the guard below; the
             # 12h timeout is a wedged-YARN backstop and never the normal path.
-            self.run(["bash", "tpcds-setup.sh", "100"], "data-generation.log", timeout=12 * 3600,
+            self.run(["bash", "tpcds-setup.sh", GEN_SCALE], "data-generation.log", timeout=12 * 3600,
                      cwd=bench, extra_env={"DEBUG_SCRIPT": "1", "HIVE_DB_NAME": db})
             generated = True
         else:
@@ -591,7 +594,7 @@ class Runtime:
                 raise RuntimeError(f"Missing or empty table count: {t}")
             checks[t] = int(numbers[-1])
         self.run(["hdfs", "dfs", "-ls", "-R", f"/user/hive/warehouse/{db}.db"], "data-files.log")
-        write_json(self.results / "dataset.json", {"scale_factor": 100, "database": db, "format": "orc",
+        write_json(self.results / "dataset.json", {"scale_factor": int(GEN_SCALE), "database": db, "format": "orc",
                    "schema": "decimal", "table_count": 24, "tables": sorted(expected), "row_count_logs": checks,
                    "generated_by_setup_script": generated,
                    "reuse_conditions": [f"Hive database {db} is present in the metastore",
