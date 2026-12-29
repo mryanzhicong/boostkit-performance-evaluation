@@ -1,0 +1,196 @@
+{
+  "benchmark": "fio_4k_random_read_write",
+  "software": "fio",
+  "version": "3.34",
+  "architecture": "x86_64",
+  "timestamp": "2026-12-29T21:12:31Z",
+  "parameters": {
+    "command": "taskset -c 0 fio randrw_4k.fio",
+    "job_file": "randrw_4k.fio",
+    "workload": {
+      "rw": "randrw",
+      "block_size": "4k",
+      "numjobs": 4,
+      "iodepth": 128,
+      "rwmixwrite": 30,
+      "rwmixread": 70,
+      "ramp_time_seconds": 300,
+      "runtime_seconds": 600,
+      "time_based": true
+    },
+    "execution_environment": "kvm-vm",
+    "accelerator": "kvm",
+    "repetitions_total": 6,
+    "repetitions_warmup": 1,
+    "repetitions_measured": 5,
+    "statistic": "median-of-repetitions"
+  },
+  "samples": {
+    "total": 6,
+    "warmup": 1,
+    "measured": 5,
+    "numjobs": 4,
+    "iodepth": 128,
+    "measured_reps": {
+      "rep2": {
+        "read": {
+          "iops": 91000.0,
+          "bw_mib_s": 356.0,
+          "clat_avg_us": 3909.84,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600008
+        },
+        "write": {
+          "iops": 39000.0,
+          "bw_mib_s": 152.0,
+          "clat_avg_us": 3910.28,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600008
+        }
+      },
+      "rep3": {
+        "read": {
+          "iops": 92600.0,
+          "bw_mib_s": 362.0,
+          "clat_avg_us": 3842.59,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600006
+        },
+        "write": {
+          "iops": 39700.0,
+          "bw_mib_s": 155.0,
+          "clat_avg_us": 3843.26,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600006
+        }
+      },
+      "rep4": {
+        "read": {
+          "iops": 92900.0,
+          "bw_mib_s": 363.0,
+          "clat_avg_us": 3830.61,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600007
+        },
+        "write": {
+          "iops": 39800.0,
+          "bw_mib_s": 156.0,
+          "clat_avg_us": 3832.41,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600007
+        }
+      },
+      "rep5": {
+        "read": {
+          "iops": 92300.0,
+          "bw_mib_s": 361.0,
+          "clat_avg_us": 3856.65,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600005
+        },
+        "write": {
+          "iops": 39600.0,
+          "bw_mib_s": 155.0,
+          "clat_avg_us": 3858.1,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600005
+        }
+      },
+      "rep6": {
+        "read": {
+          "iops": 91900.0,
+          "bw_mib_s": 359.0,
+          "clat_avg_us": 3873.12,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600006
+        },
+        "write": {
+          "iops": 39400.0,
+          "bw_mib_s": 154.0,
+          "clat_avg_us": 3872.56,
+          "clat_p99_us": 13042.0,
+          "duration_ms": 600006
+        }
+      }
+    }
+  },
+  "results": {
+    "fio.read.iops": {
+      "value": 92300.0,
+      "unit": "IOPS",
+      "direction": "higher_is_better",
+      "group": "read"
+    },
+    "fio.read.bw_mib": {
+      "value": 361.0,
+      "unit": "MiB/s",
+      "direction": "higher_is_better",
+      "group": "read"
+    },
+    "fio.read.clat_avg_us": {
+      "value": 3856.65,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "read"
+    },
+    "fio.read.clat_p99_us": {
+      "value": 13042.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "read"
+    },
+    "fio.write.iops": {
+      "value": 39600.0,
+      "unit": "IOPS",
+      "direction": "higher_is_better",
+      "group": "write"
+    },
+    "fio.write.bw_mib": {
+      "value": 155.0,
+      "unit": "MiB/s",
+      "direction": "higher_is_better",
+      "group": "write"
+    },
+    "fio.write.clat_avg_us": {
+      "value": 3858.1,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "write"
+    },
+    "fio.write.clat_p99_us": {
+      "value": 13042.0,
+      "unit": "us",
+      "direction": "lower_is_better",
+      "group": "write"
+    },
+    "fio.numjobs": {
+      "value": 4,
+      "unit": "jobs",
+      "direction": "neutral",
+      "group": "workload"
+    },
+    "fio.iodepth": {
+      "value": 128,
+      "unit": "queue_depth",
+      "direction": "neutral",
+      "group": "workload"
+    },
+    "fio.block_size_kib": {
+      "value": 4,
+      "unit": "KiB",
+      "direction": "neutral",
+      "group": "workload"
+    },
+    "fio.runtime_seconds": {
+      "value": 600,
+      "unit": "s",
+      "direction": "neutral",
+      "group": "workload"
+    }
+  },
+  "raw_log": {
+    "name": "benchmark_fio_raw.log",
+    "sha256": "51c9a09f386d2dc7fa0f4bbb1d565ae73f1127786009accfc16c55657b06979d",
+    "bytes": 18644
+  }
+}
