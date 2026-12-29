@@ -1,0 +1,271 @@
+{
+  "benchmark": "stream_memory_bandwidth",
+  "software": "stream",
+  "version": "5.10",
+  "architecture": "x86_64",
+  "timestamp": "2026-12-29T16:25:29Z",
+  "parameters": {
+    "command": "./stream_200M",
+    "compile_flags": "-O3 -fopenmp -DSTREAM_ARRAY_SIZE=200000000 -DNTIMES=10 -mcmodel=large",
+    "array_size": 200000000,
+    "ntimes": 10,
+    "execution_environment": "kvm-vm",
+    "accelerator": "kvm",
+    "repetitions_total": 6,
+    "repetitions_warmup": 1,
+    "repetitions_measured": 5,
+    "statistic": "median-of-repetitions",
+    "memory_unit": "1 MB = 10^6 bytes (upstream STREAM convention)",
+    "compile_flags_upstream": "-O3 -fopenmp -DSTREAM_ARRAY_SIZE=200000000 -DNTIMES=10 -mcmodel=large",
+    "hugepages": "1"
+  },
+  "samples": {
+    "total": 6,
+    "warmup": 1,
+    "measured": 5,
+    "vcpus": 32,
+    "validation_tolerance": 1e-13,
+    "measured_reps": {
+      "rep2": {
+        "kernels": {
+          "Copy": {
+            "best_rate_mb_s": 83662.3,
+            "avg_time_s": 0.038297,
+            "min_time_s": 0.038249,
+            "max_time_s": 0.038368
+          },
+          "Scale": {
+            "best_rate_mb_s": 58226.2,
+            "avg_time_s": 0.055014,
+            "min_time_s": 0.054958,
+            "max_time_s": 0.055099
+          },
+          "Add": {
+            "best_rate_mb_s": 64485.0,
+            "avg_time_s": 0.074518,
+            "min_time_s": 0.074436,
+            "max_time_s": 0.074706
+          },
+          "Triad": {
+            "best_rate_mb_s": 64617.6,
+            "avg_time_s": 0.074364,
+            "min_time_s": 0.074283,
+            "max_time_s": 0.074566
+          }
+        },
+        "threads": 32
+      },
+      "rep3": {
+        "kernels": {
+          "Copy": {
+            "best_rate_mb_s": 83763.1,
+            "avg_time_s": 0.038274,
+            "min_time_s": 0.038203,
+            "max_time_s": 0.038329
+          },
+          "Scale": {
+            "best_rate_mb_s": 58286.9,
+            "avg_time_s": 0.054941,
+            "min_time_s": 0.054901,
+            "max_time_s": 0.054994
+          },
+          "Add": {
+            "best_rate_mb_s": 64491.8,
+            "avg_time_s": 0.074491,
+            "min_time_s": 0.074428,
+            "max_time_s": 0.074652
+          },
+          "Triad": {
+            "best_rate_mb_s": 64679.5,
+            "avg_time_s": 0.074341,
+            "min_time_s": 0.074212,
+            "max_time_s": 0.074554
+          }
+        },
+        "threads": 32
+      },
+      "rep4": {
+        "kernels": {
+          "Copy": {
+            "best_rate_mb_s": 83668.5,
+            "avg_time_s": 0.038304,
+            "min_time_s": 0.038246,
+            "max_time_s": 0.03841
+          },
+          "Scale": {
+            "best_rate_mb_s": 58247.4,
+            "avg_time_s": 0.054992,
+            "min_time_s": 0.054938,
+            "max_time_s": 0.055075
+          },
+          "Add": {
+            "best_rate_mb_s": 64491.0,
+            "avg_time_s": 0.074492,
+            "min_time_s": 0.074429,
+            "max_time_s": 0.074541
+          },
+          "Triad": {
+            "best_rate_mb_s": 64701.3,
+            "avg_time_s": 0.074283,
+            "min_time_s": 0.074187,
+            "max_time_s": 0.074362
+          }
+        },
+        "threads": 32
+      },
+      "rep5": {
+        "kernels": {
+          "Copy": {
+            "best_rate_mb_s": 83730.1,
+            "avg_time_s": 0.038314,
+            "min_time_s": 0.038218,
+            "max_time_s": 0.038395
+          },
+          "Scale": {
+            "best_rate_mb_s": 58255.0,
+            "avg_time_s": 0.05501,
+            "min_time_s": 0.054931,
+            "max_time_s": 0.05519
+          },
+          "Add": {
+            "best_rate_mb_s": 64475.5,
+            "avg_time_s": 0.074516,
+            "min_time_s": 0.074447,
+            "max_time_s": 0.074607
+          },
+          "Triad": {
+            "best_rate_mb_s": 64652.5,
+            "avg_time_s": 0.074312,
+            "min_time_s": 0.074243,
+            "max_time_s": 0.074486
+          }
+        },
+        "threads": 32
+      },
+      "rep6": {
+        "kernels": {
+          "Copy": {
+            "best_rate_mb_s": 83717.1,
+            "avg_time_s": 0.038287,
+            "min_time_s": 0.038224,
+            "max_time_s": 0.038359
+          },
+          "Scale": {
+            "best_rate_mb_s": 58266.6,
+            "avg_time_s": 0.054974,
+            "min_time_s": 0.05492,
+            "max_time_s": 0.055043
+          },
+          "Add": {
+            "best_rate_mb_s": 64515.1,
+            "avg_time_s": 0.074509,
+            "min_time_s": 0.074401,
+            "max_time_s": 0.0747
+          },
+          "Triad": {
+            "best_rate_mb_s": 64647.5,
+            "avg_time_s": 0.074344,
+            "min_time_s": 0.074249,
+            "max_time_s": 0.074463
+          }
+        },
+        "threads": 32
+      }
+    }
+  },
+  "results": {
+    "stream.copy.best_rate": {
+      "source_name": "Copy best rate",
+      "source_column": "Copy: Best Rate MB/s",
+      "value": 83717.1,
+      "unit": "MB/s",
+      "direction": "higher_is_better",
+      "group": "copy"
+    },
+    "stream.copy.avg_time": {
+      "source_name": "Copy average time",
+      "source_column": "Copy: Avg time",
+      "value": 0.038297,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "copy"
+    },
+    "stream.scale.best_rate": {
+      "source_name": "Scale best rate",
+      "source_column": "Scale: Best Rate MB/s",
+      "value": 58255.0,
+      "unit": "MB/s",
+      "direction": "higher_is_better",
+      "group": "scale"
+    },
+    "stream.scale.avg_time": {
+      "source_name": "Scale average time",
+      "source_column": "Scale: Avg time",
+      "value": 0.054992,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "scale"
+    },
+    "stream.add.best_rate": {
+      "source_name": "Add best rate",
+      "source_column": "Add: Best Rate MB/s",
+      "value": 64491.0,
+      "unit": "MB/s",
+      "direction": "higher_is_better",
+      "group": "add"
+    },
+    "stream.add.avg_time": {
+      "source_name": "Add average time",
+      "source_column": "Add: Avg time",
+      "value": 0.074509,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "add"
+    },
+    "stream.triad.best_rate": {
+      "source_name": "Triad best rate",
+      "source_column": "Triad: Best Rate MB/s",
+      "value": 64652.5,
+      "unit": "MB/s",
+      "direction": "higher_is_better",
+      "group": "triad"
+    },
+    "stream.triad.avg_time": {
+      "source_name": "Triad average time",
+      "source_column": "Triad: Avg time",
+      "value": 0.074341,
+      "unit": "s",
+      "direction": "lower_is_better",
+      "group": "triad"
+    },
+    "stream.array.size": {
+      "source_name": "Array size",
+      "source_column": "Array size = N (elements)",
+      "value": 200000000,
+      "unit": "elements",
+      "direction": "neutral",
+      "group": "workload"
+    },
+    "stream.kernel.iterations": {
+      "source_name": "Iterations per kernel",
+      "source_column": "Each kernel will be executed N times.",
+      "value": 10,
+      "unit": "iterations",
+      "direction": "neutral",
+      "group": "workload"
+    },
+    "stream.threads": {
+      "source_name": "OpenMP threads",
+      "source_column": "Number of Threads counted = N",
+      "value": 32,
+      "unit": "threads",
+      "direction": "neutral",
+      "group": "workload"
+    }
+  },
+  "raw_log": {
+    "name": "benchmark_stream_raw.log",
+    "sha256": "a19698027255e797e5b951a00216767ee13a4ba5d9cfd58971edcb9e2aa01538",
+    "bytes": 11082
+  }
+}
