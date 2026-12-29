@@ -5,6 +5,13 @@ SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 SOFTWARE_NAME="mysql"
 SOFTWARE_VERSION="${SOFTWARE_VERSION:-8.0.43}"
 EXPECTED_ARCH="${EXPECTED_ARCH:-$(uname -m)}"
+# Sysbench dataset sized to the runner disk: aarch64 (2.5TB) keeps 10M rows/table;
+# x86_64 (622GB shared /home) uses 1M rows/table so prepare+snapshot fit.
+if [ "${EXPECTED_ARCH}" = "x86_64" ]; then
+    SYSBENCH_TABLE_SIZE=1000000
+else
+    SYSBENCH_TABLE_SIZE=10000000
+fi
 PERF_VARIANT="${PERF_VARIANT:-base}"
 PERF_RUN_ID="${PERF_RUN_ID:-}"
 RESULTS_DIR="${RESULTS_DIR:-}"
@@ -870,7 +877,7 @@ run_sysbench() {
         "${SYSBENCH_BIN}" --db-driver=mysql
         "--mysql-host=${MYSQL_HOST}" "--mysql-port=${MYSQL_PORT}"
         "--mysql-user=${MYSQL_DB_USER}" "--mysql-password=${MYSQL_PASSWORD}"
-        --mysql-db=sbtest --table_size=10000000 --tables=64
+        --mysql-db=sbtest --table_size=${SYSBENCH_TABLE_SIZE} --tables=64
         "--threads=${threads}" "--percentile=95" --report-interval=1
     )
 
