@@ -1,0 +1,55 @@
+name: lz4
+category: BaseLibsAndAcceleration
+enabled: true
+versions:
+  - "1.9.4"
+test_tools:
+  lzbench:
+    version: "2.2"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_lz4
+    start:
+      script: scripts/stages/start.sh
+      function: start_lz4_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_lz4_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_lz4_runtime
+  timeout_minutes: 30
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  lzbench_output:
+    path: benchmark_lzbench.txt
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_lz4.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_result
+  definitions:
+    compression_throughput:
+      path: results.compression_throughput.value
+      unit: MB/s
+      direction: higher_is_better
+    decompression_throughput:
+      path: results.decompression_throughput.value
+      unit: MB/s
+      direction: higher_is_better
+    compressed_size_ratio:
+      path: results.compressed_size_ratio.value
+      unit: "%"
+      direction: lower_is_better

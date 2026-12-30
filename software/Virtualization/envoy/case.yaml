@@ -1,0 +1,49 @@
+name: envoy
+category: Virtualization
+enabled: true
+versions:
+  - "1.38.6"
+test_tools:
+  k6:
+    version: "2.2.0"
+execution:
+  type: shell-functions
+  stages:
+    build:
+      script: scripts/builders/dispatch.sh
+      function: build_envoy
+    start:
+      script: scripts/stages/start.sh
+      function: start_envoy_runtime
+    test:
+      script: scripts/stages/test.sh
+      function: run_envoy_benchmarks
+    stop:
+      script: scripts/stages/stop.sh
+      function: stop_envoy_runtime
+  timeout_minutes: 720
+outputs:
+  build_variant:
+    path: build_variant.json
+    stage: build
+    format: json
+    required: true
+  raw_benchmark_output:
+    path: benchmark_envoy_raw.log
+    stage: test
+    format: text
+    required: true
+  benchmark_result:
+    path: benchmark_envoy.json
+    stage: test
+    format: json
+    required: true
+metrics:
+  source: benchmark_result
+  collection:
+    path: results
+    name_path: source_name
+    value_path: value
+    unit_path: unit
+    direction_path: direction
+    group_path: group
