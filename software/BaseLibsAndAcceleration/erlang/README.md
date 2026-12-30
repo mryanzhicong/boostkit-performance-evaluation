@@ -153,3 +153,329 @@ Framework 以及严格结果解析。
 - bencherl handler（`bang.erl`/`big.erl`/`mbrot.erl`）：Erlang Public License 1.1（文件头
   版权声明保留）；构建时按固定 SHA-256 获取、**不随本仓库再分发**。
 - 本目录自写的 benchmark 驱动与适配脚本跟随仓库既有用例的 MIT 许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43598823869-1`（结果目录时间 2026-11-14 21:22:21 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43598823869（attempt 1）
+- 版本记录时间：`2026-11-14T13:18:54Z`
+- 版本：请求 `29.1.2` / 实际 `29.1.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：erlang 29.1.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/erlang/29.1.2/2026-11-14-21-22-21_43598823869-1/aarch64/normalized_result.json）
+
+指标总数：40 项（全部列出，无截断）
+
+#### arith_float_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_large | 0.515116 | s | 越小越好 |
+| arith_float_large_rss | 264.395 | MiB | 越小越好 |
+
+#### arith_float_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_small | 0.415744 | s | 越小越好 |
+| arith_float_small_rss | 261.711 | MiB | 越小越好 |
+
+#### arith_int_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_large | 0.414941 | s | 越小越好 |
+| arith_int_large_rss | 261.836 | MiB | 越小越好 |
+
+#### arith_int_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_small | 0.414922 | s | 越小越好 |
+| arith_int_small_rss | 261.266 | MiB | 越小越好 |
+
+#### bencherl_bang_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_bang_long | 0.364858 | s | 越小越好 |
+| bencherl_bang_long_rss | 264.844 | MiB | 越小越好 |
+
+#### bencherl_bang_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_bang_short | 0.364919 | s | 越小越好 |
+| bencherl_bang_short_rss | 262.531 | MiB | 越小越好 |
+
+#### bencherl_big_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_big_long | 0.365192 | s | 越小越好 |
+| bencherl_big_long_rss | 260.488 | MiB | 越小越好 |
+
+#### bencherl_big_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_big_short | 0.414969 | s | 越小越好 |
+| bencherl_big_short_rss | 264.547 | MiB | 越小越好 |
+
+#### bencherl_mbrot_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_mbrot_long | 0.414875 | s | 越小越好 |
+| bencherl_mbrot_long_rss | 258.586 | MiB | 越小越好 |
+
+#### bencherl_mbrot_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_mbrot_short | 0.415023 | s | 越小越好 |
+| bencherl_mbrot_short_rss | 260.5 | MiB | 越小越好 |
+
+#### binary_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_ops_large | 0.41503 | s | 越小越好 |
+| binary_ops_large_rss | 275.312 | MiB | 越小越好 |
+
+#### binary_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_ops_small | 0.364904 | s | 越小越好 |
+| binary_ops_small_rss | 265.457 | MiB | 越小越好 |
+
+#### ets_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ets_ops_large | 0.565427 | s | 越小越好 |
+| ets_ops_large_rss | 289.082 | MiB | 越小越好 |
+
+#### ets_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ets_ops_small | 0.415266 | s | 越小越好 |
+| ets_ops_small_rss | 270.113 | MiB | 越小越好 |
+
+#### list_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| list_ops_large | 0.415354 | s | 越小越好 |
+| list_ops_large_rss | 321.852 | MiB | 越小越好 |
+
+#### list_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| list_ops_small | 0.365269 | s | 越小越好 |
+| list_ops_small_rss | 279.004 | MiB | 越小越好 |
+
+#### map_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| map_ops_large | 0.965526 | s | 越小越好 |
+| map_ops_large_rss | 377.961 | MiB | 越小越好 |
+
+#### map_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| map_ops_small | 0.515143 | s | 越小越好 |
+| map_ops_small_rss | 294.715 | MiB | 越小越好 |
+
+#### pingpong_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pingpong_large | 1.11594 | s | 越小越好 |
+| pingpong_large_rss | 264.59 | MiB | 越小越好 |
+
+#### pingpong_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pingpong_small | 0.565394 | s | 越小越好 |
+| pingpong_small_rss | 265.527 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42511021363-1`（结果目录时间 2026-11-09 02:45:40 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42511021363（attempt 1）
+- 版本记录时间：`2026-11-08T18:41:53Z`
+- 版本：请求 `29.1.2` / 实际 `29.1.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：erlang 29.1.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/erlang/29.1.2/2026-11-09-02-45-40_42511021363-1/x86_64/normalized_result.json）
+
+指标总数：40 项（全部列出，无截断）
+
+#### arith_float_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_large | 0.665724 | s | 越小越好 |
+| arith_float_large_rss | 236.754 | MiB | 越小越好 |
+
+#### arith_float_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_small | 0.465377 | s | 越小越好 |
+| arith_float_small_rss | 233.75 | MiB | 越小越好 |
+
+#### arith_int_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_large | 0.465336 | s | 越小越好 |
+| arith_int_large_rss | 230.676 | MiB | 越小越好 |
+
+#### arith_int_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_small | 0.465268 | s | 越小越好 |
+| arith_int_small_rss | 233.742 | MiB | 越小越好 |
+
+#### bencherl_bang_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_bang_long | 0.465277 | s | 越小越好 |
+| bencherl_bang_long_rss | 227.797 | MiB | 越小越好 |
+
+#### bencherl_bang_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_bang_short | 0.465194 | s | 越小越好 |
+| bencherl_bang_short_rss | 224.863 | MiB | 越小越好 |
+
+#### bencherl_big_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_big_long | 0.465143 | s | 越小越好 |
+| bencherl_big_long_rss | 236.77 | MiB | 越小越好 |
+
+#### bencherl_big_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_big_short | 0.415214 | s | 越小越好 |
+| bencherl_big_short_rss | 236.668 | MiB | 越小越好 |
+
+#### bencherl_mbrot_long
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_mbrot_long | 0.415334 | s | 越小越好 |
+| bencherl_mbrot_long_rss | 230.672 | MiB | 越小越好 |
+
+#### bencherl_mbrot_short
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| bencherl_mbrot_short | 0.415194 | s | 越小越好 |
+| bencherl_mbrot_short_rss | 233.793 | MiB | 越小越好 |
+
+#### binary_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_ops_large | 0.465138 | s | 越小越好 |
+| binary_ops_large_rss | 242.855 | MiB | 越小越好 |
+
+#### binary_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_ops_small | 0.417701 | s | 越小越好 |
+| binary_ops_small_rss | 230.793 | MiB | 越小越好 |
+
+#### ets_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ets_ops_large | 0.565583 | s | 越小越好 |
+| ets_ops_large_rss | 257.754 | MiB | 越小越好 |
+
+#### ets_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ets_ops_small | 0.465334 | s | 越小越好 |
+| ets_ops_small_rss | 242.758 | MiB | 越小越好 |
+
+#### list_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| list_ops_large | 0.465361 | s | 越小越好 |
+| list_ops_large_rss | 290.672 | MiB | 越小越好 |
+
+#### list_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| list_ops_small | 0.465267 | s | 越小越好 |
+| list_ops_small_rss | 251.738 | MiB | 越小越好 |
+
+#### map_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| map_ops_large | 1.121844 | s | 越小越好 |
+| map_ops_large_rss | 343.531 | MiB | 越小越好 |
+
+#### map_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| map_ops_small | 0.615557 | s | 越小越好 |
+| map_ops_small_rss | 253.176 | MiB | 越小越好 |
+
+#### pingpong_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pingpong_large | 0.866062 | s | 越小越好 |
+| pingpong_large_rss | 230.754 | MiB | 越小越好 |
+
+#### pingpong_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pingpong_small | 0.515463 | s | 越小越好 |
+| pingpong_small_rss | 230.852 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

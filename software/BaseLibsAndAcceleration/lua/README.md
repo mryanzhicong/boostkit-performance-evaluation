@@ -187,3 +187,191 @@ bash software/Toolchain/lua/lua_test.sh \
 ## 9. 许可证
 
 Lua 5.5.1 采用 MIT License（Lua.org, PUC-Rio），官方测试套件使用同一许可证。`benchmarks/*.lua`、`scripts/generate_sources.py`、`scripts/run_timed.py`、`scripts/results/*.py` 为本仓库原创负载与工具，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43589314870-1`（结果目录时间 2026-11-14 19:22:44 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43589314870（attempt 1）
+- 版本记录时间：`2026-11-14T11:20:16Z`
+- 版本：请求 `5.5.1` / 实际 `5.5.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：lua 5.5.1、lua_benchmarks repository-committed custom workloads, see benchmarks/ and README section 3、lua_test_suite 5.5.1 (official lua-5.5.1-tests.tar.gz, basic suite with _U=true)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/lua/5.5.1/2026-11-14-19-22-44_43589314870-1/aarch64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### arithmetic_loop_100000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arithmetic_loop_100000000 | 1.165693 | s | 越小越好 |
+| arithmetic_loop_100000000_rss | 1.719 | MiB | 越小越好 |
+
+#### binary_trees_16
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_trees_16 | 2.067008 | s | 越小越好 |
+| binary_trees_16_rss | 56.859 | MiB | 越小越好 |
+
+#### fannkuch_10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| fannkuch_10 | 1.616588 | s | 越小越好 |
+| fannkuch_10_rss | 1.723 | MiB | 越小越好 |
+
+#### gc_stress_15000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gc_stress_15000 | 1.416328 | s | 越小越好 |
+| gc_stress_15000_rss | 1.844 | MiB | 越小越好 |
+
+#### luac_compile_12000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| luac_compile_12000 | 0.318025 | s | 越小越好 |
+| luac_compile_12000_rss | 41.297 | MiB | 越小越好 |
+
+#### nbody_500000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nbody_500000 | 0.865474 | s | 越小越好 |
+| nbody_500000_rss | 1.793 | MiB | 越小越好 |
+
+#### official_test_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| official_test_suite | 0.515378 | s | 越小越好 |
+| official_test_suite_rss | 94.738 | MiB | 越小越好 |
+
+#### spectral_norm_800
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| spectral_norm_800 | 1.065822 | s | 越小越好 |
+| spectral_norm_800_rss | 1.816 | MiB | 越小越好 |
+
+#### string_churn_1000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_churn_1000000 | 1.266152 | s | 越小越好 |
+| string_churn_1000000_rss | 120.254 | MiB | 越小越好 |
+
+#### table_build_1000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| table_build_1000000 | 1.516491 | s | 越小越好 |
+| table_build_1000000_rss | 106.344 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42520357102-1`（结果目录时间 2026-11-09 04:34:26 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42520357102（attempt 1）
+- 版本记录时间：`2026-11-08T20:31:07Z`
+- 版本：请求 `5.5.1` / 实际 `5.5.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：lua 5.5.1、lua_benchmarks repository-committed custom workloads, see benchmarks/ and README section 3、lua_test_suite 5.5.1 (official lua-5.5.1-tests.tar.gz, basic suite with _U=true)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/lua/5.5.1/2026-11-09-04-34-26_42520357102-1/x86_64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### arithmetic_loop_100000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arithmetic_loop_100000000 | 1.016572 | s | 越小越好 |
+| arithmetic_loop_100000000_rss | 2.152 | MiB | 越小越好 |
+
+#### binary_trees_16
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_trees_16 | 1.66807 | s | 越小越好 |
+| binary_trees_16_rss | 57.312 | MiB | 越小越好 |
+
+#### fannkuch_10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| fannkuch_10 | 1.517659 | s | 越小越好 |
+| fannkuch_10_rss | 2.129 | MiB | 越小越好 |
+
+#### gc_stress_15000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gc_stress_15000 | 1.317142 | s | 越小越好 |
+| gc_stress_15000_rss | 2.398 | MiB | 越小越好 |
+
+#### luac_compile_12000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| luac_compile_12000 | 0.369235 | s | 越小越好 |
+| luac_compile_12000_rss | 41.672 | MiB | 越小越好 |
+
+#### nbody_500000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nbody_500000 | 0.96655 | s | 越小越好 |
+| nbody_500000_rss | 2.23 | MiB | 越小越好 |
+
+#### official_test_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| official_test_suite | 0.515591 | s | 越小越好 |
+| official_test_suite_rss | 95.309 | MiB | 越小越好 |
+
+#### spectral_norm_800
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| spectral_norm_800 | 0.966618 | s | 越小越好 |
+| spectral_norm_800_rss | 2.312 | MiB | 越小越好 |
+
+#### string_churn_1000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_churn_1000000 | 1.116641 | s | 越小越好 |
+| string_churn_1000000_rss | 119.758 | MiB | 越小越好 |
+
+#### table_build_1000000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| table_build_1000000 | 1.417637 | s | 越小越好 |
+| table_build_1000000_rss | 106.773 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -180,3 +180,195 @@ software/Toolchain/rinetd/rinetd_test.sh --version 0.73 --variant base --results
 ## 9. 许可证
 
 rinetd 使用 GNU GPL v2+。本用例只下载并构建上游归档，不分发其二进制。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43595744332-1`（结果目录时间 2026-11-14 20:42:06 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43595744332（attempt 1）
+- 版本记录时间：`2026-11-14T12:40:44Z`
+- 版本：请求 `0.73` / 实际 `0.73`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：loopback-tcp fixed loopback matrix, direct versus rinetd-forwarded
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/rinetd/0.73/2026-11-14-20-42-06_43595744332-1/aarch64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### latency_64b_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| latency_64b_direct.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| latency_64b_direct.rtt_mean_us | 11.254 | us | 越小越好 |
+| latency_64b_direct.rtt_p99_us | 12.47 | us | 越小越好 |
+| latency_64b_direct.wall_seconds | 0.03158 | s | 越小越好 |
+
+#### latency_64b_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| latency_64b_forwarded.peak_rss_mib | 11.762 | MiB | 越小越好 |
+| latency_64b_forwarded.rtt_mean_us | 57.652 | us | 越小越好 |
+| latency_64b_forwarded.rtt_p99_us | 89.469 | us | 越小越好 |
+| latency_64b_forwarded.wall_seconds | 0.163754 | s | 越小越好 |
+
+#### throughput_4m_8conn_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_8conn_direct.bytes_per_second | 7155402898.127 | B/s | 越大越好 |
+| throughput_4m_8conn_direct.peak_rss_mib | 26.062 | MiB | 越小越好 |
+| throughput_4m_8conn_direct.throughput_mib_per_second | 6823.923967483 | MiB/s | 越大越好 |
+| throughput_4m_8conn_direct.wall_seconds | 0.007491 | s | 越小越好 |
+
+#### throughput_4m_8conn_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_8conn_forwarded.bytes_per_second | 2095876919.283 | B/s | 越大越好 |
+| throughput_4m_8conn_forwarded.peak_rss_mib | 26.047 | MiB | 越小越好 |
+| throughput_4m_8conn_forwarded.throughput_mib_per_second | 1998.783988269 | MiB/s | 越大越好 |
+| throughput_4m_8conn_forwarded.wall_seconds | 0.031611 | s | 越小越好 |
+
+#### throughput_4m_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_direct.bytes_per_second | 2056159395.68 | B/s | 越大越好 |
+| throughput_4m_direct.peak_rss_mib | 11.762 | MiB | 越小越好 |
+| throughput_4m_direct.throughput_mib_per_second | 1960.906406097 | MiB/s | 越大越好 |
+| throughput_4m_direct.wall_seconds | 0.003418 | s | 越小越好 |
+
+#### throughput_4m_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_forwarded.bytes_per_second | 1576052933.829 | B/s | 越大越好 |
+| throughput_4m_forwarded.peak_rss_mib | 11.766 | MiB | 越小越好 |
+| throughput_4m_forwarded.throughput_mib_per_second | 1503.041204289 | MiB/s | 越大越好 |
+| throughput_4m_forwarded.wall_seconds | 0.003411 | s | 越小越好 |
+
+#### throughput_16m_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_16m_direct.bytes_per_second | 2412892227.595 | B/s | 越大越好 |
+| throughput_16m_direct.peak_rss_mib | 16.922 | MiB | 越小越好 |
+| throughput_16m_direct.throughput_mib_per_second | 2301.113345714 | MiB/s | 越大越好 |
+| throughput_16m_direct.wall_seconds | 0.015522 | s | 越小越好 |
+
+#### throughput_16m_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_16m_forwarded.bytes_per_second | 2285358717.412 | B/s | 越大越好 |
+| throughput_16m_forwarded.peak_rss_mib | 16.441 | MiB | 越小越好 |
+| throughput_16m_forwarded.throughput_mib_per_second | 2179.487912571 | MiB/s | 越大越好 |
+| throughput_16m_forwarded.wall_seconds | 0.015562 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42528810808-1`（结果目录时间 2026-11-09 06:12:27 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42528810808（attempt 1）
+- 版本记录时间：`2026-11-08T22:10:42Z`
+- 版本：请求 `0.73` / 实际 `0.73`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：loopback-tcp fixed loopback matrix, direct versus rinetd-forwarded
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/rinetd/0.73/2026-11-09-06-12-27_42528810808-1/x86_64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### latency_64b_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| latency_64b_direct.peak_rss_mib | 12.562 | MiB | 越小越好 |
+| latency_64b_direct.rtt_mean_us | 16.008 | us | 越小越好 |
+| latency_64b_direct.rtt_p99_us | 20.19 | us | 越小越好 |
+| latency_64b_direct.wall_seconds | 0.063807 | s | 越小越好 |
+
+#### latency_64b_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| latency_64b_forwarded.peak_rss_mib | 12.633 | MiB | 越小越好 |
+| latency_64b_forwarded.rtt_mean_us | 44.532 | us | 越小越好 |
+| latency_64b_forwarded.rtt_p99_us | 52.059 | us | 越小越好 |
+| latency_64b_forwarded.wall_seconds | 0.113916 | s | 越小越好 |
+
+#### throughput_4m_8conn_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_8conn_direct.bytes_per_second | 3105145657.478 | B/s | 越大越好 |
+| throughput_4m_8conn_direct.peak_rss_mib | 25.293 | MiB | 越小越好 |
+| throughput_4m_8conn_direct.throughput_mib_per_second | 2961.297662237 | MiB/s | 越大越好 |
+| throughput_4m_8conn_direct.wall_seconds | 0.015671 | s | 越小越好 |
+
+#### throughput_4m_8conn_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_8conn_forwarded.bytes_per_second | 1098578449.619 | B/s | 越大越好 |
+| throughput_4m_8conn_forwarded.peak_rss_mib | 25.312 | MiB | 越小越好 |
+| throughput_4m_8conn_forwarded.throughput_mib_per_second | 1047.686051959 | MiB/s | 越大越好 |
+| throughput_4m_8conn_forwarded.wall_seconds | 0.031715 | s | 越小越好 |
+
+#### throughput_4m_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_direct.bytes_per_second | 1328260962.591 | B/s | 越大越好 |
+| throughput_4m_direct.peak_rss_mib | 12.562 | MiB | 越小越好 |
+| throughput_4m_direct.throughput_mib_per_second | 1266.728365508 | MiB/s | 越大越好 |
+| throughput_4m_direct.wall_seconds | 0.007538 | s | 越小越好 |
+
+#### throughput_4m_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_4m_forwarded.bytes_per_second | 916757311.173 | B/s | 越大越好 |
+| throughput_4m_forwarded.peak_rss_mib | 12.645 | MiB | 越小越好 |
+| throughput_4m_forwarded.throughput_mib_per_second | 874.287902043 | MiB/s | 越大越好 |
+| throughput_4m_forwarded.wall_seconds | 0.007548 | s | 越小越好 |
+
+#### throughput_16m_direct
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_16m_direct.bytes_per_second | 1375314056.521 | B/s | 越大越好 |
+| throughput_16m_direct.peak_rss_mib | 16.371 | MiB | 越小越好 |
+| throughput_16m_direct.throughput_mib_per_second | 1311.601692697 | MiB/s | 越大越好 |
+| throughput_16m_direct.wall_seconds | 0.015607 | s | 越小越好 |
+
+#### throughput_16m_forwarded
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| throughput_16m_forwarded.bytes_per_second | 997871275.873 | B/s | 越大越好 |
+| throughput_16m_forwarded.peak_rss_mib | 16.316 | MiB | 越小越好 |
+| throughput_16m_forwarded.throughput_mib_per_second | 951.64420688 | MiB/s | 越大越好 |
+| throughput_16m_forwarded.wall_seconds | 0.031663 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

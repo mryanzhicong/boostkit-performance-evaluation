@@ -166,3 +166,163 @@ bash software/Toolchain/npm/npm_test.sh \
 ## 9. 许可证
 
 npm 采用 Artistic License 2.0；Node.js 采用 MIT。随用例提交的 fixture 由其 package.json 声明的各依赖各自的许可证覆盖；本项目自带的校验、计时与解析脚本为本仓库原创，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43583347725-1`（结果目录时间 2026-11-14 18:08:48 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43583347725（attempt 1）
+- 版本记录时间：`2026-11-14T10:05:22Z`
+- 版本：请求 `12.2.1` / 实际 `12.2.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：nodejs 22.23.4、npm 12.2.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/npm/12.2.1/2026-11-14-18-08-48_43583347725-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### ci_clean_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_large | 8.723351 | s | 越小越好 |
+| ci_clean_large_rss | 1091.797 | MiB | 越小越好 |
+
+#### ci_clean_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_medium | 2.11595 | s | 越小越好 |
+| ci_clean_medium_rss | 322.703 | MiB | 越小越好 |
+
+#### ci_clean_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_small | 0.41411 | s | 越小越好 |
+| ci_clean_small_rss | 119.117 | MiB | 越小越好 |
+
+#### ci_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_upstream | 5.169374 | s | 越小越好 |
+| ci_upstream_rss | 713.184 | MiB | 越小越好 |
+
+#### install_add_dep_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_add_dep_medium | 0.664377 | s | 越小越好 |
+| install_add_dep_medium_rss | 152.512 | MiB | 越小越好 |
+
+#### install_noop_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_noop_medium | 0.664405 | s | 越小越好 |
+| install_noop_medium_rss | 155.137 | MiB | 越小越好 |
+
+#### install_resolve_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_resolve_small | 0.614335 | s | 越小越好 |
+| install_resolve_small_rss | 140.113 | MiB | 越小越好 |
+
+#### query_prod_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| query_prod_medium | 0.564248 | s | 越小越好 |
+| query_prod_medium_rss | 143.121 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42523531457-1`（结果目录时间 2026-11-09 05:15:15 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42523531457（attempt 1）
+- 版本记录时间：`2026-11-08T21:08:36Z`
+- 版本：请求 `12.2.1` / 实际 `12.2.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：nodejs 22.23.4、npm 12.2.1
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/npm/12.2.1/2026-11-09-05-15-15_42523531457-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### ci_clean_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_large | 7.426217 | s | 越小越好 |
+| ci_clean_large_rss | 1088.09 | MiB | 越小越好 |
+
+#### ci_clean_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_medium | 1.866873 | s | 越小越好 |
+| ci_clean_medium_rss | 314.633 | MiB | 越小越好 |
+
+#### ci_clean_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_clean_small | 0.464517 | s | 越小越好 |
+| ci_clean_small_rss | 109.957 | MiB | 越小越好 |
+
+#### ci_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ci_upstream | 4.37089 | s | 越小越好 |
+| ci_upstream_rss | 703.613 | MiB | 越小越好 |
+
+#### install_add_dep_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_add_dep_medium | 0.664943 | s | 越小越好 |
+| install_add_dep_medium_rss | 137.781 | MiB | 越小越好 |
+
+#### install_noop_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_noop_medium | 0.664923 | s | 越小越好 |
+| install_noop_medium_rss | 146.52 | MiB | 越小越好 |
+
+#### install_resolve_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| install_resolve_small | 0.614805 | s | 越小越好 |
+| install_resolve_small_rss | 131.738 | MiB | 越小越好 |
+
+#### query_prod_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| query_prod_medium | 0.564668 | s | 越小越好 |
+| query_prod_medium_rss | 133.441 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

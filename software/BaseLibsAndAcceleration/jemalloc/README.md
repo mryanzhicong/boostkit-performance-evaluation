@@ -129,3 +129,111 @@ PERF_RUN_ID=local-check-1 EXPECTED_ARCH=aarch64 \
 Workflow 的 Framework 阶段生成。当前已用 x86_64 工具的极小参数验证真实输出可解析，
 并用构造的两架构结果贯通 Framework 标准化、跨架构比较及汇总报告生成；
 尚未在两台 Runner 上完成容器实测。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43144329881-1`（结果目录时间 2026-11-12 11:34:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43144329881（attempt 1）
+- 版本记录时间：`2026-11-12T02:53:30Z`
+- 版本：请求 `5.4.0` / 实际 `5.4.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：malloc_benchmark unknown
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/jemalloc/5.4.0/2026-11-12-11-34-25_43144329881-1/aarch64/normalized_result.json）
+
+指标总数：15 项（全部列出，无截断）
+
+#### mode_0
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_0/average_rss_gb | 37.342 | GB | 越小越好 |
+| mode_0/average_speed | 0.206 | score | 越大越好 |
+| mode_0/elapsed_seconds | 548.388 | s | 越小越好 |
+| mode_0/max_rss_gb | 40.138 | GB | 越小越好 |
+| mode_0/max_speed | 0.381 | score | 越大越好 |
+
+#### mode_1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_1/average_rss_gb | 11.904 | GB | 越小越好 |
+| mode_1/average_speed | 0.349 | score | 越大越好 |
+| mode_1/elapsed_seconds | 519.705 | s | 越小越好 |
+| mode_1/max_rss_gb | 12.421 | GB | 越小越好 |
+| mode_1/max_speed | 0.497 | score | 越大越好 |
+
+#### mode_2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_2/average_rss_gb | 25.78 | GB | 越小越好 |
+| mode_2/average_speed | 0.256 | score | 越大越好 |
+| mode_2/elapsed_seconds | 1315.664 | s | 越小越好 |
+| mode_2/max_rss_gb | 26.309 | GB | 越小越好 |
+| mode_2/max_speed | 0.397 | score | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42454821345-1`（结果目录时间 2026-11-08 15:13:29 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42454821345（attempt 1）
+- 版本记录时间：`2026-11-08T06:28:51Z`
+- 版本：请求 `5.4.0` / 实际 `5.4.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：malloc_benchmark unknown
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/jemalloc/5.4.0/2026-11-08-15-13-29_42454821345-1/x86_64/normalized_result.json）
+
+指标总数：15 项（全部列出，无截断）
+
+#### mode_0
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_0/average_rss_gb | 33.578 | GB | 越小越好 |
+| mode_0/average_speed | 0.272 | score | 越大越好 |
+| mode_0/elapsed_seconds | 413.25 | s | 越小越好 |
+| mode_0/max_rss_gb | 34.911 | GB | 越小越好 |
+| mode_0/max_speed | 0.308 | score | 越大越好 |
+
+#### mode_1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_1/average_rss_gb | 6.255 | GB | 越小越好 |
+| mode_1/average_speed | 0.694 | score | 越大越好 |
+| mode_1/elapsed_seconds | 258.479 | s | 越小越好 |
+| mode_1/max_rss_gb | 6.572 | GB | 越小越好 |
+| mode_1/max_speed | 0.724 | score | 越大越好 |
+
+#### mode_2
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mode_2/average_rss_gb | 22.17 | GB | 越小越好 |
+| mode_2/average_speed | 0.432 | score | 越大越好 |
+| mode_2/elapsed_seconds | 778.696 | s | 越小越好 |
+| mode_2/max_rss_gb | 22.619 | GB | 越小越好 |
+| mode_2/max_speed | 0.462 | score | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

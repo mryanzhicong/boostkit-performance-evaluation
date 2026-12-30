@@ -255,3 +255,403 @@ bash software/Bigdata/zookeeper/zookeeper_test.sh \
   默认堆 4G 下预置与快照行为需在正式流水线确认。
 - 本机适配只验证了构建、启动与健康检查，未运行正式 benchmark；性能数字以流水线为准。
 - `optimized` 变体未实现，选择后构建阶段明确返回非零。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46840338254-1`（结果目录时间 2026-12-02 16:54:35 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46840338254（attempt 1）
+- 版本记录时间：`2026-12-02T08:21:03Z`
+- 版本：请求 `3.6.2` / 实际 `3.6.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：zkbench 3.6.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/zookeeper/3.6.2/2026-12-02-16-54-35_46840338254-1/aarch64/normalized_result.json）
+
+指标总数：96 项（全部列出，无截断）
+
+#### create-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t1/max_ms | 11.1164 | ms | 越小越好 |
+| create-t1/p50_ms | 0.1384 | ms | 越小越好 |
+| create-t1/p95_ms | 0.2235 | ms | 越小越好 |
+| create-t1/p99_ms | 0.3526 | ms | 越小越好 |
+| create-t1/single_core_throughput | 128.744 | ops/s | 越大越好 |
+| create-t1/throughput | 4119.8 | ops/s | 越大越好 |
+
+#### create-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t8/max_ms | 20.9151 | ms | 越小越好 |
+| create-t8/p50_ms | 0.3485 | ms | 越小越好 |
+| create-t8/p95_ms | 0.4213 | ms | 越小越好 |
+| create-t8/p99_ms | 0.5951 | ms | 越小越好 |
+| create-t8/single_core_throughput | 301.294 | ops/s | 越大越好 |
+| create-t8/throughput | 9641.4 | ops/s | 越大越好 |
+
+#### create-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t32/max_ms | 55.5999 | ms | 越小越好 |
+| create-t32/p50_ms | 0.7522 | ms | 越小越好 |
+| create-t32/p95_ms | 1.0237 | ms | 越小越好 |
+| create-t32/p99_ms | 1.29 | ms | 越小越好 |
+| create-t32/single_core_throughput | 621.625 | ops/s | 越大越好 |
+| create-t32/throughput | 19892.0 | ops/s | 越大越好 |
+
+#### create-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t64/max_ms | 2321.4209 | ms | 越小越好 |
+| create-t64/p50_ms | 1.4049 | ms | 越小越好 |
+| create-t64/p95_ms | 6.1004 | ms | 越小越好 |
+| create-t64/p99_ms | 11.4257 | ms | 越小越好 |
+| create-t64/single_core_throughput | 559.622 | ops/s | 越大越好 |
+| create-t64/throughput | 17907.9 | ops/s | 越大越好 |
+
+#### mixed-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t1/max_ms | 7.335 | ms | 越小越好 |
+| mixed-t1/p50_ms | 0.092 | ms | 越小越好 |
+| mixed-t1/p95_ms | 0.1481 | ms | 越小越好 |
+| mixed-t1/p99_ms | 0.2967 | ms | 越小越好 |
+| mixed-t1/single_core_throughput | 171.284 | ops/s | 越大越好 |
+| mixed-t1/throughput | 5481.1 | ops/s | 越大越好 |
+
+#### mixed-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t8/max_ms | 5.6588 | ms | 越小越好 |
+| mixed-t8/p50_ms | 0.1616 | ms | 越小越好 |
+| mixed-t8/p95_ms | 0.2771 | ms | 越小越好 |
+| mixed-t8/p99_ms | 0.4569 | ms | 越小越好 |
+| mixed-t8/single_core_throughput | 389.637 | ops/s | 越大越好 |
+| mixed-t8/throughput | 12468.4 | ops/s | 越大越好 |
+
+#### mixed-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t32/max_ms | 34.0004 | ms | 越小越好 |
+| mixed-t32/p50_ms | 0.6366 | ms | 越小越好 |
+| mixed-t32/p95_ms | 0.7741 | ms | 越小越好 |
+| mixed-t32/p99_ms | 1.8307 | ms | 越小越好 |
+| mixed-t32/single_core_throughput | 684.747 | ops/s | 越大越好 |
+| mixed-t32/throughput | 21911.9 | ops/s | 越大越好 |
+
+#### mixed-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t64/max_ms | 12.869 | ms | 越小越好 |
+| mixed-t64/p50_ms | 1.2174 | ms | 越小越好 |
+| mixed-t64/p95_ms | 1.4007 | ms | 越小越好 |
+| mixed-t64/p99_ms | 1.682 | ms | 越小越好 |
+| mixed-t64/single_core_throughput | 762.509 | ops/s | 越大越好 |
+| mixed-t64/throughput | 24400.3 | ops/s | 越大越好 |
+
+#### read-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t1/max_ms | 16.0421 | ms | 越小越好 |
+| read-t1/p50_ms | 0.0922 | ms | 越小越好 |
+| read-t1/p95_ms | 0.1076 | ms | 越小越好 |
+| read-t1/p99_ms | 0.1213 | ms | 越小越好 |
+| read-t1/single_core_throughput | 181.675 | ops/s | 越大越好 |
+| read-t1/throughput | 5813.6 | ops/s | 越大越好 |
+
+#### read-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t8/max_ms | 5.7585 | ms | 越小越好 |
+| read-t8/p50_ms | 0.1367 | ms | 越小越好 |
+| read-t8/p95_ms | 0.1835 | ms | 越小越好 |
+| read-t8/p99_ms | 0.4137 | ms | 越小越好 |
+| read-t8/single_core_throughput | 414.113 | ops/s | 越大越好 |
+| read-t8/throughput | 13251.6 | ops/s | 越大越好 |
+
+#### read-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t32/max_ms | 4.3578 | ms | 越小越好 |
+| read-t32/p50_ms | 0.5139 | ms | 越小越好 |
+| read-t32/p95_ms | 0.5969 | ms | 越小越好 |
+| read-t32/p99_ms | 0.7401 | ms | 越小越好 |
+| read-t32/single_core_throughput | 787.587 | ops/s | 越大越好 |
+| read-t32/throughput | 25202.8 | ops/s | 越大越好 |
+
+#### read-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t64/max_ms | 6.3677 | ms | 越小越好 |
+| read-t64/p50_ms | 1.0161 | ms | 越小越好 |
+| read-t64/p95_ms | 1.126 | ms | 越小越好 |
+| read-t64/p99_ms | 1.3255 | ms | 越小越好 |
+| read-t64/single_core_throughput | 837.666 | ops/s | 越大越好 |
+| read-t64/throughput | 26805.3 | ops/s | 越大越好 |
+
+#### update-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t1/max_ms | 6.1993 | ms | 越小越好 |
+| update-t1/p50_ms | 0.1206 | ms | 越小越好 |
+| update-t1/p95_ms | 0.2335 | ms | 越小越好 |
+| update-t1/p99_ms | 0.2512 | ms | 越小越好 |
+| update-t1/single_core_throughput | 141.272 | ops/s | 越大越好 |
+| update-t1/throughput | 4520.7 | ops/s | 越大越好 |
+
+#### update-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t8/max_ms | 10.3007 | ms | 越小越好 |
+| update-t8/p50_ms | 0.308 | ms | 越小越好 |
+| update-t8/p95_ms | 0.3826 | ms | 越小越好 |
+| update-t8/p99_ms | 0.5525 | ms | 越小越好 |
+| update-t8/single_core_throughput | 319.231 | ops/s | 越大越好 |
+| update-t8/throughput | 10215.4 | ops/s | 越大越好 |
+
+#### update-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t32/max_ms | 23.6429 | ms | 越小越好 |
+| update-t32/p50_ms | 0.68 | ms | 越小越好 |
+| update-t32/p95_ms | 0.8747 | ms | 越小越好 |
+| update-t32/p99_ms | 3.1476 | ms | 越小越好 |
+| update-t32/single_core_throughput | 651.672 | ops/s | 越大越好 |
+| update-t32/throughput | 20853.5 | ops/s | 越大越好 |
+
+#### update-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t64/max_ms | 23.8684 | ms | 越小越好 |
+| update-t64/p50_ms | 1.2286 | ms | 越小越好 |
+| update-t64/p95_ms | 1.4623 | ms | 越小越好 |
+| update-t64/p99_ms | 8.989 | ms | 越小越好 |
+| update-t64/single_core_throughput | 726.812 | ops/s | 越大越好 |
+| update-t64/throughput | 23258.0 | ops/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48933215621-1`（结果目录时间 2026-12-12 14:15:14 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48933215621（attempt 1）
+- 版本记录时间：`2026-12-12T04:54:25Z`
+- 版本：请求 `3.6.2` / 实际 `3.6.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：zkbench 3.6.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/zookeeper/3.6.2/2026-12-12-14-15-14_48933215621-1/x86_64/normalized_result.json）
+
+指标总数：96 项（全部列出，无截断）
+
+#### create-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t1/max_ms | 17.7177 | ms | 越小越好 |
+| create-t1/p50_ms | 0.4844 | ms | 越小越好 |
+| create-t1/p95_ms | 0.6795 | ms | 越小越好 |
+| create-t1/p99_ms | 0.7474 | ms | 越小越好 |
+| create-t1/single_core_throughput | 54.394 | ops/s | 越大越好 |
+| create-t1/throughput | 1740.6 | ops/s | 越大越好 |
+
+#### create-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t8/max_ms | 24.1707 | ms | 越小越好 |
+| create-t8/p50_ms | 1.0017 | ms | 越小越好 |
+| create-t8/p95_ms | 1.1932 | ms | 越小越好 |
+| create-t8/p99_ms | 1.2322 | ms | 越小越好 |
+| create-t8/single_core_throughput | 165.019 | ops/s | 越大越好 |
+| create-t8/throughput | 5280.6 | ops/s | 越大越好 |
+
+#### create-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t32/max_ms | 58.1075 | ms | 越小越好 |
+| create-t32/p50_ms | 1.0451 | ms | 越小越好 |
+| create-t32/p95_ms | 1.1832 | ms | 越小越好 |
+| create-t32/p99_ms | 1.8584 | ms | 越小越好 |
+| create-t32/single_core_throughput | 415.166 | ops/s | 越大越好 |
+| create-t32/throughput | 13285.3 | ops/s | 越大越好 |
+
+#### create-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| create-t64/max_ms | 2231.7854 | ms | 越小越好 |
+| create-t64/p50_ms | 1.7113 | ms | 越小越好 |
+| create-t64/p95_ms | 6.7812 | ms | 越小越好 |
+| create-t64/p99_ms | 46.4989 | ms | 越小越好 |
+| create-t64/single_core_throughput | 344.209 | ops/s | 越大越好 |
+| create-t64/throughput | 11014.7 | ops/s | 越大越好 |
+
+#### mixed-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t1/max_ms | 56.9869 | ms | 越小越好 |
+| mixed-t1/p50_ms | 0.093 | ms | 越小越好 |
+| mixed-t1/p95_ms | 0.4727 | ms | 越小越好 |
+| mixed-t1/p99_ms | 0.7104 | ms | 越小越好 |
+| mixed-t1/single_core_throughput | 123.75 | ops/s | 越大越好 |
+| mixed-t1/throughput | 3960.0 | ops/s | 越大越好 |
+
+#### mixed-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t8/max_ms | 49.9992 | ms | 越小越好 |
+| mixed-t8/p50_ms | 0.3719 | ms | 越小越好 |
+| mixed-t8/p95_ms | 0.8922 | ms | 越小越好 |
+| mixed-t8/p99_ms | 1.096 | ms | 越小越好 |
+| mixed-t8/single_core_throughput | 288.666 | ops/s | 越大越好 |
+| mixed-t8/throughput | 9237.3 | ops/s | 越大越好 |
+
+#### mixed-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t32/max_ms | 94.471 | ms | 越小越好 |
+| mixed-t32/p50_ms | 0.8386 | ms | 越小越好 |
+| mixed-t32/p95_ms | 1.3031 | ms | 越小越好 |
+| mixed-t32/p99_ms | 7.3402 | ms | 越小越好 |
+| mixed-t32/single_core_throughput | 509.659 | ops/s | 越大越好 |
+| mixed-t32/throughput | 16309.1 | ops/s | 越大越好 |
+
+#### mixed-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mixed-t64/max_ms | 53.402 | ms | 越小越好 |
+| mixed-t64/p50_ms | 1.2486 | ms | 越小越好 |
+| mixed-t64/p95_ms | 1.441 | ms | 越小越好 |
+| mixed-t64/p99_ms | 1.8986 | ms | 越小越好 |
+| mixed-t64/single_core_throughput | 787.209 | ops/s | 越大越好 |
+| mixed-t64/throughput | 25190.7 | ops/s | 越大越好 |
+
+#### read-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t1/max_ms | 9.8774 | ms | 越小越好 |
+| read-t1/p50_ms | 0.0731 | ms | 越小越好 |
+| read-t1/p95_ms | 0.0815 | ms | 越小越好 |
+| read-t1/p99_ms | 0.1 | ms | 越小越好 |
+| read-t1/single_core_throughput | 201.016 | ops/s | 越大越好 |
+| read-t1/throughput | 6432.5 | ops/s | 越大越好 |
+
+#### read-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t8/max_ms | 13.0991 | ms | 越小越好 |
+| read-t8/p50_ms | 0.1166 | ms | 越小越好 |
+| read-t8/p95_ms | 0.1457 | ms | 越小越好 |
+| read-t8/p99_ms | 0.1697 | ms | 越小越好 |
+| read-t8/single_core_throughput | 428.266 | ops/s | 越大越好 |
+| read-t8/throughput | 13704.5 | ops/s | 越大越好 |
+
+#### read-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t32/max_ms | 6.0954 | ms | 越小越好 |
+| read-t32/p50_ms | 0.3612 | ms | 越小越好 |
+| read-t32/p95_ms | 0.4374 | ms | 越小越好 |
+| read-t32/p99_ms | 0.4886 | ms | 越小越好 |
+| read-t32/single_core_throughput | 891.259 | ops/s | 越大越好 |
+| read-t32/throughput | 28520.3 | ops/s | 越大越好 |
+
+#### read-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| read-t64/max_ms | 35.8635 | ms | 越小越好 |
+| read-t64/p50_ms | 0.7212 | ms | 越小越好 |
+| read-t64/p95_ms | 0.8195 | ms | 越小越好 |
+| read-t64/p99_ms | 0.9067 | ms | 越小越好 |
+| read-t64/single_core_throughput | 997.828 | ops/s | 越大越好 |
+| read-t64/throughput | 31930.5 | ops/s | 越大越好 |
+
+#### update-t1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t1/max_ms | 38.0982 | ms | 越小越好 |
+| update-t1/p50_ms | 0.501 | ms | 越小越好 |
+| update-t1/p95_ms | 0.7186 | ms | 越小越好 |
+| update-t1/p99_ms | 0.7746 | ms | 越小越好 |
+| update-t1/single_core_throughput | 44.525 | ops/s | 越大越好 |
+| update-t1/throughput | 1424.8 | ops/s | 越大越好 |
+
+#### update-t8
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t8/max_ms | 17.7924 | ms | 越小越好 |
+| update-t8/p50_ms | 0.9838 | ms | 越小越好 |
+| update-t8/p95_ms | 1.1852 | ms | 越小越好 |
+| update-t8/p99_ms | 1.2517 | ms | 越小越好 |
+| update-t8/single_core_throughput | 170.05 | ops/s | 越大越好 |
+| update-t8/throughput | 5441.6 | ops/s | 越大越好 |
+
+#### update-t32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t32/max_ms | 98.9568 | ms | 越小越好 |
+| update-t32/p50_ms | 1.0132 | ms | 越小越好 |
+| update-t32/p95_ms | 1.1454 | ms | 越小越好 |
+| update-t32/p99_ms | 1.4935 | ms | 越小越好 |
+| update-t32/single_core_throughput | 559.997 | ops/s | 越大越好 |
+| update-t32/throughput | 17919.9 | ops/s | 越大越好 |
+
+#### update-t64
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| update-t64/max_ms | 90.7296 | ms | 越小越好 |
+| update-t64/p50_ms | 1.6179 | ms | 越小越好 |
+| update-t64/p95_ms | 1.793 | ms | 越小越好 |
+| update-t64/p99_ms | 34.1657 | ms | 越小越好 |
+| update-t64/single_core_throughput | 544.994 | ops/s | 越大越好 |
+| update-t64/throughput | 17439.8 | ops/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

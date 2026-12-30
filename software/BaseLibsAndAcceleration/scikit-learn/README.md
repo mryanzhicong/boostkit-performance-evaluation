@@ -208,3 +208,175 @@ python3 framework/run_case.py --case software/Toolchain/scikit-learn/case.yaml \
   --version 1.9.1 --architecture x86_64 --run-id local-sklearn --stage prepare
 # … then build, start, test, stop, finalize
 ```
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43587666230-1`（结果目录时间 2026-11-14 19:15:04 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43587666230（attempt 1）
+- 版本记录时间：`2026-11-14T11:01:58Z`
+- 版本：请求 `1.9.1` / 实际 `1.9.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：asv_benchmarks 1.9.1、cpython 3.12.16
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scikit-learn/1.9.1/2026-11-14-19-15-04_43587666230-1/aarch64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### crossval_rf_50k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossval_rf_50k.peak_rss_mib | 167.598 | MiB | 越小越好 |
+| crossval_rf_50k.wall_seconds | 35.02285279601347 | s | 越小越好 |
+
+#### hist_gbdt_fit
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hist_gbdt_fit.peak_rss_mib | 142.664 | MiB | 越小越好 |
+| hist_gbdt_fit.wall_seconds | 3.6998652989859693 | s | 越小越好 |
+
+#### kmeans_fit_blobs_dense
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| kmeans_fit_blobs_dense.peak_rss_mib | 158.27 | MiB | 越小越好 |
+| kmeans_fit_blobs_dense.wall_seconds | 2.243608758028131 | s | 越小越好 |
+
+#### minibatch_kmeans_fit_blobs_dense
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| minibatch_kmeans_fit_blobs_dense.peak_rss_mib | 146.285 | MiB | 越小越好 |
+| minibatch_kmeans_fit_blobs_dense.wall_seconds | 3.5572812710306607 | s | 越小越好 |
+
+#### ridge_fit_synth_auto
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ridge_fit_synth_auto.peak_rss_mib | 488.359 | MiB | 越小越好 |
+| ridge_fit_synth_auto.wall_seconds | 0.18465092801488936 | s | 越小越好 |
+
+#### sgd_regressor_fit_synth
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sgd_regressor_fit_synth.peak_rss_mib | 194.523 | MiB | 越小越好 |
+| sgd_regressor_fit_synth.wall_seconds | 3.6059631429961883 | s | 越小越好 |
+
+#### svc_fit_linear
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_fit_linear.peak_rss_mib | 307.219 | MiB | 越小越好 |
+| svc_fit_linear.wall_seconds | 0.690976029029116 | s | 越小越好 |
+
+#### svc_fit_rbf
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_fit_rbf.peak_rss_mib | 307.234 | MiB | 越小越好 |
+| svc_fit_rbf.wall_seconds | 0.6975971860229038 | s | 越小越好 |
+
+#### svc_predict_rbf
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_predict_rbf.peak_rss_mib | 291.0 | MiB | 越小越好 |
+| svc_predict_rbf.wall_seconds | 0.6271279079956003 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42531741608-1`（结果目录时间 2026-11-09 07:06:32 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42531741608（attempt 1）
+- 版本记录时间：`2026-11-08T22:48:35Z`
+- 版本：请求 `1.9.1` / 实际 `1.9.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：asv_benchmarks 1.9.1、cpython 3.12.16
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scikit-learn/1.9.1/2026-11-09-07-06-32_42531741608-1/x86_64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### crossval_rf_50k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| crossval_rf_50k.peak_rss_mib | 170.703 | MiB | 越小越好 |
+| crossval_rf_50k.wall_seconds | 38.26655930606648 | s | 越小越好 |
+
+#### hist_gbdt_fit
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hist_gbdt_fit.peak_rss_mib | 145.738 | MiB | 越小越好 |
+| hist_gbdt_fit.wall_seconds | 3.011867051012814 | s | 越小越好 |
+
+#### kmeans_fit_blobs_dense
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| kmeans_fit_blobs_dense.peak_rss_mib | 157.473 | MiB | 越小越好 |
+| kmeans_fit_blobs_dense.wall_seconds | 0.782347684726119 | s | 越小越好 |
+
+#### minibatch_kmeans_fit_blobs_dense
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| minibatch_kmeans_fit_blobs_dense.peak_rss_mib | 145.414 | MiB | 越小越好 |
+| minibatch_kmeans_fit_blobs_dense.wall_seconds | 3.2355234073475003 | s | 越小越好 |
+
+#### ridge_fit_synth_auto
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ridge_fit_synth_auto.peak_rss_mib | 487.551 | MiB | 越小越好 |
+| ridge_fit_synth_auto.wall_seconds | 0.1404349938966334 | s | 越小越好 |
+
+#### sgd_regressor_fit_synth
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sgd_regressor_fit_synth.peak_rss_mib | 197.32 | MiB | 越小越好 |
+| sgd_regressor_fit_synth.wall_seconds | 2.806235642172396 | s | 越小越好 |
+
+#### svc_fit_linear
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_fit_linear.peak_rss_mib | 310.281 | MiB | 越小越好 |
+| svc_fit_linear.wall_seconds | 0.5882307440042496 | s | 越小越好 |
+
+#### svc_fit_rbf
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_fit_rbf.peak_rss_mib | 310.367 | MiB | 越小越好 |
+| svc_fit_rbf.wall_seconds | 0.5873139803297818 | s | 越小越好 |
+
+#### svc_predict_rbf
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| svc_predict_rbf.peak_rss_mib | 293.793 | MiB | 越小越好 |
+| svc_predict_rbf.wall_seconds | 0.5624324954114854 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

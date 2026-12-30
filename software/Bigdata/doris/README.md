@@ -274,3 +274,107 @@ bash software/Bigdata/doris/doris_test.sh \
   构建会在 `dnf install` 处失败，不会拖到 `test` 阶段才暴露。离线环境需预置
   tpch-kit 压缩包，或允许构建阶段访问容器源。
 - `optimized` 变体未实现，选择后构建阶段明确返回非零。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46838779068-1`（结果目录时间 2026-12-02 16:19:09 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46838779068（attempt 1）
+- 版本记录时间：`2026-12-02T08:15:52Z`
+- 版本：请求 `2.1.2` / 实际 `2.1.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：doris-stream-load 2.1.2、pymysql 1.x (wheel, version recorded in build log)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/doris/2.1.2/2026-12-02-16-19-09_46838779068-1/aarch64/normalized_result.json）
+
+指标总数：23 项（全部列出，无截断）
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| tpch-22-total/total_time | tpch-22-total | 1.6 | s | 越小越好 |
+| tpch-q01/duration_ms | tpch-q01 | 68.034 | ms | 越小越好 |
+| tpch-q02/duration_ms | tpch-q02 | 37.552 | ms | 越小越好 |
+| tpch-q03/duration_ms | tpch-q03 | 93.001 | ms | 越小越好 |
+| tpch-q04/duration_ms | tpch-q04 | 32.488 | ms | 越小越好 |
+| tpch-q05/duration_ms | tpch-q05 | 65.731 | ms | 越小越好 |
+| tpch-q06/duration_ms | tpch-q06 | 18.208 | ms | 越小越好 |
+| tpch-q07/duration_ms | tpch-q07 | 61.397 | ms | 越小越好 |
+| tpch-q08/duration_ms | tpch-q08 | 48.008 | ms | 越小越好 |
+| tpch-q09/duration_ms | tpch-q09 | 325.681 | ms | 越小越好 |
+| tpch-q10/duration_ms | tpch-q10 | 129.904 | ms | 越小越好 |
+| tpch-q11/duration_ms | tpch-q11 | 98.788 | ms | 越小越好 |
+| tpch-q12/duration_ms | tpch-q12 | 29.061 | ms | 越小越好 |
+| tpch-q13/duration_ms | tpch-q13 | 60.644 | ms | 越小越好 |
+| tpch-q14/duration_ms | tpch-q14 | 22.022 | ms | 越小越好 |
+| tpch-q15/duration_ms | tpch-q15 | 42.956 | ms | 越小越好 |
+| tpch-q16/duration_ms | tpch-q16 | 101.303 | ms | 越小越好 |
+| tpch-q17/duration_ms | tpch-q17 | 31.56 | ms | 越小越好 |
+| tpch-q18/duration_ms | tpch-q18 | 118.297 | ms | 越小越好 |
+| tpch-q19/duration_ms | tpch-q19 | 26.117 | ms | 越小越好 |
+| tpch-q20/duration_ms | tpch-q20 | 53.886 | ms | 越小越好 |
+| tpch-q21/duration_ms | tpch-q21 | 91.727 | ms | 越小越好 |
+| tpch-q22/duration_ms | tpch-q22 | 45.284 | ms | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`50669486702-1`（结果目录时间 2026-12-21 08:25:49 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50669486702（attempt 1）
+- 版本记录时间：`2026-12-20T23:49:47Z`
+- 版本：请求 `2.1.2` / 实际 `2.1.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：doris-stream-load 2.1.2、pymysql 1.x (wheel, version recorded in build log)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/doris/2.1.2/2026-12-21-08-25-49_50669486702-1/x86_64/normalized_result.json）
+
+指标总数：23 项（全部列出，无截断）
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| tpch-22-total/total_time | tpch-22-total | 1.494 | s | 越小越好 |
+| tpch-q01/duration_ms | tpch-q01 | 51.937 | ms | 越小越好 |
+| tpch-q02/duration_ms | tpch-q02 | 33.192 | ms | 越小越好 |
+| tpch-q03/duration_ms | tpch-q03 | 130.923 | ms | 越小越好 |
+| tpch-q04/duration_ms | tpch-q04 | 27.057 | ms | 越小越好 |
+| tpch-q05/duration_ms | tpch-q05 | 73.722 | ms | 越小越好 |
+| tpch-q06/duration_ms | tpch-q06 | 13.327 | ms | 越小越好 |
+| tpch-q07/duration_ms | tpch-q07 | 66.409 | ms | 越小越好 |
+| tpch-q08/duration_ms | tpch-q08 | 38.899 | ms | 越小越好 |
+| tpch-q09/duration_ms | tpch-q09 | 270.332 | ms | 越小越好 |
+| tpch-q10/duration_ms | tpch-q10 | 130.951 | ms | 越小越好 |
+| tpch-q11/duration_ms | tpch-q11 | 96.229 | ms | 越小越好 |
+| tpch-q12/duration_ms | tpch-q12 | 25.209 | ms | 越小越好 |
+| tpch-q13/duration_ms | tpch-q13 | 45.751 | ms | 越小越好 |
+| tpch-q14/duration_ms | tpch-q14 | 17.569 | ms | 越小越好 |
+| tpch-q15/duration_ms | tpch-q15 | 39.195 | ms | 越小越好 |
+| tpch-q16/duration_ms | tpch-q16 | 88.59 | ms | 越小越好 |
+| tpch-q17/duration_ms | tpch-q17 | 26.901 | ms | 越小越好 |
+| tpch-q18/duration_ms | tpch-q18 | 117.882 | ms | 越小越好 |
+| tpch-q19/duration_ms | tpch-q19 | 23.396 | ms | 越小越好 |
+| tpch-q20/duration_ms | tpch-q20 | 48.251 | ms | 越小越好 |
+| tpch-q21/duration_ms | tpch-q21 | 76.907 | ms | 越小越好 |
+| tpch-q22/duration_ms | tpch-q22 | 38.768 | ms | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

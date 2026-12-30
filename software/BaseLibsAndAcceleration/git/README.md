@@ -133,3 +133,235 @@ bash software/Toolchain/git/git_test.sh \
 
 独立运行时 `--variant` 可选 `base` 或 `optimized`，默认 `base`；调优版结果位于该版本下的
 `optimized/` 子目录。排错时可加 `--keep-workdir` 保留源码检出与构建产物。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43572333437-1`（结果目录时间 2026-11-14 16:00:00 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43572333437（attempt 1）
+- 版本记录时间：`2026-11-14T07:58:00Z`
+- 版本：请求 `2.56.0` / 实际 `2.56.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：git_perf_suite 与被测软件版本一致、gnu_time unknown
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/git/2.56.0/2026-11-14-16-00-00_43572333437-1/aarch64/normalized_result.json）
+
+指标总数：57 项（全部列出，无截断）
+
+#### p0003-delta-base-cache
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0003-delta-base-cache.1: log --raw | 0.01 | s | 越小越好 |
+| p0003-delta-base-cache.2: log -S | 0.23 | s | 越小越好 |
+
+#### p0004-lazy-init-name-hash
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0004-lazy-init-name-hash.3: single-threaded, 5078 entries, 1000 rounds | 0.48 | s | 越小越好 |
+| p0004-lazy-init-name-hash.4: multi-threaded, 5078 entries, 1000 rounds | 0.62 | s | 越小越好 |
+
+#### p0008-odb-fsync
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0008-odb-fsync.1: add 500 files (fsyncMethod=none) | 0.03 | s | 越小越好 |
+| p0008-odb-fsync.2: add 500 files (fsyncMethod=fsync) | 0.1 | s | 越小越好 |
+| p0008-odb-fsync.3: add 500 files (fsyncMethod=batch) | 0.06 | s | 越小越好 |
+| p0008-odb-fsync.4: add 500 files (fsyncMethod=writeout-only) | 0.04 | s | 越小越好 |
+| p0008-odb-fsync.5: stash 500 files (fsyncMethod=none) | 0.06 | s | 越小越好 |
+| p0008-odb-fsync.6: stash 500 files (fsyncMethod=fsync) | 0.14 | s | 越小越好 |
+| p0008-odb-fsync.7: stash 500 files (fsyncMethod=batch) | 0.1 | s | 越小越好 |
+| p0008-odb-fsync.8: stash 500 files (fsyncMethod=writeout-only) | 0.07 | s | 越小越好 |
+| p0008-odb-fsync.9: unpack 500 files (fsyncMethod=none) | 0.03 | s | 越小越好 |
+| p0008-odb-fsync.10: unpack 500 files (fsyncMethod=fsync) | 0.1 | s | 越小越好 |
+| p0008-odb-fsync.11: unpack 500 files (fsyncMethod=batch) | 0.06 | s | 越小越好 |
+| p0008-odb-fsync.12: unpack 500 files (fsyncMethod=writeout-only) | 0.04 | s | 越小越好 |
+| p0008-odb-fsync.13: commit 500 files (fsyncMethod=none) | 0.03 | s | 越小越好 |
+| p0008-odb-fsync.14: commit 500 files (fsyncMethod=fsync) | 0.11 | s | 越小越好 |
+| p0008-odb-fsync.15: commit 500 files (fsyncMethod=batch) | 0.07 | s | 越小越好 |
+| p0008-odb-fsync.16: commit 500 files (fsyncMethod=writeout-only) | 0.05 | s | 越小越好 |
+
+#### p0071-sort
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0071-sort.2: sort(1) unsorted | 0.09 | s | 越小越好 |
+| p0071-sort.4: sort(1) sorted | 0.06 | s | 越小越好 |
+| p0071-sort.5: sort(1) reversed | 0.06 | s | 越小越好 |
+| p0071-sort.6: string_list_sort() unsorted | 0.3 | s | 越小越好 |
+| p0071-sort.8: string_list_sort() sorted | 0.14 | s | 越小越好 |
+| p0071-sort.10: string_list_sort() reversed | 0.13 | s | 越小越好 |
+| p0071-sort.12: DEFINE_LIST_SORT unsorted | 0.35 | s | 越小越好 |
+| p0071-sort.14: DEFINE_LIST_SORT sorted | 0.13 | s | 越小越好 |
+| p0071-sort.16: DEFINE_LIST_SORT reversed | 0.13 | s | 越小越好 |
+
+#### p0090-cache-tree
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0090-cache-tree.2: no-op, clean | 0.25 | s | 越小越好 |
+| p0090-cache-tree.3: prime_cache_tree, clean | 0.39 | s | 越小越好 |
+| p0090-cache-tree.4: cache_tree_update, clean | 0.25 | s | 越小越好 |
+| p0090-cache-tree.5: no-op, invalidate 2 | 0.25 | s | 越小越好 |
+| p0090-cache-tree.6: prime_cache_tree, invalidate 2 | 0.39 | s | 越小越好 |
+| p0090-cache-tree.7: cache_tree_update, invalidate 2 | 0.32 | s | 越小越好 |
+| p0090-cache-tree.8: no-op, invalidate 50 | 0.25 | s | 越小越好 |
+| p0090-cache-tree.9: prime_cache_tree, invalidate 50 | 0.38 | s | 越小越好 |
+| p0090-cache-tree.10: cache_tree_update, invalidate 50 | 0.4 | s | 越小越好 |
+| p0090-cache-tree.11: no-op, empty | 0.24 | s | 越小越好 |
+| p0090-cache-tree.12: prime_cache_tree, empty | 0.39 | s | 越小越好 |
+| p0090-cache-tree.13: cache_tree_update, empty | 0.43 | s | 越小越好 |
+
+#### p0100-globbing
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0100-globbing.2: refglob((a*)^nb) against tag (a^100).t; n = 1 | 0.0 | s | 越小越好 |
+| p0100-globbing.3: refglob((a*)^nb) against tag (a^100).t; n = 2 | 0.0 | s | 越小越好 |
+| p0100-globbing.4: refglob((a*)^nb) against tag (a^100).t; n = 3 | 0.0 | s | 越小越好 |
+| p0100-globbing.5: refglob((a*)^nb) against tag (a^100).t; n = 4 | 0.0 | s | 越小越好 |
+| p0100-globbing.6: refglob((a*)^nb) against tag (a^100).t; n = 5 | 0.0 | s | 越小越好 |
+| p0100-globbing.7: refglob((a*)^nb) against tag (a^100).t; n = 6 | 0.0 | s | 越小越好 |
+| p0100-globbing.8: fileglob((a*)^nb) against file (a^100).t; n = 1 | 0.0 | s | 越小越好 |
+| p0100-globbing.9: fileglob((a*)^nb) against file (a^100).t; n = 2 | 0.0 | s | 越小越好 |
+| p0100-globbing.10: fileglob((a*)^nb) against file (a^100).t; n = 3 | 0.0 | s | 越小越好 |
+| p0100-globbing.11: fileglob((a*)^nb) against file (a^100).t; n = 4 | 0.0 | s | 越小越好 |
+| p0100-globbing.12: fileglob((a*)^nb) against file (a^100).t; n = 5 | 0.0 | s | 越小越好 |
+| p0100-globbing.13: fileglob((a*)^nb) against file (a^100).t; n = 6 | 0.0 | s | 越小越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| p0002-read-cache.1: read_cache/discard_cache 1000 times | p0002-read-cache | 0.12 | s | 越小越好 |
+| p0005-status.2: read-tree status br_ballast (4854) | p0005-status | 0.02 | s | 越小越好 |
+| p0007-write-cache.2: write_locked_index 3 times (4854 files) | p0007-write-cache | 0.01 | s | 越小越好 |
+| p0009-diff-pathspec.2: diff pathspec subtree | p0009-diff-pathspec | 0.0 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`49067096998-1`（结果目录时间 2026-12-13 23:39:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49067096998（attempt 1）
+- 版本记录时间：`2026-12-13T15:12:20Z`
+- 版本：请求 `2.56.0` / 实际 `2.56.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：git_perf_suite 与被测软件版本一致、gnu_time unknown
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/git/2.56.0/2026-12-13-23-39-25_49067096998-1/x86_64/normalized_result.json）
+
+指标总数：57 项（全部列出，无截断）
+
+#### p0003-delta-base-cache
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0003-delta-base-cache.1: log --raw | 0.01 | s | 越小越好 |
+| p0003-delta-base-cache.2: log -S | 0.18 | s | 越小越好 |
+
+#### p0004-lazy-init-name-hash
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0004-lazy-init-name-hash.3: single-threaded, 5078 entries, 1000 rounds | 0.4 | s | 越小越好 |
+| p0004-lazy-init-name-hash.4: multi-threaded, 5078 entries, 1000 rounds | 0.79 | s | 越小越好 |
+
+#### p0008-odb-fsync
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0008-odb-fsync.1: add 500 files (fsyncMethod=none) | 0.04 | s | 越小越好 |
+| p0008-odb-fsync.2: add 500 files (fsyncMethod=fsync) | 0.24 | s | 越小越好 |
+| p0008-odb-fsync.3: add 500 files (fsyncMethod=batch) | 0.1 | s | 越小越好 |
+| p0008-odb-fsync.4: add 500 files (fsyncMethod=writeout-only) | 0.07 | s | 越小越好 |
+| p0008-odb-fsync.5: stash 500 files (fsyncMethod=none) | 0.08 | s | 越小越好 |
+| p0008-odb-fsync.6: stash 500 files (fsyncMethod=fsync) | 0.3 | s | 越小越好 |
+| p0008-odb-fsync.7: stash 500 files (fsyncMethod=batch) | 0.15 | s | 越小越好 |
+| p0008-odb-fsync.8: stash 500 files (fsyncMethod=writeout-only) | 0.12 | s | 越小越好 |
+| p0008-odb-fsync.9: unpack 500 files (fsyncMethod=none) | 0.04 | s | 越小越好 |
+| p0008-odb-fsync.10: unpack 500 files (fsyncMethod=fsync) | 0.24 | s | 越小越好 |
+| p0008-odb-fsync.11: unpack 500 files (fsyncMethod=batch) | 0.1 | s | 越小越好 |
+| p0008-odb-fsync.12: unpack 500 files (fsyncMethod=writeout-only) | 0.07 | s | 越小越好 |
+| p0008-odb-fsync.13: commit 500 files (fsyncMethod=none) | 0.04 | s | 越小越好 |
+| p0008-odb-fsync.14: commit 500 files (fsyncMethod=fsync) | 0.24 | s | 越小越好 |
+| p0008-odb-fsync.15: commit 500 files (fsyncMethod=batch) | 0.11 | s | 越小越好 |
+| p0008-odb-fsync.16: commit 500 files (fsyncMethod=writeout-only) | 0.07 | s | 越小越好 |
+
+#### p0071-sort
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0071-sort.2: sort(1) unsorted | 0.2 | s | 越小越好 |
+| p0071-sort.4: sort(1) sorted | 0.09 | s | 越小越好 |
+| p0071-sort.5: sort(1) reversed | 0.13 | s | 越小越好 |
+| p0071-sort.6: string_list_sort() unsorted | 0.26 | s | 越小越好 |
+| p0071-sort.8: string_list_sort() sorted | 0.13 | s | 越小越好 |
+| p0071-sort.10: string_list_sort() reversed | 0.14 | s | 越小越好 |
+| p0071-sort.12: DEFINE_LIST_SORT unsorted | 0.24 | s | 越小越好 |
+| p0071-sort.14: DEFINE_LIST_SORT sorted | 0.1 | s | 越小越好 |
+| p0071-sort.16: DEFINE_LIST_SORT reversed | 0.11 | s | 越小越好 |
+
+#### p0090-cache-tree
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0090-cache-tree.2: no-op, clean | 0.23 | s | 越小越好 |
+| p0090-cache-tree.3: prime_cache_tree, clean | 0.33 | s | 越小越好 |
+| p0090-cache-tree.4: cache_tree_update, clean | 0.24 | s | 越小越好 |
+| p0090-cache-tree.5: no-op, invalidate 2 | 0.23 | s | 越小越好 |
+| p0090-cache-tree.6: prime_cache_tree, invalidate 2 | 0.33 | s | 越小越好 |
+| p0090-cache-tree.7: cache_tree_update, invalidate 2 | 0.29 | s | 越小越好 |
+| p0090-cache-tree.8: no-op, invalidate 50 | 0.23 | s | 越小越好 |
+| p0090-cache-tree.9: prime_cache_tree, invalidate 50 | 0.33 | s | 越小越好 |
+| p0090-cache-tree.10: cache_tree_update, invalidate 50 | 0.35 | s | 越小越好 |
+| p0090-cache-tree.11: no-op, empty | 0.23 | s | 越小越好 |
+| p0090-cache-tree.12: prime_cache_tree, empty | 0.33 | s | 越小越好 |
+| p0090-cache-tree.13: cache_tree_update, empty | 0.38 | s | 越小越好 |
+
+#### p0100-globbing
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| p0100-globbing.2: refglob((a*)^nb) against tag (a^100).t; n = 1 | 0.0 | s | 越小越好 |
+| p0100-globbing.3: refglob((a*)^nb) against tag (a^100).t; n = 2 | 0.0 | s | 越小越好 |
+| p0100-globbing.4: refglob((a*)^nb) against tag (a^100).t; n = 3 | 0.0 | s | 越小越好 |
+| p0100-globbing.5: refglob((a*)^nb) against tag (a^100).t; n = 4 | 0.0 | s | 越小越好 |
+| p0100-globbing.6: refglob((a*)^nb) against tag (a^100).t; n = 5 | 0.0 | s | 越小越好 |
+| p0100-globbing.7: refglob((a*)^nb) against tag (a^100).t; n = 6 | 0.0 | s | 越小越好 |
+| p0100-globbing.8: fileglob((a*)^nb) against file (a^100).t; n = 1 | 0.0 | s | 越小越好 |
+| p0100-globbing.9: fileglob((a*)^nb) against file (a^100).t; n = 2 | 0.0 | s | 越小越好 |
+| p0100-globbing.10: fileglob((a*)^nb) against file (a^100).t; n = 3 | 0.0 | s | 越小越好 |
+| p0100-globbing.11: fileglob((a*)^nb) against file (a^100).t; n = 4 | 0.0 | s | 越小越好 |
+| p0100-globbing.12: fileglob((a*)^nb) against file (a^100).t; n = 5 | 0.0 | s | 越小越好 |
+| p0100-globbing.13: fileglob((a*)^nb) against file (a^100).t; n = 6 | 0.0 | s | 越小越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| p0002-read-cache.1: read_cache/discard_cache 1000 times | p0002-read-cache | 0.11 | s | 越小越好 |
+| p0005-status.2: read-tree status br_ballast (4854) | p0005-status | 0.02 | s | 越小越好 |
+| p0007-write-cache.2: write_locked_index 3 times (4854 files) | p0007-write-cache | 0.01 | s | 越小越好 |
+| p0009-diff-pathspec.2: diff pathspec subtree | p0009-diff-pathspec | 0.0 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

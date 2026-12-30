@@ -208,3 +208,201 @@ bash software/Toolchain/gradle/gradle_test.sh \
 ## 10. 许可证
 
 Gradle 采用 Apache License 2.0（Gradle, Inc. 及贡献者）；容器内 OpenJDK 21（openEuler 构建）采用 GPL v2 + Classpath Exception；上游示例工程随 Gradle 源码归档分发，许可证同 Gradle。本用例自带的工程生成器、计时与解析/报告脚本为本仓库原创，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43585070178-1`（结果目录时间 2026-11-14 18:32:53 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43585070178（attempt 1）
+- 版本记录时间：`2026-11-14T10:25:51Z`
+- 版本：请求 `9.8.2` / 实际 `9.8.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：container_image openEuler 24.03 LTS SP4、gradle 9.8.2、gradle_source_release v9.8.2、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gradle/9.8.2/2026-11-14-18-32-53_43585070178-1/aarch64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### clean_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_100 | 3.868442 | s | 越小越好 |
+| clean_build_100_cps | 25.850200158099824 | classes/s | 越大越好 |
+| clean_build_100_rss | 451.422 | MiB | 越小越好 |
+
+#### clean_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_1000 | 4.770213 | s | 越小越好 |
+| clean_build_1000_cps | 209.63424484399334 | classes/s | 越大越好 |
+| clean_build_1000_rss | 466.508 | MiB | 越小越好 |
+
+#### clean_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_10000 | 8.674392 | s | 越小越好 |
+| clean_build_10000_cps | 1152.818549127132 | classes/s | 越大越好 |
+| clean_build_10000_rss | 658.664 | MiB | 越小越好 |
+
+#### incremental_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_100 | 3.718771 | s | 越小越好 |
+| incremental_build_100_cps | 26.890604449695882 | classes/s | 越大越好 |
+| incremental_build_100_rss | 443.582 | MiB | 越小越好 |
+
+#### incremental_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_1000 | 3.968577 | s | 越小越好 |
+| incremental_build_1000_cps | 251.9794878617701 | classes/s | 越大越好 |
+| incremental_build_1000_rss | 447.055 | MiB | 越小越好 |
+
+#### incremental_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_10000 | 5.770532 | s | 越小越好 |
+| incremental_build_10000_cps | 1732.9424739348121 | classes/s | 越大越好 |
+| incremental_build_10000_rss | 519.5 | MiB | 越小越好 |
+
+#### noop_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_100 | 3.367547 | s | 越小越好 |
+| noop_build_100_rss | 420.199 | MiB | 越小越好 |
+
+#### noop_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_1000 | 3.469146 | s | 越小越好 |
+| noop_build_1000_rss | 409.195 | MiB | 越小越好 |
+
+#### noop_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_10000 | 4.068319 | s | 越小越好 |
+| noop_build_10000_rss | 438.531 | MiB | 越小越好 |
+
+#### upstream_multiproject_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_multiproject_build | 7.923274 | s | 越小越好 |
+| upstream_multiproject_build_rss | 460.215 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42515235718-1`（结果目录时间 2026-11-09 03:39:58 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42515235718（attempt 1）
+- 版本记录时间：`2026-11-08T19:30:27Z`
+- 版本：请求 `9.8.2` / 实际 `9.8.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：container_image openEuler 24.03 LTS SP4、gradle 9.8.2、gradle_source_release v9.8.2、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/gradle/9.8.2/2026-11-09-03-39-58_42515235718-1/x86_64/normalized_result.json）
+
+指标总数：26 项（全部列出，无截断）
+
+#### clean_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_100 | 3.970927 | s | 越小越好 |
+| clean_build_100_cps | 25.18303660581018 | classes/s | 越大越好 |
+| clean_build_100_rss | 465.66 | MiB | 越小越好 |
+
+#### clean_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_1000 | 4.622123 | s | 越小越好 |
+| clean_build_1000_cps | 216.35079810727666 | classes/s | 越大越好 |
+| clean_build_1000_rss | 482.156 | MiB | 越小越好 |
+
+#### clean_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_build_10000 | 9.281075 | s | 越小越好 |
+| clean_build_10000_cps | 1077.4613932114546 | classes/s | 越大越好 |
+| clean_build_10000_rss | 669.055 | MiB | 越小越好 |
+
+#### incremental_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_100 | 3.670456 | s | 越小越好 |
+| incremental_build_100_cps | 27.244571246733376 | classes/s | 越大越好 |
+| incremental_build_100_rss | 450.266 | MiB | 越小越好 |
+
+#### incremental_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_1000 | 3.921704 | s | 越小越好 |
+| incremental_build_1000_cps | 254.99119770385525 | classes/s | 越大越好 |
+| incremental_build_1000_rss | 462.086 | MiB | 越小越好 |
+
+#### incremental_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_build_10000 | 5.824123 | s | 越小越好 |
+| incremental_build_10000_cps | 1716.9967049116235 | classes/s | 越大越好 |
+| incremental_build_10000_rss | 515.793 | MiB | 越小越好 |
+
+#### noop_build_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_100 | 3.369852 | s | 越小越好 |
+| noop_build_100_rss | 440.789 | MiB | 越小越好 |
+
+#### noop_build_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_1000 | 3.370253 | s | 越小越好 |
+| noop_build_1000_rss | 431.449 | MiB | 越小越好 |
+
+#### noop_build_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_build_10000 | 3.921081 | s | 越小越好 |
+| noop_build_10000_rss | 455.027 | MiB | 越小越好 |
+
+#### upstream_multiproject_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_multiproject_build | 7.728226 | s | 越小越好 |
+| upstream_multiproject_build_rss | 461.395 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

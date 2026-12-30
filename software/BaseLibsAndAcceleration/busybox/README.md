@@ -253,3 +253,157 @@ bash software/Toolchain/busybox/busybox_test.sh \
 - **单个 applet 的进程启动开销**：每场景一次进程启动（约 5–15 ms）计入墙钟，短场景中
   占比可达 5%；这是“一次 applet 调用”的真实成本，不做扣除。
 - **`optimized` 变体未实现**：选择后会立刻以 30 失败，不会静默回退。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43589824102-1`（结果目录时间 2026-11-14 19:31:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43589824102（attempt 1）
+- 版本记录时间：`2026-11-14T11:29:03Z`
+- 版本：请求 `1.38.0` / 实际 `1.38.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：awk 1.38.0 applet、busybox_applets 1.38.0 (built from the pinned source archive with the upstream defconfig)、cut 1.38.0 applet、grep 1.38.0 applet、gzip 1.38.0 applet、sed 1.38.0 applet、sha256sum 1.38.0 applet、sort 1.38.0 applet、tar 1.38.0 applet
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/busybox/1.38.0/2026-11-14-19-31-25_43589824102-1/aarch64/normalized_result.json）
+
+指标总数：28 项（全部列出，无截断）
+
+#### compression
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gzip_compress_gzip_mib_per_second | 19.931303 | MiB/s | 越大越好 |
+| gzip_compress_rss_mib | 1.805 | MiB | 越小越好 |
+| gzip_compress_wall_s | 1.13243 | s | 越小越好 |
+| tar_gzip_create_archive_entries | 16001.0 | files | 越大越好 |
+| tar_gzip_create_archive_mib_per_second | 32.976474 | MiB/s | 越大越好 |
+| tar_gzip_create_rss_mib | 1.914 | MiB | 越小越好 |
+| tar_gzip_create_wall_s | 1.619511 | s | 越小越好 |
+
+#### hashing
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256sum_hash_hash_mib_per_second | 206.811559 | MiB/s | 越大越好 |
+| sha256sum_hash_rss_mib | 1.703 | MiB | 越小越好 |
+| sha256sum_hash_wall_s | 1.964774 | s | 越小越好 |
+
+#### sorting
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_numeric_rss_mib | 47.488 | MiB | 越小越好 |
+| sort_numeric_sorted_lines | 1000000.0 | lines | 越大越好 |
+| sort_numeric_sorted_lines_per_second | 544261.524194 | lines/s | 越大越好 |
+| sort_numeric_wall_s | 1.837352 | s | 越小越好 |
+
+#### text_scan
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| grep_count_matched_lines | 87913.0 | lines | 越大越好 |
+| grep_count_rss_mib | 1.652 | MiB | 越小越好 |
+| grep_count_scan_mib_per_second | 106.232817 | MiB/s | 越大越好 |
+| grep_count_wall_s | 0.478122 | s | 越小越好 |
+
+#### text_transform
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| awk_aggregate_aggregate_mib_per_second | 184.488427 | MiB/s | 越大越好 |
+| awk_aggregate_aggregate_value | 52359531.0 | bytes | 越大越好 |
+| awk_aggregate_rss_mib | 1.703 | MiB | 越小越好 |
+| awk_aggregate_wall_s | 0.275314 | s | 越小越好 |
+| cut_fields_cut_mib_per_second | 117.453929 | MiB/s | 越大越好 |
+| cut_fields_rss_mib | 1.883 | MiB | 越小越好 |
+| cut_fields_wall_s | 0.432444 | s | 越小越好 |
+| sed_substitute_rss_mib | 1.703 | MiB | 越小越好 |
+| sed_substitute_sed_mib_per_second | 64.506119 | MiB/s | 越大越好 |
+| sed_substitute_wall_s | 0.787402 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42497106980-1`（结果目录时间 2026-11-09 00:03:22 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42497106980（attempt 1）
+- 版本记录时间：`2026-11-08T15:59:02Z`
+- 版本：请求 `1.38.0` / 实际 `1.38.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：awk 1.38.0 applet、busybox_applets 1.38.0 (built from the pinned source archive with the upstream defconfig)、cut 1.38.0 applet、grep 1.38.0 applet、gzip 1.38.0 applet、sed 1.38.0 applet、sha256sum 1.38.0 applet、sort 1.38.0 applet、tar 1.38.0 applet
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/busybox/1.38.0/2026-11-09-00-03-22_42497106980-1/x86_64/normalized_result.json）
+
+指标总数：28 项（全部列出，无截断）
+
+#### compression
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gzip_compress_gzip_mib_per_second | 21.012517 | MiB/s | 越大越好 |
+| gzip_compress_rss_mib | 2.266 | MiB | 越小越好 |
+| gzip_compress_wall_s | 1.07416 | s | 越小越好 |
+| tar_gzip_create_archive_entries | 16001.0 | files | 越大越好 |
+| tar_gzip_create_archive_mib_per_second | 36.437979 | MiB/s | 越大越好 |
+| tar_gzip_create_rss_mib | 2.441 | MiB | 越小越好 |
+| tar_gzip_create_wall_s | 1.465662 | s | 越小越好 |
+
+#### hashing
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256sum_hash_hash_mib_per_second | 1061.866218 | MiB/s | 越大越好 |
+| sha256sum_hash_rss_mib | 2.164 | MiB | 越小越好 |
+| sha256sum_hash_wall_s | 0.382664 | s | 越小越好 |
+
+#### sorting
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sort_numeric_rss_mib | 47.98 | MiB | 越小越好 |
+| sort_numeric_sorted_lines | 1000000.0 | lines | 越大越好 |
+| sort_numeric_sorted_lines_per_second | 569650.285993 | lines/s | 越大越好 |
+| sort_numeric_wall_s | 1.755463 | s | 越小越好 |
+
+#### text_scan
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| grep_count_matched_lines | 87913.0 | lines | 越大越好 |
+| grep_count_rss_mib | 2.219 | MiB | 越小越好 |
+| grep_count_scan_mib_per_second | 115.830749 | MiB/s | 越大越好 |
+| grep_count_wall_s | 0.438504 | s | 越小越好 |
+
+#### text_transform
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| awk_aggregate_aggregate_mib_per_second | 163.083149 | MiB/s | 越大越好 |
+| awk_aggregate_aggregate_value | 52359531.0 | bytes | 越大越好 |
+| awk_aggregate_rss_mib | 2.223 | MiB | 越小越好 |
+| awk_aggregate_wall_s | 0.31145 | s | 越小越好 |
+| cut_fields_cut_mib_per_second | 146.320955 | MiB/s | 越大越好 |
+| cut_fields_rss_mib | 2.438 | MiB | 越小越好 |
+| cut_fields_wall_s | 0.347129 | s | 越小越好 |
+| sed_substitute_rss_mib | 2.305 | MiB | 越小越好 |
+| sed_substitute_sed_mib_per_second | 69.728384 | MiB/s | 越大越好 |
+| sed_substitute_wall_s | 0.72843 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

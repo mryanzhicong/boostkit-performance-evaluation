@@ -158,3 +158,163 @@ PERF_REPS=5 bash software/Toolchain/typescript/typescript_test.sh \
 
 - 本用例脚本与生成的工程矩阵：随仓库许可证。
 - `fixtures/upstream/` 为 zod 3.25.76 的 `src/v3` 源码子集，MIT 许可证，原文见 `fixtures/upstream/LICENSE`；来源与 tarball SHA-256 记录在 `fixtures/upstream/ref.txt`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43584210576-1`（结果目录时间 2026-11-14 18:16:18 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43584210576（attempt 1）
+- 版本记录时间：`2026-11-14T10:14:38Z`
+- 版本：请求 `7.0.2` / 实际 `7.0.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：nodejs 22.23.4、typescript 7.0.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/typescript/7.0.2/2026-11-14-18-16-18_43584210576-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### check_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_large | 1.114983 | s | 越小越好 |
+| check_large_rss | 432.863 | MiB | 越小越好 |
+
+#### check_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_medium | 0.414238 | s | 越小越好 |
+| check_medium_rss | 67.785 | MiB | 越小越好 |
+
+#### check_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_small | 0.163862 | s | 越小越好 |
+| check_small_rss | 43.996 | MiB | 越小越好 |
+
+#### check_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_upstream | 0.263974 | s | 越小越好 |
+| check_upstream_rss | 55.738 | MiB | 越小越好 |
+
+#### emit_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| emit_medium | 0.664508 | s | 越小越好 |
+| emit_medium_rss | 213.914 | MiB | 越小越好 |
+
+#### incremental_change_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_change_medium | 0.464358 | s | 越小越好 |
+| incremental_change_medium_rss | 86.762 | MiB | 越小越好 |
+
+#### incremental_warm_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_warm_medium | 0.264006 | s | 越小越好 |
+| incremental_warm_medium_rss | 43.992 | MiB | 越小越好 |
+
+#### references_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| references_build | 0.213919 | s | 越小越好 |
+| references_build_rss | 57.477 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42534170118-1`（结果目录时间 2026-11-09 07:17:37 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42534170118（attempt 1）
+- 版本记录时间：`2026-11-08T23:15:00Z`
+- 版本：请求 `7.0.2` / 实际 `7.0.2`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：nodejs 22.23.4、typescript 7.0.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/typescript/7.0.2/2026-11-09-07-17-37_42534170118-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### check_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_large | 0.9656 | s | 越小越好 |
+| check_large_rss | 277.457 | MiB | 越小越好 |
+
+#### check_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_medium | 0.314278 | s | 越小越好 |
+| check_medium_rss | 44.727 | MiB | 越小越好 |
+
+#### check_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_small | 0.113878 | s | 越小越好 |
+| check_small_rss | 44.832 | MiB | 越小越好 |
+
+#### check_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| check_upstream | 0.314328 | s | 越小越好 |
+| check_upstream_rss | 64.469 | MiB | 越小越好 |
+
+#### emit_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| emit_medium | 0.514563 | s | 越小越好 |
+| emit_medium_rss | 52.457 | MiB | 越小越好 |
+
+#### incremental_change_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_change_medium | 0.414516 | s | 越小越好 |
+| incremental_change_medium_rss | 46.453 | MiB | 越小越好 |
+
+#### incremental_warm_medium
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_warm_medium | 0.264108 | s | 越小越好 |
+| incremental_warm_medium_rss | 44.781 | MiB | 越小越好 |
+
+#### references_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| references_build | 0.214099 | s | 越小越好 |
+| references_build_rss | 44.812 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

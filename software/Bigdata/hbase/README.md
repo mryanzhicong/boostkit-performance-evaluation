@@ -221,3 +221,77 @@ bash software/Bigdata/hbase/hbase_test.sh \
 - 本地开发机内存较小时，需要用 `HBASE_RS_HEAP` 等覆盖项缩小堆，否则 RegionServer
   无法启动；这些覆盖只用于冒烟，正式 Runner 必须使用 bdperf 默认值。
 - `optimized` 变体未实现，选择后构建阶段明确返回非零。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46837196118-1`（结果目录时间 2026-12-02 16:05:07 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46837196118（attempt 1）
+- 版本记录时间：`2026-12-02T08:00:01Z`
+- 版本：请求 `2.4.14` / 实际 `2.4.14`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：hadoop 3.3.6、hbase-performance-evaluation 2.4.14
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/hbase/2.4.14/2026-12-02-16-05-07_46837196118-1/aarch64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### pe-randomRead
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pe-randomRead/avg_latency | 0.118 | ms | 越小越好 |
+| pe-randomRead/throughput | 66778.0 | ops/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| pe-randomWrite/throughput | pe-randomWrite | 91678.776 | rows/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48591678769-1`（结果目录时间 2026-12-11 00:27:32 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48591678769（attempt 1）
+- 版本记录时间：`2026-12-10T16:22:40Z`
+- 版本：请求 `2.4.14` / 实际 `2.4.14`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：hadoop 3.3.6、hbase-performance-evaluation 2.4.14
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/hbase/2.4.14/2026-12-11-00-27-32_48591678769-1/x86_64/normalized_result.json）
+
+指标总数：3 项（全部列出，无截断）
+
+#### pe-randomRead
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pe-randomRead/avg_latency | 0.068 | ms | 越小越好 |
+| pe-randomRead/throughput | 115028.0 | ops/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| pe-randomWrite/throughput | pe-randomWrite | 110329.966 | rows/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

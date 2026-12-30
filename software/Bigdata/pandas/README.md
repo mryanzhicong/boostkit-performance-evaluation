@@ -205,3 +205,175 @@ accessible Docker daemon as well; without one the build stage exits 30.
   and scheduler noise out of the per-call value.
 - On a shared Runner other build jobs can inflate timings by 1.3–2×; a dedicated
   CI Runner should be more stable.
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43601473391-1`（结果目录时间 2026-11-14 21:59:59 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43601473391（attempt 1）
+- 版本记录时间：`2026-11-14T13:57:18Z`
+- 版本：请求 `3.1.0` / 实际 `3.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：asv_bench 3.1.0、cpython 3.12.16
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/pandas/3.1.0/2026-11-14-21-59-59_43601473391-1/aarch64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### drop_duplicates_int
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| drop_duplicates_int.peak_rss_mib | 105.941 | MiB | 越小越好 |
+| drop_duplicates_int.wall_seconds | 0.006498674 | s | 越小越好 |
+
+#### groupby_int64_overflow
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| groupby_int64_overflow.peak_rss_mib | 183.992 | MiB | 越小越好 |
+| groupby_int64_overflow.wall_seconds | 0.113495001 | s | 越小越好 |
+
+#### groupby_sort_high_cardinality
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| groupby_sort_high_cardinality.peak_rss_mib | 147.625 | MiB | 越小越好 |
+| groupby_sort_high_cardinality.wall_seconds | 0.061035658 | s | 越小越好 |
+
+#### join_single_key
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| join_single_key.peak_rss_mib | 87.039 | MiB | 越小越好 |
+| join_single_key.wall_seconds | 0.007920196 | s | 越小越好 |
+
+#### merge_asof_int
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| merge_asof_int.peak_rss_mib | 183.695 | MiB | 越小越好 |
+| merge_asof_int.wall_seconds | 0.003839913 | s | 越小越好 |
+
+#### reshape_unstack
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| reshape_unstack.peak_rss_mib | 70.691 | MiB | 越小越好 |
+| reshape_unstack.wall_seconds | 0.000729932 | s | 越小越好 |
+
+#### rolling_mean_window
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rolling_mean_window.peak_rss_mib | 72.543 | MiB | 越小越好 |
+| rolling_mean_window.wall_seconds | 0.001187995 | s | 越小越好 |
+
+#### stat_ops_frame_skew
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| stat_ops_frame_skew.peak_rss_mib | 72.934 | MiB | 越小越好 |
+| stat_ops_frame_skew.wall_seconds | 0.000439336 | s | 越小越好 |
+
+#### strings_upper
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| strings_upper.peak_rss_mib | 67.98 | MiB | 越小越好 |
+| strings_upper.wall_seconds | 0.0010091 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42524420441-1`（结果目录时间 2026-11-09 05:23:07 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42524420441（attempt 1）
+- 版本记录时间：`2026-11-08T21:19:09Z`
+- 版本：请求 `3.1.0` / 实际 `3.1.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：asv_bench 3.1.0、cpython 3.12.16
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/pandas/3.1.0/2026-11-09-05-23-07_42524420441-1/x86_64/normalized_result.json）
+
+指标总数：18 项（全部列出，无截断）
+
+#### drop_duplicates_int
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| drop_duplicates_int.peak_rss_mib | 101.848 | MiB | 越小越好 |
+| drop_duplicates_int.wall_seconds | 0.006914985 | s | 越小越好 |
+
+#### groupby_int64_overflow
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| groupby_int64_overflow.peak_rss_mib | 187.52 | MiB | 越小越好 |
+| groupby_int64_overflow.wall_seconds | 0.093024232 | s | 越小越好 |
+
+#### groupby_sort_high_cardinality
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| groupby_sort_high_cardinality.peak_rss_mib | 150.805 | MiB | 越小越好 |
+| groupby_sort_high_cardinality.wall_seconds | 0.105713708 | s | 越小越好 |
+
+#### join_single_key
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| join_single_key.peak_rss_mib | 89.902 | MiB | 越小越好 |
+| join_single_key.wall_seconds | 0.008681128 | s | 越小越好 |
+
+#### merge_asof_int
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| merge_asof_int.peak_rss_mib | 194.148 | MiB | 越小越好 |
+| merge_asof_int.wall_seconds | 0.003625983 | s | 越小越好 |
+
+#### reshape_unstack
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| reshape_unstack.peak_rss_mib | 73.586 | MiB | 越小越好 |
+| reshape_unstack.wall_seconds | 0.000857669 | s | 越小越好 |
+
+#### rolling_mean_window
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rolling_mean_window.peak_rss_mib | 75.059 | MiB | 越小越好 |
+| rolling_mean_window.wall_seconds | 0.001368008 | s | 越小越好 |
+
+#### stat_ops_frame_skew
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| stat_ops_frame_skew.peak_rss_mib | 75.363 | MiB | 越小越好 |
+| stat_ops_frame_skew.wall_seconds | 0.000408372 | s | 越小越好 |
+
+#### strings_upper
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| strings_upper.peak_rss_mib | 70.559 | MiB | 越小越好 |
+| strings_upper.wall_seconds | 0.000936614 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -158,3 +158,191 @@ bash software/Toolchain/maven/maven_test.sh \
 ## 10. 许可证
 
 Apache Maven 采用 Apache License 2.0；容器内 OpenJDK 21（openEuler 构建）采用 GPLv2 + Classpath Exception。本用例自带的工程生成器与计时/解析脚本为本仓库原创，遵循仓库既有许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43573737764-1`（结果目录时间 2026-11-14 16:31:20 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43573737764（attempt 1）
+- 版本记录时间：`2026-11-14T08:25:04Z`
+- 版本：请求 `3.10.0` / 实际 `3.10.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：container_image openEuler 24.03 LTS SP4、maven 3.10.0、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/maven/3.10.0/2026-11-14-16-31-20_43573737764-1/aarch64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### clean_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_100 | 2.066107 | s | 越小越好 |
+| clean_package_100_rss | 280.777 | MiB | 越小越好 |
+
+#### clean_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_1000 | 2.816994 | s | 越小越好 |
+| clean_package_1000_rss | 369.559 | MiB | 越小越好 |
+
+#### clean_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_10000 | 5.620052 | s | 越小越好 |
+| clean_package_10000_rss | 988.715 | MiB | 越小越好 |
+
+#### incremental_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_100 | 2.01609 | s | 越小越好 |
+| incremental_package_100_rss | 271.867 | MiB | 越小越好 |
+
+#### incremental_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_1000 | 2.767126 | s | 越小越好 |
+| incremental_package_1000_rss | 374.547 | MiB | 越小越好 |
+
+#### incremental_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_10000 | 5.470198 | s | 越小越好 |
+| incremental_package_10000_rss | 1351.371 | MiB | 越小越好 |
+
+#### maven_self_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| maven_self_build | 20.687504 | s | 越小越好 |
+| maven_self_build_rss | 1815.336 | MiB | 越小越好 |
+
+#### noop_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_100 | 1.565438 | s | 越小越好 |
+| noop_package_100_rss | 253.492 | MiB | 越小越好 |
+
+#### noop_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_1000 | 1.615506 | s | 越小越好 |
+| noop_package_1000_rss | 265.898 | MiB | 越小越好 |
+
+#### noop_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_10000 | 2.066193 | s | 越小越好 |
+| noop_package_10000_rss | 276.953 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42520917288-1`（结果目录时间 2026-11-09 04:47:13 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42520917288（attempt 1）
+- 版本记录时间：`2026-11-08T20:38:57Z`
+- 版本：请求 `3.10.0` / 实际 `3.10.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：container_image openEuler 24.03 LTS SP4、maven 3.10.0、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/maven/3.10.0/2026-11-09-04-47-13_42520917288-1/x86_64/normalized_result.json）
+
+指标总数：20 项（全部列出，无截断）
+
+#### clean_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_100 | 1.967602 | s | 越小越好 |
+| clean_package_100_rss | 266.516 | MiB | 越小越好 |
+
+#### clean_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_1000 | 2.668923 | s | 越小越好 |
+| clean_package_1000_rss | 348.074 | MiB | 越小越好 |
+
+#### clean_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| clean_package_10000 | 6.426436 | s | 越小越好 |
+| clean_package_10000_rss | 918.531 | MiB | 越小越好 |
+
+#### incremental_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_100 | 1.967312 | s | 越小越好 |
+| incremental_package_100_rss | 278.352 | MiB | 越小越好 |
+
+#### incremental_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_1000 | 2.719034 | s | 越小越好 |
+| incremental_package_1000_rss | 363.16 | MiB | 越小越好 |
+
+#### incremental_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| incremental_package_10000 | 6.526403 | s | 越小越好 |
+| incremental_package_10000_rss | 861.852 | MiB | 越小越好 |
+
+#### maven_self_build
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| maven_self_build | 18.349191 | s | 越小越好 |
+| maven_self_build_rss | 1838.641 | MiB | 越小越好 |
+
+#### noop_package_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_100 | 1.466498 | s | 越小越好 |
+| noop_package_100_rss | 249.074 | MiB | 越小越好 |
+
+#### noop_package_1000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_1000 | 1.566709 | s | 越小越好 |
+| noop_package_1000_rss | 258.387 | MiB | 越小越好 |
+
+#### noop_package_10000
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| noop_package_10000 | 2.217909 | s | 越小越好 |
+| noop_package_10000_rss | 270.578 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

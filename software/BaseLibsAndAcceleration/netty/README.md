@@ -132,3 +132,87 @@ bash software/Middleware/netty/netty_test.sh \
 ```
 
 独立入口依次执行构建、就绪探测、测试和清理，写出 `status.json`，成功时生成 `results.json` 和 `report.md`。默认清理在 `/tmp` 创建的工作目录，添加 `--keep-workdir` 可保留。使用 `--smoke` 时每档预热 64 次、测量 128 次。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`47306079259-1`（结果目录时间 2026-12-04 17:58:36 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/47306079259（attempt 1）
+- 版本记录时间：`2026-12-04T09:52:44Z`
+- 版本：请求 `4.2.21.Final` / 实际 `4.2.21.Final`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：bombardier 2.0.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/netty/4.2.21.Final/2026-12-04-17-58-36_47306079259-1/aarch64/normalized_result.json）
+
+指标总数：8 项（全部列出，无截断）
+
+#### HTTP GET c=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| c1/p50 | 0.038 | ms | 越小越好 |
+| c1/p95 | 0.095 | ms | 越小越好 |
+| c1/p99 | 0.125 | ms | 越小越好 |
+| c1/throughput | 20246.388218966837 | req/s | 越大越好 |
+
+#### HTTP GET c=32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| c32/p50 | 0.438 | ms | 越小越好 |
+| c32/p95 | 3.938 | ms | 越小越好 |
+| c32/p99 | 6.295 | ms | 越小越好 |
+| c32/throughput | 23225.67925580585 | req/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`50541000837-1`（结果目录时间 2026-12-20 08:14:34 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/50541000837（attempt 1）
+- 版本记录时间：`2026-12-20T00:13:27Z`
+- 版本：请求 `4.2.21.Final` / 实际 `4.2.21.Final`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：bombardier 2.0.2
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/netty/4.2.21.Final/2026-12-20-08-14-34_50541000837-1/x86_64/normalized_result.json）
+
+指标总数：8 项（全部列出，无截断）
+
+#### HTTP GET c=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| c1/p50 | 0.031 | ms | 越小越好 |
+| c1/p95 | 0.05 | ms | 越小越好 |
+| c1/p99 | 0.088 | ms | 越小越好 |
+| c1/throughput | 26619.523065405465 | req/s | 越大越好 |
+
+#### HTTP GET c=32
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| c32/p50 | 0.182 | ms | 越小越好 |
+| c32/p95 | 3.107 | ms | 越小越好 |
+| c32/p99 | 5.171 | ms | 越小越好 |
+| c32/throughput | 38216.59507488217 | req/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

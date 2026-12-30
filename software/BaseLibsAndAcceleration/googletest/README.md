@@ -135,3 +135,123 @@ bash software/Toolchain/googletest/googletest_test.sh --results-dir /tmp/gtest-r
   构建参数层面的必要设置，不改变被测代码。
 - 未做 PGO/LTO，编译参数固定 `-O2 -std=c++17`，便于两侧（x86_64 与 aarch64）
   与后续 optimized 变体对照。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43594528416-1`（结果目录时间 2026-11-14 20:26:42 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43594528416（attempt 1）
+- 版本记录时间：`2026-11-14T12:25:19Z`
+- 版本：请求 `1.18.0` / 实际 `1.18.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：googletest 1.18.0、system_c_compiler unpinned Runner cc/c++; the exact compiler string is recorded per run in build_info.json and results.json、system_cmake unpinned Runner cmake; the exact cmake version is recorded per run in build_info.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/googletest/1.18.0/2026-11-14-20-26-42_43594528416-1/aarch64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### assertion_loop_5m
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| assertion_loop_5m | 0.015528 | s | 越小越好 |
+| assertion_loop_5m_aps | 321998969.6032973 | assertions/s | 越大越好 |
+| assertion_loop_5m_ns_per_assert | 3.1056 | ns/assertion | 越小越好 |
+| assertion_loop_5m_rss | 11.746 | MiB | 越小越好 |
+
+#### matrix_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matrix_1k | 0.00747 | s | 越小越好 |
+| matrix_1k_rss | 11.758 | MiB | 越小越好 |
+| matrix_1k_tps | 133868.80856760376 | tests/s | 越大越好 |
+| matrix_1k_us_per_test | 7.47 | us/test | 越小越好 |
+
+#### matrix_10k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matrix_10k | 0.031579 | s | 越小越好 |
+| matrix_10k_rss | 11.758 | MiB | 越小越好 |
+| matrix_10k_tps | 316666.1388897685 | tests/s | 越大越好 |
+| matrix_10k_us_per_test | 3.1579 | us/test | 越小越好 |
+
+#### upstream_gtest_unittest
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_gtest_unittest | 0.664513 | s | 越小越好 |
+| upstream_gtest_unittest_rss | 11.758 | MiB | 越小越好 |
+| upstream_gtest_unittest_tps | 653.1098714396859 | tests/s | 越大越好 |
+| upstream_gtest_unittest_us_per_test | 1531.1359447004609 | us/test | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42514717372-1`（结果目录时间 2026-11-09 03:26:30 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42514717372（attempt 1）
+- 版本记录时间：`2026-11-08T19:24:12Z`
+- 版本：请求 `1.18.0` / 实际 `1.18.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：googletest 1.18.0、system_c_compiler unpinned Runner cc/c++; the exact compiler string is recorded per run in build_info.json and results.json、system_cmake unpinned Runner cmake; the exact cmake version is recorded per run in build_info.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/googletest/1.18.0/2026-11-09-03-26-30_42514717372-1/x86_64/normalized_result.json）
+
+指标总数：16 项（全部列出，无截断）
+
+#### assertion_loop_5m
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| assertion_loop_5m | 0.015614 | s | 越小越好 |
+| assertion_loop_5m_aps | 320225438.70885104 | assertions/s | 越大越好 |
+| assertion_loop_5m_ns_per_assert | 3.1228 | ns/assertion | 越小越好 |
+| assertion_loop_5m_rss | 12.465 | MiB | 越小越好 |
+
+#### matrix_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matrix_1k | 0.007536 | s | 越小越好 |
+| matrix_1k_rss | 12.508 | MiB | 越小越好 |
+| matrix_1k_tps | 132696.3906581741 | tests/s | 越大越好 |
+| matrix_1k_us_per_test | 7.536 | us/test | 越小越好 |
+
+#### matrix_10k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| matrix_10k | 0.063772 | s | 越小越好 |
+| matrix_10k_rss | 12.594 | MiB | 越小越好 |
+| matrix_10k_tps | 156808.63074703634 | tests/s | 越大越好 |
+| matrix_10k_us_per_test | 6.377199999999999 | us/test | 越小越好 |
+
+#### upstream_gtest_unittest
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_gtest_unittest | 1.416408 | s | 越小越好 |
+| upstream_gtest_unittest_rss | 12.516 | MiB | 越小越好 |
+| upstream_gtest_unittest_tps | 306.40888783457876 | tests/s | 越大越好 |
+| upstream_gtest_unittest_us_per_test | 3263.6129032258063 | us/test | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

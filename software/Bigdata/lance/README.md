@@ -164,3 +164,639 @@ bash software/AI/lance/lance_test.sh \
 ```
 
 独立入口依次构建、检查、测试、停止容器，并在结果目录写出 `results.json`、`status.json` 和 `report.md`。数据与构建目录默认位于 `/home/runner/boostkit-perf/lance/local-<运行 ID>/`；正常结束后清理该私有目录。需要检查源码或中间数据时添加 `--keep-workdir`。Framework 分阶段调用时，目录由 Framework 分配，脚本不会清理 Framework 管理的目录。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`42801897757-1`（结果目录时间 2026-11-10 19:49:11 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42801897757（attempt 1）
+- 版本记录时间：`2026-11-10T11:43:42Z`
+- 版本：请求 `13.0.0` / 实际 `13.0.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：lance_sift 13.0.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/lance/13.0.0/2026-11-10-19-49-11_42801897757-1/aarch64/normalized_result.json）
+
+指标总数：84 项（全部列出，无截断）
+
+#### nprobes=1,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=1/mean_query_time | 0.0015195670127868652 | s | 越小越好 |
+| nprobes=1,refine_factor=1/recall_at_1 | 0.292 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=10/mean_query_time | 0.001930102825164795 | s | 越小越好 |
+| nprobes=1,refine_factor=10/recall_at_1 | 0.498 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=20/mean_query_time | 0.0020208334922790527 | s | 越小越好 |
+| nprobes=1,refine_factor=20/recall_at_1 | 0.513 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=30/mean_query_time | 0.002160318374633789 | s | 越小越好 |
+| nprobes=1,refine_factor=30/recall_at_1 | 0.516 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=40/mean_query_time | 0.0022696537971496583 | s | 越小越好 |
+| nprobes=1,refine_factor=40/recall_at_1 | 0.518 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=50/mean_query_time | 0.002382093906402588 | s | 越小越好 |
+| nprobes=1,refine_factor=50/recall_at_1 | 0.518 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=none/mean_query_time | 0.0011963090896606446 | s | 越小越好 |
+| nprobes=1,refine_factor=none/recall_at_1 | 0.292 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=1/mean_query_time | 0.0019693052768707275 | s | 越小越好 |
+| nprobes=10,refine_factor=1/recall_at_1 | 0.457 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=10/mean_query_time | 0.0023624985218048096 | s | 越小越好 |
+| nprobes=10,refine_factor=10/recall_at_1 | 0.875 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=20/mean_query_time | 0.0025457191467285157 | s | 越小越好 |
+| nprobes=10,refine_factor=20/recall_at_1 | 0.939 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=30/mean_query_time | 0.002643014430999756 | s | 越小越好 |
+| nprobes=10,refine_factor=30/recall_at_1 | 0.956 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=40/mean_query_time | 0.0028292293548583983 | s | 越小越好 |
+| nprobes=10,refine_factor=40/recall_at_1 | 0.965 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=50/mean_query_time | 0.003100783109664917 | s | 越小越好 |
+| nprobes=10,refine_factor=50/recall_at_1 | 0.969 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=none/mean_query_time | 0.0017249531745910645 | s | 越小越好 |
+| nprobes=10,refine_factor=none/recall_at_1 | 0.457 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=1/mean_query_time | 0.002818389654159546 | s | 越小越好 |
+| nprobes=25,refine_factor=1/recall_at_1 | 0.457 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=10/mean_query_time | 0.003396106719970703 | s | 越小越好 |
+| nprobes=25,refine_factor=10/recall_at_1 | 0.886 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=20/mean_query_time | 0.003625671625137329 | s | 越小越好 |
+| nprobes=25,refine_factor=20/recall_at_1 | 0.954 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=30/mean_query_time | 0.003464984655380249 | s | 越小越好 |
+| nprobes=25,refine_factor=30/recall_at_1 | 0.972 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=40/mean_query_time | 0.0038824007511138914 | s | 越小越好 |
+| nprobes=25,refine_factor=40/recall_at_1 | 0.98 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=50/mean_query_time | 0.003854968547821045 | s | 越小越好 |
+| nprobes=25,refine_factor=50/recall_at_1 | 0.984 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=none/mean_query_time | 0.0026276662349700927 | s | 越小越好 |
+| nprobes=25,refine_factor=none/recall_at_1 | 0.457 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=1/mean_query_time | 0.004628368139266968 | s | 越小越好 |
+| nprobes=50,refine_factor=1/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=10/mean_query_time | 0.0045033273696899415 | s | 越小越好 |
+| nprobes=50,refine_factor=10/recall_at_1 | 0.887 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=20/mean_query_time | 0.004774497032165527 | s | 越小越好 |
+| nprobes=50,refine_factor=20/recall_at_1 | 0.955 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=30/mean_query_time | 0.004949287891387939 | s | 越小越好 |
+| nprobes=50,refine_factor=30/recall_at_1 | 0.972 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=40/mean_query_time | 0.005218713998794556 | s | 越小越好 |
+| nprobes=50,refine_factor=40/recall_at_1 | 0.981 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=50/mean_query_time | 0.00519233250617981 | s | 越小越好 |
+| nprobes=50,refine_factor=50/recall_at_1 | 0.985 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=none/mean_query_time | 0.0039202656745910645 | s | 越小越好 |
+| nprobes=50,refine_factor=none/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=1/mean_query_time | 0.005577839851379394 | s | 越小越好 |
+| nprobes=75,refine_factor=1/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=10/mean_query_time | 0.005930812120437622 | s | 越小越好 |
+| nprobes=75,refine_factor=10/recall_at_1 | 0.887 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=20/mean_query_time | 0.00590269684791565 | s | 越小越好 |
+| nprobes=75,refine_factor=20/recall_at_1 | 0.955 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=30/mean_query_time | 0.005865614891052246 | s | 越小越好 |
+| nprobes=75,refine_factor=30/recall_at_1 | 0.972 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=40/mean_query_time | 0.006023402690887451 | s | 越小越好 |
+| nprobes=75,refine_factor=40/recall_at_1 | 0.981 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=50/mean_query_time | 0.006227850198745727 | s | 越小越好 |
+| nprobes=75,refine_factor=50/recall_at_1 | 0.985 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=none/mean_query_time | 0.005082948446273804 | s | 越小越好 |
+| nprobes=75,refine_factor=none/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=1/mean_query_time | 0.006814402341842651 | s | 越小越好 |
+| nprobes=100,refine_factor=1/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=10/mean_query_time | 0.006942281246185303 | s | 越小越好 |
+| nprobes=100,refine_factor=10/recall_at_1 | 0.887 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=20/mean_query_time | 0.00711117172241211 | s | 越小越好 |
+| nprobes=100,refine_factor=20/recall_at_1 | 0.955 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=30/mean_query_time | 0.007189110517501831 | s | 越小越好 |
+| nprobes=100,refine_factor=30/recall_at_1 | 0.972 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=40/mean_query_time | 0.007342884778976441 | s | 越小越好 |
+| nprobes=100,refine_factor=40/recall_at_1 | 0.981 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=50/mean_query_time | 0.007522245645523071 | s | 越小越好 |
+| nprobes=100,refine_factor=50/recall_at_1 | 0.985 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=none/mean_query_time | 0.006325868129730225 | s | 越小越好 |
+| nprobes=100,refine_factor=none/recall_at_1 | 0.458 | ratio | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42409336909-1`（结果目录时间 2026-11-08 04:43:19 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42409336909（attempt 1）
+- 版本记录时间：`2026-11-07T20:22:31Z`
+- 版本：请求 `13.0.0` / 实际 `13.0.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：lance_sift 13.0.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/lance/13.0.0/2026-11-08-04-43-19_42409336909-1/x86_64/normalized_result.json）
+
+指标总数：84 项（全部列出，无截断）
+
+#### nprobes=1,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=1/mean_query_time | 0.00122989821434021 | s | 越小越好 |
+| nprobes=1,refine_factor=1/recall_at_1 | 0.289 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=10/mean_query_time | 0.0013705015182495118 | s | 越小越好 |
+| nprobes=1,refine_factor=10/recall_at_1 | 0.479 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=20/mean_query_time | 0.0013538064956665039 | s | 越小越好 |
+| nprobes=1,refine_factor=20/recall_at_1 | 0.492 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=30/mean_query_time | 0.0013089995384216308 | s | 越小越好 |
+| nprobes=1,refine_factor=30/recall_at_1 | 0.496 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=40/mean_query_time | 0.0013406226634979249 | s | 越小越好 |
+| nprobes=1,refine_factor=40/recall_at_1 | 0.496 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=50/mean_query_time | 0.0014215428829193115 | s | 越小越好 |
+| nprobes=1,refine_factor=50/recall_at_1 | 0.499 | ratio | 越大越好 |
+
+#### nprobes=1,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=1,refine_factor=none/mean_query_time | 0.0010795209407806396 | s | 越小越好 |
+| nprobes=1,refine_factor=none/recall_at_1 | 0.289 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=1/mean_query_time | 0.0015138669013977052 | s | 越小越好 |
+| nprobes=10,refine_factor=1/recall_at_1 | 0.455 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=10/mean_query_time | 0.0015335733890533448 | s | 越小越好 |
+| nprobes=10,refine_factor=10/recall_at_1 | 0.867 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=20/mean_query_time | 0.0015966274738311768 | s | 越小越好 |
+| nprobes=10,refine_factor=20/recall_at_1 | 0.928 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=30/mean_query_time | 0.0016234753131866455 | s | 越小越好 |
+| nprobes=10,refine_factor=30/recall_at_1 | 0.947 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=40/mean_query_time | 0.0018463349342346192 | s | 越小越好 |
+| nprobes=10,refine_factor=40/recall_at_1 | 0.959 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=50/mean_query_time | 0.00230857253074646 | s | 越小越好 |
+| nprobes=10,refine_factor=50/recall_at_1 | 0.964 | ratio | 越大越好 |
+
+#### nprobes=10,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=10,refine_factor=none/mean_query_time | 0.0012049386501312256 | s | 越小越好 |
+| nprobes=10,refine_factor=none/recall_at_1 | 0.455 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=1/mean_query_time | 0.0023599042892456057 | s | 越小越好 |
+| nprobes=25,refine_factor=1/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=10/mean_query_time | 0.0026242117881774903 | s | 越小越好 |
+| nprobes=25,refine_factor=10/recall_at_1 | 0.885 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=20/mean_query_time | 0.002624452590942383 | s | 越小越好 |
+| nprobes=25,refine_factor=20/recall_at_1 | 0.953 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=30/mean_query_time | 0.002522761821746826 | s | 越小越好 |
+| nprobes=25,refine_factor=30/recall_at_1 | 0.973 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=40/mean_query_time | 0.0025836198329925535 | s | 越小越好 |
+| nprobes=25,refine_factor=40/recall_at_1 | 0.987 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=50/mean_query_time | 0.0026563000679016113 | s | 越小越好 |
+| nprobes=25,refine_factor=50/recall_at_1 | 0.993 | ratio | 越大越好 |
+
+#### nprobes=25,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=25,refine_factor=none/mean_query_time | 0.0019903056621551514 | s | 越小越好 |
+| nprobes=25,refine_factor=none/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=1/mean_query_time | 0.00318346381187439 | s | 越小越好 |
+| nprobes=50,refine_factor=1/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=10/mean_query_time | 0.0031737141609191897 | s | 越小越好 |
+| nprobes=50,refine_factor=10/recall_at_1 | 0.885 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=20/mean_query_time | 0.003340775728225708 | s | 越小越好 |
+| nprobes=50,refine_factor=20/recall_at_1 | 0.953 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=30/mean_query_time | 0.0034741928577423095 | s | 越小越好 |
+| nprobes=50,refine_factor=30/recall_at_1 | 0.973 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=40/mean_query_time | 0.0036256492137908937 | s | 越小越好 |
+| nprobes=50,refine_factor=40/recall_at_1 | 0.987 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=50/mean_query_time | 0.003533083438873291 | s | 越小越好 |
+| nprobes=50,refine_factor=50/recall_at_1 | 0.993 | ratio | 越大越好 |
+
+#### nprobes=50,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=50,refine_factor=none/mean_query_time | 0.0025994510650634768 | s | 越小越好 |
+| nprobes=50,refine_factor=none/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=1/mean_query_time | 0.00405472469329834 | s | 越小越好 |
+| nprobes=75,refine_factor=1/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=10/mean_query_time | 0.003950880527496338 | s | 越小越好 |
+| nprobes=75,refine_factor=10/recall_at_1 | 0.885 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=20/mean_query_time | 0.0038808276653289793 | s | 越小越好 |
+| nprobes=75,refine_factor=20/recall_at_1 | 0.953 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=30/mean_query_time | 0.003869875192642212 | s | 越小越好 |
+| nprobes=75,refine_factor=30/recall_at_1 | 0.973 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=40/mean_query_time | 0.004033694505691529 | s | 越小越好 |
+| nprobes=75,refine_factor=40/recall_at_1 | 0.987 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=50/mean_query_time | 0.004145896911621093 | s | 越小越好 |
+| nprobes=75,refine_factor=50/recall_at_1 | 0.993 | ratio | 越大越好 |
+
+#### nprobes=75,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=75,refine_factor=none/mean_query_time | 0.003336729288101196 | s | 越小越好 |
+| nprobes=75,refine_factor=none/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=1
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=1/mean_query_time | 0.004389755725860596 | s | 越小越好 |
+| nprobes=100,refine_factor=1/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=10
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=10/mean_query_time | 0.004751595020294189 | s | 越小越好 |
+| nprobes=100,refine_factor=10/recall_at_1 | 0.885 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=20/mean_query_time | 0.004683312892913819 | s | 越小越好 |
+| nprobes=100,refine_factor=20/recall_at_1 | 0.953 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=30
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=30/mean_query_time | 0.004860017538070679 | s | 越小越好 |
+| nprobes=100,refine_factor=30/recall_at_1 | 0.973 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=40
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=40/mean_query_time | 0.004982337951660156 | s | 越小越好 |
+| nprobes=100,refine_factor=40/recall_at_1 | 0.987 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=50
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=50/mean_query_time | 0.005027457714080811 | s | 越小越好 |
+| nprobes=100,refine_factor=50/recall_at_1 | 0.993 | ratio | 越大越好 |
+
+#### nprobes=100,refine_factor=none
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| nprobes=100,refine_factor=none/mean_query_time | 0.004188713550567627 | s | 越小越好 |
+| nprobes=100,refine_factor=none/recall_at_1 | 0.46 | ratio | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

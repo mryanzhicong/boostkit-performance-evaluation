@@ -162,3 +162,155 @@ Scala 3（`scala3-compiler`、`scala3-library`）使用 Apache License 2.0；
 容器内 OpenJDK 21（openEuler 构建）使用 GPLv2 + Classpath Exception。本用例只下载、安装并
 运行这些官方发行版，不修改其源码，仓库中只包含用例脚本与确定性生成的源码语料
 （语料由本用例脚本生成，无第三方代码）。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43596237351-1`（结果目录时间 2026-11-14 20:50:08 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43596237351（attempt 1）
+- 版本记录时间：`2026-11-14T12:47:26Z`
+- 版本：请求 `3.10.0` / 实际 `3.10.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：container_image openEuler 24.03 LTS SP4、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)、scala 3.10.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scala/3.10.0/2026-11-14-20-50-08_43596237351-1/aarch64/normalized_result.json）
+
+指标总数：17 项（全部列出，无截断）
+
+#### compile_20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_20__classes_per_second | 9.022909 | classes/s | 越大越好 |
+| compile_20__peak_rss_mib | 301.922 | MiB | 越小越好 |
+| compile_20__wall_seconds | 2.21658 | s | 越小越好 |
+
+#### compile_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_100__classes_per_second | 34.877804 | classes/s | 越大越好 |
+| compile_100__peak_rss_mib | 413.102 | MiB | 越小越好 |
+| compile_100__wall_seconds | 2.867153 | s | 越小越好 |
+
+#### compile_300
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_300__classes_per_second | 73.738899 | classes/s | 越大越好 |
+| compile_300__peak_rss_mib | 474.113 | MiB | 越小越好 |
+| compile_300__wall_seconds | 4.068409 | s | 越小越好 |
+
+#### pipeline_compile_and_run
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pipeline_compile_and_run__peak_rss_mib | 404.508 | MiB | 越小越好 |
+| pipeline_compile_and_run__wall_seconds | 3.017293 | s | 越小越好 |
+
+#### run_arith
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_arith__peak_rss_mib | 73.918 | MiB | 越小越好 |
+| run_arith__wall_seconds | 0.364048 | s | 越小越好 |
+
+#### run_collections
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_collections__peak_rss_mib | 161.34 | MiB | 越小越好 |
+| run_collections__wall_seconds | 0.564315 | s | 越小越好 |
+
+#### run_strings
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_strings__peak_rss_mib | 711.922 | MiB | 越小越好 |
+| run_strings__wall_seconds | 1.114927 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42531085133-1`（结果目录时间 2026-11-09 06:42:22 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42531085133（attempt 1）
+- 版本记录时间：`2026-11-08T22:38:55Z`
+- 版本：请求 `3.10.0` / 实际 `3.10.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：container_image openEuler 24.03 LTS SP4、openjdk java-21-openjdk-21.0.12.8-4.oe2403sp4 (openEuler 24.03 LTS SP4)、scala 3.10.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/scala/3.10.0/2026-11-09-06-42-22_42531085133-1/x86_64/normalized_result.json）
+
+指标总数：17 项（全部列出，无截断）
+
+#### compile_20
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_20__classes_per_second | 10.16459 | classes/s | 越大越好 |
+| compile_20__peak_rss_mib | 300.836 | MiB | 越小越好 |
+| compile_20__wall_seconds | 1.967615 | s | 越小越好 |
+
+#### compile_100
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_100__classes_per_second | 37.472018 | classes/s | 越大越好 |
+| compile_100__peak_rss_mib | 374.875 | MiB | 越小越好 |
+| compile_100__wall_seconds | 2.668658 | s | 越小越好 |
+
+#### compile_300
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compile_300__classes_per_second | 79.542535 | classes/s | 越大越好 |
+| compile_300__peak_rss_mib | 502.477 | MiB | 越小越好 |
+| compile_300__wall_seconds | 3.771567 | s | 越小越好 |
+
+#### pipeline_compile_and_run
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pipeline_compile_and_run__peak_rss_mib | 384.398 | MiB | 越小越好 |
+| pipeline_compile_and_run__wall_seconds | 2.769026 | s | 越小越好 |
+
+#### run_arith
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_arith__peak_rss_mib | 53.969 | MiB | 越小越好 |
+| run_arith__wall_seconds | 0.264188 | s | 越小越好 |
+
+#### run_collections
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_collections__peak_rss_mib | 159.008 | MiB | 越小越好 |
+| run_collections__wall_seconds | 0.564761 | s | 越小越好 |
+
+#### run_strings
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| run_strings__peak_rss_mib | 739.148 | MiB | 越小越好 |
+| run_strings__wall_seconds | 1.166028 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

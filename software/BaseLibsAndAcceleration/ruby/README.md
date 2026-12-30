@@ -135,3 +135,287 @@ work 目录；CI 取消任务残留的旧容器可用 `sweep_ruby_stale_containe
 
 Ruby 采用 Ruby License / BSD-2-Clause 双许可（见源码包 `COPYING`）；本目录自写的
 benchmark 脚本与适配脚本跟随仓库既有用例的 MIT 许可。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43597402939-1`（结果目录时间 2026-11-14 21:04:35 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43597402939（attempt 1）
+- 版本记录时间：`2026-11-14T13:02:41Z`
+- 版本：请求 `4.0.9` / 实际 `4.0.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：ruby 4.0.9
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/ruby/4.0.9/2026-11-14-21-04-35_43597402939-1/aarch64/normalized_result.json）
+
+指标总数：34 项（全部列出，无截断）
+
+#### arith_float_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_large | 0.915791 | s | 越小越好 |
+| arith_float_large_rss | 9.133 | MiB | 越小越好 |
+
+#### arith_float_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_small | 0.264676 | s | 越小越好 |
+| arith_float_small_rss | 9.129 | MiB | 越小越好 |
+
+#### arith_int_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_large | 0.615154 | s | 越小越好 |
+| arith_int_large_rss | 9.133 | MiB | 越小越好 |
+
+#### arith_int_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_small | 0.214998 | s | 越小越好 |
+| arith_int_small_rss | 9.133 | MiB | 越小越好 |
+
+#### array_sort_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_sort_large | 0.164734 | s | 越小越好 |
+| array_sort_large_rss | 18.129 | MiB | 越小越好 |
+
+#### array_sort_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_sort_small | 0.064438 | s | 越小越好 |
+| array_sort_small_rss | 12.129 | MiB | 越小越好 |
+
+#### block_yield_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| block_yield_large | 0.465284 | s | 越小越好 |
+| block_yield_large_rss | 9.133 | MiB | 越小越好 |
+
+#### block_yield_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| block_yield_small | 0.164897 | s | 越小越好 |
+| block_yield_small_rss | 9.129 | MiB | 越小越好 |
+
+#### hash_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hash_ops_large | 1.265907 | s | 越小越好 |
+| hash_ops_large_rss | 139.625 | MiB | 越小越好 |
+
+#### hash_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hash_ops_small | 0.314746 | s | 越小越好 |
+| hash_ops_small_rss | 39.133 | MiB | 越小越好 |
+
+#### method_calls_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| method_calls_large | 0.715282 | s | 越小越好 |
+| method_calls_large_rss | 9.137 | MiB | 越小越好 |
+
+#### method_calls_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| method_calls_small | 0.214616 | s | 越小越好 |
+| method_calls_small_rss | 9.133 | MiB | 越小越好 |
+
+#### regex_subst_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| regex_subst_large | 0.114874 | s | 越小越好 |
+| regex_subst_large_rss | 21.133 | MiB | 越小越好 |
+
+#### regex_subst_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| regex_subst_small | 0.064579 | s | 越小越好 |
+| regex_subst_small_rss | 12.133 | MiB | 越小越好 |
+
+#### string_concat_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_concat_large | 0.214974 | s | 越小越好 |
+| string_concat_large_rss | 21.129 | MiB | 越小越好 |
+
+#### string_concat_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_concat_small | 0.114515 | s | 越小越好 |
+| string_concat_small_rss | 12.133 | MiB | 越小越好 |
+
+#### upstream_benchmark
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark | 0.064801 | s | 越小越好 |
+| upstream_benchmark_rss | 12.129 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42529174024-1`（结果目录时间 2026-11-09 06:20:10 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42529174024（attempt 1）
+- 版本记录时间：`2026-11-08T22:16:37Z`
+- 版本：请求 `4.0.9` / 实际 `4.0.9`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：ruby 4.0.9
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/ruby/4.0.9/2026-11-09-06-20-10_42529174024-1/x86_64/normalized_result.json）
+
+指标总数：34 项（全部列出，无截断）
+
+#### arith_float_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_large | 0.7159 | s | 越小越好 |
+| arith_float_large_rss | 9.695 | MiB | 越小越好 |
+
+#### arith_float_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_float_small | 0.214872 | s | 越小越好 |
+| arith_float_small_rss | 9.598 | MiB | 越小越好 |
+
+#### arith_int_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_large | 0.465318 | s | 越小越好 |
+| arith_int_large_rss | 9.613 | MiB | 越小越好 |
+
+#### arith_int_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| arith_int_small | 0.164718 | s | 越小越好 |
+| arith_int_small_rss | 9.758 | MiB | 越小越好 |
+
+#### array_sort_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_sort_large | 0.164735 | s | 越小越好 |
+| array_sort_large_rss | 18.695 | MiB | 越小越好 |
+
+#### array_sort_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| array_sort_small | 0.064544 | s | 越小越好 |
+| array_sort_small_rss | 12.582 | MiB | 越小越好 |
+
+#### block_yield_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| block_yield_large | 0.365126 | s | 越小越好 |
+| block_yield_large_rss | 9.551 | MiB | 越小越好 |
+
+#### block_yield_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| block_yield_small | 0.164748 | s | 越小越好 |
+| block_yield_small_rss | 9.605 | MiB | 越小越好 |
+
+#### hash_ops_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hash_ops_large | 0.916262 | s | 越小越好 |
+| hash_ops_large_rss | 140.164 | MiB | 越小越好 |
+
+#### hash_ops_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| hash_ops_small | 0.214904 | s | 越小越好 |
+| hash_ops_small_rss | 42.543 | MiB | 越小越好 |
+
+#### method_calls_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| method_calls_large | 0.51543 | s | 越小越好 |
+| method_calls_large_rss | 9.566 | MiB | 越小越好 |
+
+#### method_calls_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| method_calls_small | 0.164756 | s | 越小越好 |
+| method_calls_small_rss | 9.488 | MiB | 越小越好 |
+
+#### regex_subst_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| regex_subst_large | 0.114706 | s | 越小越好 |
+| regex_subst_large_rss | 21.566 | MiB | 越小越好 |
+
+#### regex_subst_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| regex_subst_small | 0.064517 | s | 越小越好 |
+| regex_subst_small_rss | 12.551 | MiB | 越小越好 |
+
+#### string_concat_large
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_concat_large | 0.164816 | s | 越小越好 |
+| string_concat_large_rss | 21.617 | MiB | 越小越好 |
+
+#### string_concat_small
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| string_concat_small | 0.114714 | s | 越小越好 |
+| string_concat_small_rss | 12.641 | MiB | 越小越好 |
+
+#### upstream_benchmark
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_benchmark | 0.064546 | s | 越小越好 |
+| upstream_benchmark_rss | 12.617 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

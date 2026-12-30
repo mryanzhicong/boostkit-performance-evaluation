@@ -279,3 +279,135 @@ build 9 s、start 9 s、test 96 s、stop 1 s、finalize 1 s（`final6` 为 9/10/
 8. **构建参数固定**：`-O2 -DNDEBUG` 固化在 `common.sh`，两架构相同；不追加
    `-march=native`，因此结果反映通用编译产物，而不是本机极限值。APR-util 1.6.5 的
    expat 使用源码包自带副本，两架构一致。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43595052403-1`（结果目录时间 2026-11-14 20:36:12 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43595052403（attempt 1）
+- 版本记录时间：`2026-11-14T12:32:48Z`
+- 版本：请求 `1.6.5` / 实际 `1.6.5`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：apr_library 1.7.5 (static library built from the pinned source archive)、apr_util_library 1.6.5 (static library built from the pinned source archive)、base64_bench case-owned harness that only uses public APR-util base64 APIs、upstream_testall test/testall from the pinned 1.6.5 source archive (portable module set)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/apr-util/1.6.5/2026-11-14-20-36-12_43595052403-1/aarch64/normalized_result.json）
+
+指标总数：27 项（全部列出，无截断）
+
+#### base64_decode
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| base64_decode_1kib_mib_per_second | 909.969774 | MiB/s | 越大越好 |
+| base64_decode_1kib_rss_mib | 1.285 | MiB | 越小越好 |
+| base64_decode_1kib_wall_s | 0.858545 | s | 越小越好 |
+| base64_decode_1mib_mib_per_second | 905.179095 | MiB/s | 越大越好 |
+| base64_decode_1mib_rss_mib | 5.902 | MiB | 越小越好 |
+| base64_decode_1mib_wall_s | 0.883803 | s | 越小越好 |
+| base64_decode_64b_mib_per_second | 886.220315 | MiB/s | 越大越好 |
+| base64_decode_64b_rss_mib | 1.289 | MiB | 越小越好 |
+| base64_decode_64b_wall_s | 1.101941 | s | 越小越好 |
+| base64_decode_64kib_mib_per_second | 909.363387 | MiB/s | 越大越好 |
+| base64_decode_64kib_rss_mib | 1.617 | MiB | 越小越好 |
+| base64_decode_64kib_wall_s | 1.030941 | s | 越小越好 |
+
+#### base64_encode
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| base64_encode_1kib_mib_per_second | 1881.688575 | MiB/s | 越大越好 |
+| base64_encode_1kib_rss_mib | 1.285 | MiB | 越小越好 |
+| base64_encode_1kib_wall_s | 0.518982 | s | 越小越好 |
+| base64_encode_1mib_mib_per_second | 1888.743561 | MiB/s | 越大越好 |
+| base64_encode_1mib_rss_mib | 4.57 | MiB | 越小越好 |
+| base64_encode_1mib_wall_s | 0.635343 | s | 越小越好 |
+| base64_encode_64b_mib_per_second | 1779.354649 | MiB/s | 越大越好 |
+| base64_encode_64b_rss_mib | 1.289 | MiB | 越小越好 |
+| base64_encode_64b_wall_s | 0.686037 | s | 越小越好 |
+| base64_encode_64kib_mib_per_second | 1892.622683 | MiB/s | 越大越好 |
+| base64_encode_64kib_rss_mib | 1.555 | MiB | 越小越好 |
+| base64_encode_64kib_wall_s | 0.792551 | s | 越小越好 |
+
+#### upstream_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_testall_rss_mib | 2.801 | MiB | 越小越好 |
+| upstream_testall_tests_passed | 19.0 | modules | 越大越好 |
+| upstream_testall_wall_s | 12.234017 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42495891161-1`（结果目录时间 2026-11-08 23:46:38 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42495891161（attempt 1）
+- 版本记录时间：`2026-11-08T15:43:17Z`
+- 版本：请求 `1.6.5` / 实际 `1.6.5`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：apr_library 1.7.5 (static library built from the pinned source archive)、apr_util_library 1.6.5 (static library built from the pinned source archive)、base64_bench case-owned harness that only uses public APR-util base64 APIs、upstream_testall test/testall from the pinned 1.6.5 source archive (portable module set)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/apr-util/1.6.5/2026-11-08-23-46-38_42495891161-1/x86_64/normalized_result.json）
+
+指标总数：27 项（全部列出，无截断）
+
+#### base64_decode
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| base64_decode_1kib_mib_per_second | 941.059841 | MiB/s | 越大越好 |
+| base64_decode_1kib_rss_mib | 1.828 | MiB | 越小越好 |
+| base64_decode_1kib_wall_s | 0.830181 | s | 越小越好 |
+| base64_decode_1mib_mib_per_second | 940.614315 | MiB/s | 越大越好 |
+| base64_decode_1mib_rss_mib | 6.379 | MiB | 越小越好 |
+| base64_decode_1mib_wall_s | 0.850508 | s | 越小越好 |
+| base64_decode_64b_mib_per_second | 958.874149 | MiB/s | 越大越好 |
+| base64_decode_64b_rss_mib | 1.82 | MiB | 越小越好 |
+| base64_decode_64b_wall_s | 1.018447 | s | 越小越好 |
+| base64_decode_64kib_mib_per_second | 944.345561 | MiB/s | 越大越好 |
+| base64_decode_64kib_rss_mib | 2.172 | MiB | 越小越好 |
+| base64_decode_64kib_wall_s | 0.992751 | s | 越小越好 |
+
+#### base64_encode
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| base64_encode_1kib_mib_per_second | 1680.601949 | MiB/s | 越大越好 |
+| base64_encode_1kib_rss_mib | 1.797 | MiB | 越小越好 |
+| base64_encode_1kib_wall_s | 0.581079 | s | 越小越好 |
+| base64_encode_1mib_mib_per_second | 1613.490936 | MiB/s | 越大越好 |
+| base64_encode_1mib_rss_mib | 5.07 | MiB | 越小越好 |
+| base64_encode_1mib_wall_s | 0.743729 | s | 越小越好 |
+| base64_encode_64b_mib_per_second | 1545.911993 | MiB/s | 越大越好 |
+| base64_encode_64b_rss_mib | 1.828 | MiB | 越小越好 |
+| base64_encode_64b_wall_s | 0.789633 | s | 越小越好 |
+| base64_encode_64kib_mib_per_second | 1627.450534 | MiB/s | 越大越好 |
+| base64_encode_64kib_rss_mib | 2.094 | MiB | 越小越好 |
+| base64_encode_64kib_wall_s | 0.921687 | s | 越小越好 |
+
+#### upstream_suite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_testall_rss_mib | 3.297 | MiB | 越小越好 |
+| upstream_testall_tests_passed | 19.0 | modules | 越大越好 |
+| upstream_testall_wall_s | 12.26298 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

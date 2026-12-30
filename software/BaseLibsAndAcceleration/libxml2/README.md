@@ -129,3 +129,115 @@ bash software/Toolchain/libxml2/libxml2_test.sh --results-dir /tmp/libxml2-resul
   `Total N tests, no errors` 汇总行。
 - 手册建议的固定 XML 解析与 `xmllint --repeat` 均已覆盖；`--repeat` 固定
   100 次以降低进程启动开销占比。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43590481425-1`（结果目录时间 2026-11-14 19:36:31 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43590481425（attempt 1）
+- 版本记录时间：`2026-11-14T11:34:24Z`
+- 版本：请求 `2.15.4` / 实际 `2.15.4`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：libxml2 2.15.4、system_c_compiler unpinned Runner cc; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/libxml2/2.15.4/2026-11-14-19-36-31_43590481425-1/aarch64/normalized_result.json）
+
+指标总数：30 项（全部列出，无截断）
+
+#### upstream_runsuite
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runsuite | 0.113703 | s | 越小越好 |
+| upstream_runsuite_rss | 11.758 | MiB | 越小越好 |
+| upstream_runsuite_tps | 12937.213618 | tests/s | 越大越好 |
+
+#### upstream_runtest
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runtest | 1.865784 | s | 越小越好 |
+| upstream_runtest_rss | 19.066 | MiB | 越小越好 |
+| upstream_runtest_tps | 2082.770567 | tests/s | 越大越好 |
+
+#### xmllint_dtd_validate
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_dtd_validate | 0.113706 | s | 越小越好 |
+| xmllint_dtd_validate_mbs | 31.759696 | MiB/s | 越大越好 |
+| xmllint_dtd_validate_rss | 65.062 | MiB | 越小越好 |
+
+#### xmllint_parse_deep
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_parse_deep | 0.003443 | s | 越小越好 |
+| xmllint_parse_deep_mbs | 10.787904 | MiB/s | 越大越好 |
+| xmllint_parse_deep_rss | 11.754 | MiB | 越小越好 |
+
+#### xmllint_parse_huge
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_parse_huge | 0.464107 | s | 越小越好 |
+| xmllint_parse_huge_mbs | 80.009255 | MiB/s | 越大越好 |
+| xmllint_parse_huge_rss | 532.816 | MiB | 越小越好 |
+
+#### xmllint_parse_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_parse_namespaced | 0.06365 | s | 越小越好 |
+| xmllint_parse_namespaced_mbs | 49.945909 | MiB/s | 越大越好 |
+| xmllint_parse_namespaced_rss | 53.09 | MiB | 越小越好 |
+
+#### xmllint_parse_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_parse_wide | 0.113718 | s | 越小越好 |
+| xmllint_parse_wide_mbs | 80.236442 | MiB/s | 越大越好 |
+| xmllint_parse_wide_rss | 134.57 | MiB | 越小越好 |
+
+#### xmllint_repeat_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_repeat_wide | 6.120524 | s | 越小越好 |
+| xmllint_repeat_wide_mbs | 74.36622 | MiB/s | 越大越好 |
+| xmllint_repeat_wide_rss | 68.195 | MiB | 越小越好 |
+
+#### xmllint_sax_namespaced
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_sax_namespaced | 0.031591 | s | 越小越好 |
+| xmllint_sax_namespaced_mbs | 100.631734 | MiB/s | 越大越好 |
+| xmllint_sax_namespaced_rss | 11.762 | MiB | 越小越好 |
+
+#### xmllint_xpath_wide
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| xmllint_xpath_wide | 0.163778 | s | 越小越好 |
+| xmllint_xpath_wide_mbs | 55.711559 | MiB/s | 越大越好 |
+| xmllint_xpath_wide_rss | 135.328 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

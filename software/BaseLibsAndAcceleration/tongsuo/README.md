@@ -238,3 +238,187 @@ TONGSUO_SAMPLES=1 ./tongsuo_test.sh --results-dir /tmp/tongsuo-smoke --keep-work
 
 Tongsuo 采用 Apache-2.0；用例脚本与文档随本仓库发布。上游致谢见源码树
 `ACKNOWLEDGEMENTS.md` 与 `LICENSE.txt`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`45802808582-1`（结果目录时间 2026-11-26 18:56:37 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/45802808582（attempt 1）
+- 版本记录时间：`2026-11-26T10:37:34Z`
+- 版本：请求 `8.5.0` / 实际 `8.5.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：openssl_speed 8.5.0、tongsuo_cli 8.5.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/tongsuo/8.5.0/2026-11-26-18-56-37_45802808582-1/aarch64/normalized_result.json）
+
+指标总数：19 项（全部列出，无截断）
+
+#### aes_256_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_256_gcm_16b_mb_per_sec | 104.358 | MB/s | 越大越好 |
+| aes_256_gcm_16384b_mb_per_sec | 4252.221 | MB/s | 越大越好 |
+
+#### ecdsa_p256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ecdsa_p256_sign_ops_per_sec | 40429.6 | ops/s | 越大越好 |
+| ecdsa_p256_verify_ops_per_sec | 11261.0 | ops/s | 越大越好 |
+
+#### rsa2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rsa2048_sign_ops_per_sec | 1122.35 | ops/s | 越大越好 |
+| rsa2048_verify_ops_per_sec | 43417.65 | ops/s | 越大越好 |
+
+#### sha256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256_16b_mb_per_sec | 139.549 | MB/s | 越大越好 |
+| sha256_16384b_mb_per_sec | 2342.386 | MB/s | 越大越好 |
+
+#### sm2_sign_verify
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm2_sign_ops_per_sec | 3721.8 | ops/s | 越大越好 |
+| sm2_verify_ops_per_sec | 4048.3 | ops/s | 越大越好 |
+
+#### sm3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm3_16b_mb_per_sec | 83.33 | MB/s | 越大越好 |
+| sm3_16384b_mb_per_sec | 624.504 | MB/s | 越大越好 |
+
+#### sm4_cbc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm4_cbc_16b_mb_per_sec | 813.854 | MB/s | 越大越好 |
+| sm4_cbc_16384b_mb_per_sec | 1058.232 | MB/s | 越大越好 |
+
+#### sm4_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm4_gcm_16b_mb_per_sec | 103.978 | MB/s | 越大越好 |
+| sm4_gcm_16384b_mb_per_sec | 3556.986 | MB/s | 越大越好 |
+
+#### zuc_128_eea3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| zuc_128_eea3_16b_mb_per_sec | 241.821 | MB/s | 越大越好 |
+| zuc_128_eea3_16384b_mb_per_sec | 277.158 | MB/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| ecdh_p256_ops_per_sec | ecdh_p256 | 14173.85 | ops/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`48826503255-1`（结果目录时间 2026-12-12 00:56:25 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/48826503255（attempt 1）
+- 版本记录时间：`2026-12-11T16:36:15Z`
+- 版本：请求 `8.5.0` / 实际 `8.5.0`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：openssl_speed 8.5.0、tongsuo_cli 8.5.0
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/tongsuo/8.5.0/2026-12-12-00-56-25_48826503255-1/x86_64/normalized_result.json）
+
+指标总数：19 项（全部列出，无截断）
+
+#### aes_256_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| aes_256_gcm_16b_mb_per_sec | 113.554 | MB/s | 越大越好 |
+| aes_256_gcm_16384b_mb_per_sec | 9767.297 | MB/s | 越大越好 |
+
+#### ecdsa_p256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| ecdsa_p256_sign_ops_per_sec | 54602.2 | ops/s | 越大越好 |
+| ecdsa_p256_verify_ops_per_sec | 17250.0 | ops/s | 越大越好 |
+
+#### rsa2048
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| rsa2048_sign_ops_per_sec | 4182.1 | ops/s | 越大越好 |
+| rsa2048_verify_ops_per_sec | 61891.5 | ops/s | 越大越好 |
+
+#### sha256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sha256_16b_mb_per_sec | 143.612 | MB/s | 越大越好 |
+| sha256_16384b_mb_per_sec | 1799.851 | MB/s | 越大越好 |
+
+#### sm2_sign_verify
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm2_sign_ops_per_sec | 3201.85 | ops/s | 越大越好 |
+| sm2_verify_ops_per_sec | 3698.05 | ops/s | 越大越好 |
+
+#### sm3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm3_16b_mb_per_sec | 51.096 | MB/s | 越大越好 |
+| sm3_16384b_mb_per_sec | 385.602 | MB/s | 越大越好 |
+
+#### sm4_cbc
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm4_cbc_16b_mb_per_sec | 131.439 | MB/s | 越大越好 |
+| sm4_cbc_16384b_mb_per_sec | 134.158 | MB/s | 越大越好 |
+
+#### sm4_gcm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| sm4_gcm_16b_mb_per_sec | 26.806 | MB/s | 越大越好 |
+| sm4_gcm_16384b_mb_per_sec | 142.681 | MB/s | 越大越好 |
+
+#### zuc_128_eea3
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| zuc_128_eea3_16b_mb_per_sec | 246.939 | MB/s | 越大越好 |
+| zuc_128_eea3_16384b_mb_per_sec | 270.268 | MB/s | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| ecdh_p256_ops_per_sec | ecdh_p256 | 22572.4 | ops/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

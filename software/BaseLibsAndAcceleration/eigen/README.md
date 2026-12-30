@@ -338,3 +338,149 @@ bash software/Acceleration/eigen/eigen_test.sh \
   并运行；仓库不复制上游源码，也不分发编译产物；
 - 本用例新增的 shell/python/C++ 脚本（`eigen_test.sh`、`scripts/**`）为本项目原创代码，
   随本项目许可证发布。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`42999178817-1`（结果目录时间 2026-11-11 17:59:08 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42999178817（attempt 1）
+- 版本记录时间：`2026-11-11T09:56:22Z`
+- 版本：请求 `5.0.1` / 实际 `5.0.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：eigen_bench_gemm 5.0.1、system_cxx_compiler unpinned Runner c++; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/eigen/5.0.1/2026-11-11-17-59-08_42999178817-1/aarch64/normalized_result.json）
+
+指标总数：44 项（全部列出，无截断）
+
+#### gemm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gemm_gflops_m1_k16_n16 | 7.52941 | GFLOP/s | 越大越好 |
+| gemm_gflops_m1_k24_n16 | 10.3784 | GFLOP/s | 越大越好 |
+| gemm_gflops_m14_k28_n16 | 26.7463 | GFLOP/s | 越大越好 |
+| gemm_gflops_m16_k8_n4 | 8.39344 | GFLOP/s | 越大越好 |
+| gemm_gflops_m19_k8_n4 | 8.16107 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k8_n4 | 12.8 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k16_n8 | 25.8423 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k32_n8 | 31.327 | GFLOP/s | 越大越好 |
+| gemm_gflops_m35_k400_n400 | 47.3327 | GFLOP/s | 越大越好 |
+| gemm_gflops_m35_k800_n1 | 22.4629 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k5_n1 | 6.5 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k400_n400 | 46.9272 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k492_n1 | 20.8113 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k800_n1 | 21.1525 | GFLOP/s | 越大越好 |
+| gemm_gflops_m46_k5_n1 | 7.93103 | GFLOP/s | 越大越好 |
+| gemm_gflops_m46_k492_n1 | 24.9526 | GFLOP/s | 越大越好 |
+| gemm_gflops_m48_k18_n16 | 36.0469 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k100_n1 | 28.0112 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k250_n100 | 51.0214 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k250_n250 | 51.7247 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k1298_n250 | 51.2492 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k8_n1 | 11.9494 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k16_n8 | 24.8421 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k30_n16 | 35.2897 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k32_n2 | 11.837 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k48_n48 | 41.8909 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k48_n80 | 43.4231 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n1 | 23.5265 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n2 | 11.9023 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n6 | 24.9928 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n32 | 41.8756 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k128_n64 | 43.5981 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k256_n128 | 51.0392 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1316_n2 | 13.094 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1316_n256 | 50.3388 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1540_n64 | 49.6181 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1570_n128 | 49.5466 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1570_n256 | 50.4285 | GFLOP/s | 越大越好 |
+| gemm_gflops_m77_k20_n16 | 35.5812 | GFLOP/s | 越大越好 |
+| gemm_gflops_m80_k36_n16 | 41.1612 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k16_n1 | 30.3398 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k32_n16 | 44.2099 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k104_n32 | 48.8239 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k116_n32 | 48.7619 | GFLOP/s | 越大越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42492014913-1`（结果目录时间 2026-11-08 22:57:29 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42492014913（attempt 1）
+- 版本记录时间：`2026-11-08T14:55:40Z`
+- 版本：请求 `5.0.1` / 实际 `5.0.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：eigen_bench_gemm 5.0.1、system_cxx_compiler unpinned Runner c++; the exact compiler string is recorded per run in build_info.json and results.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/eigen/5.0.1/2026-11-08-22-57-29_42492014913-1/x86_64/normalized_result.json）
+
+指标总数：44 项（全部列出，无截断）
+
+#### gemm
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| gemm_gflops_m1_k16_n16 | 5.22449 | GFLOP/s | 越大越好 |
+| gemm_gflops_m1_k24_n16 | 7.24528 | GFLOP/s | 越大越好 |
+| gemm_gflops_m14_k28_n16 | 21.3333 | GFLOP/s | 越大越好 |
+| gemm_gflops_m16_k8_n4 | 8.25806 | GFLOP/s | 越大越好 |
+| gemm_gflops_m19_k8_n4 | 8.16107 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k8_n4 | 12.4121 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k16_n8 | 23.4057 | GFLOP/s | 越大越好 |
+| gemm_gflops_m32_k32_n8 | 27.3067 | GFLOP/s | 越大越好 |
+| gemm_gflops_m35_k400_n400 | 36.0496 | GFLOP/s | 越大越好 |
+| gemm_gflops_m35_k800_n1 | 19.519 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k5_n1 | 5.0 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k400_n400 | 34.8091 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k492_n1 | 18.8487 | GFLOP/s | 越大越好 |
+| gemm_gflops_m39_k800_n1 | 19.1294 | GFLOP/s | 越大越好 |
+| gemm_gflops_m46_k5_n1 | 5.89744 | GFLOP/s | 越大越好 |
+| gemm_gflops_m46_k492_n1 | 22.0049 | GFLOP/s | 越大越好 |
+| gemm_gflops_m48_k18_n16 | 29.9545 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k100_n1 | 22.7273 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k250_n100 | 37.1891 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k250_n250 | 37.2252 | GFLOP/s | 越大越好 |
+| gemm_gflops_m50_k1298_n250 | 36.6229 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k8_n1 | 9.73196 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k16_n8 | 23.8233 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k30_n16 | 30.2888 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k32_n2 | 11.8742 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k48_n48 | 34.7929 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k48_n80 | 35.4 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n1 | 19.6156 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n2 | 12.0832 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n6 | 21.911 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k64_n32 | 34.4791 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k128_n64 | 36.1908 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k256_n128 | 37.4118 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1316_n2 | 9.287 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1316_n256 | 37.233 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1540_n64 | 36.3148 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1570_n128 | 36.8793 | GFLOP/s | 越大越好 |
+| gemm_gflops_m59_k1570_n256 | 37.2032 | GFLOP/s | 越大越好 |
+| gemm_gflops_m77_k20_n16 | 30.2331 | GFLOP/s | 越大越好 |
+| gemm_gflops_m80_k36_n16 | 33.8948 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k16_n1 | 29.168 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k32_n16 | 34.3005 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k104_n32 | 36.5828 | GFLOP/s | 越大越好 |
+| gemm_gflops_m4130_k116_n32 | 36.6315 | GFLOP/s | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

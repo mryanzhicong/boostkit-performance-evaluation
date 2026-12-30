@@ -270,3 +270,183 @@ bash software/Toolchain/pcre/pcre_test.sh \
   自检失败并返回非 0，test 阶段判失败；PCRE 8.45 的 JIT 在 x86_64 与 aarch64 均受支持，
   目前不需要降级路径。
 - **`optimized` 变体未实现**：选择后会立刻以 30 失败，不会静默回退。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43590990573-1`（结果目录时间 2026-11-14 19:45:36 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43590990573（attempt 1）
+- 版本记录时间：`2026-11-14T11:42:38Z`
+- 版本：请求 `8.45` / 实际 `8.45`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：RunTest 8.45 upstream test suite shipped in the source archive、pcre_bench 1.0.0 (case-owned MIT load, compiled against the built libpcre)、pcregrep 8.45 (built from the pinned source archive)、pcretest 8.45 (built from the pinned source archive)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/pcre/8.45/2026-11-14-19-45-36_43590990573-1/aarch64/normalized_result.json）
+
+指标总数：46 项（全部列出，无截断）
+
+#### pcre_exec_matrix
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcre_compile_compile_ns_per_op | 566.864658 | ns/op | 越小越好 |
+| pcre_compile_compiles_per_second | 1764089.514665 | ops/s | 越大越好 |
+| pcre_compile_rss_mib | 1.375 | MiB | 越小越好 |
+| pcre_compile_wall_s | 1.70536 | s | 越小越好 |
+| pcre_exec_backtrack_match_ns_per_op | 2994911.368333 | ns/op | 越小越好 |
+| pcre_exec_backtrack_ops_per_second | 333.899698 | ops/s | 越大越好 |
+| pcre_exec_backtrack_rss_mib | 1.492 | MiB | 越小越好 |
+| pcre_exec_backtrack_wall_s | 1.801736 | s | 越小越好 |
+| pcre_exec_dfa_dfa_ns_per_op | 268.243774 | ns/op | 越小越好 |
+| pcre_exec_dfa_ops_per_second | 3727952.318679 | ops/s | 越大越好 |
+| pcre_exec_dfa_rss_mib | 1.441 | MiB | 越小越好 |
+| pcre_exec_dfa_wall_s | 1.345312 | s | 越小越好 |
+| pcre_exec_jit_match_ns_per_op | 27.396219 | ns/op | 越小越好 |
+| pcre_exec_jit_ops_per_second | 36501387.223358 | ops/s | 越大越好 |
+| pcre_exec_jit_rss_mib | 1.523 | MiB | 越小越好 |
+| pcre_exec_jit_wall_s | 1.649567 | s | 越小越好 |
+| pcre_exec_literal_match_ns_per_op | 167.58273 | ns/op | 越小越好 |
+| pcre_exec_literal_ops_per_second | 5967201.986764 | ops/s | 越大越好 |
+| pcre_exec_literal_rss_mib | 1.5 | MiB | 越小越好 |
+| pcre_exec_literal_wall_s | 1.680104 | s | 越小越好 |
+| pcre_exec_utf8_match_ns_per_op | 114.379353 | ns/op | 越小越好 |
+| pcre_exec_utf8_ops_per_second | 8742836.616925 | ops/s | 越大越好 |
+| pcre_exec_utf8_rss_mib | 1.562 | MiB | 越小越好 |
+| pcre_exec_utf8_wall_s | 1.376089 | s | 越小越好 |
+
+#### pcregrep_tool
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcregrep_scan_matched_lines | 725100.0 | lines | 越大越好 |
+| pcregrep_scan_rss_mib | 2.898 | MiB | 越小越好 |
+| pcregrep_scan_scan_mib_per_second | 607.956421 | MiB/s | 越大越好 |
+| pcregrep_scan_wall_s | 0.721574 | s | 越小越好 |
+
+#### pcretest_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcretest_dfa_matches_per_second | 1412881.713543 | matches/s | 越大越好 |
+| pcretest_dfa_rss_mib | 1.633 | MiB | 越小越好 |
+| pcretest_dfa_wall_s | 1.06166 | s | 越小越好 |
+| pcretest_timing_backtrack_compiles_per_second | 999.051456 | compiles/s | 越大越好 |
+| pcretest_timing_backtrack_matches_per_second | 999.051456 | matches/s | 越大越好 |
+| pcretest_timing_backtrack_rss_mib | 1.578 | MiB | 越小越好 |
+| pcretest_timing_backtrack_wall_s | 1.801709 | s | 越小越好 |
+| pcretest_timing_literal_compiles_per_second | 1210258.9618 | compiles/s | 越大越好 |
+| pcretest_timing_literal_matches_per_second | 2622227.750566 | matches/s | 越大越好 |
+| pcretest_timing_literal_rss_mib | 1.629 | MiB | 越小越好 |
+| pcretest_timing_literal_wall_s | 1.487285 | s | 越小越好 |
+| pcretest_timing_utf8_compiles_per_second | 3021286.854192 | compiles/s | 越大越好 |
+| pcretest_timing_utf8_matches_per_second | 3021286.854192 | matches/s | 越大越好 |
+| pcretest_timing_utf8_rss_mib | 1.629 | MiB | 越小越好 |
+| pcretest_timing_utf8_wall_s | 1.588727 | s | 越小越好 |
+
+#### runtest_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runtest_rss_mib | 3.141 | MiB | 越小越好 |
+| upstream_runtest_tests_ok | 36.0 | tests | 越大越好 |
+| upstream_runtest_wall_s | 0.366986 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42525143752-1`（结果目录时间 2026-11-09 05:30:46 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42525143752（attempt 1）
+- 版本记录时间：`2026-11-08T21:26:47Z`
+- 版本：请求 `8.45` / 实际 `8.45`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：RunTest 8.45 upstream test suite shipped in the source archive、pcre_bench 1.0.0 (case-owned MIT load, compiled against the built libpcre)、pcregrep 8.45 (built from the pinned source archive)、pcretest 8.45 (built from the pinned source archive)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/pcre/8.45/2026-11-09-05-30-46_42525143752-1/x86_64/normalized_result.json）
+
+指标总数：46 项（全部列出，无截断）
+
+#### pcre_exec_matrix
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcre_compile_compile_ns_per_op | 503.131037 | ns/op | 越小越好 |
+| pcre_compile_compiles_per_second | 1987553.791081 | ops/s | 越大越好 |
+| pcre_compile_rss_mib | 1.621 | MiB | 越小越好 |
+| pcre_compile_wall_s | 1.51124 | s | 越小越好 |
+| pcre_exec_backtrack_match_ns_per_op | 2441250.681667 | ns/op | 越小越好 |
+| pcre_exec_backtrack_ops_per_second | 409.626102 | ops/s | 越大越好 |
+| pcre_exec_backtrack_rss_mib | 1.812 | MiB | 越小越好 |
+| pcre_exec_backtrack_wall_s | 1.470554 | s | 越小越好 |
+| pcre_exec_dfa_dfa_ns_per_op | 223.41675 | ns/op | 越小越好 |
+| pcre_exec_dfa_ops_per_second | 4475940.151266 | ops/s | 越大越好 |
+| pcre_exec_dfa_rss_mib | 1.801 | MiB | 越小越好 |
+| pcre_exec_dfa_wall_s | 1.119973 | s | 越小越好 |
+| pcre_exec_jit_match_ns_per_op | 23.431197 | ns/op | 越小越好 |
+| pcre_exec_jit_ops_per_second | 42678144.136008 | ops/s | 越大越好 |
+| pcre_exec_jit_rss_mib | 1.941 | MiB | 越小越好 |
+| pcre_exec_jit_wall_s | 1.409663 | s | 越小越好 |
+| pcre_exec_literal_match_ns_per_op | 132.723502 | ns/op | 越小越好 |
+| pcre_exec_literal_ops_per_second | 7534460.643303 | ops/s | 越大越好 |
+| pcre_exec_literal_rss_mib | 1.859 | MiB | 越小越好 |
+| pcre_exec_literal_wall_s | 1.333296 | s | 越小越好 |
+| pcre_exec_utf8_match_ns_per_op | 105.789406 | ns/op | 越小越好 |
+| pcre_exec_utf8_ops_per_second | 9452742.403513 | ops/s | 越大越好 |
+| pcre_exec_utf8_rss_mib | 1.863 | MiB | 越小越好 |
+| pcre_exec_utf8_wall_s | 1.272359 | s | 越小越好 |
+
+#### pcregrep_tool
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcregrep_scan_matched_lines | 725100.0 | lines | 越大越好 |
+| pcregrep_scan_rss_mib | 3.258 | MiB | 越小越好 |
+| pcregrep_scan_scan_mib_per_second | 768.201919 | MiB/s | 越大越好 |
+| pcregrep_scan_wall_s | 0.571055 | s | 越小越好 |
+
+#### pcretest_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| pcretest_dfa_matches_per_second | 1567214.704235 | matches/s | 越大越好 |
+| pcretest_dfa_rss_mib | 1.996 | MiB | 越小越好 |
+| pcretest_dfa_wall_s | 0.957112 | s | 越小越好 |
+| pcretest_timing_backtrack_compiles_per_second | 1152.219751 | compiles/s | 越大越好 |
+| pcretest_timing_backtrack_matches_per_second | 1152.219751 | matches/s | 越大越好 |
+| pcretest_timing_backtrack_rss_mib | 1.945 | MiB | 越小越好 |
+| pcretest_timing_backtrack_wall_s | 1.562202 | s | 越小越好 |
+| pcretest_timing_literal_compiles_per_second | 1324748.960072 | compiles/s | 越大越好 |
+| pcretest_timing_literal_matches_per_second | 2870289.413489 | matches/s | 越大越好 |
+| pcretest_timing_literal_rss_mib | 2.0 | MiB | 越小越好 |
+| pcretest_timing_literal_wall_s | 1.358748 | s | 越小越好 |
+| pcretest_timing_utf8_compiles_per_second | 3532515.703136 | compiles/s | 越大越好 |
+| pcretest_timing_utf8_matches_per_second | 3532515.703136 | matches/s | 越大越好 |
+| pcretest_timing_utf8_rss_mib | 1.852 | MiB | 越小越好 |
+| pcretest_timing_utf8_wall_s | 1.358805 | s | 越小越好 |
+
+#### runtest_upstream
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_runtest_rss_mib | 3.359 | MiB | 越小越好 |
+| upstream_runtest_tests_ok | 36.0 | tests | 越大越好 |
+| upstream_runtest_wall_s | 0.337544 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

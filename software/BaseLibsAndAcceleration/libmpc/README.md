@@ -188,3 +188,195 @@ software/Toolchain/libmpc/libmpc_test.sh --version 1.4.1 --variant base --result
 ## 9. 许可证
 
 libmpc 使用 GNU LGPL v3+；MPFR 使用 GNU LGPL v3+；GMP 使用 GNU LGPL v3（部分 GPL v2/v3）。本用例只下载并构建上游归档，不分发其二进制。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43592444684-1`（结果目录时间 2026-11-14 20:01:26 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43592444684（attempt 1）
+- 版本记录时间：`2026-11-14T11:59:59Z`
+- 版本：请求 `1.4.1` / 实际 `1.4.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：gmp 6.3.0 (pinned private dependency)、mpc-bench fixed-workload harness following upstream tools/bench methodology、mpfr 4.2.2 (pinned private dependency)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/libmpc/1.4.1/2026-11-14-20-01-26_43592444684-1/aarch64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### mpc_div_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_div_1024.ns_per_op | 2601.269531252 | ns/op | 越小越好 |
+| mpc_div_1024.ops_per_second | 384427.675789 | ops/s | 越大越好 |
+| mpc_div_1024.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpc_div_1024.wall_seconds | 0.263862 | s | 越小越好 |
+
+#### mpc_exp_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_exp_256.ns_per_op | 5441.788940437 | ns/op | 越小越好 |
+| mpc_exp_256.ops_per_second | 183763.099037 | ops/s | 越大越好 |
+| mpc_exp_256.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpc_exp_256.wall_seconds | 0.313927 | s | 越小越好 |
+
+#### mpc_mul_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_256.ns_per_op | 169.63508606 | ns/op | 越小越好 |
+| mpc_mul_256.ops_per_second | 5895006.883475 | ops/s | 越大越好 |
+| mpc_mul_256.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpc_mul_256.wall_seconds | 0.313926 | s | 越小越好 |
+
+#### mpc_mul_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_1024.ns_per_op | 915.22277832 | ns/op | 越小越好 |
+| mpc_mul_1024.ops_per_second | 1092630.148296 | ops/s | 越大越好 |
+| mpc_mul_1024.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpc_mul_1024.wall_seconds | 0.213808 | s | 越小越好 |
+
+#### mpc_mul_4096
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_4096.ns_per_op | 1236.672668457 | ns/op | 越小越好 |
+| mpc_mul_4096.ops_per_second | 808621.412526 | ops/s | 越大越好 |
+| mpc_mul_4096.peak_rss_mib | 11.75 | MiB | 越小越好 |
+| mpc_mul_4096.wall_seconds | 0.263863 | s | 越小越好 |
+
+#### mpc_pow_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_pow_256.ns_per_op | 24863.232421845 | ns/op | 越小越好 |
+| mpc_pow_256.ops_per_second | 40220.031854 | ops/s | 越大越好 |
+| mpc_pow_256.peak_rss_mib | 11.754 | MiB | 越小越好 |
+| mpc_pow_256.wall_seconds | 0.163736 | s | 越小越好 |
+
+#### mpc_pow_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_pow_1024.ns_per_op | 84336.572262496 | ns/op | 越小越好 |
+| mpc_pow_1024.ops_per_second | 11857.252117 | ops/s | 越大越好 |
+| mpc_pow_1024.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpc_pow_1024.wall_seconds | 0.263873 | s | 越小越好 |
+
+#### mpc_sqr_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_sqr_1024.ns_per_op | 648.9528656 | ns/op | 越小越好 |
+| mpc_sqr_1024.ops_per_second | 1540943.962201 | ops/s | 越大越好 |
+| mpc_sqr_1024.peak_rss_mib | 11.758 | MiB | 越小越好 |
+| mpc_sqr_1024.wall_seconds | 0.263868 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42517323181-1`（结果目录时间 2026-11-09 03:57:48 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42517323181（attempt 1）
+- 版本记录时间：`2026-11-08T19:55:30Z`
+- 版本：请求 `1.4.1` / 实际 `1.4.1`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：gmp 6.3.0 (pinned private dependency)、mpc-bench fixed-workload harness following upstream tools/bench methodology、mpfr 4.2.2 (pinned private dependency)
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/libmpc/1.4.1/2026-11-09-03-57-48_42517323181-1/x86_64/normalized_result.json）
+
+指标总数：32 项（全部列出，无截断）
+
+#### mpc_div_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_div_1024.ns_per_op | 1731.195190431 | ns/op | 越小越好 |
+| mpc_div_1024.ops_per_second | 577635.615861 | ops/s | 越大越好 |
+| mpc_div_1024.peak_rss_mib | 12.559 | MiB | 越小越好 |
+| mpc_div_1024.wall_seconds | 0.214155 | s | 越小越好 |
+
+#### mpc_exp_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_exp_256.ns_per_op | 4674.645507806 | ns/op | 越小越好 |
+| mpc_exp_256.ops_per_second | 213919.964269 | ops/s | 越大越好 |
+| mpc_exp_256.peak_rss_mib | 12.559 | MiB | 越小越好 |
+| mpc_exp_256.wall_seconds | 0.264232 | s | 越小越好 |
+
+#### mpc_mul_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_256.ns_per_op | 136.392536163 | ns/op | 越小越好 |
+| mpc_mul_256.ops_per_second | 7331779.495635 | ops/s | 越大越好 |
+| mpc_mul_256.peak_rss_mib | 12.602 | MiB | 越小越好 |
+| mpc_mul_256.wall_seconds | 0.264185 | s | 越小越好 |
+
+#### mpc_mul_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_1024.ns_per_op | 612.659255981 | ns/op | 越小越好 |
+| mpc_mul_1024.ops_per_second | 1632228.665832 | ops/s | 越大越好 |
+| mpc_mul_1024.peak_rss_mib | 12.566 | MiB | 越小越好 |
+| mpc_mul_1024.wall_seconds | 0.264224 | s | 越小越好 |
+
+#### mpc_mul_4096
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_mul_4096.ns_per_op | 913.048324585 | ns/op | 越小越好 |
+| mpc_mul_4096.ops_per_second | 1095232.281878 | ops/s | 越大越好 |
+| mpc_mul_4096.peak_rss_mib | 12.598 | MiB | 越小越好 |
+| mpc_mul_4096.wall_seconds | 0.214098 | s | 越小越好 |
+
+#### mpc_pow_256
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_pow_256.ns_per_op | 21023.829589681 | ns/op | 越小越好 |
+| mpc_pow_256.ops_per_second | 47565.073515 | ops/s | 越大越好 |
+| mpc_pow_256.peak_rss_mib | 12.598 | MiB | 越小越好 |
+| mpc_pow_256.wall_seconds | 0.264183 | s | 越小越好 |
+
+#### mpc_pow_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_pow_1024.ns_per_op | 58493.110350743 | ns/op | 越小越好 |
+| mpc_pow_1024.ops_per_second | 17096.030524 | ops/s | 越大越好 |
+| mpc_pow_1024.peak_rss_mib | 12.562 | MiB | 越小越好 |
+| mpc_pow_1024.wall_seconds | 0.214128 | s | 越小越好 |
+
+#### mpc_sqr_1024
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| mpc_sqr_1024.ns_per_op | 248.133838654 | ns/op | 越小越好 |
+| mpc_sqr_1024.ops_per_second | 4030083.141527 | ops/s | 越大越好 |
+| mpc_sqr_1024.peak_rss_mib | 12.582 | MiB | 越小越好 |
+| mpc_sqr_1024.wall_seconds | 0.214078 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

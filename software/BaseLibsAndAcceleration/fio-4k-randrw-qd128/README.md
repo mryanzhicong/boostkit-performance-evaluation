@@ -366,7 +366,7 @@ python3 scripts/results/parse_benchmark.py --runs-dir "${RESULTS_DIR}/runs" --re
 - **虚拟机出网依赖宿主转发**：Blue 机器默认 `net.ipv4.ip_forward=0`，此时虚拟机可拿到 DHCP 地址、
   DNS 可用但所有出网连接超时；宿主准备脚本会打开并持久化该开关，未打开且宿主有 `dnf` 时构建阶段
   自动退回「宿主下载 RPM + 虚拟机离线安装」，两者都不可用时明确失败，不跳过安装。
-- **无基准数字**：本 README 不写任何未经产物验证的数值。
+- **实测数字**：本 README 的实测数值全部来自文末「实测结果」一节引用的正式运行产物（`normalized_result.json`），未经产物验证的数值仍然不写。
 
 ## 与参考材料的关系
 
@@ -379,3 +379,62 @@ python3 scripts/results/parse_benchmark.py --runs-dir "${RESULTS_DIR}/runs" --re
   上虚拟机用例的行为一致。
 - 与容器方案不可横向比较：容器共享宿主内核、无独立块设备直通与 vCPU 亲和性语义；历史容器结果继续
   保留在 `performance-results` 中，不做清理。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46077271586-1`（结果目录时间 2026-11-28 08:05:18 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46077271586（attempt 1）
+- 版本记录时间：`2026-11-27T22:34:31Z`
+- 版本：请求 `3.34` / 实际 `3.34`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：block_size=4k、iodepth=128、logical_volume_size_gib=16、logical_volumes=4、numjobs=4、ramp_time_seconds=300、runtime_seconds=600、rw=randrw、rwmixread=70、rwmixwrite=30、vm_memory_mib=8192、vm_vcpus=4
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：fio 3.34
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/fio-4k-randrw-qd128/3.34/2026-11-28-08-05-18_46077271586-1/aarch64/normalized_result.json）
+
+指标总数：12 项（全部列出，无截断）
+
+#### read
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| fio.read.bw_mib | 734.0 | MiB/s | 越大越好 |
+| fio.read.clat_avg_us | 1906.26 | us | 越小越好 |
+| fio.read.clat_p99_us | 3621.0 | us | 越小越好 |
+| fio.read.iops | 188000.0 | IOPS | 越大越好 |
+
+#### workload
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| fio.block_size_kib | 4 | KiB | 仅展示 |
+| fio.iodepth | 128 | queue_depth | 仅展示 |
+| fio.numjobs | 4 | jobs | 仅展示 |
+| fio.runtime_seconds | 600 | s | 仅展示 |
+
+#### write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| fio.write.bw_mib | 314.0 | MiB/s | 越大越好 |
+| fio.write.clat_avg_us | 1906.28 | us | 越小越好 |
+| fio.write.clat_p99_us | 3621.0 | us | 越小越好 |
+| fio.write.iops | 80500.0 | IOPS | 越大越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

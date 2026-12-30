@@ -297,3 +297,116 @@ bash software/Database/mysql/mysql_test.sh \
 
 `stop` 阶段正常关闭本任务的 MySQL，并清理其私有数据目录。独立运行时默认
 清理整个私有工作目录；如需排错，可加 `--keep-workdir`。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`49192191463-1`（结果目录时间 2026-12-14 11:32:53 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49192191463（attempt 1）
+- 版本记录时间：`2026-12-14T01:33:33Z`
+- 版本：请求 `8.0.43` / 实际 `8.0.43`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：mysql_base 8.0.43、mysql_optimized 8.0.43-34、sysbench 1.0.20
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Database/mysql/8.0.43/2026-12-14-11-32-53_49192191463-1/aarch64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### read_only
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 570.64 | 9130.27 | 2.26 |
+| 32 | 4662.84 | 74605.46 | 9.91 |
+| 128 | 4410.07 | 70561.12 | 41.1 |
+| 256 | 4237.35 | 67797.67 | 78.6 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+#### read_write
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 273.36 | 5467.14 | 6.43 |
+| 32 | 2377.64 | 47552.7 | 20.0 |
+| 128 | 2648.85 | 52976.93 | 62.19 |
+| 256 | 2365.25 | 47305.05 | 139.85 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+#### write_only
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 981.35 | 5888.08 | 2.03 |
+| 32 | 8346.95 | 50081.72 | 5.99 |
+| 128 | 10255.16 | 61530.95 | 18.61 |
+| 256 | 7794.94 | 46769.63 | 66.84 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+
+### x86_64 · base 变体
+
+- 运行：`49192191463-1`（结果目录时间 2026-12-14 11:32:53 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/49192191463（attempt 1）
+- 版本记录时间：`2026-12-14T01:33:27Z`
+- 版本：请求 `8.0.43` / 实际 `8.0.43`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：mysql_base 8.0.43、mysql_optimized 8.0.43-34、sysbench 1.0.20
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Database/mysql/8.0.43/2026-12-14-11-32-53_49192191463-1/x86_64/normalized_result.json）
+
+指标总数：36 项（全部列出，无截断）
+
+#### read_only
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 474.08 | 7585.25 | 3.07 |
+| 32 | 6082.81 | 97324.89 | 8.74 |
+| 128 | 6313.37 | 101013.88 | 36.24 |
+| 256 | 6181.21 | 98899.28 | 89.16 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+#### read_write
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 63.03 | 1260.51 | 26.68 |
+| 32 | 933.61 | 18672.28 | 55.82 |
+| 128 | 1157.87 | 23157.48 | 183.21 |
+| 256 | 1097.28 | 21945.51 | 419.45 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+#### write_only
+
+| 线程数 | TPS（transactions/s） | QPS（queries/s） | P95 latency（ms） |
+|---|---|---|---|
+| 1 | 115.53 | 693.16 | 17.32 |
+| 32 | 1484.8 | 8908.81 | 41.85 |
+| 128 | 1653.99 | 9923.95 | 147.61 |
+| 256 | 682.43 | 4094.59 | 383.33 |
+
+> TPS、QPS 越大越好；P95 延迟越小越好。
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->

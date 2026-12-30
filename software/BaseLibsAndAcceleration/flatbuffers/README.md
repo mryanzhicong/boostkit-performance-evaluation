@@ -147,3 +147,177 @@ bash software/Toolchain/flatbuffers/flatbuffers_test.sh --results-dir /tmp/fb-re
   这一点在 README 与 QA 记录中均明确标注，不冒称 “上游官方 SHA-256”。
 - 编译参数固定为 `-O2 -std=c++17`，未做 PGO/LTO，便于两侧（x86_64 与 aarch64）
   与后续 optimized 变体对照。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`43593469108-1`（结果目录时间 2026-11-14 20:14:05 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/43593469108（attempt 1）
+- 版本记录时间：`2026-11-14T12:12:51Z`
+- 版本：请求 `25.12.19` / 实际 `25.12.19`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：flatbuffers 25.12.19、system_c_compiler unpinned Runner cc/c++; the exact compiler string is recorded per run in build_info.json and results.json、system_cmake unpinned Runner cmake; the exact cmake version is recorded per run in build_info.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/flatbuffers/25.12.19/2026-11-14-20-14-05_43593469108-1/aarch64/normalized_result.json）
+
+指标总数：28 项（全部列出，无截断）
+
+#### accessor_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| accessor_1k | 0.063647 | s | 越小越好 |
+| accessor_1k_elem_s | 1571165962.2605937 | elem/s | 越大越好 |
+| accessor_1k_mbs | 6029.48363507903 | MiB/s | 越大越好 |
+| accessor_1k_rss | 11.754 | MiB | 越小越好 |
+
+#### builder_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_1k | 0.015529 | s | 越小越好 |
+| builder_1k_elem_s | 6439564685.427265 | elem/s | 越大越好 |
+| builder_1k_mbs | 24712.379736098592 | MiB/s | 越大越好 |
+| builder_1k_rss | 11.75 | MiB | 越小越好 |
+
+#### builder_accessor_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_1k | 0.063679 | s | 越小越好 |
+| builder_accessor_1k_elem_s | 1570376419.2276888 | elem/s | 越大越好 |
+| builder_accessor_1k_mbs | 6026.453696224423 | MiB/s | 越大越好 |
+| builder_accessor_1k_rss | 11.758 | MiB | 越小越好 |
+
+#### builder_accessor_1m
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_1m | 0.063649 | s | 越小越好 |
+| builder_accessor_1m_elem_s | 1571116592.562334 | elem/s | 越大越好 |
+| builder_accessor_1m_mbs | 5993.370129630621 | MiB/s | 越大越好 |
+| builder_accessor_1m_rss | 14.832 | MiB | 越小越好 |
+
+#### builder_accessor_10k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_10k | 0.063665 | s | 越小越好 |
+| builder_accessor_10k_elem_s | 1570721746.6425822 | elem/s | 越大越好 |
+| builder_accessor_10k_mbs | 5995.423048746367 | MiB/s | 越大越好 |
+| builder_accessor_10k_rss | 11.766 | MiB | 越小越好 |
+
+#### builder_accessor_100k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_100k | 0.06367 | s | 越小越好 |
+| builder_accessor_100k_elem_s | 1570598397.989634 | elem/s | 越大越好 |
+| builder_accessor_100k_mbs | 5991.716895650914 | MiB/s | 越大越好 |
+| builder_accessor_100k_rss | 11.758 | MiB | 越小越好 |
+
+#### upstream_bench_encode_use
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_encode_use | 0.063666 | s | 越小越好 |
+| upstream_bench_encode_use_iter_s | 1570697.0753620456 | iter/s | 越大越好 |
+| upstream_bench_encode_use_mbs | 515.2891101117551 | MiB/s | 越大越好 |
+| upstream_bench_encode_use_rss | 11.758 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`42512217487-1`（结果目录时间 2026-11-09 02:57:10 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/42512217487（attempt 1）
+- 版本记录时间：`2026-11-08T18:54:58Z`
+- 版本：请求 `25.12.19` / 实际 `25.12.19`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0
+- 测试工具：flatbuffers 25.12.19、system_c_compiler unpinned Runner cc/c++; the exact compiler string is recorded per run in build_info.json and results.json、system_cmake unpinned Runner cmake; the exact cmake version is recorded per run in build_info.json
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/flatbuffers/25.12.19/2026-11-09-02-57-10_42512217487-1/x86_64/normalized_result.json）
+
+指标总数：28 项（全部列出，无截断）
+
+#### accessor_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| accessor_1k | 0.063761 | s | 越小越好 |
+| accessor_1k_elem_s | 1568356832.546541 | elem/s | 越大越好 |
+| accessor_1k_mbs | 6018.703359763414 | MiB/s | 越大越好 |
+| accessor_1k_rss | 12.562 | MiB | 越小越好 |
+
+#### builder_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_1k | 0.015576 | s | 越小越好 |
+| builder_1k_elem_s | 6420133538.777607 | elem/s | 越大越好 |
+| builder_1k_mbs | 24637.811050454224 | MiB/s | 越大越好 |
+| builder_1k_rss | 12.594 | MiB | 越小越好 |
+
+#### builder_accessor_1k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_1k | 0.063752 | s | 越小越好 |
+| builder_accessor_1k_elem_s | 1568578240.682645 | elem/s | 越大越好 |
+| builder_accessor_1k_mbs | 6019.553032404865 | MiB/s | 越大越好 |
+| builder_accessor_1k_rss | 12.484 | MiB | 越小越好 |
+
+#### builder_accessor_1m
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_1m | 0.063803 | s | 越小越好 |
+| builder_accessor_1m_elem_s | 1567324420.4817955 | elem/s | 越大越好 |
+| builder_accessor_1m_mbs | 5978.90405436828 | MiB/s | 越大越好 |
+| builder_accessor_1m_rss | 13.992 | MiB | 越小越好 |
+
+#### builder_accessor_10k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_10k | 0.063806 | s | 越小越好 |
+| builder_accessor_10k_elem_s | 1567250728.7715888 | elem/s | 越大越好 |
+| builder_accessor_10k_mbs | 5982.174221835525 | MiB/s | 越大越好 |
+| builder_accessor_10k_rss | 12.598 | MiB | 越小越好 |
+
+#### builder_accessor_100k
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| builder_accessor_100k | 0.063868 | s | 越小越好 |
+| builder_accessor_100k_elem_s | 1565729316.7157264 | elem/s | 越大越好 |
+| builder_accessor_100k_mbs | 5973.141710184972 | MiB/s | 越大越好 |
+| builder_accessor_100k_rss | 12.473 | MiB | 越小越好 |
+
+#### upstream_bench_encode_use
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| upstream_bench_encode_use | 0.03167 | s | 越小越好 |
+| upstream_bench_encode_use_iter_s | 3157562.361856647 | iter/s | 越大越好 |
+| upstream_bench_encode_use_mbs | 1035.8824276720873 | MiB/s | 越大越好 |
+| upstream_bench_encode_use_rss | 12.602 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+

@@ -346,4 +346,305 @@ ${CELEBORN_HOME}/sbin/stop-all.sh
   改写后的文本参与清单摘要，99 条语句在 Spark 3.5.2 上 `EXPLAIN` 全部通过。
 - **网络约束**：下载只走 Apache 归档、华为云 Apache 镜像、GitHub 与 `gitcode` 公开发布件；离线 runner 依赖
   `/home/runner/software/celeborn/` 预置四个归档。容器内 `dnf` 依赖华为 openEuler 镜像可达。
-- **无基准数字**：本 README 不写任何未经产物验证的数值。
+- **实测数字**：本 README 的实测数值全部来自文末「实测结果」一节引用的正式运行产物（`normalized_result.json`），未经产物验证的数值仍然不写。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`46042734695-1`（结果目录时间 2026-11-28 02:11:28 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/46042734695（attempt 1）
+- 版本记录时间：`2026-11-27T17:35:08Z`
+- 版本：请求 `0.5.3` / 实际 `0.5.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：scale_factor=3、shuffle_manager=org.apache.spark.shuffle.celeborn.SparkShuffleManager、spark=3.5.2、variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：apache-celeborn 0.5.3、apache-spark 3.5.2、hive-testbench-hdp3 hdp3、tpcds-kit 1b7fb7529edae091684201fab142d956d6afd881
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/celeborn/0.5.3/2026-11-28-02-11-28_46042734695-1/aarch64/normalized_result.json）
+
+指标总数：106 项（全部列出，无截断）
+
+#### shuffle
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.shuffle.bytes.written | 1704707998 | bytes | 越小越好 |
+| celeborn.shuffle.throughput | 5.473 | MB/s | 越大越好 |
+
+#### statements
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.tpcds.statement.median.mean | 2.904 | s | 越小越好 |
+| celeborn.tpcds.statement.median.p95 | 6.946 | s | 越小越好 |
+
+#### workload
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.tpcds.scale_factor | 3.0 | factor | 越大越好 |
+| celeborn.tpcds.statements.executed | 99 | statements | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| celeborn.tpcds.query1.median | query1 | 12.73 | s | 越小越好 |
+| celeborn.tpcds.query2.median | query2 | 3.808 | s | 越小越好 |
+| celeborn.tpcds.query3.median | query3 | 1.045 | s | 越小越好 |
+| celeborn.tpcds.query4.median | query4 | 10.32 | s | 越小越好 |
+| celeborn.tpcds.query5.median | query5 | 3.625 | s | 越小越好 |
+| celeborn.tpcds.query6.median | query6 | 2.486 | s | 越小越好 |
+| celeborn.tpcds.query7.median | query7 | 2.189 | s | 越小越好 |
+| celeborn.tpcds.query8.median | query8 | 1.868 | s | 越小越好 |
+| celeborn.tpcds.query9.median | query9 | 2.545 | s | 越小越好 |
+| celeborn.tpcds.query10.median | query10 | 3.091 | s | 越小越好 |
+| celeborn.tpcds.query11.median | query11 | 5.244 | s | 越小越好 |
+| celeborn.tpcds.query12.median | query12 | 1.249 | s | 越小越好 |
+| celeborn.tpcds.query13.median | query13 | 2.546 | s | 越小越好 |
+| celeborn.tpcds.query14.median | query14 | 8.009 | s | 越小越好 |
+| celeborn.tpcds.query15.median | query15 | 1.539 | s | 越小越好 |
+| celeborn.tpcds.query16.median | query16 | 1.944 | s | 越小越好 |
+| celeborn.tpcds.query17.median | query17 | 2.899 | s | 越小越好 |
+| celeborn.tpcds.query18.median | query18 | 1.97 | s | 越小越好 |
+| celeborn.tpcds.query19.median | query19 | 1.76 | s | 越小越好 |
+| celeborn.tpcds.query20.median | query20 | 0.966 | s | 越小越好 |
+| celeborn.tpcds.query21.median | query21 | 1.463 | s | 越小越好 |
+| celeborn.tpcds.query22.median | query22 | 1.781 | s | 越小越好 |
+| celeborn.tpcds.query23.median | query23 | 5.304 | s | 越小越好 |
+| celeborn.tpcds.query24.median | query24 | 5.919 | s | 越小越好 |
+| celeborn.tpcds.query25.median | query25 | 2.879 | s | 越小越好 |
+| celeborn.tpcds.query26.median | query26 | 1.507 | s | 越小越好 |
+| celeborn.tpcds.query27.median | query27 | 1.316 | s | 越小越好 |
+| celeborn.tpcds.query28.median | query28 | 5.092 | s | 越小越好 |
+| celeborn.tpcds.query29.median | query29 | 2.925 | s | 越小越好 |
+| celeborn.tpcds.query30.median | query30 | 1.472 | s | 越小越好 |
+| celeborn.tpcds.query31.median | query31 | 4.66 | s | 越小越好 |
+| celeborn.tpcds.query32.median | query32 | 1.53 | s | 越小越好 |
+| celeborn.tpcds.query33.median | query33 | 2.741 | s | 越小越好 |
+| celeborn.tpcds.query34.median | query34 | 1.362 | s | 越小越好 |
+| celeborn.tpcds.query35.median | query35 | 3.047 | s | 越小越好 |
+| celeborn.tpcds.query36.median | query36 | 1.575 | s | 越小越好 |
+| celeborn.tpcds.query37.median | query37 | 1.873 | s | 越小越好 |
+| celeborn.tpcds.query38.median | query38 | 2.523 | s | 越小越好 |
+| celeborn.tpcds.query39.median | query39 | 4.299 | s | 越小越好 |
+| celeborn.tpcds.query40.median | query40 | 1.62 | s | 越小越好 |
+| celeborn.tpcds.query41.median | query41 | 0.811 | s | 越小越好 |
+| celeborn.tpcds.query42.median | query42 | 1.102 | s | 越小越好 |
+| celeborn.tpcds.query43.median | query43 | 1.371 | s | 越小越好 |
+| celeborn.tpcds.query44.median | query44 | 1.183 | s | 越小越好 |
+| celeborn.tpcds.query45.median | query45 | 0.851 | s | 越小越好 |
+| celeborn.tpcds.query46.median | query46 | 2.138 | s | 越小越好 |
+| celeborn.tpcds.query47.median | query47 | 3.124 | s | 越小越好 |
+| celeborn.tpcds.query48.median | query48 | 1.882 | s | 越小越好 |
+| celeborn.tpcds.query49.median | query49 | 2.792 | s | 越小越好 |
+| celeborn.tpcds.query50.median | query50 | 2.567 | s | 越小越好 |
+| celeborn.tpcds.query51.median | query51 | 2.832 | s | 越小越好 |
+| celeborn.tpcds.query52.median | query52 | 0.68 | s | 越小越好 |
+| celeborn.tpcds.query53.median | query53 | 1.698 | s | 越小越好 |
+| celeborn.tpcds.query54.median | query54 | 2.967 | s | 越小越好 |
+| celeborn.tpcds.query55.median | query55 | 0.807 | s | 越小越好 |
+| celeborn.tpcds.query56.median | query56 | 2.502 | s | 越小越好 |
+| celeborn.tpcds.query57.median | query57 | 2.231 | s | 越小越好 |
+| celeborn.tpcds.query58.median | query58 | 1.82 | s | 越小越好 |
+| celeborn.tpcds.query59.median | query59 | 2.166 | s | 越小越好 |
+| celeborn.tpcds.query60.median | query60 | 2.197 | s | 越小越好 |
+| celeborn.tpcds.query61.median | query61 | 1.788 | s | 越小越好 |
+| celeborn.tpcds.query62.median | query62 | 0.763 | s | 越小越好 |
+| celeborn.tpcds.query63.median | query63 | 0.961 | s | 越小越好 |
+| celeborn.tpcds.query64.median | query64 | 6.656 | s | 越小越好 |
+| celeborn.tpcds.query65.median | query65 | 2.58 | s | 越小越好 |
+| celeborn.tpcds.query66.median | query66 | 4.333 | s | 越小越好 |
+| celeborn.tpcds.query67.median | query67 | 4.33 | s | 越小越好 |
+| celeborn.tpcds.query68.median | query68 | 2.043 | s | 越小越好 |
+| celeborn.tpcds.query69.median | query69 | 2.552 | s | 越小越好 |
+| celeborn.tpcds.query70.median | query70 | 3.046 | s | 越小越好 |
+| celeborn.tpcds.query71.median | query71 | 1.538 | s | 越小越好 |
+| celeborn.tpcds.query72.median | query72 | 5.435 | s | 越小越好 |
+| celeborn.tpcds.query73.median | query73 | 1.27 | s | 越小越好 |
+| celeborn.tpcds.query74.median | query74 | 3.302 | s | 越小越好 |
+| celeborn.tpcds.query75.median | query75 | 3.9 | s | 越小越好 |
+| celeborn.tpcds.query76.median | query76 | 1.068 | s | 越小越好 |
+| celeborn.tpcds.query77.median | query77 | 23.951 | s | 越小越好 |
+| celeborn.tpcds.query78.median | query78 | 7.085 | s | 越小越好 |
+| celeborn.tpcds.query79.median | query79 | 2.391 | s | 越小越好 |
+| celeborn.tpcds.query80.median | query80 | 4.282 | s | 越小越好 |
+| celeborn.tpcds.query81.median | query81 | 1.246 | s | 越小越好 |
+| celeborn.tpcds.query82.median | query82 | 2.127 | s | 越小越好 |
+| celeborn.tpcds.query83.median | query83 | 0.941 | s | 越小越好 |
+| celeborn.tpcds.query84.median | query84 | 0.702 | s | 越小越好 |
+| celeborn.tpcds.query85.median | query85 | 1.904 | s | 越小越好 |
+| celeborn.tpcds.query86.median | query86 | 1.021 | s | 越小越好 |
+| celeborn.tpcds.query87.median | query87 | 4.607 | s | 越小越好 |
+| celeborn.tpcds.query88.median | query88 | 6.93 | s | 越小越好 |
+| celeborn.tpcds.query89.median | query89 | 1.34 | s | 越小越好 |
+| celeborn.tpcds.query90.median | query90 | 0.721 | s | 越小越好 |
+| celeborn.tpcds.query91.median | query91 | 1.033 | s | 越小越好 |
+| celeborn.tpcds.query92.median | query92 | 1.063 | s | 越小越好 |
+| celeborn.tpcds.query93.median | query93 | 1.888 | s | 越小越好 |
+| celeborn.tpcds.query94.median | query94 | 1.757 | s | 越小越好 |
+| celeborn.tpcds.query95.median | query95 | 6.395 | s | 越小越好 |
+| celeborn.tpcds.query96.median | query96 | 1.145 | s | 越小越好 |
+| celeborn.tpcds.query97.median | query97 | 1.855 | s | 越小越好 |
+| celeborn.tpcds.query98.median | query98 | 1.838 | s | 越小越好 |
+| celeborn.tpcds.query99.median | query99 | 1.265 | s | 越小越好 |
+| celeborn.tpcds.suite.elapsed | suite | 297.059 | s | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`51005480610-1`（结果目录时间 2026-12-22 16:47:24 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/51005480610（attempt 1）
+- 版本记录时间：`2026-12-22T08:00:18Z`
+- 版本：请求 `0.5.3` / 实际 `0.5.3`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：scale_factor=3、shuffle_manager=org.apache.spark.shuffle.celeborn.SparkShuffleManager、spark=3.5.2、variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：apache-celeborn 0.5.3、apache-spark 3.5.2、hive-testbench-hdp3 hdp3、tpcds-kit 1b7fb7529edae091684201fab142d956d6afd881
+- 数据出处：`normalized_result.json`（results 分支 performance-results：Bigdata/celeborn/0.5.3/2026-12-22-16-47-24_51005480610-1/x86_64/normalized_result.json）
+
+指标总数：106 项（全部列出，无截断）
+
+#### shuffle
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.shuffle.bytes.written | 1704701721 | bytes | 越小越好 |
+| celeborn.shuffle.throughput | 5.025 | MB/s | 越大越好 |
+
+#### statements
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.tpcds.statement.median.mean | 3.357 | s | 越小越好 |
+| celeborn.tpcds.statement.median.p95 | 8.116 | s | 越小越好 |
+
+#### workload
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| celeborn.tpcds.scale_factor | 3.0 | factor | 越大越好 |
+| celeborn.tpcds.statements.executed | 99 | statements | 越大越好 |
+
+#### 分组单项指标
+
+| 指标 | 分组 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|---|
+| celeborn.tpcds.query1.median | query1 | 13.39 | s | 越小越好 |
+| celeborn.tpcds.query2.median | query2 | 3.17 | s | 越小越好 |
+| celeborn.tpcds.query3.median | query3 | 2.23 | s | 越小越好 |
+| celeborn.tpcds.query4.median | query4 | 9.574 | s | 越小越好 |
+| celeborn.tpcds.query5.median | query5 | 3.282 | s | 越小越好 |
+| celeborn.tpcds.query6.median | query6 | 3.167 | s | 越小越好 |
+| celeborn.tpcds.query7.median | query7 | 3.556 | s | 越小越好 |
+| celeborn.tpcds.query8.median | query8 | 3.444 | s | 越小越好 |
+| celeborn.tpcds.query9.median | query9 | 3.862 | s | 越小越好 |
+| celeborn.tpcds.query10.median | query10 | 3.007 | s | 越小越好 |
+| celeborn.tpcds.query11.median | query11 | 7.822 | s | 越小越好 |
+| celeborn.tpcds.query12.median | query12 | 1.638 | s | 越小越好 |
+| celeborn.tpcds.query13.median | query13 | 1.345 | s | 越小越好 |
+| celeborn.tpcds.query14.median | query14 | 10.081 | s | 越小越好 |
+| celeborn.tpcds.query15.median | query15 | 2.385 | s | 越小越好 |
+| celeborn.tpcds.query16.median | query16 | 1.986 | s | 越小越好 |
+| celeborn.tpcds.query17.median | query17 | 2.628 | s | 越小越好 |
+| celeborn.tpcds.query18.median | query18 | 1.745 | s | 越小越好 |
+| celeborn.tpcds.query19.median | query19 | 2.409 | s | 越小越好 |
+| celeborn.tpcds.query20.median | query20 | 1.916 | s | 越小越好 |
+| celeborn.tpcds.query21.median | query21 | 2.198 | s | 越小越好 |
+| celeborn.tpcds.query22.median | query22 | 2.346 | s | 越小越好 |
+| celeborn.tpcds.query23.median | query23 | 7.33 | s | 越小越好 |
+| celeborn.tpcds.query24.median | query24 | 7.376 | s | 越小越好 |
+| celeborn.tpcds.query25.median | query25 | 2.729 | s | 越小越好 |
+| celeborn.tpcds.query26.median | query26 | 2.128 | s | 越小越好 |
+| celeborn.tpcds.query27.median | query27 | 2.088 | s | 越小越好 |
+| celeborn.tpcds.query28.median | query28 | 6.141 | s | 越小越好 |
+| celeborn.tpcds.query29.median | query29 | 2.842 | s | 越小越好 |
+| celeborn.tpcds.query30.median | query30 | 1.406 | s | 越小越好 |
+| celeborn.tpcds.query31.median | query31 | 6.345 | s | 越小越好 |
+| celeborn.tpcds.query32.median | query32 | 1.855 | s | 越小越好 |
+| celeborn.tpcds.query33.median | query33 | 2.734 | s | 越小越好 |
+| celeborn.tpcds.query34.median | query34 | 2.18 | s | 越小越好 |
+| celeborn.tpcds.query35.median | query35 | 3.707 | s | 越小越好 |
+| celeborn.tpcds.query36.median | query36 | 1.837 | s | 越小越好 |
+| celeborn.tpcds.query37.median | query37 | 3.148 | s | 越小越好 |
+| celeborn.tpcds.query38.median | query38 | 3.038 | s | 越小越好 |
+| celeborn.tpcds.query39.median | query39 | 4.57 | s | 越小越好 |
+| celeborn.tpcds.query40.median | query40 | 2.706 | s | 越小越好 |
+| celeborn.tpcds.query41.median | query41 | 0.777 | s | 越小越好 |
+| celeborn.tpcds.query42.median | query42 | 0.747 | s | 越小越好 |
+| celeborn.tpcds.query43.median | query43 | 0.46 | s | 越小越好 |
+| celeborn.tpcds.query44.median | query44 | 1.065 | s | 越小越好 |
+| celeborn.tpcds.query45.median | query45 | 1.893 | s | 越小越好 |
+| celeborn.tpcds.query46.median | query46 | 2.326 | s | 越小越好 |
+| celeborn.tpcds.query47.median | query47 | 4.136 | s | 越小越好 |
+| celeborn.tpcds.query48.median | query48 | 1.561 | s | 越小越好 |
+| celeborn.tpcds.query49.median | query49 | 2.638 | s | 越小越好 |
+| celeborn.tpcds.query50.median | query50 | 3.349 | s | 越小越好 |
+| celeborn.tpcds.query51.median | query51 | 3.505 | s | 越小越好 |
+| celeborn.tpcds.query52.median | query52 | 2.04 | s | 越小越好 |
+| celeborn.tpcds.query53.median | query53 | 2.361 | s | 越小越好 |
+| celeborn.tpcds.query54.median | query54 | 2.773 | s | 越小越好 |
+| celeborn.tpcds.query55.median | query55 | 0.854 | s | 越小越好 |
+| celeborn.tpcds.query56.median | query56 | 2.417 | s | 越小越好 |
+| celeborn.tpcds.query57.median | query57 | 3.07 | s | 越小越好 |
+| celeborn.tpcds.query58.median | query58 | 2.891 | s | 越小越好 |
+| celeborn.tpcds.query59.median | query59 | 2.256 | s | 越小越好 |
+| celeborn.tpcds.query60.median | query60 | 2.756 | s | 越小越好 |
+| celeborn.tpcds.query61.median | query61 | 3.468 | s | 越小越好 |
+| celeborn.tpcds.query62.median | query62 | 1.757 | s | 越小越好 |
+| celeborn.tpcds.query63.median | query63 | 1.249 | s | 越小越好 |
+| celeborn.tpcds.query64.median | query64 | 8.086 | s | 越小越好 |
+| celeborn.tpcds.query65.median | query65 | 3.31 | s | 越小越好 |
+| celeborn.tpcds.query66.median | query66 | 3.507 | s | 越小越好 |
+| celeborn.tpcds.query67.median | query67 | 3.653 | s | 越小越好 |
+| celeborn.tpcds.query68.median | query68 | 1.4 | s | 越小越好 |
+| celeborn.tpcds.query69.median | query69 | 2.83 | s | 越小越好 |
+| celeborn.tpcds.query70.median | query70 | 4.47 | s | 越小越好 |
+| celeborn.tpcds.query71.median | query71 | 1.36 | s | 越小越好 |
+| celeborn.tpcds.query72.median | query72 | 7.13 | s | 越小越好 |
+| celeborn.tpcds.query73.median | query73 | 1.799 | s | 越小越好 |
+| celeborn.tpcds.query74.median | query74 | 4.263 | s | 越小越好 |
+| celeborn.tpcds.query75.median | query75 | 4.109 | s | 越小越好 |
+| celeborn.tpcds.query76.median | query76 | 1.494 | s | 越小越好 |
+| celeborn.tpcds.query77.median | query77 | 16.212 | s | 越小越好 |
+| celeborn.tpcds.query78.median | query78 | 8.383 | s | 越小越好 |
+| celeborn.tpcds.query79.median | query79 | 3.744 | s | 越小越好 |
+| celeborn.tpcds.query80.median | query80 | 6.267 | s | 越小越好 |
+| celeborn.tpcds.query81.median | query81 | 1.366 | s | 越小越好 |
+| celeborn.tpcds.query82.median | query82 | 2.573 | s | 越小越好 |
+| celeborn.tpcds.query83.median | query83 | 1.411 | s | 越小越好 |
+| celeborn.tpcds.query84.median | query84 | 0.734 | s | 越小越好 |
+| celeborn.tpcds.query85.median | query85 | 2.207 | s | 越小越好 |
+| celeborn.tpcds.query86.median | query86 | 1.768 | s | 越小越好 |
+| celeborn.tpcds.query87.median | query87 | 6.146 | s | 越小越好 |
+| celeborn.tpcds.query88.median | query88 | 7.484 | s | 越小越好 |
+| celeborn.tpcds.query89.median | query89 | 1.372 | s | 越小越好 |
+| celeborn.tpcds.query90.median | query90 | 0.714 | s | 越小越好 |
+| celeborn.tpcds.query91.median | query91 | 1.155 | s | 越小越好 |
+| celeborn.tpcds.query92.median | query92 | 1.468 | s | 越小越好 |
+| celeborn.tpcds.query93.median | query93 | 4.256 | s | 越小越好 |
+| celeborn.tpcds.query94.median | query94 | 1.948 | s | 越小越好 |
+| celeborn.tpcds.query95.median | query95 | 5.306 | s | 越小越好 |
+| celeborn.tpcds.query96.median | query96 | 1.5 | s | 越小越好 |
+| celeborn.tpcds.query97.median | query97 | 2.988 | s | 越小越好 |
+| celeborn.tpcds.query98.median | query98 | 2.333 | s | 越小越好 |
+| celeborn.tpcds.query99.median | query99 | 1.891 | s | 越小越好 |
+| celeborn.tpcds.suite.elapsed | suite | 323.506 | s | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+
+

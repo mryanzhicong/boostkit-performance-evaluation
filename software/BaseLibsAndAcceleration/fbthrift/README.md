@@ -295,3 +295,151 @@ docker exec "${FBTHRIFT_CONTAINER_NAME}" bash -c \
 - **权限**：需要可访问的 Docker daemon（缺失时 `require_fbthrift_docker` 返回 30），
   容器内装包需要 root（`docker exec --user 0`）；宿主机不安装任何软件包。
 - **端口**：端口由运行 ID 派生，若宿主机已有进程占用会启动失败并保留日志；不写死 23456。
+
+<!-- MEASURED-RESULTS:BEGIN -->
+## 实测结果
+
+> 本节由 `framework/render_readme_results.py` 从正式运行产物 `normalized_result.json`
+> 生成：全部指标值取自产物原文，不截断、不补零、不手工改动；重新生成命令见节尾。
+
+### aarch64 · base 变体
+
+- 运行：`44533725109-1`（结果目录时间 2026-11-19 22:14:58 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44533725109（attempt 1）
+- 版本记录时间：`2026-11-19T14:04:06Z`
+- 版本：请求 `2026.10.26.00` / 实际 `2026.10.26.00`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`aarch64`
+- 构建变体：variant=base
+- 环境：CPU Kunpeng 950 7592C To Be Filled By O.E.M. CPU @ 2.3GHz；384 逻辑核；NUMA available: 4 nodes (0-3)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.aarch64
+- 测试工具：GoogleBenchmark 1.9.5、ProtocolBench 2026.10.26.00、folly 2026.10.26.00
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/fbthrift/2026.10.26.00/2026-11-19-22-14-58_44533725109-1/aarch64/normalized_result.json）
+
+指标总数：30 项（全部列出，无截断）
+
+#### Binary / read
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_read_big_binary__ns_per_op | 46.25901991763304 | ns/op | 越小越好 |
+| binary_read_big_binary__objects_per_second | 21617405.681758065 | objects/s | 越大越好 |
+| binary_read_big_binary__peak_rss_mb | 12.87109375 | MiB | 越小越好 |
+| binary_read_complex_struct__ns_per_op | 92931754.32432431 | ns/op | 越小越好 |
+| binary_read_complex_struct__objects_per_second | 10.760584552295018 | objects/s | 越大越好 |
+| binary_read_complex_struct__peak_rss_mb | 370.23828125 | MiB | 越小越好 |
+| binary_read_large_map_int__ns_per_op | 32796915.44600939 | ns/op | 越小越好 |
+| binary_read_large_map_int__objects_per_second | 30.490672259902308 | objects/s | 越大越好 |
+| binary_read_large_map_int__peak_rss_mb | 112.07421875 | MiB | 越小越好 |
+
+#### Binary / write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_write_big_binary__ns_per_op | 90.29743899367288 | ns/op | 越小越好 |
+| binary_write_big_binary__objects_per_second | 11074511.205905516 | objects/s | 越大越好 |
+| binary_write_big_binary__peak_rss_mb | 12.87890625 | MiB | 越小越好 |
+| binary_write_complex_struct__ns_per_op | 40426403.62637363 | ns/op | 越小越好 |
+| binary_write_complex_struct__objects_per_second | 24.7363087066101 | objects/s | 越大越好 |
+| binary_write_complex_struct__peak_rss_mb | 212.30078125 | MiB | 越小越好 |
+
+#### Compact / read
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compact_read_big_binary__ns_per_op | 48.306603817904374 | ns/op | 越小越好 |
+| compact_read_big_binary__objects_per_second | 20701103.38887785 | objects/s | 越大越好 |
+| compact_read_big_binary__peak_rss_mb | 12.875 | MiB | 越小越好 |
+| compact_read_complex_struct__ns_per_op | 109627793.90625 | ns/op | 越小越好 |
+| compact_read_complex_struct__objects_per_second | 9.121774363672467 | objects/s | 越大越好 |
+| compact_read_complex_struct__peak_rss_mb | 350.8125 | MiB | 越小越好 |
+| compact_read_large_map_int__ns_per_op | 43468901.98757764 | ns/op | 越小越好 |
+| compact_read_large_map_int__objects_per_second | 23.004951914492246 | objects/s | 越大越好 |
+| compact_read_large_map_int__peak_rss_mb | 111.9765625 | MiB | 越小越好 |
+
+#### Compact / write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compact_write_big_binary__ns_per_op | 97.68306014107364 | ns/op | 越小越好 |
+| compact_write_big_binary__objects_per_second | 10237189.524527615 | objects/s | 越大越好 |
+| compact_write_big_binary__peak_rss_mb | 12.87890625 | MiB | 越小越好 |
+| compact_write_complex_struct__ns_per_op | 38279439.44751381 | ns/op | 越小越好 |
+| compact_write_complex_struct__objects_per_second | 26.12368452707184 | objects/s | 越大越好 |
+| compact_write_complex_struct__peak_rss_mb | 192.73046875 | MiB | 越小越好 |
+
+
+### x86_64 · base 变体
+
+- 运行：`44533725109-1`（结果目录时间 2026-11-19 22:14:58 (UTC+8)）
+- 工作流：https://github.com/mryanzhicong/boostkit-performance-evaluation/actions/runs/44533725109（attempt 1）
+- 版本记录时间：`2026-11-19T14:02:40Z`
+- 版本：请求 `2026.10.26.00` / 实际 `2026.10.26.00`
+- 状态：status=`passed`，cleanup_status=`passed`
+- 架构：`x86_64`
+- 构建变体：variant=base
+- 环境：CPU AMD EPYC 9654 96-Core Processor；384 逻辑核；NUMA available: 8 nodes (0-7)；openEuler 24.03 (LTS-SP3)；内核 6.6.0-132.0.0.111.oe2403sp3.x86_64
+- 测试工具：GoogleBenchmark 1.9.5、ProtocolBench 2026.10.26.00、folly 2026.10.26.00
+- 数据出处：`normalized_result.json`（results 分支 performance-results：BaseLibsAndAcceleration/fbthrift/2026.10.26.00/2026-11-19-22-14-58_44533725109-1/x86_64/normalized_result.json）
+
+指标总数：30 项（全部列出，无截断）
+
+#### Binary / read
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_read_big_binary__ns_per_op | 38.25029531542952 | ns/op | 越小越好 |
+| binary_read_big_binary__objects_per_second | 26143589.003785208 | objects/s | 越大越好 |
+| binary_read_big_binary__peak_rss_mb | 12.6171875 | MiB | 越小越好 |
+| binary_read_complex_struct__ns_per_op | 82640746.73750001 | ns/op | 越小越好 |
+| binary_read_complex_struct__objects_per_second | 12.100568296852387 | objects/s | 越大越好 |
+| binary_read_complex_struct__peak_rss_mb | 370.25 | MiB | 越小越好 |
+| binary_read_large_map_int__ns_per_op | 24639980.93869732 | ns/op | 越小越好 |
+| binary_read_large_map_int__objects_per_second | 40.58444698021218 | objects/s | 越大越好 |
+| binary_read_large_map_int__peak_rss_mb | 112.20703125 | MiB | 越小越好 |
+
+#### Binary / write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| binary_write_big_binary__ns_per_op | 94.50655271785752 | ns/op | 越小越好 |
+| binary_write_big_binary__objects_per_second | 10581276.866435153 | objects/s | 越大越好 |
+| binary_write_big_binary__peak_rss_mb | 12.578125 | MiB | 越小越好 |
+| binary_write_complex_struct__ns_per_op | 25850779.6534296 | ns/op | 越小越好 |
+| binary_write_complex_struct__objects_per_second | 38.68355281374776 | objects/s | 越大越好 |
+| binary_write_complex_struct__peak_rss_mb | 212.3515625 | MiB | 越小越好 |
+
+#### Compact / read
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compact_read_big_binary__ns_per_op | 40.52366565268859 | ns/op | 越小越好 |
+| compact_read_big_binary__objects_per_second | 24676938.37400057 | objects/s | 越大越好 |
+| compact_read_big_binary__peak_rss_mb | 12.90234375 | MiB | 越小越好 |
+| compact_read_complex_struct__ns_per_op | 101581235.95588237 | ns/op | 越小越好 |
+| compact_read_complex_struct__objects_per_second | 9.844337791226609 | objects/s | 越大越好 |
+| compact_read_complex_struct__peak_rss_mb | 351.015625 | MiB | 越小越好 |
+| compact_read_large_map_int__ns_per_op | 36873402.25966851 | ns/op | 越小越好 |
+| compact_read_large_map_int__objects_per_second | 27.119819130272738 | objects/s | 越大越好 |
+| compact_read_large_map_int__peak_rss_mb | 112.203125 | MiB | 越小越好 |
+
+#### Compact / write
+
+| 指标 | 数值 | 单位 | 优化方向 |
+|---|---|---|---|
+| compact_write_big_binary__ns_per_op | 79.44044906133985 | ns/op | 越小越好 |
+| compact_write_big_binary__objects_per_second | 12588045.659558788 | objects/s | 越大越好 |
+| compact_write_big_binary__peak_rss_mb | 12.61328125 | MiB | 越小越好 |
+| compact_write_complex_struct__ns_per_op | 32946677.277227726 | ns/op | 越小越好 |
+| compact_write_complex_struct__objects_per_second | 30.35207440148102 | objects/s | 越大越好 |
+| compact_write_complex_struct__peak_rss_mb | 192.796875 | MiB | 越小越好 |
+
+
+重新生成：
+
+```bash
+python3 framework/render_readme_results.py --case <用例目录> \
+  --results <运行目录>/normalized_result.json \
+  --repo <owner/name>
+```
+<!-- MEASURED-RESULTS:END -->
+
