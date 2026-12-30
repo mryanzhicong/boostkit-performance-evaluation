@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import platform
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -102,10 +103,12 @@ def test_cpu_sender_reads_the_same_nexmark_config_as_queries() -> None:
 
 
 def test_optimized_standalone_fails_without_an_aarch64_runner(tmp_path: Path) -> None:
-    """optimized 在非 aarch64 环境上必须失败，不能悄悄退回基础版。"""
+    """当请求的架构与宿主机不一致时，standalone 必须明确失败，不能悄悄退回基础版。"""
 
     results = tmp_path / "results"
-    env = dict(os.environ, PERF_WORK_DIR=str(tmp_path / "private"), EXPECTED_ARCH="x86_64")
+    native = platform.machine().lower()
+    other_arch = "aarch64" if native in ("x86_64", "amd64") else "x86_64"
+    env = dict(os.environ, PERF_WORK_DIR=str(tmp_path / "private"), EXPECTED_ARCH=other_arch)
     completed = subprocess.run(
         ["bash", str(SCRIPT.parents[1] / "flink_test.sh"), "--variant", "optimized",
          "--results-dir", str(results)],

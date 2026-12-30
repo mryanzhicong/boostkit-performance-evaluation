@@ -72,7 +72,7 @@ def test_case_declares_the_four_stages_and_timeout() -> None:
     for stage in ("build", "start", "test", "stop"):
         assert re.search(rf"^\s{{4}}{stage}:\s*$", text, re.MULTILINE), stage
     assert "timeout_minutes: 1200" in text
-    assert "category: Media" in text
+    assert "category: ArmAppSupport" in text
     assert '  - "4.10.0"' in text
 
 
@@ -110,13 +110,11 @@ def test_case_tree_is_complete() -> None:
 
 def test_case_is_registered_in_the_media_category_and_workflows() -> None:
     categories = (REPO_ROOT / "config" / "categories.yaml").read_text(encoding="utf-8")
-    media_block = categories.split("Media:", 1)[1].splitlines()
+    media_block = categories.split("ArmAppSupport:", 1)[1].splitlines()
     assert any(line.strip() == "- opencv" for line in media_block[:6]), media_block[:6]
     for workflow in (
         ".github/workflows/performance-test-blue.yml",
-        ".github/workflows/performance-test.yml",
-        ".github/workflows/development-performance-test.yml",
-        ".github/workflows/compare-existing-results.yml",
+        ".github/workflows/performance-eval-dev.yml",
     ):
         text = (REPO_ROOT / workflow).read_text(encoding="utf-8")
         assert re.search(r"^\s*-\s*opencv\s*$", text, re.MULTILINE), workflow

@@ -52,7 +52,7 @@ def test_case_declares_the_four_stages_and_timeout() -> None:
     for stage in ("build", "start", "test", "stop"):
         assert re.search(rf"^\s{{4}}{stage}:\s*$", text, re.MULTILINE), stage
     assert "timeout_minutes: 900" in text
-    assert "category: Media" in text
+    assert "category: ArmNative" in text
     assert '  - "0.9.3"' in text
 
 
@@ -88,7 +88,7 @@ def test_case_tree_is_complete() -> None:
 
 def test_case_is_registered_in_the_media_category_and_workflows() -> None:
     categories = (REPO_ROOT / "config" / "categories.yaml").read_text(encoding="utf-8")
-    media_block = categories.split("Media:", 1)[1].splitlines()
+    media_block = categories.split("ArmNative:", 1)[1].splitlines()
     assert any(line.strip() == "- libavif" for line in media_block[:6]), media_block[:6]
     for workflow in (
         ".github/workflows/performance-test-blue.yml",

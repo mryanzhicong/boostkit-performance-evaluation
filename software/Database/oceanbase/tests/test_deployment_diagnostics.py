@@ -146,7 +146,7 @@ def test_log_disk_is_sized_and_checked_before_tenant_creation(tmp_path: Path) ->
 def test_data_file_is_sized_and_verified_before_tenant_creation(tmp_path: Path) -> None:
     common_script = COMMON.read_text(encoding="utf-8")
     base_script = BASE.read_text(encoding="utf-8")
-    assert 'OB_DATAFILE_SIZE="512G"' in common_script
+    assert 'OB_DATAFILE_SIZE="256G"' in common_script
     assert '"--oceanbase-ce.datafile_size=${OB_DATAFILE_SIZE}"' in base_script
     assert base_script.index("check_observer_data_disk || return $?") < base_script.index(
         'obd cluster tenant create demo -n test'
@@ -185,10 +185,10 @@ def test_deployment_checks_filesystem_before_installing(tmp_path: Path) -> None:
     insufficient = run_shell(
         tmp_path / "insufficient-physical-disk",
         "check_deployment_disk_space",
-        {"df": "printf 'Avail\\n536870912000\\n'"},
+        {"df": "printf 'Avail\\n322122547200\\n'"},
     )
     assert insufficient.returncode == 40
-    assert "deployment needs at least 721554505728 bytes" in insufficient.stdout
+    assert "deployment needs at least 446676598784 bytes" in insufficient.stdout
 
 
 def test_service_logs_survive_stop_and_are_redacted(tmp_path: Path) -> None:

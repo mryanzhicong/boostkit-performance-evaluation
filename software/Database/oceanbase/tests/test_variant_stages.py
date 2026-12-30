@@ -164,9 +164,9 @@ def test_optimized_build_fails_before_network_without_patch_inputs(tmp_path: Pat
             [
                 "bash",
                 "-c",
-                'source "$1"; build_oceanbase',
+                'source "$1"; oceanbase_optimized_is_aarch64() { return 0; }; build_oceanbase_optimized',
                 "bash",
-                str(case / "scripts" / "builders" / "dispatch.sh"),
+                str(case / "scripts" / "builders" / "optimized.sh"),
             ],
             env={
                 **os.environ,

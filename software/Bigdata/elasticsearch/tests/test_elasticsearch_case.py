@@ -29,10 +29,8 @@ README = CASE_DIR / "README.md"
 STANDALONE = CASE_DIR / "elasticsearch_test.sh"
 
 WORKFLOWS = (
-    REPO_ROOT / ".github" / "workflows" / "performance-test.yml",
     REPO_ROOT / ".github" / "workflows" / "performance-test-blue.yml",
-    REPO_ROOT / ".github" / "workflows" / "development-performance-test.yml",
-    REPO_ROOT / ".github" / "workflows" / "compare-existing-results.yml",
+    REPO_ROOT / ".github" / "workflows" / "performance-eval-dev.yml",
 )
 
 GEONAMES_DOCS = 11396503
