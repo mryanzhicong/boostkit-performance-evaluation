@@ -389,23 +389,72 @@ def test_stage_scripts_do_not_depend_on_builder_only_functions() -> None:
         )
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path: Path) -> None:
+@pytest.mark.parametrize(
+    ("architecture", "stock_fallback"),
+    [("x86_64", True), ("aarch64", False)],
+)
+def test_optimized_build_falls_back_to_upstream_on_non_aarch64(
+    tmp_path: Path, architecture: str, stock_fallback: bool
+) -> None:
+    """Non-aarch64 legs build upstream Go and say so; aarch64 keeps the fork path.
+
+    Only the selection between the two build paths is under test: the runtime and
+    dependency steps are stubbed so the case does not need a runner-wide dnf/Go
+    installation, and the aarch64 leg stops right after the gate with a sentinel
+    return code.
+    """
+    results = tmp_path / "results"
+    results.mkdir()
+    marker = tmp_path / "base-build-ran"
     completed = subprocess.run(
         [
             "bash",
             "-c",
-            'source "$1"; build_golang',
+            'source "$1"; initialize_runtime() { :; }; '
+            'install_dependencies() { return 7; }; '
+            'build_golang_base() { printf base > "$BASE_BUILD_MARKER"; }; '
+            "build_golang_optimized",
             "bash",
-            str(SCRIPT_DIR / "builders" / "dispatch.sh"),
+            str(SCRIPT_DIR / "builders" / "optimized.sh"),
         ],
-        env=os.environ | {"PERF_VARIANT": "optimized", "PERF_WORK_DIR": str(tmp_path)},
+        env=os.environ
+        | {
+            "PERF_VARIANT": "optimized",
+            "PERF_RUN_ID": "test-run",
+            "EXPECTED_ARCH": architecture,
+            "PERF_WORK_DIR": str(tmp_path),
+            "RESULTS_DIR": str(results),
+            "BASE_BUILD_MARKER": str(marker),
+        },
         capture_output=True,
         text=True,
         check=False,
     )
-    assert completed.returncode == 30
-    assert "optimized golang build is not implemented" in completed.stdout
-    assert not (tmp_path / "go-install").exists()
+    build_variant = results / "build_variant.json"
+    if not stock_fallback:
+        # aarch64 still goes straight into the Kunpeng fork build.
+        assert completed.returncode == 7, completed.stdout + completed.stderr
+        assert "NOTICE" not in completed.stdout
+        assert not marker.exists()
+        assert not build_variant.exists()
+        return
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "aarch64-only" in completed.stdout
+    assert marker.read_text(encoding="utf-8") == "base"
+    provenance = json.loads(build_variant.read_text(encoding="utf-8"))
+    assert provenance["variant"] == "optimized"
+    assert provenance["software"] == "golang"
+    assert provenance["version"] == "1.26.9"
+    assert provenance["architecture"] == architecture
+    assert provenance["run_id"] == "test-run"
+    assert provenance["source"]["mode"] == "upstream-stock"
+    assert provenance["optimization"]["kind"] == "none-on-this-architecture"
+    assert provenance["optimization"]["tuned_paths_effective"] is False
+    assert "aarch64-only" in provenance["optimization"]["reason"]
+    assert provenance["parameters"]["variant"] == "optimized"
+    options = (tmp_path / "optimized-bent-options.toml").read_text(encoding="utf-8")
+    assert "upstream-stock" in options
+    assert "GcFlags" not in options and "GcEnv" not in options
 
 
 def test_standalone_variant_option_rejects_unknown_values() -> None:
