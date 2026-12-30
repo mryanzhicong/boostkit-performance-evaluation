@@ -23,6 +23,9 @@ sys.path.insert(0, str(Path(__file__).parent / "results"))
 from parse_benchmark import parse_log, summarize, verify_queries
 
 REFERENCE = Path(__file__).parent / "reference"
+# Dataset scale adapts to the runner: aarch64 (2.5TB) keeps TPC-DS SF100;
+# x86_64 (622GB shared /home) uses SF20 so generation + ORC copies fit.
+GEN_SCALE = "20" if os.environ.get("EXPECTED_ARCH") == "x86_64" else "100"
 ICEBERG_DB = f"tpcds_iceberg_orc_{GEN_SCALE}"
 # The frozen 103-query set and the Iceberg migration work on the decimal ORC schema.
 # The x86_64 hive-testbench archive bakes DATABASE=tpcds_bin_partitioned_varchar_orc_${SCALE}
@@ -30,9 +33,6 @@ ICEBERG_DB = f"tpcds_iceberg_orc_{GEN_SCALE}"
 # generator's own default cannot be trusted: configure_tpcds_setup() rewrites that line to
 # read HIVE_DB_NAME and start() injects this value. Without it the setup script creates the
 # varchar database and every later Hive lookup fails with "Database does not exist".
-# Dataset scale adapts to the runner: aarch64 (2.5TB) keeps TPC-DS SF100;
-# x86_64 (622GB shared /home) uses SF20 so generation + ORC copies fit.
-GEN_SCALE = "20" if os.environ.get("EXPECTED_ARCH") == "x86_64" else "100"
 ORC_DB = f"tpcds_bin_partitioned_decimal_orc_{GEN_SCALE}"
 SPARK_CONF = {
     "spark.executor.extraJavaOptions": "-XX:+UseG1GC -XX:ActiveProcessorCount=8",
