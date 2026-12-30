@@ -36,18 +36,7 @@ require_python_tools() {
         return 30
     fi
 
-    local dnf_options=()
-    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
-    log_message "installing missing Python test packages: ${packages[*]}"
-    if [[ "$(id -u)" -eq 0 ]]; then
-        dnf "${dnf_options[@]}" install -y "${packages[@]}" || return 30
-    elif ! command -v sudo >/dev/null 2>&1; then
-        log_message "ERROR: sudo is required to install Python test prerequisites"
-        return 30
-    elif ! sudo -n dnf "${dnf_options[@]}" install -y "${packages[@]}"; then
-        log_message "ERROR: failed to install Python test prerequisites"
-        return 30
-    fi
+    python_install_dnf_packages "Python test" "${packages[@]}" || return $?
 
     for command_name in git gcc make python3 nproc sudo; do
         if ! command -v "${command_name}" >/dev/null 2>&1; then
@@ -79,6 +68,27 @@ prepare_cpython_source() {
         return 30
     }
     export GIT_TERMINAL_PROMPT=0
+    local archive=""
+    if archive="$(python_local_cpython_archive)"; then
+        python_verify_local_archive "${archive}" "${PYTHON_SOURCE_SHA256}" \
+            "CPython ${SOFTWARE_VERSION}" || return $?
+        log_message "[deps] extracting the pre-staged CPython ${SOFTWARE_VERSION} archive: ${archive}"
+        mkdir -p "${SOURCE_DIR}" || {
+            log_message "ERROR: cannot create the CPython source directory: ${SOURCE_DIR}"
+            return 30
+        }
+        tar -xzf "${archive}" -C "${SOURCE_DIR}" --strip-components=1 || {
+            log_message "ERROR: cannot extract ${archive} into ${SOURCE_DIR}"
+            return 30
+        }
+        [[ -f "${SOURCE_DIR}/configure" ]] || {
+            log_message "ERROR: [deps] ${archive} did not yield a CPython source tree (missing ${SOURCE_DIR}/configure)"
+            return 30
+        }
+        log_message "[deps] pre-staged CPython source tree is ready: ${SOURCE_DIR}"
+        return 0
+    fi
+    log_message "[deps] no pre-staged CPython archive at ${PYTHON_SOURCE_ARCHIVE_DIR}/${PYTHON_SOURCE_TARBALL} (expected sha256 ${PYTHON_SOURCE_SHA256:-recorded by the runner}); falling back to ${CPYTHON_SOURCE_URL}"
     log_message "cloning CPython v${SOFTWARE_VERSION} from ${CPYTHON_SOURCE_URL}"
     git clone --branch "v${SOFTWARE_VERSION}" --depth 1 \
         "${CPYTHON_SOURCE_URL}" "${SOURCE_DIR}" || {

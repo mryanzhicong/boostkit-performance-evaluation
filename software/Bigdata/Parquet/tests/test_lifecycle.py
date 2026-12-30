@@ -41,8 +41,16 @@ def test_cleanup_removes_owned_container_even_when_collection_fails(tmp_path):
     calls = (tmp_path / "calls").read_text()
     assert "stop --time 30 boostkit-spark-" in calls and "rm boostkit-spark-" in calls
 
-@pytest.mark.parametrize("work", ["/", "/home/runner/boostkit-perf/other/task",
-                                  "/home/runner/boostkit-perf/spark/../other"])
+@pytest.mark.parametrize("work", ["/", "/home/runner/boostkit-perf",
+                                  "/home/runner/boostkit-perf-evil/task",
+                                  "/home/runner/boostkit-perf/spark/../other",
+                                  "/home/runner/boostkit-perf/spark/.."])
 def test_private_path_guard(work):
     p = shell("configure_runtime_paths", PERF_WORK_DIR=work)
     assert p.returncode == 10
+
+def test_accepts_blue_case_work_directory():
+    p = shell("configure_runtime_paths",
+              PERF_WORK_DIR="/home/runner/boostkit-perf/Parquet/3.5.2/aarch64/unit-1",
+              RESULTS_DIR="/tmp/parquet-unit-results")
+    assert p.returncode == 0, p.stdout + p.stderr

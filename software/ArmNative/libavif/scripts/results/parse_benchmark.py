@@ -58,11 +58,17 @@ def validate(
     manifest: dict,
     warmups: int,
     samples: int,
+    source_mode: str = "unpatched",
 ) -> dict:
     expected = [scenario["name"] for scenario in manifest["scenarios"]]
     names = [row["scenario"] for row in csv_rows]
     if names != expected:
         raise ValidationError(f"CSV scenarios are {names}, expected {expected}")
+
+    if evidence.get("source_mode", "unpatched") != source_mode:
+        raise ValidationError(
+            f"evidence source_mode is {evidence.get('source_mode')!r}, expected {source_mode!r}"
+        )
 
     if evidence.get("statistic") != "mean":
         raise ValidationError(f"evidence statistic is {evidence.get('statistic')!r}, expected 'mean'")
@@ -166,6 +172,12 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--version", required=True)
     parser.add_argument("--architecture", required=True)
     parser.add_argument("--variant", default="base")
+    parser.add_argument(
+        "--source-mode",
+        default="unpatched",
+        choices=("unpatched", "aarch64-patched"),
+        help="provenance of the measured binaries; cross-checked against the evidence",
+    )
     args = parser.parse_args(argv)
 
     if args.samples < MIN_SAMPLES:
@@ -176,7 +188,9 @@ def main(argv: list[str] | None = None) -> int:
         csv_rows = read_reference_csv(args.csv)
         evidence = load_json(args.evidence)
         manifest = load_json(args.manifest)
-        results = validate(csv_rows, evidence, manifest, args.warmups, args.samples)
+        results = validate(
+            csv_rows, evidence, manifest, args.warmups, args.samples, args.source_mode
+        )
     except ValidationError as error:
         print(f"ERROR: {error}", file=sys.stderr)
         return 1
@@ -205,6 +219,7 @@ def main(argv: list[str] | None = None) -> int:
             "affinity": "unbound",
             "native_threads": int(evidence["native_threads"]),
             "media_directory": manifest["media_directory"],
+            "source_mode": args.source_mode,
         },
         "results": results,
     }
