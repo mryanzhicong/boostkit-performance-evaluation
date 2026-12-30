@@ -2,10 +2,12 @@
   "benchmark": "opencv_4.10.0_norm_l1_gray8",
   "resolution": "1920x1080",
   "color_format": "gray8",
-  "media_directory": "/home/runner/software/media/video",
+  "media_directory": "/home/runner/software/opencv/media",
   "media_override_env": "OPENCV_MEDIA_DIR",
   "notes": [
-    "Full YUV inputs are archived by the case documentation and never committed.",
+    "Full YUV inputs are archived by the case documentation and never committed; the archive has no public URL, so they are pre-seeded on the runner only and never downloaded.",
+    "OPENCV_MEDIA_DIR wins; otherwise /home/runner/software/opencv/media, /home/runner/software/opencv/video, /home/runner/software/media/video and /home/test/Test/video are tried in that order, and every filename below must exist.",
+    "Only the primary filename is accepted (no BQTerrace alias here); bench_norm.py verifies bytes and sha256, so the pre-seeded files must be the original bytes.",
     "Frame 0 of each clip is converted to RGB24 with the reference BT.601 path and pinned.",
     "The measured input is the original luma plane (gray8) of frame 0.",
     "scenario names follow the open-box material: <video>_norm_l1_gray8"

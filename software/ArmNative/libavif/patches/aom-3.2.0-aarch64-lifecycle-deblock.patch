@@ -1,0 +1,241 @@
+diff --git a/aom_dsp/aom_dsp_rtcd_defs.pl b/aom_dsp/aom_dsp_rtcd_defs.pl
+index ba6027c..9403ad1 100644
+--- a/aom_dsp/aom_dsp_rtcd_defs.pl
++++ b/aom_dsp/aom_dsp_rtcd_defs.pl
+@@ -399,7 +399,7 @@ add_proto qw/void aom_lpf_vertical_14/, "uint8_t *s, int pitch, const uint8_t *b
+ specialize qw/aom_lpf_vertical_14 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_14_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_vertical_14_dual sse2/;
++specialize qw/aom_lpf_vertical_14_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_6/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_vertical_6 sse2 neon/;
+@@ -408,40 +408,40 @@ add_proto qw/void aom_lpf_vertical_8/, "uint8_t *s, int pitch, const uint8_t *bl
+ specialize qw/aom_lpf_vertical_8 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_8_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_vertical_8_dual sse2/;
++specialize qw/aom_lpf_vertical_8_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_4/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_vertical_4 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_4_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_vertical_4_dual sse2/;
++specialize qw/aom_lpf_vertical_4_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_14/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_horizontal_14 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_14_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_horizontal_14_dual sse2/;
++specialize qw/aom_lpf_horizontal_14_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_6/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_horizontal_6 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_6_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_horizontal_6_dual sse2/;
++specialize qw/aom_lpf_horizontal_6_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_8/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_horizontal_8 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_8_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_horizontal_8_dual sse2/;
++specialize qw/aom_lpf_horizontal_8_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_4/, "uint8_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh";
+ specialize qw/aom_lpf_horizontal_4 sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_horizontal_4_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_horizontal_4_dual sse2/;
++specialize qw/aom_lpf_horizontal_4_dual sse2 neon/;
+ 
+ add_proto qw/void aom_lpf_vertical_6_dual/, "uint8_t *s, int pitch, const uint8_t *blimit0, const uint8_t *limit0, const uint8_t *thresh0, const uint8_t *blimit1, const uint8_t *limit1, const uint8_t *thresh1";
+-specialize qw/aom_lpf_vertical_6_dual sse2/;
++specialize qw/aom_lpf_vertical_6_dual sse2 neon/;
+ 
+ if (aom_config("CONFIG_AV1_HIGHBITDEPTH") eq "yes") {
+   add_proto qw/void aom_highbd_lpf_vertical_14/, "uint16_t *s, int pitch, const uint8_t *blimit, const uint8_t *limit, const uint8_t *thresh, int bd";
+diff --git a/aom_dsp/arm/loopfilter_neon.c b/aom_dsp/arm/loopfilter_neon.c
+index 95d3a17..f523fa8 100644
+--- a/aom_dsp/arm/loopfilter_neon.c
++++ b/aom_dsp/arm/loopfilter_neon.c
+@@ -925,3 +925,37 @@ void aom_lpf_horizontal_4_neon(uint8_t *src, int stride, const uint8_t *blimit,
+   store_u8_4x1(src + 0 * stride, p0q0, 1);
+   store_u8_4x1(src + 1 * stride, p1q1, 1);
+ }
++
++// The generic ("C") dual loop filters are defined as two consecutive calls to
++// the corresponding single-edge filter (see aom_dsp/loopfilter.c).  The NEON
++// single-edge kernels below are bit-exact with the C ones, so implementing the
++// dual filters as two calls to the NEON kernels is bit-exact as well.  This
++// removes the scalar-C fallback for the realtime luma deblocking path
++// (av1_filter_block_plane_{vert,horz}_rt), where x86 has an SSE2 _dual kernel
++// but AArch64 previously had none.
++#define DEFINE_LPF_HORIZONTAL_DUAL(name)                                      \
++  void name##_dual_neon(uint8_t *s, int p, const uint8_t *blimit0,            \
++                        const uint8_t *limit0, const uint8_t *thresh0,        \
++                        const uint8_t *blimit1, const uint8_t *limit1,        \
++                        const uint8_t *thresh1) {                             \
++    name##_neon(s, p, blimit0, limit0, thresh0);                              \
++    name##_neon(s + 4, p, blimit1, limit1, thresh1);                          \
++  }
++
++#define DEFINE_LPF_VERTICAL_DUAL(name)                                        \
++  void name##_dual_neon(uint8_t *s, int pitch, const uint8_t *blimit0,        \
++                        const uint8_t *limit0, const uint8_t *thresh0,        \
++                        const uint8_t *blimit1, const uint8_t *limit1,        \
++                        const uint8_t *thresh1) {                             \
++    name##_neon(s, pitch, blimit0, limit0, thresh0);                          \
++    name##_neon(s + 4 * pitch, pitch, blimit1, limit1, thresh1);              \
++  }
++
++DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_4)
++DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_6)
++DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_8)
++DEFINE_LPF_HORIZONTAL_DUAL(aom_lpf_horizontal_14)
++DEFINE_LPF_VERTICAL_DUAL(aom_lpf_vertical_4)
++DEFINE_LPF_VERTICAL_DUAL(aom_lpf_vertical_6)
++DEFINE_LPF_VERTICAL_DUAL(aom_lpf_vertical_8)
++DEFINE_LPF_VERTICAL_DUAL(aom_lpf_vertical_14)
+\ No newline at end of file
+diff --git a/aom_mem/aom_mem.c b/aom_mem/aom_mem.c
+index e977b01..b2bc759 100644
+--- a/aom_mem/aom_mem.c
++++ b/aom_mem/aom_mem.c
+@@ -62,11 +62,41 @@ void *aom_memalign(size_t align, size_t size) {
+ 
+ void *aom_malloc(size_t size) { return aom_memalign(DEFAULT_ALIGNMENT, size); }
+ 
++void *aom_memalign_zeroed(size_t align, size_t size) {
++  void *x = NULL;
++  const size_t aligned_size = GetAlignedMallocSize(size, align);
++#if defined(AOM_MAX_ALLOCABLE_MEMORY)
++  if (!check_size_argument_overflow(1, aligned_size)) return NULL;
++#endif
++#if defined(__aarch64__)
++  // Avoid an eager memset() over large blocks: for sizes above the glibc mmap
++  // threshold calloc() hands out zero-filled mmap pages that the kernel only
++  // commits when they are actually touched.  Encoder init allocates tens of MB
++  // of scratch that this workload never reads or writes; the contents are all
++  // zero either way, so the bitstream is unchanged.
++  void *const addr = calloc(1, aligned_size);
++#else
++  void *const addr = malloc(aligned_size);
++#endif
++  if (addr) {
++    x = aom_align_addr((unsigned char *)addr + ADDRESS_STORAGE_SIZE, align);
++    SetActualMallocAddress(x, addr);
++#if !defined(__aarch64__)
++    memset(x, 0, size);
++#endif
++  }
++  return x;
++}
++
+ void *aom_calloc(size_t num, size_t size) {
+   const size_t total_size = num * size;
++#if defined(__aarch64__)
++  return aom_memalign_zeroed(DEFAULT_ALIGNMENT, total_size);
++#else
+   void *const x = aom_malloc(total_size);
+   if (x) memset(x, 0, total_size);
+   return x;
++#endif
+ }
+ 
+ void aom_free(void *memblk) {
+diff --git a/aom_mem/aom_mem.h b/aom_mem/aom_mem.h
+index bc5d8bc..210e1de 100644
+--- a/aom_mem/aom_mem.h
++++ b/aom_mem/aom_mem.h
+@@ -35,6 +35,10 @@ extern "C" {
+ void *aom_memalign(size_t align, size_t size);
+ void *aom_malloc(size_t size);
+ void *aom_calloc(size_t num, size_t size);
++/* Same as aom_memalign() + memset(0), but on AArch64 the zero fill is obtained
++ * from the OS (lazily committed zero pages) for large blocks instead of being
++ * written by the CPU.  The contents are identical (all zero). */
++void *aom_memalign_zeroed(size_t align, size_t size);
+ void aom_free(void *memblk);
+ void *aom_memset16(void *dest, int val, size_t length);
+ 
+diff --git a/aom_scale/generic/yv12config.c b/aom_scale/generic/yv12config.c
+index 6ddc82f..b6958a0 100644
+--- a/aom_scale/generic/yv12config.c
++++ b/aom_scale/generic/yv12config.c
+@@ -105,15 +105,16 @@ static int realloc_frame_buffer_aligned(
+ 
+       if (frame_size != (size_t)frame_size) return AOM_CODEC_MEM_ERROR;
+ 
+-      ybf->buffer_alloc = (uint8_t *)aom_memalign(32, (size_t)frame_size);
++      // On AArch64 aom_memalign_zeroed() gets the zero fill from the OS for
++      // large blocks, so the explicit memset below is folded into it.  On other
++      // architectures it is exactly aom_memalign() + memset().  Note: the
++      // memset used to be needed to stop valgrind from complaining about
++      // uninitialized frame border reads in the C loop filter; the zero-fill
++      // semantics (and therefore the output) are unchanged.
++      ybf->buffer_alloc = (uint8_t *)aom_memalign_zeroed(32, (size_t)frame_size);
+       if (!ybf->buffer_alloc) return AOM_CODEC_MEM_ERROR;
+ 
+       ybf->buffer_alloc_sz = (size_t)frame_size;
+-
+-      // This memset is needed for fixing valgrind error from C loop filter
+-      // due to access uninitialized memory in frame border. It could be
+-      // removed if border is totally removed.
+-      memset(ybf->buffer_alloc, 0, ybf->buffer_alloc_sz);
+     }
+ 
+     ybf->y_crop_width = width;
+diff --git a/av1/common/alloccommon.c b/av1/common/alloccommon.c
+index 0b2d765..7314ce2 100644
+--- a/av1/common/alloccommon.c
++++ b/av1/common/alloccommon.c
+@@ -471,6 +471,10 @@ static int alloc_mi(CommonModeInfoParams *mi_params) {
+     mi_params->tx_type_map =
+         aom_calloc(mi_grid_size, sizeof(*mi_params->tx_type_map));
+     if (!mi_params->tx_type_map) return 1;
++
++    // All three arrays above were zero-filled by aom_calloc(): remember that so
++    // the following av1_init_mi_buffers() can skip clearing them again.
++    mi_params->mi_buffers_fresh = 1;
+   }
+ 
+   return 0;
+@@ -499,5 +503,14 @@ void av1_remove_common(AV1_COMMON *cm) {
+ }
+ 
+ void av1_init_mi_buffers(CommonModeInfoParams *mi_params) {
++#if defined(__aarch64__)
++  if (mi_params->mi_buffers_fresh) {
++    // The arrays were just allocated zero-filled (aom_calloc), so clearing them
++    // again with a full-frame memset would be pure overhead.  Contents are the
++    // same (all zero) => bit-exact output.
++    mi_params->mi_buffers_fresh = 0;
++    return;
++  }
++#endif
+   mi_params->setup_mi(mi_params);
+ }
+diff --git a/av1/common/av1_common_int.h b/av1/common/av1_common_int.h
+index 980f31c..ce8ff75 100644
+--- a/av1/common/av1_common_int.h
++++ b/av1/common/av1_common_int.h
+@@ -570,6 +570,14 @@ struct CommonModeInfoParams {
+    */
+   int mi_stride;
+ 
++  /*!
++   * Set to 1 immediately after 'mi_alloc', 'mi_grid_base' and 'tx_type_map'
++   * have been (re)allocated from zero-filled memory (aom_calloc).  The next
++   * av1_init_mi_buffers() call then skips the redundant full-frame clear
++   * because the buffers are provably all-zero already.
++   */
++  int mi_buffers_fresh;
++
+   /*!
+    * An array of tx types for each 4x4 block in the frame.
+    * Number of allocated elements is same as 'mi_grid_size', and stride is

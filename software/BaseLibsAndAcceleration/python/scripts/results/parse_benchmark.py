@@ -184,6 +184,7 @@ def main() -> int:
     # aarch64-only); build_variant.json records that so the parser does not
     # demand a CinderX revision that was never built.
     tuned_paths_effective = True
+    payload: dict = {}
     variant_record = official_path.parent / "build_variant.json"
     if variant == "optimized" and variant_record.is_file():
         try:
@@ -254,13 +255,19 @@ def main() -> int:
     }
     if variant == "optimized" and tuned_paths_effective:
         normalized["parameters"]["cinderx"] = cinderx_source
-        normalized["parameters"]["cinderx_build"] = {
+        cinderx_build: dict[str, object] = {
             "build_type": os.environ.get("CINDERX_BUILD_TYPE", ""),
             "pgo": os.environ.get("CINDERX_ENABLE_PGO", ""),
             "lto": os.environ.get("CINDERX_ENABLE_LTO", ""),
             "plugin_enable": os.environ.get("CINDERX_PLUGIN_ENABLE", ""),
             "python_jit_auto": os.environ.get("PYTHONJITAUTO", ""),
         }
+        # The aarch64 build records whether cinderx.jit was importable; carry
+        # that evidence into the normalized result instead of dropping it.
+        jit_record = (payload.get("cinderx") or {}).get("jit")
+        if isinstance(jit_record, dict):
+            cinderx_build["jit"] = jit_record
+        normalized["parameters"]["cinderx_build"] = cinderx_build
 
     normalized_output.parent.mkdir(parents=True, exist_ok=True)
     normalized_output.write_text(

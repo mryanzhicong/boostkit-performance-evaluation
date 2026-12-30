@@ -1,6 +1,37 @@
 #!/usr/bin/env bash
 source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"
 
+# Install pyperformance from the pre-staged wheelhouse when one is present and
+# verified, then fall back to the Huawei Cloud index.  The offline attempt is
+# logged with the path it looked at, so a miss is never silent.  Returns 30 when
+# the wheelhouse manifest does not match its wheels and 50 when neither source
+# can install the pinned release.
+install_pyperformance() {
+    local wheelhouse="${PYTHON_WHEELHOUSE_DIR}" wheel_status=0
+    python_verify_wheelhouse "${wheelhouse}" || wheel_status=$?
+    if [[ "${wheel_status}" -eq 30 ]]; then
+        return 30
+    fi
+    if [[ "${wheel_status}" -eq 0 ]]; then
+        log_message "[deps] installing pyperformance ${PYPERFORMANCE_VERSION} from the local wheelhouse ${wheelhouse}"
+        if PIP_NO_INDEX=1 PIP_FIND_LINKS="${wheelhouse}" \
+            "${PYTHON_BIN}" -m pip install --no-cache-dir --no-index \
+            --find-links "${wheelhouse}" \
+            "pyperformance==${PYPERFORMANCE_VERSION}"; then
+            log_message "[deps] pyperformance ${PYPERFORMANCE_VERSION} came from the local wheelhouse"
+            return 0
+        fi
+        log_message "[deps] WARNING: the local wheelhouse ${wheelhouse} cannot satisfy pyperformance==${PYPERFORMANCE_VERSION}; falling back to ${PYPI_INDEX_URL}"
+    else
+        log_message "[deps] no pre-staged wheelhouse at ${wheelhouse}; installing pyperformance from ${PYPI_INDEX_URL}"
+    fi
+    "${PYTHON_BIN}" -m pip install --no-cache-dir \
+        --index-url "${PYPI_INDEX_URL}" \
+        --trusted-host "${PYPI_TRUSTED_HOST}" \
+        "pyperformance==${PYPERFORMANCE_VERSION}" || return 50
+    return 0
+}
+
 run_python_benchmarks_base() {
     mkdir -p "${BENCH_WORK_DIR}" "${RESULTS_DIR}"
     log_message "installing pyperformance ${PYPERFORMANCE_VERSION} into the private CPython"
@@ -12,10 +43,7 @@ run_python_benchmarks_base() {
         # Benchmark virtual environments need the same package source and proxy.
         export PIP_INDEX_URL="${PYPI_INDEX_URL}"
         export PIP_TRUSTED_HOST="${PYPI_TRUSTED_HOST}"
-        "${PYTHON_BIN}" -m pip install --no-cache-dir \
-            --index-url "${PYPI_INDEX_URL}" \
-            --trusted-host "${PYPI_TRUSTED_HOST}" \
-            "pyperformance==${PYPERFORMANCE_VERSION}" || exit 50
+        install_pyperformance || exit 50
         "${PYTHON_BIN}" -m pyperformance run \
             --warmup "${PYPERFORMANCE_WARMUP}" \
             --inherit-environ \
@@ -42,6 +70,7 @@ run_python_benchmarks_base() {
 
 run_python_benchmarks_optimized() {
     local network_inherit bench_inherit venv_dir venv_cfg venv_python
+    local venv_wheelhouse venv_wheel_status
     local -a venv_dirs=()
 
     python_load_expected_source || return $?
@@ -60,17 +89,35 @@ run_python_benchmarks_optimized() {
         export PIP_INDEX_URL="${PYPI_INDEX_URL}"
         export PIP_TRUSTED_HOST="${PYPI_TRUSTED_HOST}"
 
-        "${PYTHON_BIN}" -m pip install --no-cache-dir \
-            --index-url "${PYPI_INDEX_URL}" \
-            --trusted-host "${PYPI_TRUSTED_HOST}" \
-            "pyperformance==${PYPERFORMANCE_VERSION}" || exit 50
+        install_pyperformance || exit 50
 
         # pyperformance always reuses the venv named after the interpreter it
         # runs from. Create it explicitly, then let the benchmark workers see
         # the private CPython's site-packages so the installed CinderX is used.
         rm -rf venv
-        "${PYTHON_BIN}" -m pyperformance venv create \
-            --inherit-environ "${network_inherit}" || exit 50
+        venv_wheelhouse="${PYTHON_WHEELHOUSE_DIR}"
+        venv_wheel_status=0
+        python_verify_wheelhouse "${venv_wheelhouse}" || venv_wheel_status=$?
+        if [[ "${venv_wheel_status}" -eq 30 ]]; then
+            exit 30
+        fi
+        if [[ "${venv_wheel_status}" -eq 0 ]]; then
+            log_message "[deps] creating the pyperformance benchmark venv from the local wheelhouse ${venv_wheelhouse}"
+            if PIP_NO_INDEX=1 PIP_FIND_LINKS="${venv_wheelhouse}" \
+                "${PYTHON_BIN}" -m pyperformance venv create \
+                --inherit-environ "${network_inherit},PIP_NO_INDEX,PIP_FIND_LINKS"; then
+                :
+            else
+                log_message "[deps] WARNING: the local wheelhouse ${venv_wheelhouse} cannot satisfy the benchmark venv; retrying from ${PYPI_INDEX_URL}"
+                rm -rf venv
+                "${PYTHON_BIN}" -m pyperformance venv create \
+                    --inherit-environ "${network_inherit}" || exit 50
+            fi
+        else
+            log_message "[deps] no pre-staged wheelhouse at ${venv_wheelhouse}; creating the benchmark venv from ${PYPI_INDEX_URL}"
+            "${PYTHON_BIN}" -m pyperformance venv create \
+                --inherit-environ "${network_inherit}" || exit 50
+        fi
 
         mapfile -t venv_dirs < <(find venv -mindepth 1 -maxdepth 1 -type d -print)
         if [[ "${#venv_dirs[@]}" -ne 1 ]]; then

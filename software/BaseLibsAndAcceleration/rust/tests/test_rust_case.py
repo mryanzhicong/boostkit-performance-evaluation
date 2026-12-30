@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import importlib.util
 import json
 import os
@@ -306,10 +307,189 @@ def test_case_yaml_wiring_matches_scripts() -> None:
     assert collection["group_path"] == "group"
 
 
-def test_optimized_builder_fails_explicitly() -> None:
+def test_optimized_builder_builds_the_stock_toolchain_off_aarch64(tmp_path: Path) -> None:
+    """A non-AArch64 target installs the official toolchain, not a fake hip12 build."""
     content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
-    assert "not implemented" in content
-    assert "return 30" in content
+    assert "build_rust_optimized()" in content
+    assert "not implemented" not in content
+    assert "rust_optimized_is_aarch64" in content
+
+    script = f'''
+source "{SCRIPT_DIR}/builders/optimized.sh"
+initialize_runtime() {{ mkdir -p "$RESULTS_DIR"; }}
+build_rust_base() {{ log_message "stub: official stock toolchain"; return 0; }}
+PERF_VARIANT=optimized EXPECTED_ARCH=x86_64 build_rust_optimized
+'''
+    environment = {
+        **os.environ,
+        "EXPECTED_ARCH": "x86_64",
+        "PERF_WORK_DIR": str(tmp_path / "work"),
+        "RESULTS_DIR": str(tmp_path / "results"),
+        "PERF_RUN_ID": "test-run",
+    }
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env=environment,
+    )
+    assert result.returncode == 0, result.stdout + result.stderr
+    assert "AArch64-only" in result.stdout
+    assert "stub: official stock toolchain" in result.stdout
+
+    document = json.loads((tmp_path / "results" / "build_variant.json").read_text(encoding="utf-8"))
+    assert document["variant"] == "optimized"
+    assert document["software"] == "rust"
+    assert document["architecture"] == "x86_64"
+    assert document["source"]["mode"] == "upstream-stock"
+    assert document["optimization"]["tuned_paths_effective"] is False
+    assert "AArch64-only" in document["optimization"]["reason"]
+
+
+def test_optimized_benchmark_rustflags_pair_hip12_with_expand_ordered_fadd() -> None:
+    """The 594 option only exists in the compiled LLVM 21.1.8, so it must travel with hip12."""
+    environment = {k: v for k, v in os.environ.items() if k != "RUST_OPT_RUSTFLAGS"}
+    script = f'source "{SCRIPT_DIR}/common.sh"; printf "%s\\n" "$RUST_OPT_RUSTFLAGS"'
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env=environment,
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.strip() == (
+        "-Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true"
+    )
+    # The test stage must export RUSTFLAGS globally (the collector and every
+    # cargo it spawns inherit it) and the build stage must probe the same pair,
+    # otherwise the recorded flags and the effective flags could drift.
+    test_sh = (SCRIPT_DIR / "stages" / "test.sh").read_text(encoding="utf-8")
+    assert "export_optimized_rustflags()" in test_sh
+    assert 'export RUSTFLAGS="${RUST_OPT_RUSTFLAGS}"' in test_sh
+    assert "benchmark-rustflags.env" in test_sh
+    assert "printf 'RUST_OPT_RUSTFLAGS=%s\\n'" in test_sh
+    assert "rustc ${RUST_OPT_RUSTFLAGS}" in test_sh
+    assert "rustflags_export" not in test_sh
+    optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "rustc ${RUST_OPT_RUSTFLAGS} -O hip12-codegen.rs" in optimized
+    assert "expand_ordered_fadd=accepted" in optimized
+
+
+def test_optimized_rustflags_are_global_in_the_build_and_the_test_stage() -> None:
+    """`RUSTFLAGS` folded into stage 0 would break bootstrap; the build needs `_NOT_BOOTSTRAP`."""
+    optimized = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert 'RUST_OPT_BUILD_RUSTFLAGS_ENV="RUSTFLAGS_NOT_BOOTSTRAP"' in optimized
+    assert 'export RUSTFLAGS_NOT_BOOTSTRAP="${RUST_OPT_RUSTFLAGS}"' in optimized
+    # The build stage must never export plain RUSTFLAGS: bootstrap folds it into
+    # every stage-0 cargo invocation (rust 1.98.0 cannot parse the flags).
+    assert 'export RUSTFLAGS=' not in optimized
+    common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
+    assert '-e "RUSTFLAGS=${RUSTFLAGS}"' in common
+    assert '-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}"' in common
+    assert '-e "RUST_OPT_RUSTFLAGS=${RUST_OPT_RUSTFLAGS}"' in common
+    # The external LLVM is wired through llvm-config instead of src/llvm-project.
+    assert 'llvm-config = "${RUST_LLVM_CONFIG}"' in optimized
+    assert "[target.${RUST_TARGET_TRIPLE}]" in optimized
+
+
+def test_bootstrap_archive_and_digest_are_kept_apart() -> None:
+    """Passing `name:archive:sha256` through ${var#*:} swallowed the digest into the archive name."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert '"${RUSTC_BOOT_ARCHIVE}" "${CARGO_BOOT_ARCHIVE}" "${RUST_STD_BOOT_ARCHIVE}"' in content
+    assert '"${RUSTC_BOOT_SHA256}" "${CARGO_BOOT_SHA256}" "${RUST_STD_BOOT_SHA256}"' in content
+    assert "${component#*:}" not in content
+
+
+def test_rust_dist_downloads_have_mirror_fallback_and_resume() -> None:
+    """A single mirror can collapse to ~10 KB/s, so every dist download needs a backup."""
+    common = (SCRIPT_DIR / "common.sh").read_text(encoding="utf-8")
+    assert "RUST_DIST_MIRRORS" in common
+    assert "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist" in common
+    assert "download_rust_dist()" in common
+    assert "--speed-limit" in common
+    assert "--continue-at -" in common
+    for relative in ("builders/base.sh", "builders/optimized.sh"):
+        text = (SCRIPT_DIR / relative).read_text(encoding="utf-8")
+        assert "download_rust_dist " in text, relative
+
+
+def test_cpu_and_feature_checks_tolerate_the_indented_listing() -> None:
+    """`rustc --print target-cpus` indents every name and appends a remark."""
+    builder = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    stage = (SCRIPT_DIR / "stages" / "test.sh").read_text(encoding="utf-8")
+    combined = builder + stage
+    assert "grep -qx hip12" not in combined
+    assert "grep -qx fuse-orr-eor" not in combined
+    assert "grep -qw hip12" in builder and "grep -qw hip12" in stage
+    assert "grep -qw fuse-orr-eor" in builder
+
+
+def test_optimized_installs_cargo_from_the_tools_directory() -> None:
+    """Bootstrap links stage-2 tools under stage2-tools-bin, not stage2/bin."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert 'RUST_CARGO_TOOL_BIN="${RUST_SRC_DIR}/build/${RUST_TARGET_TRIPLE}/stage2-tools-bin/cargo"' in content
+    assert 'cp -a "${RUST_CARGO_TOOL_BIN}" "${CARGO_BIN}"' in content
+
+
+def test_optimized_config_uses_the_vendored_sources() -> None:
+    """vendor = false makes bootstrap scan an empty CARGO_HOME registry and panic."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "vendor = true" in content
+    assert "vendor = false" not in content
+
+
+def test_container_shell_commands_expand_path_inside_double_quotes() -> None:
+    """PATH='<dir>:$PATH' reaches the container literally, so tee/nproc/rustc vanish."""
+    for relative in (
+        "builders/optimized.sh",
+        "builders/base.sh",
+        "stages/test.sh",
+        "stages/start.sh",
+    ):
+        text = (SCRIPT_DIR / relative).read_text(encoding="utf-8")
+        assert ":$PATH'" not in text, relative
+
+
+def test_bootstrap_archives_are_named_after_the_target_triple() -> None:
+    """RUST_TARGET_TRIPLE is only known at run time, so the names must be built there."""
+    script = (
+        f'source "{SCRIPT_DIR}/builders/optimized.sh"; '
+        "RUST_TARGET_TRIPLE=aarch64-unknown-linux-gnu; rust_optimized_paths; "
+        'printf "%s\\n%s\\n%s\\n" "$RUSTC_BOOT_ARCHIVE" "$CARGO_BOOT_ARCHIVE" "$RUST_STD_BOOT_ARCHIVE"'
+    )
+    result = subprocess.run(
+        ["bash", "-c", script], capture_output=True, text=True, check=False,
+        env={**os.environ, "PERF_WORK_DIR": "/tmp/rust-work", "RESULTS_DIR": "/tmp/rust-results"},
+    )
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.split() == [
+        "rustc-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+        "cargo-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+        "rust-std-1.98.0-aarch64-unknown-linux-gnu.tar.xz",
+    ]
+
+
+def test_optimized_llvm_source_is_pinned() -> None:
+    """The tuned LLVM is the fixed dev_21.1.8 commit, so the archive is pinned by digest."""
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert 'RUST_LLVM_VERSION="21.1.8"' in content
+    assert 'RUST_LLVM_REPOSITORY="openeuler-mirror/llvm-project"' in content
+    assert 'RUST_LLVM_BRANCH="dev_21.1.8"' in content
+    assert 'RUST_LLVM_COMMIT="eac83af749d0803f702e8a68efc3d5fc0d5c6f30"' in content
+    assert (
+        'RUST_LLVM_ARCHIVE_SHA256="68d88c2eba189dc6f0fc840d12eddcc235125e24255bb4fd83c15cccaed4eb8c"'
+        in content
+    )
+    assert 'RUST_LLVM_ARCHIVE="llvm-project-${RUST_LLVM_COMMIT}.tar.gz"' in content
+    # Every hip12 optimization the tree already carries is re-checked after the
+    # archive is extracted, so a wrong tarball cannot silently tune nothing.
+    for marker in (
+        "AArch64SchedHIP12.td:HIP12Model",
+        "AArch64MacroFusion.cpp:isOrrEorPair",
+        "AArch64ExpandPseudoInsts.cpp:TransformMovToMovprfx",
+        "AArch64TargetTransformInfo.cpp:ExpandOrderedFAdd",
+        "AArch64Features.td:fuse-orr-eor",
+    ):
+        assert marker in content, marker
+    assert "RUST_LLVM_PATCH" not in content
+    # The 23.1.1 forward-port patch is gone: LLVM 21.1.8 is compiled as is.
+    assert not (SCRIPT_DIR.parent / "patches" / "llvm-aarch64-hip12-23.1.1.patch").exists()
 
 
 def test_release_base_uses_domestic_mirror_without_proxy(tmp_path: Path) -> None:
@@ -331,12 +511,17 @@ def test_release_base_uses_domestic_mirror_without_proxy(tmp_path: Path) -> None
 def test_cargo_mirror_configured_only_without_proxy(tmp_path: Path) -> None:
     work = tmp_path / "work"
     results = tmp_path / "results"
+    # configure_runtime_paths only accepts the two Linux architectures the case
+    # supports, so a developer macOS host has to skip instead of hardcoding one.
+    host_arch = os.uname().machine
+    if host_arch not in ("x86_64", "aarch64"):
+        pytest.skip(f"configure_runtime_paths supports only x86_64/aarch64 (host: {host_arch})")
     script = f"""
 source "{SCRIPT_DIR}/common.sh"
 export PERF_WORK_DIR="{work}"
 export RESULTS_DIR="{results}"
 export CARGO_HOME="{work}/cargo"
-export EXPECTED_ARCH=x86_64
+export EXPECTED_ARCH={host_arch}
 configure_runtime_paths
 configure_cargo_mirror
 cat "${{CARGO_HOME}}/config.toml"

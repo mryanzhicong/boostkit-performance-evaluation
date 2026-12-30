@@ -107,6 +107,23 @@ def validate_scenarios(manifest: dict) -> list[dict]:
     return scenarios
 
 
+def detect_source_mode(install_dir: Path) -> str:
+    """Label the measured sources from the stamp the builder leaves behind.
+
+    The stock builder installs no stamp, so its behaviour is unchanged and the
+    label stays ``unpatched``; only a builder that applied the pinned
+    optimization patch can claim a different source mode.
+    """
+    marker = install_dir / ".libwebp-variant"
+    try:
+        label = marker.read_text(encoding="utf-8", errors="replace").strip()
+    except OSError:
+        return "unpatched"
+    if label and all(character.isalnum() or character in "._-" for character in label):
+        return label
+    return "unpatched"
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--install-dir", required=True, type=Path)
@@ -260,7 +277,7 @@ def main(argv: list[str] | None = None) -> int:
     thread_counts = sorted({int(scenario.get("native_threads", 1)) for scenario in scenarios})
     evidence = {
         "benchmark": manifest.get("benchmark"),
-        "source_mode": "unpatched",
+        "source_mode": detect_source_mode(args.install_dir),
         "affinity": "unbound",
         "cpu_pinning": "none",
         "memory_pinning": "none",

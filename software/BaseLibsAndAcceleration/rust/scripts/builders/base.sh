@@ -32,9 +32,7 @@ install_rust_toolchain() {
         log_message "using cached Rust archive: ${archive}"
     else
         log_message "downloading official Rust ${SOFTWARE_VERSION} for ${RUST_TARGET_TRIPLE}"
-        with_network_proxy curl -fL --retry 3 --connect-timeout 30 \
-            -o "${archive}" \
-            "${RUST_RELEASE_BASE}/${RUST_ARCHIVE}" || return 30
+        download_rust_dist "${RUST_ARCHIVE}" "${archive}" || return 30
     fi
     printf '%s  %s\n' "${RUST_ARCHIVE_SHA256}" "${archive}" | sha256sum -c - || return 30
     container_exec rm -rf "${unpack_dir}"

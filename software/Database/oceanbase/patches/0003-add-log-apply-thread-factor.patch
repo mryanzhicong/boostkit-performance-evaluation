@@ -1,0 +1,1055 @@
+From e21806e18f04e6678c1ba6b91f9fb0962d812abd Mon Sep 17 00:00:00 2001
+From: wish9p <pyjhytdg@sina.com>
+Date: Wed, 5 Aug 2026 09:58:56 +0800
+Subject: [PATCH] Add the threshold factor parameter for the applysrv thread
+
+---
+ .../src/lib/thread/ob_dynamic_thread_pool.cpp |  23 ++
+ .../src/lib/thread/ob_dynamic_thread_pool.h   |   1 +
+ deps/oblib/src/lib/thread/thread_mgr.h        |  33 ++
+ .../applyservice/ob_log_apply_service.cpp     |  51 ++-
+ .../applyservice/ob_log_apply_service.h       |   3 +
+ src/observer/omt/ob_multi_tenant.cpp          |  19 ++
+ src/observer/omt/ob_multi_tenant.h            |   1 +
+ src/share/parameter/ob_parameter_seed.ipp     |   6 +
+ src/share/rc/ob_tenant_base.cpp               | 159 ++++++++-
+ src/share/rc/ob_tenant_base.h                 |  41 ++-
+ .../all_virtual_sys_parameter_stat.result     |  11 +
+ .../t/all_virtual_sys_parameter_stat.test     |   9 +
+ unittest/share/test_tenant_resource.cpp       | 319 +++++++++++++++++-
+ 13 files changed, 653 insertions(+), 23 deletions(-)
+
+diff --git a/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.cpp b/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.cpp
+index 9499d81e2..867c1ee8b 100644
+--- a/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.cpp
++++ b/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.cpp
+@@ -434,6 +434,29 @@ int ObSimpleDynamicThreadPool::set_max_thread_count(int64_t max_thread_cnt)
+   return ret;
+ }
+ 
++int ObSimpleDynamicThreadPool::set_thread_count_immediately(int64_t thread_cnt)
++{
++  int ret = OB_SUCCESS;
++  lib::ObMutexGuard guard(update_threads_lock_);
++  const int64_t old_max_thread_cnt = max_thread_cnt_;
++  if (thread_cnt < min_thread_cnt_ || thread_cnt > MAX_THREAD_NUM) {
++    ret = OB_INVALID_ARGUMENT;
++    COMMON_LOG(WARN, "invalid immediate thread count", K(ret), KP(this),
++               K(thread_cnt), K_(min_thread_cnt), K(old_max_thread_cnt));
++  } else if (OB_FAIL(set_max_thread_count(thread_cnt))) {
++    COMMON_LOG(WARN, "set max thread count failed", K(ret), KP(this),
++               K(thread_cnt), K(old_max_thread_cnt));
++  } else if (OB_FAIL(Threads::set_thread_count(thread_cnt))) {
++    int tmp_ret = set_max_thread_count(old_max_thread_cnt);
++    COMMON_LOG(WARN, "set actual thread count failed", K(ret), K(tmp_ret), KP(this),
++               K(thread_cnt), K_(min_thread_cnt), K(old_max_thread_cnt));
++  } else {
++    COMMON_LOG(INFO, "set thread count immediately success", KP(this),
++               K(thread_cnt), K_(min_thread_cnt), K(old_max_thread_cnt));
++  }
++  return ret;
++}
++
+ void ObSimpleDynamicThreadPool::try_expand_thread_count()
+ {
+   int ret = OB_SUCCESS;
+diff --git a/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.h b/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.h
+index 846c2ec17..63580e8b1 100644
+--- a/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.h
++++ b/deps/oblib/src/lib/thread/ob_dynamic_thread_pool.h
+@@ -128,6 +128,7 @@ public:
+   int64_t get_max_thread_cnt() const { return max_thread_cnt_; }
+   int64_t get_running_thread_cnt() const { return running_thread_cnt_; }
+   int set_max_thread_count(int64_t max_thread_cnt);
++  int set_thread_count_immediately(int64_t thread_cnt);
+   void inc_ref() { ATOMIC_INC(&ref_cnt_); }
+   void dec_ref() { ATOMIC_SAF(&ref_cnt_, 1); }
+   int64_t get_ref_cnt() { return ATOMIC_LOAD(&ref_cnt_); }
+diff --git a/deps/oblib/src/lib/thread/thread_mgr.h b/deps/oblib/src/lib/thread/thread_mgr.h
+index bcf750f6b..1baa09c79 100644
+--- a/deps/oblib/src/lib/thread/thread_mgr.h
++++ b/deps/oblib/src/lib/thread/thread_mgr.h
+@@ -121,6 +121,13 @@ public:
+   { return NULL == tg_helper_ ? common::OB_SERVER_TENANT_ID : tg_helper_->id(); }
+   virtual int thread_cnt() = 0;
+   virtual int set_thread_cnt(int64_t) = 0;
++  virtual int actual_thread_cnt() { return thread_cnt(); }
++  virtual int min_thread_cnt() { return thread_cnt(); }
++  virtual int set_thread_cnt_immediately(int64_t thread_cnt)
++  {
++    UNUSED(thread_cnt);
++    return common::OB_NOT_SUPPORTED;
++  }
+   virtual int start() = 0;
+   virtual void stop() = 0;
+   virtual void wait() = 0;
+@@ -448,6 +455,16 @@ public:
+   {}
+   ~TG_QUEUE_THREAD() { destroy(); }
+   int thread_cnt() override { return (int)thread_num_; }
++  int actual_thread_cnt() override
++  {
++    return nullptr == qth_ ? static_cast<int>(thread_num_)
++                           : static_cast<int>(qth_->get_thread_count());
++  }
++  int min_thread_cnt() override
++  {
++    return nullptr == qth_ ? static_cast<int>(thread_num_)
++                           : static_cast<int>(qth_->get_min_thread_cnt());
++  }
+   int set_thread_cnt(int64_t thread_cnt) override
+   {
+     int ret = common::OB_SUCCESS;
+@@ -459,6 +476,18 @@ public:
+     }
+     return ret;
+   }
++  int set_thread_cnt_immediately(int64_t thread_cnt) override
++  {
++    int ret = common::OB_SUCCESS;
++    if (qth_ == nullptr) {
++      ret = common::OB_ERR_UNEXPECTED;
++    } else if (OB_FAIL(qth_->set_thread_count_immediately(thread_cnt))) {
++      OB_LOG(WARN, "set thread count immediately failed", K(ret), K(thread_cnt));
++    } else {
++      thread_num_ = thread_cnt;
++    }
++    return ret;
++  }
+   int set_handler(TGTaskHandler &handler)
+   {
+     int ret = common::OB_SUCCESS;
+@@ -1116,7 +1145,11 @@ public:
+ #define TG_PUSH_TASK(tg_id, args...) TG_INVOKE(tg_id, push_task, args)
+ #define TG_GET_QUEUE_NUM(tg_id, args...) TG_INVOKE(tg_id, get_queue_num, args)
+ #define TG_GET_THREAD_CNT(tg_id) TG_INVOKE(tg_id, thread_cnt)
++#define TG_GET_ACTUAL_THREAD_CNT(tg_id) TG_INVOKE(tg_id, actual_thread_cnt)
++#define TG_GET_MIN_THREAD_CNT(tg_id) TG_INVOKE(tg_id, min_thread_cnt)
+ #define TG_SET_THREAD_CNT(tg_id, count) TG_INVOKE(tg_id, set_thread_cnt, count)
++#define TG_SET_THREAD_CNT_IMMEDIATELY(tg_id, count) \
++  TG_INVOKE(tg_id, set_thread_cnt_immediately, count)
+ #define TG_WAIT_R(tg_id) TG_INVOKE(tg_id, wait)
+ #define TG_WAIT(tg_id) do { int r = TG_INVOKE(tg_id, wait); UNUSED(r); } while (0)
+ #define TG_WAIT_ONLY(tg_id) do { int r = TG_INVOKE(tg_id, wait_only); UNUSED(r); } while (0)
+diff --git a/src/logservice/applyservice/ob_log_apply_service.cpp b/src/logservice/applyservice/ob_log_apply_service.cpp
+index e0e614810..4537fe69e 100644
+--- a/src/logservice/applyservice/ob_log_apply_service.cpp
++++ b/src/logservice/applyservice/ob_log_apply_service.cpp
+@@ -12,6 +12,7 @@
+ 
+ #include "ob_log_apply_service.h"
+ #include "logservice/ob_ls_adapter.h"
++#include "observer/omt/ob_tenant_config_mgr.h"
+ #include "src/storage/tx_storage/ob_ls_map.h"
+ 
+ namespace oceanbase
+@@ -22,6 +23,11 @@ using namespace storage;
+ using namespace share;
+ namespace logservice
+ {
++namespace
++{
++const double COMPATIBLE_LOG_APPLY_THREAD_FACTOR = 0.5;
++const int64_t MAX_LOG_APPLY_THREAD_COUNT = 128;
++}
+ //---------------ObApplyFsCb---------------//
+ ObApplyFsCb::ObApplyFsCb()
+   : apply_status_(NULL)
+@@ -1032,7 +1038,8 @@ ObLogApplyService::ObLogApplyService()
+       tg_id_(-1),
+       palf_env_(NULL),
+       ls_adapter_(NULL),
+-      apply_status_map_()
++      apply_status_map_(),
++      log_apply_thread_factor_(0)
+   {}
+ 
+ ObLogApplyService::~ObLogApplyService()
+@@ -1045,6 +1052,13 @@ int ObLogApplyService::init(PalfEnv *palf_env,
+ {
+   int ret = OB_SUCCESS;
+   const uint64_t MAP_TENANT_ID = MTL_ID();
++  omt::ObTenantConfigGuard tenant_config(TENANT_CONF(MAP_TENANT_ID));
++  const double thread_factor = tenant_config.is_valid()
++      ? static_cast<double>(tenant_config->log_apply_thread_factor) : 0;
++  const double effective_factor = 0 == thread_factor
++      ? COMPATIBLE_LOG_APPLY_THREAD_FACTOR : thread_factor;
++  const int64_t max_thread_cnt = 0 == thread_factor
++      ? INT64_MAX : MAX_LOG_APPLY_THREAD_COUNT;
+   if (is_inited_) {
+     ret = OB_INIT_TWICE;
+     CLOG_LOG(WARN, "ObLogApplyService init twice", K(ret));
+@@ -1054,13 +1068,16 @@ int ObLogApplyService::init(PalfEnv *palf_env,
+     CLOG_LOG(WARN, "invalid argument", K(ret), KP(palf_env), K(ls_adapter));
+   } else if (OB_FAIL(TG_CREATE_TENANT(lib::TGDefIDs::ApplyService, tg_id_))) {
+     CLOG_LOG(WARN, "fail to create thread group", K(ret));
+-  } else if (OB_FAIL(MTL_REGISTER_THREAD_DYNAMIC(0.5, tg_id_))) {
++  } else if (OB_FAIL(MTL_REGISTER_THREAD_DYNAMIC_WITH_LIMIT(
++      effective_factor, tg_id_, max_thread_cnt))) {
+     CLOG_LOG(WARN, "MTL_REGISTER_THREAD_DYNAMIC failed", K(ret), K(tg_id_));
+   } else if (OB_FAIL(apply_status_map_.init("APPLY_STATUS", MAP_TENANT_ID))) {
+     CLOG_LOG(WARN, "apply_status_map_ init error", K(ret));
+   } else {
++    log_apply_thread_factor_ = thread_factor;
+     is_inited_ = true;
+-    CLOG_LOG(INFO, "ObLogApplyService init success", K(is_inited_));
++    CLOG_LOG(INFO, "ObLogApplyService init success", K(is_inited_), K(thread_factor),
++             K(effective_factor), K(max_thread_cnt));
+   }
+   if ((OB_FAIL(ret)) && (OB_INIT_TWICE != ret)) {
+     destroy();
+@@ -1071,6 +1088,7 @@ int ObLogApplyService::init(PalfEnv *palf_env,
+ 
+ void ObLogApplyService::destroy()
+ {
++  lib::ObMutexGuard guard(thread_config_lock_);
+   is_inited_ = false;
+   is_running_ = false;
+   CLOG_LOG(INFO, "apply service destroy");
+@@ -1081,9 +1099,36 @@ void ObLogApplyService::destroy()
+   }
+   palf_env_ = NULL;
+   ls_adapter_ = NULL;
++  log_apply_thread_factor_ = 0;
+   apply_status_map_.destroy();
+ }
+ 
++int ObLogApplyService::reload_thread_config(double thread_factor)
++{
++  int ret = OB_SUCCESS;
++  lib::ObMutexGuard guard(thread_config_lock_);
++  const double effective_factor = 0 == thread_factor
++      ? COMPATIBLE_LOG_APPLY_THREAD_FACTOR : thread_factor;
++  const int64_t max_thread_cnt = 0 == thread_factor
++      ? INT64_MAX : MAX_LOG_APPLY_THREAD_COUNT;
++  if (!is_inited_) {
++    ret = OB_NOT_INIT;
++    CLOG_LOG(WARN, "apply service is not initialized", K(ret), K(thread_factor));
++  } else if (thread_factor == log_apply_thread_factor_) {
++  } else if (OB_FAIL(MTL_UPDATE_THREAD_DYNAMIC_IMMEDIATELY(
++      effective_factor, tg_id_, max_thread_cnt))) {
++    CLOG_LOG(WARN, "update ApplySrv thread config failed", K(ret), K(tg_id_),
++             K(thread_factor), K(effective_factor), K(max_thread_cnt));
++  } else {
++    const double old_thread_factor = log_apply_thread_factor_;
++    log_apply_thread_factor_ = thread_factor;
++    CLOG_LOG(INFO, "update ApplySrv thread config success", K(tg_id_),
++             K(old_thread_factor), K(thread_factor), K(effective_factor),
++             K(max_thread_cnt));
++  }
++  return ret;
++}
++
+ int ObLogApplyService::start()
+ {
+   int ret = OB_SUCCESS;
+diff --git a/src/logservice/applyservice/ob_log_apply_service.h b/src/logservice/applyservice/ob_log_apply_service.h
+index 28ff63788..72630972b 100644
+--- a/src/logservice/applyservice/ob_log_apply_service.h
++++ b/src/logservice/applyservice/ob_log_apply_service.h
+@@ -299,6 +299,7 @@ public:
+   int wait_append_sync(const share::ObLSID &ls_id);
+   int stat_for_each(const common::ObFunction<int (const ObApplyStatus &)> &func);
+   int diagnose(const share::ObLSID &id, ApplyDiagnoseInfo &diagnose_info);
++  int reload_thread_config(double thread_factor);
+ public:
+   class GetApplyStatusFunctor
+   {
+@@ -351,6 +352,8 @@ private:
+   palf::PalfEnv *palf_env_;
+   ObLSAdapter *ls_adapter_;
+   common::ObLinearHashMap<share::ObLSID, ObApplyStatus*> apply_status_map_;
++  lib::ObMutex thread_config_lock_;
++  double log_apply_thread_factor_;
+   DISALLOW_COPY_AND_ASSIGN(ObLogApplyService);
+ };
+ 
+diff --git a/src/observer/omt/ob_multi_tenant.cpp b/src/observer/omt/ob_multi_tenant.cpp
+index b10821e57..9a8d39d45 100644
+--- a/src/observer/omt/ob_multi_tenant.cpp
++++ b/src/observer/omt/ob_multi_tenant.cpp
+@@ -1369,6 +1369,10 @@ int ObMultiTenant::update_tenant_config(uint64_t tenant_id)
+       if (OB_TMP_FAIL(update_palf_config())) {
+         LOG_WARN("failed to update palf disk config", K(tmp_ret), K(tenant_id));
+       }
++      if (OB_TMP_FAIL(update_log_apply_thread_config(
++          static_cast<double>(tenant_config->log_apply_thread_factor)))) {
++        LOG_WARN("failed to update log apply thread config", K(tmp_ret), K(tenant_id));
++      }
+       if (OB_TMP_FAIL(update_tenant_dag_scheduler_config())) {
+         LOG_WARN("failed to update tenant dag scheduler config", K(tmp_ret), K(tenant_id));
+       }
+@@ -1411,6 +1415,21 @@ int ObMultiTenant::update_palf_config()
+   return ret;
+ }
+ 
++int ObMultiTenant::update_log_apply_thread_config(double thread_factor)
++{
++  int ret = OB_SUCCESS;
++  ObLogService *log_service = MTL(ObLogService *);
++  if (OB_ISNULL(log_service)) {
++    ret = OB_ERR_UNEXPECTED;
++    LOG_WARN("log service is null", K(ret), K(MTL_ID()), K(thread_factor));
++  } else if (OB_FAIL(log_service->get_log_apply_service()->reload_thread_config(
++      thread_factor))) {
++    LOG_WARN("reload log apply thread config failed", K(ret), K(MTL_ID()),
++             K(thread_factor));
++  }
++  return ret;
++}
++
+ int ObMultiTenant::update_tenant_dag_scheduler_config()
+ {
+   int ret = OB_SUCCESS;
+diff --git a/src/observer/omt/ob_multi_tenant.h b/src/observer/omt/ob_multi_tenant.h
+index 5aaffdf9d..a9e3e40c3 100644
+--- a/src/observer/omt/ob_multi_tenant.h
++++ b/src/observer/omt/ob_multi_tenant.h
+@@ -120,6 +120,7 @@ public:
+   int modify_tenant_io(const uint64_t tenant_id, const share::ObUnitConfig &unit_config);
+   int update_tenant_config(uint64_t tenant_id);
+   int update_palf_config();
++  int update_log_apply_thread_config(double thread_factor);
+   int update_tenant_dag_scheduler_config();
+   int update_tenant_ddl_config();
+   int update_checkpoint_diagnose_config();
+diff --git a/src/share/parameter/ob_parameter_seed.ipp b/src/share/parameter/ob_parameter_seed.ipp
+index 35558cc1b..71dc5c9d7 100644
+--- a/src/share/parameter/ob_parameter_seed.ipp
++++ b/src/share/parameter/ob_parameter_seed.ipp
+@@ -628,6 +628,12 @@ DEF_INT(log_disk_percentage, OB_CLUSTER_PARAMETER, "0", "[0,99]",
+         " b) if the data and the log are on the different disks, means log_disk_perecentage = 90",
+         ObParameterAttr(Section::LOGSERVICE, Source::DEFAULT, EditLevel::DYNAMIC_EFFECTIVE));
+ 
++DEF_DBL(log_apply_thread_factor, OB_TENANT_PARAMETER, "0", "[0,5]",
++        "the factor used to calculate the ApplySrv thread count from tenant max_cpu. "
++        "0 uses the compatible factor 0.5; a non-zero value limits the thread count to 128. "
++        "Range: [0,5]",
++        ObParameterAttr(Section::LOGSERVICE, Source::DEFAULT, EditLevel::DYNAMIC_EFFECTIVE));
++
+ DEF_BOOL(log_transport_compress_all, OB_TENANT_PARAMETER, "False",
+          "If this option is set to true, use compression for log transport. "
+          "The default is false(no compression)",
+diff --git a/src/share/rc/ob_tenant_base.cpp b/src/share/rc/ob_tenant_base.cpp
+index e91697076..944dc7ed7 100644
+--- a/src/share/rc/ob_tenant_base.cpp
++++ b/src/share/rc/ob_tenant_base.cpp
+@@ -74,6 +74,31 @@ namespace share
+ {
+ using namespace oceanbase::common;
+ 
++namespace
++{
++int calc_dynamic_thread_count(const ThreadDynamicConfig &config,
++                              const double tenant_unit_cpu)
++{
++  int thread_cnt = static_cast<int>(config.dynamic_factor_ * tenant_unit_cpu);
++  thread_cnt = std::max(1, thread_cnt);
++  return static_cast<int>(std::min(static_cast<int64_t>(thread_cnt),
++                                   config.max_thread_cnt_));
++}
++
++struct ThreadDynamicUpdateItem
++{
++  ThreadDynamicUpdateItem() : node_(), config_(), thread_cnt_(0) {}
++  ThreadDynamicUpdateItem(const ThreadDynamicNode &node,
++                          const ThreadDynamicConfig &config,
++                          const int thread_cnt)
++      : node_(node), config_(config), thread_cnt_(thread_cnt) {}
++  TO_STRING_KV(K_(node), K_(config), K_(thread_cnt));
++  ThreadDynamicNode node_;
++  ThreadDynamicConfig config_;
++  int thread_cnt_;
++};
++}
++
+ #define INIT_BIND_FUNC_TMP(IDX) \
+   ObTenantBase::new_m##IDX##_func_name ObTenantBase::new_m##IDX##_func = nullptr; \
+   ObTenantBase::init_m##IDX##_func_name ObTenantBase::init_m##IDX##_func = nullptr; \
+@@ -96,6 +121,7 @@ ObTenantBase::ObTenantBase(const uint64_t id, bool enable_tenant_ctx_check)
+     unit_min_cpu_(0),
+     unit_memory_size_(0),
+     switchover_epoch_(ObAllTenantInfo::INITIAL_SWITCHOVER_EPOCH),
++    thread_dynamic_unit_cpu_(0),
+     cgroups_(nullptr),
+     enable_tenant_ctx_check_(enable_tenant_ctx_check),
+     thread_count_(0),
+@@ -280,6 +306,7 @@ void ObTenantBase::wait_mtl_module()
+ 
+ void ObTenantBase::destroy()
+ {
++  lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
+   if (tg_set_.size() > 0) {
+     TGSetDumpFunc tg_set_dump_func;
+     tg_set_.foreach_refactored(tg_set_dump_func);
+@@ -288,7 +315,11 @@ void ObTenantBase::destroy()
+                 tg_set_.size(), tg_set_dump_func.buf_);
+   }
+   tg_set_.destroy();
+-  thread_dynamic_factor_map_.destroy();
++  {
++    lib::ObMutexGuard guard(thread_dynamic_lock_);
++    thread_dynamic_factor_map_.destroy();
++    thread_dynamic_unit_cpu_ = 0;
++  }
+   OB_ASSERT(thread_list_.get_size() == 0);
+   inited_ = false;
+ }
+@@ -388,19 +419,93 @@ void ObTenantBase::tg_destroy_cb(int tg_id)
+ }
+ 
+ int ObTenantBase::register_module_thread_dynamic(double dynamic_factor, int tg_id)
++{
++  return register_module_thread_dynamic(dynamic_factor, tg_id, INT64_MAX);
++}
++
++int ObTenantBase::register_module_thread_dynamic(double dynamic_factor,
++                                                 int tg_id,
++                                                 int64_t max_thread_cnt)
+ {
+   int ret = OB_SUCCESS;
+-  if (dynamic_factor <= 0) {
++  if (dynamic_factor <= 0 || max_thread_cnt <= 0) {
+     ret = OB_INVALID_ARGUMENT;
+   } else {
++    lib::ObMutexGuard guard(thread_dynamic_lock_);
+     ThreadDynamicNode node(tg_id);
+-    ret = thread_dynamic_factor_map_.set_refactored(node, dynamic_factor);
++    ThreadDynamicConfig config(dynamic_factor, max_thread_cnt);
++    ret = thread_dynamic_factor_map_.set_refactored(node, config);
++  }
++  return ret;
++}
++
++int ObTenantBase::update_module_thread_dynamic(double dynamic_factor,
++                                               int tg_id,
++                                               int64_t max_thread_cnt)
++{
++  return update_module_thread_dynamic_(dynamic_factor, tg_id, max_thread_cnt,
++                                       false);
++}
++
++int ObTenantBase::update_module_thread_dynamic_immediately(double dynamic_factor,
++                                                           int tg_id,
++                                                           int64_t max_thread_cnt)
++{
++  return update_module_thread_dynamic_(dynamic_factor, tg_id, max_thread_cnt,
++                                       true);
++}
++
++int ObTenantBase::update_module_thread_dynamic_(double dynamic_factor,
++                                                int tg_id,
++                                                int64_t max_thread_cnt,
++                                                bool update_immediately)
++{
++  int ret = OB_SUCCESS;
++  ThreadDynamicNode node(tg_id);
++  ThreadDynamicConfig old_config;
++  ThreadDynamicConfig new_config;
++  int cnt = 0;
++  if (dynamic_factor <= 0 || max_thread_cnt <= 0) {
++    ret = OB_INVALID_ARGUMENT;
++  } else {
++    lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
++    {
++      lib::ObMutexGuard guard(thread_dynamic_lock_);
++      if (OB_FAIL(thread_dynamic_factor_map_.get_refactored(node, old_config))) {
++        LOG_WARN("get thread dynamic config failed", K(ret), K(node));
++      } else {
++        new_config = ThreadDynamicConfig(dynamic_factor, max_thread_cnt);
++      }
++      if (OB_SUCC(ret) && OB_FAIL(thread_dynamic_factor_map_.set_refactored(node, new_config, 1))) {
++        LOG_WARN("update thread dynamic config failed", K(ret), K(node), K(new_config));
++      } else if (OB_SUCC(ret)) {
++        cnt = calc_dynamic_thread_count(new_config, thread_dynamic_unit_cpu_);
++      }
++    }
++    if (OB_SUCC(ret)) {
++      const int set_ret = update_immediately
++          ? TG_SET_THREAD_CNT_IMMEDIATELY(tg_id, cnt)
++          : TG_SET_THREAD_CNT(tg_id, cnt);
++      if (OB_SUCCESS != set_ret) {
++        ret = set_ret;
++        lib::ObMutexGuard guard(thread_dynamic_lock_);
++        const int restore_ret = thread_dynamic_factor_map_.set_refactored(node, old_config, 1);
++        LOG_WARN("set thread count failed", K(ret), K(restore_ret), K(node), K(cnt),
++                 K(old_config), K(new_config), K(update_immediately),
++                 K_(thread_dynamic_unit_cpu));
++      } else {
++        LOG_INFO("update module thread dynamic success", K(node), K(cnt), K(old_config),
++                 K(new_config), K(update_immediately), K_(thread_dynamic_unit_cpu));
++      }
++    }
+   }
+   return ret;
+ }
+ 
+ int ObTenantBase::unregister_module_thread_dynamic(int tg_id)
+ {
++  lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
++  lib::ObMutexGuard guard(thread_dynamic_lock_);
+   ThreadDynamicNode node(tg_id);
+   return thread_dynamic_factor_map_.erase_refactored(node);
+ }
+@@ -411,14 +516,18 @@ int ObTenantBase::register_module_thread_dynamic(double dynamic_factor, lib::Thr
+   if (dynamic_factor <= 0 || th == nullptr) {
+     ret = OB_INVALID_ARGUMENT;
+   } else {
++    lib::ObMutexGuard guard(thread_dynamic_lock_);
+     ThreadDynamicNode node(th);
+-    ret = thread_dynamic_factor_map_.set_refactored(node, dynamic_factor);
++    ThreadDynamicConfig config(dynamic_factor, INT64_MAX);
++    ret = thread_dynamic_factor_map_.set_refactored(node, config);
+   }
+   return ret;
+ }
+ 
+ int ObTenantBase::unregister_module_thread_dynamic(lib::Threads *th)
+ {
++  lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
++  lib::ObMutexGuard guard(thread_dynamic_lock_);
+   ThreadDynamicNode node(th);
+   return thread_dynamic_factor_map_.erase_refactored(th);
+ }
+@@ -429,14 +538,18 @@ int ObTenantBase::register_module_thread_dynamic(double dynamic_factor, ThreadDy
+   if (dynamic_factor <= 0 || dynamic_impl == nullptr) {
+     ret = OB_INVALID_ARGUMENT;
+   } else {
++    lib::ObMutexGuard guard(thread_dynamic_lock_);
+     ThreadDynamicNode node(dynamic_impl);
+-    ret = thread_dynamic_factor_map_.set_refactored(node, dynamic_factor);
++    ThreadDynamicConfig config(dynamic_factor, INT64_MAX);
++    ret = thread_dynamic_factor_map_.set_refactored(node, config);
+   }
+   return ret;
+ }
+ 
+ int ObTenantBase::unregister_module_thread_dynamic(ThreadDynamicImpl *dynamic_impl)
+ {
++  lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
++  lib::ObMutexGuard guard(thread_dynamic_lock_);
+   ThreadDynamicNode node(dynamic_impl);
+   return thread_dynamic_factor_map_.erase_refactored(dynamic_impl);
+ }
+@@ -462,21 +575,35 @@ int ObTenantBase::update_thread_cnt(double tenant_unit_cpu)
+     LOG_WARN("update_thread_cnt", K(tenant_unit_cpu), K(id()), K(ret));
+   }
+   if (OB_SUCC(ret)) {
+-    for (ThreadDynamicFactorMap::iterator it = thread_dynamic_factor_map_.begin(); it != thread_dynamic_factor_map_.end(); it++) {
+-      int cnt = it->second * tenant_unit_cpu;
+-      if (cnt < 1) {
+-        cnt = 1;
++    ObSEArray<ThreadDynamicUpdateItem, 16> update_items;
++    lib::ObMutexGuard apply_guard(thread_dynamic_apply_lock_);
++    {
++      lib::ObMutexGuard guard(thread_dynamic_lock_);
++      for (ThreadDynamicFactorMap::iterator it = thread_dynamic_factor_map_.begin();
++           OB_SUCC(ret) && it != thread_dynamic_factor_map_.end(); ++it) {
++        ThreadDynamicUpdateItem item(it->first, it->second,
++                                     calc_dynamic_thread_count(it->second, tenant_unit_cpu));
++        if (OB_FAIL(update_items.push_back(item))) {
++          LOG_WARN("save thread dynamic update item failed", K(ret), K(it->first));
++        }
+       }
++      if (OB_SUCC(ret)) {
++        thread_dynamic_unit_cpu_ = tenant_unit_cpu;
++      }
++    }
++    for (int64_t i = 0; OB_SUCC(ret) && i < update_items.count(); ++i) {
++      ThreadDynamicUpdateItem &item = update_items.at(i);
+       int tmp_ret = OB_SUCCESS;
+-      if (it->first.get_type() == ThreadDynamicNode::TG) {
+-        tmp_ret = TG_SET_THREAD_CNT(it->first.get_tg_id(), cnt);
+-      } else if (it->first.get_type() == ThreadDynamicNode::USER_THREAD) {
+-        tmp_ret = it->first.get_user_thread()->do_set_thread_count(cnt);
+-      } else if (it->first.get_type() == ThreadDynamicNode::DYNAMIC_IMPL) {
+-        tmp_ret = it->first.get_dynamic_impl()->set_thread_cnt(cnt);
++      if (item.node_.get_type() == ThreadDynamicNode::TG) {
++        tmp_ret = TG_SET_THREAD_CNT(item.node_.get_tg_id(), item.thread_cnt_);
++      } else if (item.node_.get_type() == ThreadDynamicNode::USER_THREAD) {
++        tmp_ret = item.node_.get_user_thread()->do_set_thread_count(item.thread_cnt_);
++      } else if (item.node_.get_type() == ThreadDynamicNode::DYNAMIC_IMPL) {
++        tmp_ret = item.node_.get_dynamic_impl()->set_thread_cnt(item.thread_cnt_);
+       }
+       if (tmp_ret != OB_SUCCESS) {
+-        LOG_WARN("update_thread_cnt", K(it->first), K(cnt), K(tmp_ret), K(it->second));
++        LOG_WARN("update_thread_cnt", K(item.node_), "cnt", item.thread_cnt_, K(tmp_ret),
++                 K(item.config_));
+       }
+     }
+   }
+diff --git a/src/share/rc/ob_tenant_base.h b/src/share/rc/ob_tenant_base.h
+index 14f947286..81f396558 100644
+--- a/src/share/rc/ob_tenant_base.h
++++ b/src/share/rc/ob_tenant_base.h
+@@ -394,6 +394,16 @@ using ObTableScanIteratorObjPool = common::ObServerObjectPool<oceanbase::storage
+ // 注册线程池动态变更
+ #define MTL_REGISTER_THREAD_DYNAMIC(factor, th) \
+   share::ObTenantEnv::get_tenant() == nullptr ? OB_ERR_UNEXPECTED : share::ObTenantEnv::get_tenant()->register_module_thread_dynamic(factor, th)
++#define MTL_REGISTER_THREAD_DYNAMIC_WITH_LIMIT(factor, th, max_thread_cnt) \
++  share::ObTenantEnv::get_tenant() == nullptr ? OB_ERR_UNEXPECTED \
++      : share::ObTenantEnv::get_tenant()->register_module_thread_dynamic(factor, th, max_thread_cnt)
++#define MTL_UPDATE_THREAD_DYNAMIC(factor, th, max_thread_cnt) \
++  share::ObTenantEnv::get_tenant() == nullptr ? OB_ERR_UNEXPECTED \
++      : share::ObTenantEnv::get_tenant()->update_module_thread_dynamic(factor, th, max_thread_cnt)
++#define MTL_UPDATE_THREAD_DYNAMIC_IMMEDIATELY(factor, th, max_thread_cnt) \
++  share::ObTenantEnv::get_tenant() == nullptr ? OB_ERR_UNEXPECTED \
++      : share::ObTenantEnv::get_tenant()->update_module_thread_dynamic_immediately( \
++          factor, th, max_thread_cnt)
+ // 取消线程池动态变更
+ #define MTL_UNREGISTER_THREAD_DYNAMIC(th) \
+   share::ObTenantEnv::get_tenant() == nullptr ? OB_ERR_UNEXPECTED : share::ObTenantEnv::get_tenant()->unregister_module_thread_dynamic(th)
+@@ -425,6 +435,16 @@ public:
+   virtual int set_thread_cnt(int cnt) = 0;
+ };
+ 
++struct ThreadDynamicConfig
++{
++  ThreadDynamicConfig() : dynamic_factor_(0), max_thread_cnt_(INT64_MAX) {}
++  ThreadDynamicConfig(const double dynamic_factor, const int64_t max_thread_cnt)
++      : dynamic_factor_(dynamic_factor), max_thread_cnt_(max_thread_cnt) {}
++  TO_STRING_KV(K_(dynamic_factor), K_(max_thread_cnt));
++  double dynamic_factor_;
++  int64_t max_thread_cnt_;
++};
++
+ // thread dynamic resource node
+ // support TG/Threads/DynamicImpl
+ class ThreadDynamicNode
+@@ -551,6 +571,15 @@ public:
+   int64_t get_prepare_unit_gc_ts() const { return marked_prepare_gc_ts_; }
+   int64_t get_max_session_num(const int64_t rl_max_session_num);
+   int register_module_thread_dynamic(double dynamic_factor, int tg_id);
++  int register_module_thread_dynamic(double dynamic_factor,
++                                     int tg_id,
++                                     int64_t max_thread_cnt);
++  int update_module_thread_dynamic(double dynamic_factor,
++                                   int tg_id,
++                                   int64_t max_thread_cnt);
++  int update_module_thread_dynamic_immediately(double dynamic_factor,
++                                               int tg_id,
++                                               int64_t max_thread_cnt);
+   int unregister_module_thread_dynamic(int tg_id);
+ 
+   int register_module_thread_dynamic(double dynamic_factor, lib::Threads *th);
+@@ -695,10 +724,20 @@ protected:
+   int64_t switchover_epoch_;
+ 
+ private:
++  int update_module_thread_dynamic_(double dynamic_factor,
++                                    int tg_id,
++                                    int64_t max_thread_cnt,
++                                    bool update_immediately);
+   common::hash::ObHashSet<int64_t> tg_set_;
+   // tenant thread dynamic follow unit config
+-  typedef common::hash::ObHashMap<ThreadDynamicNode, double> ThreadDynamicFactorMap;
++  typedef common::hash::ObHashMap<ThreadDynamicNode, ThreadDynamicConfig>
++      ThreadDynamicFactorMap;
+   ThreadDynamicFactorMap thread_dynamic_factor_map_;
++  // The order is apply lock then config lock. Never hold the config lock while
++  // applying a physical resize because immediate shrink can wait for worker exit.
++  lib::ObMutex thread_dynamic_lock_;
++  lib::ObMutex thread_dynamic_apply_lock_;
++  double thread_dynamic_unit_cpu_;
+ 
+   ObCgroupCtrl *cgroups_;
+   bool enable_tenant_ctx_check_;
+diff --git a/tools/deploy/mysql_test/test_suite/inner_table/r/mysql/all_virtual_sys_parameter_stat.result b/tools/deploy/mysql_test/test_suite/inner_table/r/mysql/all_virtual_sys_parameter_stat.result
+index 707cad66d..37d20f3ea 100644
+--- a/tools/deploy/mysql_test/test_suite/inner_table/r/mysql/all_virtual_sys_parameter_stat.result
++++ b/tools/deploy/mysql_test/test_suite/inner_table/r/mysql/all_virtual_sys_parameter_stat.result
+@@ -152,6 +152,7 @@ location_cache_refresh_rpc_timeout
+ location_cache_refresh_sql_timeout
+ location_fetch_concurrency
+ location_refresh_thread_count
++log_apply_thread_factor
+ log_archive_concurrency
+ log_disk_percentage
+ log_disk_size
+@@ -535,5 +536,15 @@ section	info
+ DAILY_MERGE	the start time of system daily merge procedure. Range: [00:00, 24:00)
+ ROOT_SERVICE	specifies whether major_freeze function is turned on. Value:  True:turned on;  False: turned off
+ TENANT	specifies how many minor freeze should be triggered between two major freeze, Range: [0,65535] in integer
++alter system set log_apply_thread_factor = 1 tenant = sys;
++select count(*) > 0 as factor_is_one from __all_virtual_sys_parameter_stat
++  where name = 'log_apply_thread_factor' and cast(value as decimal(10, 2)) = 1;
++factor_is_one
++1
++alter system set log_apply_thread_factor = 0 tenant = sys;
++select count(*) > 0 as factor_is_zero from __all_virtual_sys_parameter_stat
++  where name = 'log_apply_thread_factor' and cast(value as decimal(10, 2)) = 0;
++factor_is_zero
++1
+ show parameters;
+ show parameters like '%log%';
+diff --git a/tools/deploy/mysql_test/test_suite/inner_table/t/all_virtual_sys_parameter_stat.test b/tools/deploy/mysql_test/test_suite/inner_table/t/all_virtual_sys_parameter_stat.test
+index 9ee380c72..7e4441ac1 100644
+--- a/tools/deploy/mysql_test/test_suite/inner_table/t/all_virtual_sys_parameter_stat.test
++++ b/tools/deploy/mysql_test/test_suite/inner_table/t/all_virtual_sys_parameter_stat.test
+@@ -16,6 +16,15 @@ select name from __all_virtual_sys_parameter_stat where name not like "module_te
+ --sorted_result
+ select section,info from oceanbase.__all_virtual_sys_parameter_stat where name like '%major%' group by name;
+ 
++alter system set log_apply_thread_factor = 1 tenant = sys;
++--sleep 2
++select count(*) > 0 as factor_is_one from __all_virtual_sys_parameter_stat
++  where name = 'log_apply_thread_factor' and cast(value as decimal(10, 2)) = 1;
++alter system set log_apply_thread_factor = 0 tenant = sys;
++--sleep 2
++select count(*) > 0 as factor_is_zero from __all_virtual_sys_parameter_stat
++  where name = 'log_apply_thread_factor' and cast(value as decimal(10, 2)) = 0;
++
+ --disable_result_log
+ show parameters;
+ show parameters like '%log%';
+diff --git a/unittest/share/test_tenant_resource.cpp b/unittest/share/test_tenant_resource.cpp
+index 043a6e5bd..6df20888d 100644
+--- a/unittest/share/test_tenant_resource.cpp
++++ b/unittest/share/test_tenant_resource.cpp
+@@ -12,6 +12,9 @@
+ 
+ #define USING_LOG_PREFIX SHARE
+ 
++#include <atomic>
++#include <thread>
++
+ #include <gtest/gtest.h>
+ 
+ #define private public
+@@ -85,6 +88,35 @@ public:
+  void handle(void* t) {}
+ };
+ 
++class BlockingHandler : public TGTaskHandler
++{
++public:
++  BlockingHandler() : entered_(0), released_(false) {}
++  void handle(void *task) override
++  {
++    UNUSED(task);
++    entered_.fetch_add(1);
++    while (!released_.load()) {
++      ::usleep(1000);
++    }
++  }
++  bool wait_until_entered(const int64_t expected)
++  {
++    bool reached = false;
++    for (int64_t i = 0; !reached && i < 5000; ++i) {
++      reached = entered_.load() >= expected;
++      if (!reached) {
++        ::usleep(1000);
++      }
++    }
++    return reached;
++  }
++  void release() { released_.store(true); }
++private:
++  std::atomic<int64_t> entered_;
++  std::atomic<bool> released_;
++};
++
+ class MyThreadPool : public Threads
+ {
+ public:
+@@ -338,6 +370,290 @@ TEST_F(TestTenantResource, tenant_thread_dynamic)
+   my_thread.destroy();
+ }
+ 
++TEST_F(TestTenantResource, update_single_tenant_thread_dynamic)
++{
++  ObTenantBase tenant_base(1);
++  ASSERT_EQ(OB_SUCCESS, tenant_base.init());
++  ObTenantEnv::set_tenant(&tenant_base);
++
++  int tg_id1;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id1));
++  MyHandler handler1;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id1, handler1));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(1.5, tg_id1));
++
++  int tg_id2;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id2));
++  MyHandler handler2;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id2, handler2));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(2.0, tg_id2, 3));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(4));
++  ASSERT_EQ(6, TG_GET_THREAD_CNT(tg_id1));
++  ASSERT_EQ(3, TG_GET_THREAD_CNT(tg_id2));
++  ASSERT_EQ(1, TG_GET_ACTUAL_THREAD_CNT(tg_id2));
++
++  ASSERT_EQ(OB_SUCCESS,
++            tenant_base.update_module_thread_dynamic_immediately(2.0, tg_id2, 3));
++  ASSERT_EQ(6, TG_GET_THREAD_CNT(tg_id1));
++  ASSERT_EQ(3, TG_GET_ACTUAL_THREAD_CNT(tg_id2));
++  ASSERT_EQ(1, TG_GET_MIN_THREAD_CNT(tg_id2));
++
++  ASSERT_EQ(OB_SUCCESS,
++            tenant_base.update_module_thread_dynamic_immediately(
++                0.5, tg_id2, INT64_MAX));
++  ASSERT_EQ(6, TG_GET_THREAD_CNT(tg_id1));
++  ASSERT_EQ(2, TG_GET_THREAD_CNT(tg_id2));
++  ASSERT_EQ(2, TG_GET_ACTUAL_THREAD_CNT(tg_id2));
++  ASSERT_EQ(1, TG_GET_MIN_THREAD_CNT(tg_id2));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(10));
++  ASSERT_EQ(15, TG_GET_THREAD_CNT(tg_id1));
++  ASSERT_EQ(5, TG_GET_THREAD_CNT(tg_id2));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.unregister_module_thread_dynamic(tg_id1));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.unregister_module_thread_dynamic(tg_id2));
++  TG_STOP(tg_id1);
++  TG_WAIT(tg_id1);
++  TG_DESTROY(tg_id1);
++  TG_STOP(tg_id2);
++  TG_WAIT(tg_id2);
++  TG_DESTROY(tg_id2);
++  ObTenantEnv::set_tenant(nullptr);
++}
++
++TEST_F(TestTenantResource, immediate_shrink_does_not_hold_dynamic_config_lock)
++{
++  ObTenantBase tenant_base(1);
++  ASSERT_EQ(OB_SUCCESS, tenant_base.init());
++  ObTenantEnv::set_tenant(&tenant_base);
++
++  int tg_id;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id));
++  BlockingHandler handler;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id, handler));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(3.0, tg_id, 3));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(1));
++  ASSERT_EQ(OB_SUCCESS,
++            tenant_base.update_module_thread_dynamic_immediately(3.0, tg_id, 3));
++  ASSERT_EQ(3, TG_GET_ACTUAL_THREAD_CNT(tg_id));
++
++  int task = 0;
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_TRUE(handler.wait_until_entered(3));
++
++  std::atomic<int> resize_ret(OB_SUCCESS);
++  std::thread resize_thread([&]() {
++    resize_ret.store(tenant_base.update_module_thread_dynamic_immediately(0.5, tg_id, 1));
++  });
++  bool apply_lock_is_held = false;
++  for (int64_t i = 0; !apply_lock_is_held && i < 5000; ++i) {
++    if (OB_SUCCESS == tenant_base.thread_dynamic_apply_lock_.trylock()) {
++      tenant_base.thread_dynamic_apply_lock_.unlock();
++      ::usleep(1000);
++    } else {
++      apply_lock_is_held = true;
++    }
++  }
++
++  bool config_lock_is_available = false;
++  bool config_is_updated = false;
++  for (int64_t i = 0; apply_lock_is_held && !config_is_updated && i < 5000; ++i) {
++    if (OB_SUCCESS == tenant_base.thread_dynamic_lock_.trylock()) {
++      config_lock_is_available = true;
++      ThreadDynamicConfig config;
++      const int get_ret = tenant_base.thread_dynamic_factor_map_.get_refactored(
++          ThreadDynamicNode(tg_id), config);
++      config_is_updated = OB_SUCCESS == get_ret
++          && 0.5 == config.dynamic_factor_
++          && 1 == config.max_thread_cnt_;
++      tenant_base.thread_dynamic_lock_.unlock();
++    }
++    if (!config_is_updated) {
++      ::usleep(1000);
++    }
++  }
++  handler.release();
++  resize_thread.join();
++  EXPECT_TRUE(apply_lock_is_held);
++  EXPECT_TRUE(config_lock_is_available);
++  EXPECT_TRUE(config_is_updated);
++  EXPECT_EQ(OB_SUCCESS, resize_ret.load());
++  EXPECT_EQ(1, TG_GET_ACTUAL_THREAD_CNT(tg_id));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.unregister_module_thread_dynamic(tg_id));
++  TG_STOP(tg_id);
++  TG_WAIT(tg_id);
++  TG_DESTROY(tg_id);
++  ObTenantEnv::set_tenant(nullptr);
++}
++
++TEST_F(TestTenantResource, immediate_update_failure_restores_dynamic_config)
++{
++  ObTenantBase tenant_base(1);
++  ASSERT_EQ(OB_SUCCESS, tenant_base.init());
++  ObTenantEnv::set_tenant(&tenant_base);
++
++  int tg_id;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id));
++  MyHandler handler;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id, handler));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(1.0, tg_id));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(1));
++
++  // The queue thread pool rejects an immediate target above its 1024-thread limit.
++  ASSERT_EQ(OB_INVALID_ARGUMENT,
++            tenant_base.update_module_thread_dynamic_immediately(1025.0, tg_id, INT64_MAX));
++  {
++    lib::ObMutexGuard guard(tenant_base.thread_dynamic_lock_);
++    ThreadDynamicConfig config;
++    ASSERT_EQ(OB_SUCCESS, tenant_base.thread_dynamic_factor_map_.get_refactored(
++        ThreadDynamicNode(tg_id), config));
++    EXPECT_DOUBLE_EQ(1.0, config.dynamic_factor_);
++    EXPECT_EQ(INT64_MAX, config.max_thread_cnt_);
++  }
++  EXPECT_EQ(1, TG_GET_THREAD_CNT(tg_id));
++  EXPECT_EQ(1, TG_GET_ACTUAL_THREAD_CNT(tg_id));
++
++  // A later CPU update must still use the configuration that existed before the failed update.
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(2));
++  EXPECT_EQ(2, TG_GET_THREAD_CNT(tg_id));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.unregister_module_thread_dynamic(tg_id));
++  TG_STOP(tg_id);
++  TG_WAIT(tg_id);
++  TG_DESTROY(tg_id);
++  ObTenantEnv::set_tenant(nullptr);
++}
++
++TEST_F(TestTenantResource, immediate_shrink_serializes_cpu_update)
++{
++  ObTenantBase tenant_base(1);
++  ASSERT_EQ(OB_SUCCESS, tenant_base.init());
++  ObTenantEnv::set_tenant(&tenant_base);
++
++  int tg_id;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id));
++  BlockingHandler handler;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id, handler));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(3.0, tg_id, 3));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(1));
++  ASSERT_EQ(OB_SUCCESS,
++            tenant_base.update_module_thread_dynamic_immediately(3.0, tg_id, 3));
++
++  int task = 0;
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_TRUE(handler.wait_until_entered(3));
++
++  std::atomic<int> shrink_ret(OB_SUCCESS);
++  std::thread shrink_thread([&]() {
++    shrink_ret.store(tenant_base.update_module_thread_dynamic_immediately(0.5, tg_id, 1));
++  });
++  bool apply_lock_is_held = false;
++  for (int64_t i = 0; !apply_lock_is_held && i < 5000; ++i) {
++    if (OB_SUCCESS == tenant_base.thread_dynamic_apply_lock_.trylock()) {
++      tenant_base.thread_dynamic_apply_lock_.unlock();
++      ::usleep(1000);
++    } else {
++      apply_lock_is_held = true;
++    }
++  }
++
++  std::atomic<int> cpu_update_ret(OB_SUCCESS);
++  std::atomic<bool> cpu_update_finished(false);
++  std::thread cpu_update_thread([&]() {
++    cpu_update_ret.store(tenant_base.update_thread_cnt(8));
++    cpu_update_finished.store(true);
++  });
++  ::usleep(50 * 1000);
++  EXPECT_TRUE(apply_lock_is_held);
++  EXPECT_FALSE(cpu_update_finished.load());
++
++  handler.release();
++  shrink_thread.join();
++  cpu_update_thread.join();
++  EXPECT_EQ(OB_SUCCESS, shrink_ret.load());
++  EXPECT_EQ(OB_SUCCESS, cpu_update_ret.load());
++  // The CPU update runs after shrink and therefore uses its factor=0.5, max=1 config.
++  EXPECT_EQ(1, TG_GET_THREAD_CNT(tg_id));
++  EXPECT_EQ(1, TG_GET_ACTUAL_THREAD_CNT(tg_id));
++
++  ASSERT_EQ(OB_SUCCESS, tenant_base.unregister_module_thread_dynamic(tg_id));
++  TG_STOP(tg_id);
++  TG_WAIT(tg_id);
++  TG_DESTROY(tg_id);
++  ObTenantEnv::set_tenant(nullptr);
++}
++
++TEST_F(TestTenantResource, immediate_shrink_serializes_unregistration)
++{
++  ObTenantBase tenant_base(1);
++  ASSERT_EQ(OB_SUCCESS, tenant_base.init());
++  ObTenantEnv::set_tenant(&tenant_base);
++
++  int tg_id;
++  ASSERT_EQ(OB_SUCCESS, TG_CREATE_TENANT(TGDefIDs::COMMON_QUEUE_THREAD, tg_id));
++  BlockingHandler handler;
++  ASSERT_EQ(OB_SUCCESS, TG_SET_HANDLER_AND_START(tg_id, handler));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.register_module_thread_dynamic(3.0, tg_id, 3));
++  ASSERT_EQ(OB_SUCCESS, tenant_base.update_thread_cnt(1));
++  ASSERT_EQ(OB_SUCCESS,
++            tenant_base.update_module_thread_dynamic_immediately(3.0, tg_id, 3));
++
++  int task = 0;
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_EQ(OB_SUCCESS, TG_PUSH_TASK(tg_id, &task));
++  ASSERT_TRUE(handler.wait_until_entered(3));
++
++  std::atomic<int> shrink_ret(OB_SUCCESS);
++  std::thread shrink_thread([&]() {
++    shrink_ret.store(tenant_base.update_module_thread_dynamic_immediately(0.5, tg_id, 1));
++  });
++  bool apply_lock_is_held = false;
++  for (int64_t i = 0; !apply_lock_is_held && i < 5000; ++i) {
++    if (OB_SUCCESS == tenant_base.thread_dynamic_apply_lock_.trylock()) {
++      tenant_base.thread_dynamic_apply_lock_.unlock();
++      ::usleep(1000);
++    } else {
++      apply_lock_is_held = true;
++    }
++  }
++
++  std::atomic<int> unregister_ret(OB_SUCCESS);
++  std::atomic<bool> unregister_finished(false);
++  std::thread unregister_thread([&]() {
++    unregister_ret.store(tenant_base.unregister_module_thread_dynamic(tg_id));
++    unregister_finished.store(true);
++  });
++  ::usleep(50 * 1000);
++  EXPECT_TRUE(apply_lock_is_held);
++  EXPECT_FALSE(unregister_finished.load());
++
++  handler.release();
++  shrink_thread.join();
++  unregister_thread.join();
++  EXPECT_EQ(OB_SUCCESS, shrink_ret.load());
++  EXPECT_EQ(OB_SUCCESS, unregister_ret.load());
++  {
++    lib::ObMutexGuard guard(tenant_base.thread_dynamic_lock_);
++    ThreadDynamicConfig config;
++    EXPECT_EQ(OB_HASH_NOT_EXIST, tenant_base.thread_dynamic_factor_map_.get_refactored(
++        ThreadDynamicNode(tg_id), config));
++  }
++  EXPECT_EQ(1, TG_GET_THREAD_CNT(tg_id));
++  EXPECT_EQ(1, TG_GET_ACTUAL_THREAD_CNT(tg_id));
++
++  TG_STOP(tg_id);
++  TG_WAIT(tg_id);
++  TG_DESTROY(tg_id);
++  ObTenantEnv::set_tenant(nullptr);
++}
++
+ 
+ 
+ 
+@@ -351,6 +667,3 @@ int main(int argc, char **argv)
+   testing::InitGoogleTest(&argc, argv);
+   return RUN_ALL_TESTS();
+ }
+-
+-
+-
+-- 
+2.54.0.windows.1
+

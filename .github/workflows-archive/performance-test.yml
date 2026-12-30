@@ -120,7 +120,6 @@ on:
           - uavs3d
           - ultrascan
           - unixbench
-          - velox
           - x264
           - x265
           - xla
@@ -151,6 +150,10 @@ on:
 
 permissions:
   contents: read
+
+concurrency:
+  group: dedicated-non-blue-performance-runners
+  cancel-in-progress: false
 
 jobs:
   prepare:

@@ -140,8 +140,16 @@ EOF
         -e "s/^nexmark.metric.reporter.port:.*/nexmark.metric.reporter.port: ${NEXMARK_METRIC_PORT}/" \
         -e "s/^flink.rest.port:.*/flink.rest.port: ${FLINK_REST_PORT}/" \
         "${NEXMARK_HOME}/conf/nexmark.yaml"
-    printf 'nexmark.metric.monitor.delay: 3s\nnexmark.metric.monitor.interval: 2s\n' \
-        >> "${NEXMARK_HOME}/conf/nexmark.yaml"
+    # x86 stock 查询通常在 4~5s 内结束，3s delay + 2s interval 经常在作业结束后
+    # 才第一次采样，Nexmark 会抛 "metric reporter doesn't collect any metrics" 并
+    # 丢掉结果行（历史 x86 Cores=0 的同类问题）。x86 提前到 1s/1s 采样。
+    local metric_delay="3s" metric_interval="2s"
+    if [[ "${EXPECTED_ARCH}" == "x86_64" ]]; then
+        metric_delay="1s"
+        metric_interval="1s"
+    fi
+    printf 'nexmark.metric.monitor.delay: %s\nnexmark.metric.monitor.interval: %s\n' \
+        "${metric_delay}" "${metric_interval}" >> "${NEXMARK_HOME}/conf/nexmark.yaml"
     log_message "configured 1 JM, 2 TM x 8 slots, REST ${FLINK_REST_PORT} in ${PERF_WORK_DIR}"
 }
 
