@@ -15,8 +15,7 @@ aarch64 上为 4、5、6、7），避免系统负载落在 0-3 上影响测量�
 入口脚本是 `envoy_test.sh`；Framework 通过 `case.yaml` 调用 build、start、
 test、stop 四个阶段，独立入口和 Framework 使用同一批阶段函数。变体可选择
 `base`、`optimized`，默认 `base`。基础版部署官方 Release 二进制；
-`optimized` 入口位于 `scripts/builders/optimized.sh`，目前**尚未实现**，
-选择后会在构建阶段明确失败，不会退回基础版。
+`optimized` 变体的构建、来源与生效检查见 [README.optimize.md](README.optimize.md)。
 
 本次正式证据分别派发 **aarch64 Blue** 和 **x86_64 Blue**；两个架构使用相同
 的容器规格、负载矩阵和指标定义。
@@ -30,6 +29,73 @@ test、stop 四个阶段，独立入口和 Framework 使用同一批阶段函数
 | k6 | [k6 v2.2.0 Release](https://github.com/grafana/k6/releases/tag/v2.2.0) | `${PERF_WORK_DIR}/tools/k6` |
 | TLS 证书 | 本次任务在宿主机用 OpenSSL 生成的自签名证书 | `${PERF_WORK_DIR}/runtime/tls.crt`、`tls.key` |
 | 结果解析 | 仓库内 `run_k6_benchmark.py`，在宿主机执行并汇总 | `${PERF_WORK_DIR}/reference/` 与 `${RESULTS_DIR}` |
+
+## 本地依赖（离线预置）
+
+流水线失败常发生在“取依赖”这一步：Blue runner 直连 `github.com` 会随机超时，
+`releases.bazel.build` 只有 ~11–27 KB/s。因此脚本统一按**先本地、后下载**的顺序
+取依赖，每一处决定都写一行 `[deps]` 日志。
+
+**本地依赖根**：`/home/runner/software`；本组件的离线目录是 `ENVOY_OFFLINE_DIR`
+（默认 `/home/runner/software/envoy/`，可用环境变量覆盖）。该目录是**只读输入**：
+脚本只从里面复制，从不写入，也不会把它挂载进容器。
+
+**查找顺序**（`scripts/builders/base.sh` 的 `copy_or_download_verified_file`，
+以及 `scripts/builders/optimized.sh` 的各个暂存函数）：
+
+1. **本地**：`${ENVOY_OFFLINE_DIR}/<文件名>` 存在且 sha256 与脚本固定值**逐字一致**
+   → 直接使用，**不联网**。文件存在但摘要不符时立即以 30 失败，并打印本地路径、
+   期望摘要、实际摘要；不会静默改成下载，避免误用一个坏文件。
+2. **本次任务缓存**：没有本地文件时下载到 `PERF_WORK_DIR`（`build/`、`tools/` 等）
+   或既有持久缓存 `ENVOY_BAZEL_CACHE_DIR`，校验后使用。
+3. **上游 URL**：前两者都没有时按官方地址下载，下载后同样校验 sha256。
+
+两条失败路径都以**退出码 30** 结束，并在日志给出应预置的**绝对路径 + 期望摘要**：
+
+```text
+[envoy] ... [deps] downloading envoy-1.38.6-linux-aarch_64 from https://... (not found at /home/runner/software/envoy/envoy-1.38.6-linux-aarch_64)
+[envoy] ... ERROR: download failed: https://...
+[envoy] ... [deps] put envoy-1.38.6-linux-aarch_64 into /home/runner/software/envoy/ and verify its sha256 (expected e90eff41...)
+```
+
+下表是脚本查找的**逐文件清单**，文件名必须完全一致：
+
+| 依赖 | 本地文件名（`${ENVOY_OFFLINE_DIR}/`） | sha256 | 来源 / 说明 |
+|---|---|---|---|
+| Envoy x86_64 | `envoy-1.38.6-linux-x86_64` | `9b68557ccb2ef587c0374bfca75b01966ca3c6b59d96663fd7557b496e0c7ad1` | [Envoy v1.38.6 Release](https://github.com/envoyproxy/envoy/releases/tag/v1.38.6) |
+| Envoy aarch64 | `envoy-1.38.6-linux-aarch_64` | `e90eff416e94eaa8b5812196d17918635e8dc0b0e12d11ef7e0fee2c0a6bdca7` | 同上 |
+| k6 x86_64 | `k6-v2.2.0-linux-amd64.tar.gz` | `b5a8003c86f35f5cd5ceef1490312c48e587696c94d998cefc6d7b3b4cb1597d` | [k6 v2.2.0 Release](https://github.com/grafana/k6/releases/tag/v2.2.0) |
+| k6 aarch64 | `k6-v2.2.0-linux-arm64.tar.gz` | `4ecd64cadcc792402d16293836115480419c4447c032858f564852d98f1bf54c` | 同上 |
+| Envoy 源码 | `envoy-v1.38.6.tar.gz` | 需补（脚本当前做非空/≥1 MB 大小检查） | <https://github.com/envoyproxy/envoy/archive/refs/tags/v1.38.6.tar.gz> |
+| Bazel 7.7.1 | `bazel-7.7.1-linux-arm64`（aarch64 的实际文件名，不是 `-aarch64`） | `71df04ec724f1b577f1f47ec9a6b81d13f39683f6c3215cacf45fdaf40b2c5c1` | 字节与 <https://releases.bazel.build/7.7.1/release/bazel-7.7.1-linux-arm64> 一致，可从 <https://repo.huaweicloud.com/bazel/7.7.1/bazel-7.7.1-linux-arm64> 快速获取 |
+| bazelisk（兜底） | `bazelisk-linux-arm64` | 无固定值（按发布页核对） | 固定在 v1.25.0：<https://github.com/bazelbuild/bazelisk/releases/download/v1.25.0/bazelisk-linux-arm64> |
+| KAE 源码（兜底，可选） | `KAE-kae2.tar.gz` | 无固定值（按发布页核对） | 主路径用入库的 `third_party/KAE-kae2/`；仅当该目录缺失时才查这里，再退回 <https://github.com/kunpengcompute/KAE/archive/refs/heads/kae2.tar.gz> |
+| Bazel 外部仓库 | `bazel-distdir/`（目录） | 由 bazel 按 `repository_locations.bzl` 校验 | 全量约 1.5 GB，文件名必须是 `basename(url)`；目录存在时 `ENVOY_BAZEL_DISTDIR` 默认指向它，否则用仓库内的 `third_party/bazel-distdir/` |
+
+镜像与代理证书不在本目录，但同样是“先本地、后下载”的预置输入：
+
+- 容器镜像：`/home/runner/software/openEuler-24.03-LTS-SP4/openEuler-docker.<arch>.tar.xz`
+  与同名 `.sha256sum`（`ENVOY_IMAGE_ARCHIVE_DIR` 可覆盖）；缺失时下载到 `PERF_WORK_DIR`。
+- 代理 CA：`/home/runner/software/anchors/`（`ENVOY_CA_ANCHORS_DIR` 可覆盖），只在
+  设置 `PERF_PROXY` 时挂载进容器。
+
+### 预置命令（流水线服务器 121.37.54.42）
+
+```bash
+sudo install -d -m0755 /home/runner/software/envoy
+
+# 逐文件：下载 → 校验 → 落到离线目录（<file> 为上表文件名，<url> 为来源地址）
+sudo curl -fL -o "/home/runner/software/envoy/<file>" "<url>"
+echo "<sha256>  /home/runner/software/envoy/<file>" | sudo sha256sum -c -
+
+# bazel-distdir 是目录：文件名必须等于 basename(url)，全量约 1.5 GB
+sudo install -d -m0755 /home/runner/software/envoy/bazel-distdir
+sudo curl -fL -o "/home/runner/software/envoy/bazel-distdir/$(basename "<url>")" "<url>"
+```
+
+没有固定 sha256 的条目（Envoy 源码 tarball、bazelisk、KAE 归档）预置后请把实际
+sha256 补进本节，便于复现；脚本对它们做大小下限检查（Envoy 源码与 KAE ≥ 1 MB，
+Bazel 二进制 ≥ 10 MB 且必须是 ELF）。
 
 ## Envoy 获取、构建与容器启动
 
@@ -272,7 +338,7 @@ bash software/Middleware/envoy/envoy_test.sh \
 
 工作目录默认位于 `/home/runner/boostkit-perf/envoy/local-<运行 ID>`，正常
 结束后清理，结果目录保留；加 `--keep-workdir` 可保留工作目录排查问题。
-`optimized` 未实现，选择后构建阶段返回 30，不会退回 `base`。
+`--variant optimized` 的构建来源与生效检查见 [README.optimize.md](README.optimize.md)。
 
 入口内部实际展开的关键命令如下（与 Framework 阶段相同）：
 
@@ -309,7 +375,7 @@ docker rm --force "${ENVOY_CONTAINER_NAME}"
 - 当前每个场景只有一次 20 秒 k6 测量，没有 1 次预热 + 至少 5 次有效采样，
   因此不能给出 benchstat 置信区间；容器规格对比使用同一 runner 的成对数据，
   不把单次结果解释为统计显著差异。
-- `optimized` 尚未实现，选择后构建阶段明确失败，不会退回基础版。
+- `optimized` 仅支持 aarch64 且需要 KAE 设备；说明见 [README.optimize.md](README.optimize.md)。
 - 本次正式证据覆盖 aarch64 和 x86_64 两个 Blue；两个架构的绝对数值不能直接
   混用，报告按架构分别归档。
 - k6 在宿主机运行且未绑定 CPU，p95 可能比容器内客户端更高；这是

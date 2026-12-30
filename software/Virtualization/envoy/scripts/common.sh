@@ -12,6 +12,16 @@ PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-}"
 PERF_GITHUB_DOWNLOAD_PROXY="${PERF_GITHUB_DOWNLOAD_PROXY:-}"
 
 K6_VERSION="2.2.0"
+# Offline dependency policy shared by every Envoy builder:
+#   1. Look for the asset in ENVOY_OFFLINE_DIR first.  The directory is a
+#      read-only input owned by the pipeline (`/home/runner/software/envoy`):
+#      scripts copy out of it and never write into it.  A file there is usable
+#      only when its sha256 matches the pinned value byte for byte.
+#   2. When it is absent, download into PERF_WORK_DIR (or the persistent bazel
+#      cache), verify the digest, and use the verified copy.
+#   3. When both paths fail, exit 30 and log the absolute path the pipeline must
+#      pre-place plus the expected sha256, so a failed run is actionable.
+# Every decision is logged with the `[deps]` prefix (see log_deps).
 ENVOY_OFFLINE_DIR="${ENVOY_OFFLINE_DIR:-/home/runner/software/envoy}"
 ENVOY_IMAGE_ARCHIVE_DIR="${ENVOY_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 ENVOY_CA_ANCHORS_DIR="${ENVOY_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
@@ -22,6 +32,24 @@ ENVOY_CONTAINER_NUMA_NODE="${ENVOY_CONTAINER_NUMA_NODE:-}"
 # aarch64 runner this moves the 4U8G container from 0-3 to 4-7 without
 # hard-coding an absolute CPU range.
 ENVOY_CONTAINER_CPU_RESERVED="${ENVOY_CONTAINER_CPU_RESERVED:-4}"
+# The Blue runner's github.com throughput is far below what Envoy's ~1.5 GB
+# dependency set needs in one stage.  The bazel repository cache is
+# content-addressed and safe to share, so the optimized variant keeps it
+# outside the per-run work dir and accumulates it across runs.
+ENVOY_BAZEL_CACHE_DIR="${ENVOY_BAZEL_CACHE_DIR:-/home/runner/boostkit-perf-cache/envoy-bazel}"
+ENVOY_BAZEL_CACHE_MOUNT="${ENVOY_BAZEL_CACHE_MOUNT:-/opt/envoy-bazel-cache}"
+# Bazel external archives can be served entirely from a local distdir (files
+# named after `basename(url)`, the layout bazel expects).  The offline directory
+# may carry the full ~1.5 GB set; when it does the optimized build copies it
+# into the container instead of fetching, so no network is needed at all.  Fall
+# back to the small vendored directory in the checkout.
+if [[ -z "${ENVOY_BAZEL_DISTDIR:-}" ]]; then
+    if [[ -d "${ENVOY_OFFLINE_DIR}/bazel-distdir" ]]; then
+        ENVOY_BAZEL_DISTDIR="${ENVOY_OFFLINE_DIR}/bazel-distdir"
+    else
+        ENVOY_BAZEL_DISTDIR="${SCRIPT_DIR}/third_party/bazel-distdir"
+    fi
+fi
 
 INSTALL_DIR=""
 ENVOY_BIN=""
@@ -37,6 +65,24 @@ STANDALONE_CLEANUP_DONE="${STANDALONE_CLEANUP_DONE:-0}"
 
 log_message() {
     printf '[envoy] [%s] %s\n' "$(TZ=UTC-8 date '+%F %T')" "$*"
+}
+
+# One prefix for every dependency decision, so `grep '\[deps\]'` answers "was
+# this run offline or did it download?" without reading the whole stage log.
+log_deps() {
+    log_message "[deps] $*"
+}
+
+# Actionable hint printed when an asset could neither be found in the offline
+# directory nor downloaded: the operator pre-places it there and verifies the
+# pinned digest.  The directory is read-only to the scripts on purpose.
+envoy_offline_hint() {
+    local name="$1" expected_sha256="${2:-}"
+    if [[ -n "${expected_sha256}" ]]; then
+        log_message "[deps] put ${name} into ${ENVOY_OFFLINE_DIR}/ and verify its sha256 (expected ${expected_sha256})"
+    else
+        log_message "[deps] put ${name} into ${ENVOY_OFFLINE_DIR}/ and verify its sha256"
+    fi
 }
 
 normalize_architecture() {
@@ -280,11 +326,13 @@ prepare_envoy_container_image() {
         return 30
     fi
     if [[ -s "${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}" ]]; then
+        # Same local-first rule as the Envoy assets: the image archive is a
+        # read-only pre-provisioned input next to (not inside) the offline dir.
         archive="${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}"
-        log_message "using local openEuler image archive: ${archive}"
+        log_deps "using pre-downloaded ${archive_name} from ${archive}"
     else
         archive="${PERF_WORK_DIR}/${archive_name}"
-        log_message "downloading openEuler image archive: ${image_url}"
+        log_deps "downloading ${archive_name} from ${image_url} (not found at ${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name})"
         curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${image_url}" || return 30
     fi
     if [[ -s "${ENVOY_IMAGE_ARCHIVE_DIR}/${archive_name}.sha256sum" ]]; then
@@ -345,3 +393,124 @@ remove_envoy_container() {
     log_message "removed task-private Envoy container: ${ENVOY_CONTAINER_NAME}"
 }
 # >>> container-runtime:end
+
+# ---------------------------------------------------------------------------
+# Variant-aware container setup.
+#
+# `base` keeps the original boundaries: the container runs as the runner user
+# and the start stage creates it.  `optimized` needs the KAE accelerator nodes,
+# which the driver creates as 0600 root:root, so its container runs as root and
+# receives exactly the three hisi device families (no --privileged, no extra
+# capabilities, no host namespace, no changes to the host).  The optimized
+# container is created during build so Envoy can be compiled inside it, and the
+# start stage reuses it instead of running a second container.
+# ---------------------------------------------------------------------------
+ENVOY_DEVICE_ARGS=()
+
+envoy_container_user() {
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        printf '0:0\n'
+    else
+        printf '%s:%s\n' "$(id -u)" "$(id -g)"
+    fi
+}
+
+collect_envoy_kae_devices() {
+    local node
+    ENVOY_DEVICE_ARGS=()
+    [[ "${PERF_VARIANT}" == optimized ]] || return 0
+    for node in /dev/hisi_hpre-* /dev/hisi_sec2-* /dev/hisi_zip-*; do
+        [[ -c "${node}" ]] || continue
+        ENVOY_DEVICE_ARGS+=("--device=${node}")
+    done
+    if [[ "${#ENVOY_DEVICE_ARGS[@]}" -eq 0 ]]; then
+        log_message "ERROR: the optimized variant needs KAE device nodes but none are present"
+        return 30
+    fi
+    log_message "passing ${#ENVOY_DEVICE_ARGS[@]} KAE device node(s) to the container: ${ENVOY_DEVICE_ARGS[*]}"
+}
+
+envoy_container_is_running() {
+    [[ "$(docker inspect --format '{{.State.Running}}' "${ENVOY_CONTAINER_NAME}" 2>/dev/null)" == true ]] && \
+    [[ "$(docker inspect --format '{{index .Config.Labels "boostkit.envoy.run-id"}}' "${ENVOY_CONTAINER_NAME}" 2>/dev/null)" == "${PERF_RUN_ID}" ]]
+}
+
+create_envoy_container() {
+    local cpu_set numa_node swap_limit expect_swap=false container_user
+    local -a resource_args=() mounts=()
+
+    container_user="$(envoy_container_user)" || return $?
+    collect_envoy_kae_devices || return $?
+    mounts=(
+        --mount "type=bind,source=${PERF_WORK_DIR},target=${PERF_WORK_DIR}"
+    )
+    if [[ "${RESULTS_DIR}" != "${PERF_WORK_DIR}" && "${RESULTS_DIR}" != "${PERF_WORK_DIR}/"* ]]; then
+        mounts+=(--mount "type=bind,source=${RESULTS_DIR},target=${RESULTS_DIR}")
+    fi
+    mounts+=(--mount "type=bind,source=/etc/passwd,target=/etc/passwd,readonly")
+    mounts+=(--mount "type=bind,source=/etc/group,target=/etc/group,readonly")
+    if [[ "${PERF_VARIANT}" == optimized ]]; then
+        mkdir -p "${ENVOY_BAZEL_CACHE_DIR}" || {
+            log_message "ERROR: could not create the persistent bazel cache dir: ${ENVOY_BAZEL_CACHE_DIR}"
+            return 30
+        }
+        mounts+=(--mount "type=bind,source=${ENVOY_BAZEL_CACHE_DIR},target=${ENVOY_BAZEL_CACHE_MOUNT}")
+    fi
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        [[ -d "${ENVOY_CA_ANCHORS_DIR}" ]] || {
+            log_message "ERROR: proxy CA certificate directory is missing: ${ENVOY_CA_ANCHORS_DIR}"
+            return 30
+        }
+        mounts+=(--mount "type=bind,source=${ENVOY_CA_ANCHORS_DIR},target=/etc/pki/ca-trust/source/anchors,readonly")
+    fi
+    if docker container inspect "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1; then
+        log_message "ERROR: refusing to reuse an existing Envoy container: ${ENVOY_CONTAINER_NAME}"
+        return 40
+    fi
+    validate_envoy_container_resources || return $?
+    read -r cpu_set numa_node <<< "$(select_envoy_cpu_set)" || {
+        log_message "ERROR: failed to select a 4-CPU set from the allowed topology"
+        return 40
+    }
+    [[ -n "${cpu_set}" ]] || {
+        log_message "ERROR: no usable CPU set for the ${ENVOY_CONTAINER_CPUS}-CPU Envoy container"
+        return 40
+    }
+    resource_args+=(
+        "--cpus=${ENVOY_CONTAINER_CPUS}"
+        "--cpuset-cpus=${cpu_set}"
+        "--memory=${ENVOY_CONTAINER_MEMORY}"
+    )
+    swap_limit="$(docker info --format '{{.SwapLimit}}' 2>/dev/null || true)"
+    if [[ "${swap_limit}" == true ]]; then
+        resource_args+=("--memory-swap=${ENVOY_CONTAINER_MEMORY}")
+        expect_swap=true
+    fi
+    [[ -z "${numa_node}" ]] || resource_args+=("--cpuset-mems=${numa_node}")
+    log_message "creating ${ENVOY_CONTAINER_CPUS}U${ENVOY_CONTAINER_MEMORY%[gG]}G Envoy container ${ENVOY_CONTAINER_NAME} from ${ENVOY_CONTAINER_IMAGE}: CPUs ${cpu_set}, NUMA ${numa_node:-unbound}, user ${container_user}"
+    docker run --detach --name "${ENVOY_CONTAINER_NAME}" \
+        --label "boostkit.envoy.run-id=${PERF_RUN_ID}" \
+        "${resource_args[@]}" "${ENVOY_DEVICE_ARGS[@]}" \
+        --network=host --user "${container_user}" \
+        --ulimit "nofile=1048576:1048576" \
+        "${mounts[@]}" "${ENVOY_CONTAINER_IMAGE}" sleep infinity >/dev/null || return 40
+    if ! verify_envoy_container_resources "${cpu_set}" "${numa_node}" "${expect_swap}"; then
+        docker rm --force "${ENVOY_CONTAINER_NAME}" >/dev/null 2>&1 || true
+        return 40
+    fi
+    if [[ -n "${PERF_PROXY:-}" ]]; then
+        log_message "updating CA trust in the private Envoy container"
+        docker exec --user 0 "${ENVOY_CONTAINER_NAME}" update-ca-trust extract || {
+            log_message "ERROR: failed to update CA trust in the Envoy container"
+            return 30
+        }
+    fi
+    log_message "switching private Envoy container repositories to the Huawei openEuler mirror"
+    docker exec --user 0 "${ENVOY_CONTAINER_NAME}" sed -i \
+        -e '/^meta/ s/^\(.*\)$/#\1/g' \
+        -e 's/repo.openeuler.org/repo.huaweicloud.com\/openeuler/g' \
+        /etc/yum.repos.d/openEuler.repo || {
+        log_message "ERROR: failed to update openEuler repositories in the Envoy container"
+        return 30
+    }
+}
