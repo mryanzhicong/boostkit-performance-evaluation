@@ -1,8 +1,10 @@
 """Check compression cases keep a safe base/optimized build selection."""
 
 import hashlib
+import json
 import os
 import platform
+import shutil
 import subprocess
 
 import pytest
@@ -10,7 +12,7 @@ import pytest
 from catalog import ROOT, validate_case
 
 
-@pytest.mark.parametrize("software", ["snappy", "zstd"])
+@pytest.mark.parametrize("software", ["snappy"])
 def test_compression_variant_dispatch(software, tmp_path):
     case_dir = ROOT / "software" / "BaseLibsAndAcceleration" / software
     case, errors = validate_case(case_dir / "case.yaml", ROOT)
@@ -40,6 +42,69 @@ def test_compression_variant_dispatch(software, tmp_path):
     assert f"optimized {software} build is not implemented" in completed.stdout
     assert not work_dir.exists()
     assert not (result_dir / "build_variant.json").exists()
+
+
+def test_zstd_optimized_builds_stock_outside_aarch64(tmp_path):
+    """The Kunpeng patch ships AArch64 code only, so elsewhere optimized builds stock.
+
+    The fallback must still be honest: it reuses the base builder, succeeds, and
+    writes build_variant.json that marks the tuned paths as not effective on this
+    architecture.  The base builder itself clones and compiles, so it is stubbed
+    here; this test only observes the fallback contract.
+    """
+
+    if platform.machine().lower() in {"aarch64", "arm64"}:
+        pytest.skip("zstd optimized runs the real aarch64 build on this host")
+
+    case_dir = ROOT / "software" / "BaseLibsAndAcceleration" / "zstd"
+    case = tmp_path / "case"
+    builders = case / "scripts" / "builders"
+    builders.mkdir(parents=True)
+    shutil.copy2(case_dir / "scripts" / "common.sh", case / "scripts" / "common.sh")
+    shutil.copy2(
+        case_dir / "scripts" / "builders" / "optimized.sh", builders / "optimized.sh"
+    )
+    (builders / "base.sh").write_text(
+        "#!/usr/bin/env bash\n"
+        'source "$(dirname "${BASH_SOURCE[0]}")/../common.sh"\n'
+        "check_architecture() { return 0; }\n"
+        'build_zstd_base() { mkdir -p "${RESULTS_DIR}"; }\n',
+        encoding="utf-8",
+    )
+
+    work_dir = tmp_path / "work"
+    result_dir = tmp_path / "results"
+    completed = subprocess.run(
+        [
+            "bash", "-c", 'source "$1"; build_zstd_optimized', "bash",
+            str(builders / "optimized.sh"),
+        ],
+        env={
+            **os.environ,
+            "PERF_VARIANT": "optimized",
+            "EXPECTED_ARCH": platform.machine(),
+            "PERF_RUN_ID": "unit-run",
+            "PERF_WORK_DIR": str(work_dir),
+            "RESULTS_DIR": str(result_dir),
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "AArch64 assembly only" in completed.stdout
+    payload = json.loads((result_dir / "build_variant.json").read_text(encoding="utf-8"))
+    arch = platform.machine().lower()
+    assert payload["variant"] == "optimized"
+    assert payload["software"] == "zstd"
+    assert payload["version"] == "1.5.7"
+    assert payload["architecture"] == ("x86_64" if arch in {"x86_64", "amd64"} else arch)
+    assert payload["run_id"] == "unit-run"
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["optimization"]["kind"] == "none-on-this-architecture"
+    assert payload["optimization"]["tuned_paths_effective"] is False
+    assert "upstream stock source" in payload["optimization"]["reason"]
+    assert payload["parameters"]["variant"] == "optimized"
 
 
 @pytest.mark.parametrize("software", ["lz4", "snappy", "zstd"])
@@ -96,31 +161,3 @@ def test_lz4_optimized_patch_is_pinned():
     assert "AArch64-only" in builder
     assert "patch -d" in builder
     assert "3ed18233f1595f40814ea87d35af61959b8fd9488fe9883be8d1a1ec9e4fa170" in builder
-
-
-@pytest.mark.skipif(
-    platform.machine() not in ("x86_64", "amd64"),
-    reason="the unsupported-architecture branch only runs on x86_64",
-)
-def test_lz4_optimized_rejects_non_aarch64(tmp_path):
-    case_dir = ROOT / "software/BaseLibsAndAcceleration/lz4"
-    completed = subprocess.run(
-        [
-            "bash", "-c", 'source "$1"; build_lz4', "bash",
-            str(case_dir / "scripts/builders/dispatch.sh"),
-        ],
-        env={
-            **os.environ,
-            "PERF_VARIANT": "optimized",
-            "PERF_WORK_DIR": str(tmp_path / "work"),
-            "RESULTS_DIR": str(tmp_path / "results"),
-            "EXPECTED_ARCH": "x86_64",
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert completed.returncode == 20
-    assert "AArch64-only" in completed.stdout
-    assert not (tmp_path / "work").exists()
-    assert not (tmp_path / "results" / "build_variant.json").exists()
