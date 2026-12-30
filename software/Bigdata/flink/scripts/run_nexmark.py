@@ -15,12 +15,51 @@ from pathlib import Path
 from urllib.request import ProxyHandler, build_opener
 
 from results.parse_benchmark import BENCH_EVENTS, QUERIES, RESULT_RE, parse_result
+from results.verify_native import count_markers, merge_counts, task_logs
 
 WARMUP_EVENTS = 500_000
 BENCH_TPS = 1_000_000
 WARMUP_TPS = 5_000
 SLOTS = 16
+# 已知 native 能力缺口：q10 的 filesystem sink 链把 datagen source 送进
+# DataStream 校验（只认 KafkaSource）；q12 的 processing-time TUMBLE 窗口不被
+# WindowAggregate 支持。这两条允许回退，其余查询必须 native。
+KNOWN_FALLBACK_QUERIES = {
+    query
+    for query in os.environ.get("OMNI_KNOWN_FALLBACK_QUERIES", "").replace(",", " ").split()
+    if query
+}
+# 调优版在 warmup 阶段（23 条 × 500K 事件，约数分钟）跑完后逐条判定：名单外
+# 查询没有 native 证据就立刻失败，否则要跑完 23 条 10M 事件的正式用例才能发现
+# “整体回退”。不能只抽查前几条：开着 checkpoint 时 OmniStream 会对“没有受支持的
+# 状态算子”的作业整体回退（StreamingJobGraphGenerator 的 rollback 日志），而
+# q0/q1/q2 正是无状态投影/过滤查询，天然属于这一类。
 DIRECT_OPENER = build_opener(ProxyHandler({}))
+
+
+class NativeTracker:
+    """按查询读取 TaskManager 日志增量，避免把整段历史重复计数。"""
+
+    def __init__(self, log_dir: Path):
+        self.log_dir = log_dir
+        self.log_dir.mkdir(parents=True, exist_ok=True)
+
+    def snapshot(self) -> dict[Path, int]:
+        return {path: path.stat().st_size for path in task_logs(self.log_dir)}
+
+    def collect(self, before: dict[Path, int]) -> dict:
+        counts: dict = {}
+        for path in task_logs(self.log_dir):
+            try:
+                data = path.read_bytes()
+            except OSError:
+                continue
+            offset = before.get(path, 0)
+            if len(data) < offset:
+                offset = 0
+            merge_counts(counts, count_markers(data[offset:].decode("utf-8", "replace")))
+        return counts
+
 
 
 def rest_json(port: int, endpoint: str) -> dict:
@@ -106,6 +145,10 @@ def run_query(home: Path, port: int, phase: str, query: str, log_path: Path) -> 
         observed_finish = False
         started_at = time.monotonic()
         next_status = started_at + 60
+        # sql-client 侧异常退出时，Nexmark 的非守护线程会让客户端进程一直不退出，
+        # 而集群里已经没有作业（states 恒为空）。没有这个上界就会像 run 46854310147
+        # 那样在 q0 上挂 7 小时。上界之外先杀客户端，再按下面已有的判定收口。
+        no_job_deadline = started_at + (180 if phase == "warmup" else 600)
         while process.poll() is None:
             output.flush()
             with log_path.open(encoding="utf-8", errors="replace") as reader:
@@ -124,6 +167,14 @@ def run_query(home: Path, port: int, phase: str, query: str, log_path: Path) -> 
             if finished_at is not None and time.monotonic() - finished_at > (5 if phase == "warmup" else 15):
                 terminate(process)
                 break
+            if not states and time.monotonic() > no_job_deadline:
+                terminate(process)
+                raise RuntimeError(
+                    f"{phase}/{query}: the client never exposed a running Flink job and "
+                    f"produced no result after {int(time.monotonic() - started_at)}s; "
+                    "see the client output above (a sql-client startup failure looks like "
+                    "'Process execution failed due error')"
+                )
             if time.monotonic() >= next_status:
                 print(
                     f"[flink] {phase}/{query} still running after "
@@ -142,6 +193,9 @@ def execute(args: argparse.Namespace) -> None:
     home = args.nexmark_home
     result_dir = args.results_dir
     result_dir.mkdir(parents=True, exist_ok=True)
+    tracker = NativeTracker(args.native_log_dir) if args.native_log_dir else None
+    evidence: list[dict] = []
+    native_signals = 0
     raw = result_dir / "benchmark_flink_raw.log"
     with raw.open("w", encoding="utf-8") as record:
         for phase, events, tps in (
@@ -153,10 +207,60 @@ def execute(args: argparse.Namespace) -> None:
                 log_path = result_dir / f"{phase}-{query}.log"
                 wait_idle(args.rest_port)
                 print(f"[flink] {phase} {index}/{len(QUERIES)}: {query}", flush=True)
+                before = tracker.snapshot() if tracker else None
                 rc, observed_finish = run_query(home, args.rest_port, phase, query, log_path)
                 output = log_path.read_text(encoding="utf-8", errors="replace")
                 record.write(f"## {phase}/{query} rc={rc}\n{output}\n")
                 record.flush()
+                if tracker is not None:
+                    counts = tracker.collect(before or {})
+                    entry = {
+                        "phase": phase,
+                        "query": query,
+                        "loading_marker": counts.get("loading_marker", 0),
+                        "use_omni_flag_true": counts.get("use_omni_flag_true", 0),
+                        "use_omni_flag_false": counts.get("use_omni_flag_false", 0),
+                        "welcome_to_native": counts.get("welcome_to_native", 0),
+                        "native_task_names": counts.get("native_tasks", []),
+                        "fallback_task_names": counts.get("fallback_tasks", []),
+                    }
+                    evidence.append(entry)
+                    native_signals += entry["use_omni_flag_true"] + entry["welcome_to_native"]
+                    if args.native_evidence is not None:
+                        args.native_evidence.parent.mkdir(parents=True, exist_ok=True)
+                        args.native_evidence.write_text(
+                            json.dumps({"queries": evidence}, indent=2, sort_keys=True) + "\n",
+                            encoding="utf-8",
+                        )
+                    if phase == "warmup" and index == len(QUERIES):
+                        silent = [
+                            entry["query"]
+                            for entry in evidence
+                            if entry["phase"] == "warmup"
+                            and entry["use_omni_flag_true"] == 0
+                            and entry["welcome_to_native"] == 0
+                        ]
+                        unexpected = [
+                            query for query in silent if query not in KNOWN_FALLBACK_QUERIES
+                        ]
+                        allowed = [
+                            query for query in silent if query in KNOWN_FALLBACK_QUERIES
+                        ]
+                        if allowed:
+                            print(
+                                "[flink] known native fallbacks (allowed): "
+                                f"{', '.join(allowed)}",
+                                flush=True,
+                            )
+                        if unexpected:
+                            raise RuntimeError(
+                                "OmniStream ran stock Flink for "
+                                f"{len(unexpected)}/{len(QUERIES)} warmup queries outside the "
+                                f"known fallback list: {', '.join(unexpected)}. Every Nexmark "
+                                "query except the known fallbacks must run natively, so the "
+                                "10M benchmark will not start. Check "
+                                f"{args.native_log_dir} and the OmniStream configuration"
+                            )
                 if phase == "warmup":
                     if not observed_finish and not any(RESULT_RE.match(line) for line in output.splitlines()):
                         raise RuntimeError(f"warmup/{query} has no FINISHED Flink job or Nexmark result row")
@@ -165,7 +269,31 @@ def execute(args: argparse.Namespace) -> None:
                     if query == QUERIES[0]:
                         require_cpu_metrics(home / "log/metric-client.log")
                     continue
-                parse_result(output, query, BENCH_EVENTS)
+                # x86 stock 的短查询偶尔在第一次采样前就结束，Nexmark 抛
+                # "metric reporter doesn't collect any metrics" 并丢掉结果行。
+                # 同一查询重跑最多 3 次；只有这个已知竞态才重试。
+                for attempt in range(3):
+                    try:
+                        parse_result(output, query, BENCH_EVENTS)
+                        break
+                    except ValueError as exc:
+                        retryable = (
+                            "metric reporter doesn't collect any metrics" in output
+                            or "expected one Nexmark Results row" in str(exc)
+                        )
+                        if attempt == 2 or not retryable:
+                            raise
+                        print(
+                            f"[flink] bench/{query}: no metrics/result, retry {attempt + 2}/3",
+                            flush=True,
+                        )
+                        wait_idle(args.rest_port)
+                        rc, observed_finish = run_query(
+                            home, args.rest_port, phase, query, log_path
+                        )
+                        output = log_path.read_text(encoding="utf-8", errors="replace")
+                        record.write(f"## {phase}/{query} retry={attempt + 1} rc={rc}\n{output}\n")
+                        record.flush()
                 if rc != 0 and not observed_finish:
                     raise RuntimeError(f"bench/{query}: Nexmark runner failed with exit {rc}")
     print(f"[flink] completed {len(QUERIES)} official Nexmark queries; parsing results next", flush=True)
@@ -177,6 +305,8 @@ def main() -> int:
     parser.add_argument("--flink-home", required=True, type=Path)
     parser.add_argument("--rest-port", required=True, type=int)
     parser.add_argument("--results-dir", required=True, type=Path)
+    parser.add_argument("--native-log-dir", type=Path, default=None)
+    parser.add_argument("--native-evidence", type=Path, default=None)
     args = parser.parse_args()
     os.environ["FLINK_HOME"] = str(args.flink_home)
     try:

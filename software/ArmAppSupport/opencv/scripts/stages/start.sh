@@ -12,6 +12,7 @@ start_opencv_runtime() {
     require_opencv_docker || return $?
     check_opencv_container || return 40
     opencv_verify_runtime_payload || return $?
+    opencv_verify_optimized_activation || return $?
     opencv_media_probe || return $?
 
     opencv_container_exec sh -c 'grep -m1 "model name" /proc/cpuinfo || true; printf "cpus: %s\n" "$(nproc)"'

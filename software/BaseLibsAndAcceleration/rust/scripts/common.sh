@@ -30,6 +30,21 @@ RUSTC_PERF_REPOSITORY="${RUSTC_PERF_REPOSITORY:-https://github.com/rust-lang/rus
 RUSTC_PERF_REVISION="${RUSTC_PERF_REVISION:-9fa958a70781ab8abe5ee9e0875f0a9a62ecb20c}"
 RUST_ARCHIVE_DIR="${RUST_ARCHIVE_DIR:-/home/runner/software/rust}"
 
+# Rust dist 镜像列表：共享 Runner 上单一镜像可能塌到 ~10 KB/s，因此每个传输都
+# 带速度下限和断点续传：低于下限就放弃当前源、换下一个镜像继续。
+RUST_DIST_MIRRORS="${RUST_DIST_MIRRORS:-}"
+if [[ -z "${RUST_DIST_MIRRORS}" ]]; then
+    RUST_DIST_MIRRORS="${RUST_RELEASE_BASE}"
+    for rust_dist_mirror in \
+        "https://mirrors.sjtug.sjtu.edu.cn/rust-static/dist" \
+        "https://static.rust-lang.org/dist"; do
+        [[ " ${RUST_DIST_MIRRORS} " == *" ${rust_dist_mirror} "* ]] || \
+            RUST_DIST_MIRRORS+=" ${rust_dist_mirror}"
+    done
+    unset rust_dist_mirror
+fi
+export RUST_DIST_MIRRORS
+
 # openEuler container runtime (same base image and loading method as MySQL).
 RUST_IMAGE_ARCHIVE_DIR="${RUST_IMAGE_ARCHIVE_DIR:-/home/runner/software/openEuler-24.03-LTS-SP4}"
 RUST_CA_ANCHORS_DIR="${RUST_CA_ANCHORS_DIR:-/home/runner/software/anchors}"
@@ -45,7 +60,23 @@ RUST_COMPILE_SCENARIOS="${RUST_COMPILE_SCENARIOS:-Full}"
 RUST_COMPILE_CATEGORY="${RUST_COMPILE_CATEGORY:-Primary}"
 RUST_COMPILE_ITERATIONS="${RUST_COMPILE_ITERATIONS:-1}"
 RUST_RUNTIME_ITERATIONS="${RUST_RUNTIME_ITERATIONS:-5}"
-RUST_BENCH_ID="${RUST_BENCH_ID:-boostkit-${SOFTWARE_VERSION}-base}"
+# The optimized variant compiles both the toolchain and the benchmark crates
+# for the Kunpeng hip12 core; the build stage exports it as
+# RUSTFLAGS_NOT_BOOTSTRAP and the test stage exports it as RUSTFLAGS, and
+# build_variant.json records it. The base variant keeps the toolchain defaults.
+#
+# `-aarch64-expand-ordered-fadd` (LLVM PR #594) only exists in the LLVM 21.1.8
+# the optimized builder compiles from source: the AArch64 backend of the
+# official base toolchain would reject the unknown option, so the two flags
+# stay paired here.
+RUST_OPT_RUSTFLAGS="${RUST_OPT_RUSTFLAGS:--Ctarget-cpu=hip12 -Cllvm-args=-aarch64-expand-ordered-fadd=true}"
+if [[ "${RUST_BENCH_ID:-}" == "" ]]; then
+    if [[ "${PERF_VARIANT}" == "optimized" ]]; then
+        RUST_BENCH_ID="boostkit-${SOFTWARE_VERSION}-optimized"
+    else
+        RUST_BENCH_ID="boostkit-${SOFTWARE_VERSION}-base"
+    fi
+fi
 
 # Per-architecture official tarballs with SHA-256 values taken from the
 # official channel manifest (channel-rust-stable.toml, xz_hash).
@@ -114,7 +145,7 @@ configure_runtime_paths() {
     export CARGO_HOME="${CARGO_HOME:-${PERF_WORK_DIR}/cargo}"
     export SOFTWARE_VERSION PERF_VARIANT EXPECTED_ARCH PERF_RUN_ID PERF_WORK_DIR RESULTS_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR RUST_HOME RUSTC_PERF_DIR CARGO_HOME
-    export RUST_CONTAINER_NAME
+    export RUST_CONTAINER_NAME RUST_BENCH_ID RUST_OPT_RUSTFLAGS
 }
 
 initialize_runtime() {
@@ -137,6 +168,29 @@ with_network_proxy() {
     else
         "$@"
     fi
+}
+
+# 下载 dist/ 下的单个文件：按 RUST_DIST_MIRRORS 顺序尝试，单个源持续低于
+# 300 KB/s 超过 45 秒就换源；--continue-at - 让换源时从已下载的字节继续。
+download_rust_dist() {
+    local relative_path="$1" destination="$2" base attempt
+    local -a bases
+    read -r -a bases <<< "${RUST_DIST_MIRRORS}"
+    for base in "${bases[@]}"; do
+        for attempt in 1 2; do
+            log_message "downloading ${relative_path} from ${base} (attempt ${attempt})"
+            if with_network_proxy curl -fL --connect-timeout 20 --max-time 1800 \
+                --speed-limit 300000 --speed-time 45 --continue-at - \
+                --retry 2 --retry-delay 5 \
+                -o "${destination}" "${base}/${relative_path}"; then
+                return 0
+            fi
+            [[ -s "${destination}" ]] || continue 2
+            log_message "transfer of ${relative_path} from ${base} failed or stalled; resuming"
+        done
+    done
+    log_message "ERROR: cannot download ${relative_path} from any of: ${RUST_DIST_MIRRORS}"
+    return 30
 }
 
 # Direct-network runners cannot reach the overseas crates registry; point the
@@ -295,14 +349,31 @@ check_rust_container() {
 # Run a command inside the container with the host proxy forwarded when one is
 # configured (git clone, cargo fetch and downloads need it).
 container_exec() {
-    local -a proxy=() git_config=()
+    local -a proxy=() git_config=() rust_flags_env=()
     if [[ -n "${PERF_PROXY:-}" ]]; then
         proxy=(-e "http_proxy=${PERF_PROXY}" -e "https_proxy=${PERF_PROXY}")
     fi
     if [[ -f /home/runner/.gitconfig ]]; then
         git_config=(-e GIT_CONFIG_GLOBAL=/home/runner/.gitconfig)
     fi
-    docker exec "${proxy[@]}" -e "TMPDIR=${TMPDIR}" -e "CARGO_HOME=${CARGO_HOME}" \
+    # The optimized variant exports the hip12 flags globally and they have to
+    # reach every command run in the container (x.py, cargo, the collector), so
+    # whatever the stage exported is forwarded verbatim.
+    if [[ -n "${RUSTFLAGS:-}" ]]; then
+        rust_flags_env+=(-e "RUSTFLAGS=${RUSTFLAGS}")
+    fi
+    if [[ -n "${RUSTFLAGS_NOT_BOOTSTRAP:-}" ]]; then
+        rust_flags_env+=(-e "RUSTFLAGS_NOT_BOOTSTRAP=${RUSTFLAGS_NOT_BOOTSTRAP}")
+    fi
+    # Forward the selected optimization profile itself so the test process can
+    # observe which flags the case decided to apply (and not only the effective
+    # RUSTFLAGS value). Base and x86_64 fallback runs do not inject it.
+    if [[ "${PERF_VARIANT:-}" == "optimized" && "${EXPECTED_ARCH:-}" == "aarch64" \
+          && -n "${RUST_OPT_RUSTFLAGS:-}" ]]; then
+        rust_flags_env+=(-e "RUST_OPT_RUSTFLAGS=${RUST_OPT_RUSTFLAGS}")
+    fi
+    docker exec "${proxy[@]}" "${rust_flags_env[@]}" \
+        -e "TMPDIR=${TMPDIR}" -e "CARGO_HOME=${CARGO_HOME}" \
         -e "CARGO_NET_GIT_FETCH_WITH_CLI=true" -e "CARGO_NET_RETRY=5" \
         -e "CARGO_HTTP_TIMEOUT=120" \
         "${git_config[@]}" "${RUST_CONTAINER_NAME}" "$@"

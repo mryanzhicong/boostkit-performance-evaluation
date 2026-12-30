@@ -3,6 +3,8 @@
 from __future__ import annotations
 
 import importlib.util
+import json
+import os
 import subprocess
 from pathlib import Path
 
@@ -118,3 +120,73 @@ def test_standalone_report_preserves_dataset_group() -> None:
     assert metrics[name]["group"] == "sift-128-euclidean"
     report = RUNTIME.render_report({"version": "0.8.0", "run_id": "test", "architecture": "x86_64", "status": "passed", "cleanup_status": "passed", "metrics": metrics})
     assert "### sift-128-euclidean" in report
+
+
+OPTIMIZED_BUILDER = Path(__file__).resolve().parents[1] / "scripts" / "builders" / "optimized.sh"
+
+
+@pytest.mark.parametrize(
+    ("arch", "expected"),
+    [("aarch64", True), ("arm64", True), ("AARCH64", True), ("x86_64", False), ("ppc64le", False)],
+)
+def test_optimized_neon_path_is_selected_only_for_aarch64(arch: str, expected: bool) -> None:
+    completed = subprocess.run(
+        ["bash", "-c", 'source "$1"; if hnswlib_opt_is_aarch64; then printf "yes\\n"; else printf "no\\n"; fi',
+         "bash", str(OPTIMIZED_BUILDER)],
+        env={**os.environ, "EXPECTED_ARCH": arch},
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stderr
+    assert completed.stdout.strip().endswith("yes" if expected else "no")
+
+
+def test_non_aarch64_optimized_build_uses_upstream_stock_fallback(tmp_path: Path) -> None:
+    results = tmp_path / "results"
+    calls = tmp_path / "base-calls.txt"
+    driver = tmp_path / "driver.sh"
+    driver.write_text(
+        "\n".join([
+            "set -u",
+            'source "$1"',
+            "build_hnswlib_base() {",
+            '    mkdir -p "$RESULTS_DIR"',
+            '    printf "base-called\\n" >> "$BASE_CALLS"',
+            '    printf "0.8.0\\n" > "$RESULTS_DIR/actual-version.txt"',
+            "    return 0",
+            "}",
+            "build_hnswlib_optimized",
+            "",
+        ]),
+        encoding="utf-8",
+    )
+    completed = subprocess.run(
+        ["bash", str(driver), str(OPTIMIZED_BUILDER)],
+        env={
+            **os.environ,
+            "EXPECTED_ARCH": "x86_64",
+            "RESULTS_DIR": str(results),
+            "BASE_CALLS": str(calls),
+            "PERF_RUN_ID": "unit-run",
+        },
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    assert completed.returncode == 0, completed.stdout + completed.stderr
+    assert "NOTICE" in completed.stdout and "aarch64-only" in completed.stdout
+    assert calls.read_text(encoding="utf-8").strip() == "base-called"
+    payload = json.loads((results / "build_variant.json").read_text(encoding="utf-8"))
+    assert payload["variant"] == "optimized"
+    assert payload["software"] == "hnswlib"
+    assert payload["version"] == "0.8.0"
+    assert payload["architecture"] == "x86_64"
+    assert payload["run_id"] == "unit-run"
+    assert payload["parameters"] == {"variant": "optimized"}
+    assert payload["source"]["mode"] == "upstream-stock"
+    assert payload["source"]["tag"] == "v0.8.0"
+    assert payload["source"]["patch_applied"] is False
+    assert payload["optimization"]["kind"] == "none-on-this-architecture"
+    assert payload["optimization"]["tuned_paths_effective"] is False
+    assert "aarch64-only" in payload["optimization"]["reason"]

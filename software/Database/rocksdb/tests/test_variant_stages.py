@@ -70,27 +70,25 @@ def test_stage_scripts_do_not_depend_on_builder_only_functions() -> None:
         )
 
 
-def test_optimized_build_fails_without_running_base_build(tmp_path: Path) -> None:
-    result = subprocess.run(
-        [
-            "bash",
-            "-c",
-            'source "$1"; build_rocksdb',
-            "bash",
-            str(SCRIPT_DIR / "builders" / "dispatch.sh"),
-        ],
-        env={
-            **os.environ,
-            "PERF_VARIANT": "optimized",
-            "PERF_WORK_DIR": str(tmp_path),
-        },
-        capture_output=True,
-        text=True,
-        check=False,
-    )
-    assert result.returncode == 30
-    assert "optimized rocksdb build is not implemented" in result.stdout
-    assert not (tmp_path / "rocksdb-source").exists()
+def test_optimized_builder_is_wired_and_pins_kunpeng_patches() -> None:
+    content = (SCRIPT_DIR / "builders" / "optimized.sh").read_text(encoding="utf-8")
+    assert "build_rocksdb_optimized()" in content
+    # The optimized build must not fall back to running the base build.
+    assert "build_rocksdb_base" not in content
+    assert "not implemented" not in content
+
+    dispatch = (SCRIPT_DIR / "builders" / "dispatch.sh").read_text(encoding="utf-8")
+    assert "build_rocksdb_optimized" in dispatch
+
+    patches = re.findall(r'"(\d{4}_[a-z0-9_]+\.patch):([0-9a-f]{64})"', content)
+    assert [name for name, _ in patches] == [
+        "0001_prefetch_opt.patch",
+        "0002_crc32c_opt.patch",
+        "0003_bloomfilter_opt.patch",
+        "0004_dynamic_capacity_opt.patch",
+        "0005_fix_hashsearch_problem.patch",
+    ]
+    assert len({digest for _, digest in patches}) == len(patches)
 
 
 def test_standalone_variant_option_rejects_unknown_values() -> None:
