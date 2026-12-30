@@ -93,7 +93,7 @@ def test_build_and_test_run_inside_a_k3s_pod() -> None:
     assert "verify_unixbench_pod_os" in build
     assert "install_unixbench_pod_packages" in build
     assert "pod_exec tar -xzf" in build
-    assert "pod_exec make -C" in build
+    assert "pod_exec timeout 900 make -C" in build
     assert "capture_unixbench_pod_environment" in build
     assert "start_unixbench_runtime" in start and "check_unixbench_pod" in start
     assert "run_unixbench_benchmarks" in test
@@ -213,10 +213,8 @@ def test_case_identity_is_the_kubernetes_runtime_name() -> None:
     registry = (repo / "config/categories.yaml").read_text(encoding="utf-8")
     assert any(line.strip() == f"- {name}" for line in registry.splitlines())
     for workflow in (
-        "performance-test.yml",
         "performance-test-blue.yml",
-        "development-performance-test.yml",
-        "compare-existing-results.yml",
+        "performance-eval-dev.yml",
     ):
         text = (repo / ".github/workflows" / workflow).read_text(encoding="utf-8")
         assert any(line.strip() == f"- {name}" for line in text.splitlines())

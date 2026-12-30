@@ -19,7 +19,13 @@ build_unixbench_base() {
         cp -- "${local_archive}" "${archive}" || return 30
     else
         log "downloading official archive ${UNIXBENCH_ARCHIVE_URL}"
-        with_network_proxy curl -fL --retry 3 --connect-timeout 30 -o "${archive}.part" "${UNIXBENCH_ARCHIVE_URL}" || return 30
+        local archive_proxy_url="https://gh-proxy.test.osinfra.cn/${UNIXBENCH_ARCHIVE_URL}"
+        if ! with_network_proxy curl -fL --retry 1 --connect-timeout 30 --max-time 300 \
+            -o "${archive}.part" "${UNIXBENCH_ARCHIVE_URL}"; then
+            rm -f -- "${archive}.part"
+            with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 600 \
+                -o "${archive}.part" "${archive_proxy_url}" || return 30
+        fi
         mv -- "${archive}.part" "${archive}" || return 30
     fi
     printf '%s  %s\n' "${UNIXBENCH_ARCHIVE_SHA256}" "${archive}" | sha256sum -c - || {
@@ -35,8 +41,8 @@ build_unixbench_base() {
         log "ERROR: requested ${SOFTWARE_VERSION}, source reports ${actual_version}"; return 40;
     }
     log 'building upstream UnixBench inside the reference pod without source patches'
-    pod_exec make -C "${CONTAINER_RUN_DIR}" -j "${UNIXBENCH_VCPUS}" || return 40
-    pod_exec test -x "${CONTAINER_RUN_DIR}/pgms/dhry2reg" || {
+    pod_exec timeout 900 make -C "${CONTAINER_RUN_DIR}" -j "${UNIXBENCH_VCPUS}" || return 40
+    [[ -x "${CONTAINER_RUN_DIR}/pgms/dhry2reg" ]] || {
         log 'ERROR: UnixBench build is incomplete'; return 40;
     }
     printf '%s\n' "${actual_version}" > "${PERF_ACTUAL_VERSION_FILE}"

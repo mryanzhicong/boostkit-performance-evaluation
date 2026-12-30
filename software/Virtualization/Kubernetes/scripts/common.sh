@@ -67,6 +67,30 @@ normalize_arch() {
     esac
 }
 
+# The historical x86_64 reference cpuset assumes a specific 384-CPU host.  A
+# replacement x86_64 runner can expose a different topology, so derive a
+# 32-CPU set from the runner's affinity mask while keeping aarch64 unchanged.
+resolve_unixbench_cpuset() {
+    local derived
+    if [[ -n "${PERF_UNIXBENCH_CPUSET:-}" ]]; then
+        UNIXBENCH_CPUSET="${PERF_UNIXBENCH_CPUSET}"
+        return 0
+    fi
+    if [[ -n "${UNIXBENCH_CPUSET}" ]]; then
+        return 0
+    fi
+    if [[ "${EXPECTED_ARCH}" == aarch64 ]]; then
+        UNIXBENCH_CPUSET="96-127"
+        return 0
+    fi
+    derived="$(python3 "${SCRIPT_DIR}/scripts/results/select_cpuset.py" 2>/dev/null)" || {
+        UNIXBENCH_CPUSET="24-39,216-231"
+        return 0
+    }
+    [[ -n "${derived}" ]] || { UNIXBENCH_CPUSET="24-39,216-231"; return 0; }
+    UNIXBENCH_CPUSET="${derived}"
+}
+
 configure_runtime_paths() {
     case "${PERF_VARIANT}" in
         base|optimized) ;;
@@ -117,14 +141,19 @@ configure_runtime_paths() {
     CONTAINER_RUN_DIR="${CONTAINER_SOURCE_DIR}/UnixBench"
     UNIXBENCH_MEMORY_GIB=$((UNIXBENCH_MEMORY_BYTES / 1024 / 1024 / 1024))
     if [[ -z "${UNIXBENCH_CPUSET}" ]]; then
-        case "${EXPECTED_ARCH}" in
-            x86_64) UNIXBENCH_CPUSET="24-39,216-231" ;;
-            aarch64) UNIXBENCH_CPUSET="96-127" ;;
-        esac
+        resolve_unixbench_cpuset || return 20
     fi
     # Deterministic binary path so every stage (build/start/test/stop) finds the
     # same k3s; prepare_k3s_binary() only downloads when the path is missing.
     UNIXBENCH_K3S_BIN="${UNIXBENCH_K3S_BIN_OVERRIDE:-${UNIXBENCH_K3S_CACHE_DIR}/${UNIXBENCH_K3S_VERSION}/k3s-${EXPECTED_ARCH}}"
+    # When the shared cache is read-only for the runner user, the build stage
+    # installs k3s into the per-run workspace.  Later stages run in a fresh
+    # shell, so resolve that same fallback path again instead of reporting a
+    # missing pod because kubectl could not start.
+    if [[ -z "${UNIXBENCH_K3S_BIN_OVERRIDE:-}" && ! -x "${UNIXBENCH_K3S_BIN}" &&
+          -x "${PERF_WORK_DIR}/k3s-bin/k3s" ]]; then
+        UNIXBENCH_K3S_BIN="${PERF_WORK_DIR}/k3s-bin/k3s"
+    fi
     PERF_ACTUAL_VERSION_FILE="${PERF_ACTUAL_VERSION_FILE:-${RESULTS_DIR}/actual-version.txt}"
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR UB_RESULTDIR UB_TMPDIR UB_OUTPUT_FILE_NAME
@@ -167,19 +196,28 @@ k3s_cmd() {
 }
 
 k3s_kubectl() {
-    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" kubectl --kubeconfig "${UNIXBENCH_K3S_KUBECONFIG}" "$@" )
+    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" kubectl --request-timeout=60s --kubeconfig "${UNIXBENCH_K3S_KUBECONFIG}" "$@" )
 }
 
 k3s_ctr() {
-    ( cd / && unixbench_sudo "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    if [[ "$(id -u)" -eq 0 ]]; then
+        ( cd / && timeout -k 10 180 "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    else
+        ( cd / && timeout -k 10 180 sudo -n "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+    fi
 }
 
 # Registry pulls must see the proxy; sudo would otherwise drop the proxy
 # variables, so pass them explicitly.
 k3s_ctr_proxy() {
     if [[ -n "${PERF_PROXY:-}" ]]; then
-        ( cd / && unixbench_sudo env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
-            "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        if [[ "$(id -u)" -eq 0 ]]; then
+            ( cd / && timeout -k 10 180 env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
+                "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        else
+            ( cd / && timeout -k 10 180 sudo -n env http_proxy="${PERF_PROXY}" https_proxy="${PERF_PROXY}" \
+                "${UNIXBENCH_K3S_BIN}" ctr "$@" )
+        fi
     else
         k3s_ctr "$@"
     fi
@@ -255,12 +293,19 @@ prepare_k3s_binary() {
         return 30
     fi
     tmp="${PERF_WORK_DIR}/${asset}.part"
+    local k3s_url k3s_proxy_url
+    k3s_url="https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}"
+    k3s_proxy_url="https://gh-proxy.test.osinfra.cn/${k3s_url}"
     log "downloading k3s ${UNIXBENCH_K3S_VERSION} (${EXPECTED_ARCH})"
-    with_network_proxy curl -fL --retry 3 --connect-timeout 30 \
-        -o "${tmp}" \
-        "https://github.com/k3s-io/k3s/releases/download/${UNIXBENCH_K3S_VERSION//+/%2B}/${asset}" || {
+    if with_network_proxy curl -fL --retry 0 --connect-timeout 15 --max-time 60 \
+        -o "${tmp}" "${k3s_url}"; then
+        :
+    elif with_network_proxy curl -fL --retry 2 --connect-timeout 30 --max-time 300 \
+        -o "${tmp}" "${k3s_proxy_url}"; then
+        :
+    else
         log 'ERROR: unable to download the k3s binary'; rm -f "${tmp}"; return 30
-    }
+    fi
     actual="$(sha256sum "${tmp}")"
     if [[ "${actual%% *}" != "${expected}" ]]; then
         log "ERROR: k3s checksum mismatch (expected ${expected}, got ${actual%% *})"
@@ -268,9 +313,18 @@ prepare_k3s_binary() {
         return 30
     fi
     if ! install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" 2>/dev/null; then
-        unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}" || {
-            log "ERROR: cannot install k3s into ${UNIXBENCH_K3S_BIN}"; return 30
-        }
+        if ! unixbench_sudo install -m 0755 "${tmp}" "${UNIXBENCH_K3S_BIN}"; then
+            # Blue x86_64 runners keep /home/runner/software read-only for the
+            # runner user. Fall back to the per-run disposable workspace, which
+            # k3s is allowed to execute from.
+            mkdir -p "${PERF_WORK_DIR}/k3s-bin" || { rm -f "${tmp}"; return 30; }
+            install -m 0755 "${tmp}" "${PERF_WORK_DIR}/k3s-bin/k3s" || {
+                log "ERROR: cannot install k3s into ${PERF_WORK_DIR}/k3s-bin/k3s"
+                rm -f "${tmp}"
+                return 30
+            }
+            UNIXBENCH_K3S_BIN="${PERF_WORK_DIR}/k3s-bin/k3s"
+        fi
     fi
     printf '%s  %s\n' "${expected}" "$(basename "${UNIXBENCH_K3S_BIN}")" | \
         unixbench_sudo tee "${UNIXBENCH_K3S_BIN}.sha256sum" >/dev/null || true
@@ -343,14 +397,17 @@ shift 2
 # caller's directory; the k3s data-dir is always passed as an absolute path.
 cd /
 printf '%s\n' "$$" > "${pid_file}"
-exec "$@" > "${log_file}" 2>&1
+exec "$@" >> "${log_file}" 2>&1
 LAUNCHER
         chmod +x "${launcher}"
         local -a server_args=()
         mapfile -t server_args < <(k3s_server_args)
         log "starting a private single-node k3s server ${UNIXBENCH_K3S_VERSION} (node ${UNIXBENCH_K3S_NODE_NAME})"
+        # Redirect at the caller as well: the sudo monitor stays alive for the
+        # lifetime of the server and would otherwise hold the framework's
+        # stdout pipe open, so the build stage would hang after it has returned.
         unixbench_sudo bash "${launcher}" "${UNIXBENCH_K3S_PID_FILE}" "${UNIXBENCH_K3S_SERVER_LOG}" \
-            "${UNIXBENCH_K3S_BIN}" "${server_args[@]}" &
+            "${UNIXBENCH_K3S_BIN}" "${server_args[@]}" </dev/null >>"${UNIXBENCH_K3S_SERVER_LOG}" 2>&1 &
     fi
     for attempt in $(seq 1 60); do
         pid="$(k3s_pid || true)"
@@ -489,12 +546,15 @@ prepare_unixbench_pause_image() {
             tail -n 10 "${PERF_WORK_DIR}/k3s-pause-import.log" 2>/dev/null | sed 's/^/  /' || true
         }
     else
-        log "pulling the k3s sandbox image ${ref} (no cached copy yet)"
-        if ! k3s_ctr_proxy -n k8s.io images pull "${ref}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
-            log "WARN: direct pull of ${ref} failed; trying the public mirror ${mirror}"
-            if k3s_ctr_proxy -n k8s.io images pull "${mirror}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
-                k3s_ctr -n k8s.io images tag "${mirror}" "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1 || true
+        log "pulling the k3s sandbox image from the public mirror ${mirror}"
+        if ! k3s_ctr_proxy -n k8s.io images pull "${mirror}" >"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+            log "WARN: mirror pull of ${mirror} failed; trying ${ref} directly"
+            if k3s_ctr_proxy -n k8s.io images pull "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1; then
+                :
             fi
+        fi
+        if ! pause_image_present && k3s_ctr -n k8s.io images ls -q 2>/dev/null | grep -Fxq "${mirror}"; then
+            k3s_ctr -n k8s.io images tag "${mirror}" "${ref}" >>"${PERF_WORK_DIR}/k3s-pause-pull.log" 2>&1 || true
         fi
         if pause_image_present; then
             log 'saving the k3s sandbox image to the runner cache'
@@ -521,6 +581,7 @@ prepare_unixbench_pod_image() {
     local archive checksum expected actual image_tar manifest config_path image_ref image_arch tag found
     local archive_url candidate url
     local -a image_urls=(
+        "https://repo.huaweicloud.com/openeuler/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
         "https://repo.openeuler.org/openEuler-24.03-LTS-SP4/docker_img/${EXPECTED_ARCH}/${archive_name}"
         "https://repo.openeuler.org/openEuler-24.03-LTS-SP3/docker_img/${EXPECTED_ARCH}/${archive_name}"
     )
@@ -536,7 +597,7 @@ prepare_unixbench_pod_image() {
         archive="${PERF_WORK_DIR}/${archive_name}"
         for url in "${image_urls[@]}"; do
             log "downloading openEuler image archive: ${url}"
-            if with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${archive}" "${url}"; then
+            if with_network_proxy curl -fSL --retry 3 --connect-timeout 30 --max-time 1800 -o "${archive}" "${url}"; then
                 archive_url="${url}"
                 break
             fi
@@ -549,7 +610,7 @@ prepare_unixbench_pod_image() {
         checksum="${archive}.sha256sum"
     elif [[ -n "${archive_url}" ]]; then
         checksum="${PERF_WORK_DIR}/${archive_name}.sha256sum"
-        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 -o "${checksum}" "${archive_url}.sha256sum" || return 30
+        with_network_proxy curl -fSL --retry 3 --connect-timeout 30 --max-time 120 -o "${checksum}" "${archive_url}.sha256sum" || return 30
     else
         checksum="$(ls "${archive%/*}/${archive_name}.sha256sum" 2>/dev/null || true)"
         [[ -n "${checksum}" ]] || { log 'ERROR: openEuler image checksum file is missing'; return 30; }
@@ -1034,7 +1095,7 @@ verify_unixbench_pod_os() {
 
 install_unixbench_pod_packages() {
     log 'installing UnixBench build and runtime packages inside the reference pod'
-    pod_exec_root dnf install -y --setopt=install_weak_deps=False \
+    pod_exec_root timeout 1200 dnf install -y --setopt=install_weak_deps=False \
         gcc make perl perl-Time-HiRes tar gzip coreutils findutils procps-ng \
         sed gawk grep util-linux || {
         log 'ERROR: pod build dependencies failed'; return 30
