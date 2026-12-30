@@ -28,6 +28,20 @@ CINDERX_ENABLE_LTO="${CINDERX_ENABLE_LTO:-0}"
 CINDERX_PLUGIN_ENV="${CINDERX_PLUGIN_ENV:-1}"
 CINDERX_PYTHONJITAUTO="${CINDERX_PYTHONJITAUTO:-auto:2}"
 
+# Local (pre-staged) dependency inputs.  The runner preloads these paths once
+# and every stage reads them read-only; the network is used only when an entry
+# is missing or fails verification.  See "本地依赖（离线预置）" in README.md.
+PYTHON_SOURCE_ARCHIVE_DIR="${PYTHON_SOURCE_ARCHIVE_DIR:-/home/runner/software/python}"
+PYTHON_SOURCE_TARBALL="${PYTHON_SOURCE_TARBALL:-Python-${SOFTWARE_VERSION}.tgz}"
+PYTHON_SOURCE_SHA256="${PYTHON_SOURCE_SHA256:-}"
+CINDERX_SOURCE_ARCHIVE_DIR="${CINDERX_SOURCE_ARCHIVE_DIR:-${PYTHON_SOURCE_ARCHIVE_DIR}}"
+# Full commit 4da05d2a9c8df1662539794b7d6d4c7493da8374 is the CinderX
+# 2026.11.26.0 source point recorded by the aarch64 optimized run; the short
+# form names the pre-staged archive.
+CINDERX_SOURCE_SHA12="${CINDERX_SOURCE_SHA12:-4da05d2a9c8d}"
+CINDERX_SOURCE_SHA256="${CINDERX_SOURCE_SHA256:-}"
+PYTHON_WHEELHOUSE_DIR="${PYTHON_WHEELHOUSE_DIR:-${PYTHON_SOURCE_ARCHIVE_DIR}/wheels}"
+
 SOURCE_DIR=""
 INSTALL_DIR=""
 BENCH_WORK_DIR=""
@@ -61,6 +75,150 @@ normalize_architecture() {
         aarch64|arm64) printf 'aarch64\n' ;;
         *) printf '%s\n' "${1,,}" ;;
     esac
+}
+
+# Architecture-specific optional dnf RPM set.  When the runner preloads a
+# complete closure here, the build installs from it instead of the network
+# repositories; an incomplete closure simply falls back to dnf.
+python_local_rpm_dir() {
+    local arch
+    arch="$(normalize_architecture "${EXPECTED_ARCH}" 2>/dev/null || true)"
+    [[ -n "${arch}" ]] || arch="${EXPECTED_ARCH}"
+    printf '%s\n' "${PYTHON_RPM_DIR:-${PYTHON_SOURCE_ARCHIVE_DIR}/rpms/${arch}}"
+}
+
+python_file_sha256() {
+    local file="$1"
+    if command -v sha256sum >/dev/null 2>&1; then
+        sha256sum "${file}" | cut -d' ' -f1
+    elif command -v shasum >/dev/null 2>&1; then
+        shasum -a 256 "${file}" | cut -d' ' -f1
+    else
+        return 1
+    fi
+}
+
+# Verify one pre-staged archive before it is consumed.  Returns 0 when the file
+# may be used and 30 when it is present but does not match the expected digest,
+# so a corrupt preload fails loudly instead of silently redownloading.  The
+# digest comes from "${VAR}_SHA256" or from a "<archive>.sha256"/".sha256sum"
+# sidecar; without any digest the file is used and the gap is logged.
+python_verify_local_archive() {
+    local file="$1" expected="${2:-}" label="$3" sidecar actual
+    if [[ -z "${expected}" ]]; then
+        for sidecar in "${file}.sha256" "${file}.sha256sum"; do
+            if [[ -s "${sidecar}" ]]; then
+                expected="$(awk 'NR == 1 {print $1}' "${sidecar}")"
+                break
+            fi
+        done
+    fi
+    if [[ -z "${expected}" ]]; then
+        log_message "[deps] WARNING: no sha256 recorded for ${file}; relying on the extracted-tree checks"
+        return 0
+    fi
+    if ! actual="$(python_file_sha256 "${file}")"; then
+        log_message "[deps] WARNING: sha256sum/shasum unavailable; cannot verify ${file}"
+        return 0
+    fi
+    expected="$(printf '%s' "${expected}" | tr '[:upper:]' '[:lower:]')"
+    [[ "${actual}" == "${expected}" ]] || {
+        log_message "ERROR: [deps] ${label} archive does not match the expected sha256: ${file} (actual ${actual}, expected ${expected})"
+        return 30
+    }
+    log_message "[deps] verified ${label} archive: ${file} (sha256 ${actual})"
+    return 0
+}
+
+# Absolute path of the pre-staged CPython source archive, empty when absent.
+python_local_cpython_archive() {
+    local archive="${PYTHON_SOURCE_ARCHIVE_DIR}/${PYTHON_SOURCE_TARBALL}"
+    [[ -s "${archive}" ]] || return 1
+    printf '%s\n' "${archive}"
+}
+
+# Absolute path of the pre-staged CinderX source (git bundle preferred, then a
+# tarball of a full clone), empty when absent.
+python_local_cinderx_source() {
+    local base="${CINDERX_SOURCE_ARCHIVE_DIR}/cinderx-${CINDERX_SOURCE_SHA12}" candidate
+    for candidate in "${base}.bundle" "${base}.tar.gz"; do
+        if [[ -s "${candidate}" ]]; then
+            printf '%s\n' "${candidate}"
+            return 0
+        fi
+    done
+    return 1
+}
+
+# Returns 0 when the wheelhouse may be used, 1 when it is absent and 30 when
+# its optional SHA256SUMS manifest does not match the wheels on disk.
+python_verify_wheelhouse() {
+    local dir="$1" manifest
+    [[ -d "${dir}" ]] || return 1
+    for manifest in "${dir}/SHA256SUMS" "${dir}/sha256sums"; do
+        if [[ -s "${manifest}" ]]; then
+            if (cd "${dir}" && sha256sum -c "$(basename "${manifest}")" >/dev/null 2>&1); then
+                log_message "[deps] verified the local wheelhouse against ${manifest}"
+                return 0
+            fi
+            log_message "ERROR: [deps] local wheelhouse checksum mismatch: ${manifest} (regenerate with: cd ${dir} && sha256sum *.whl > SHA256SUMS)"
+            return 30
+        fi
+    done
+    log_message "[deps] WARNING: local wheelhouse has no SHA256SUMS manifest: ${dir}"
+    return 0
+}
+
+# Install the missing dnf packages.  A pre-staged and complete RPM closure in
+# python_local_rpm_dir() is installed first and needs no repository access;
+# anything less falls back to the configured repositories.
+python_install_dnf_packages() {
+    local label="$1"
+    shift
+    local -a packages=("$@")
+    local -a rpm_files=()
+    local -a missing=()
+    local -a dnf_options=()
+    local rpm_dir candidate package
+
+    rpm_dir="$(python_local_rpm_dir)"
+    [[ -z "${PERF_PROXY:-}" ]] || dnf_options+=("--setopt=proxy=${PERF_PROXY}")
+
+    if [[ -d "${rpm_dir}" ]]; then
+        for package in "${packages[@]}"; do
+            candidate="$(compgen -G "${rpm_dir}/${package}-[0-9]*.rpm" | head -n 1 || true)"
+            if [[ -z "${candidate}" ]]; then
+                missing+=("${package}")
+                continue
+            fi
+            rpm_files+=("${candidate}")
+        done
+        if [[ "${#missing[@]}" -eq 0 && "${#rpm_files[@]}" -gt 0 ]]; then
+            log_message "[deps] installing ${#rpm_files[@]} missing package(s) from the pre-staged RPM set ${rpm_dir}"
+            if [[ "$(id -u)" -eq 0 ]]; then
+                dnf ${dnf_options[@]+"${dnf_options[@]}"} install -y --disablerepo='*' "${rpm_files[@]}" && return 0
+            elif command -v sudo >/dev/null 2>&1; then
+                sudo -n dnf ${dnf_options[@]+"${dnf_options[@]}"} install -y --disablerepo='*' "${rpm_files[@]}" && return 0
+            fi
+            log_message "[deps] WARNING: the pre-staged RPM set ${rpm_dir} cannot satisfy ${packages[*]} offline; falling back to the configured repositories"
+        else
+            log_message "[deps] pre-staged RPM set ${rpm_dir} is incomplete (missing: ${missing[*]:-none}); falling back to the configured repositories"
+        fi
+    else
+        log_message "[deps] no pre-staged RPM set at ${rpm_dir}; installing from the configured repositories"
+    fi
+
+    log_message "installing missing ${label} packages: ${packages[*]}"
+    if [[ "$(id -u)" -eq 0 ]]; then
+        dnf ${dnf_options[@]+"${dnf_options[@]}"} install -y "${packages[@]}" || return 30
+    elif ! command -v sudo >/dev/null 2>&1; then
+        log_message "ERROR: sudo is required to install Python test prerequisites"
+        return 30
+    elif ! sudo -n dnf ${dnf_options[@]+"${dnf_options[@]}"} install -y "${packages[@]}"; then
+        log_message "ERROR: failed to install Python test prerequisites"
+        return 30
+    fi
+    return 0
 }
 
 validate_variant() {
@@ -105,6 +263,9 @@ configure_runtime_paths() {
     export SOFTWARE_VERSION EXPECTED_ARCH PERF_VARIANT PERF_RUN_ID RESULTS_DIR PERF_WORK_DIR
     export PERF_ACTUAL_VERSION_FILE TMPDIR CINDERX_SOURCE_DIR CINDERX_SOURCE_RECORD
     export CINDERX_REPOSITORY CINDERX_REF CONFIGURE_OPTIONS
+    export PYTHON_SOURCE_ARCHIVE_DIR PYTHON_SOURCE_TARBALL PYTHON_SOURCE_SHA256
+    export CINDERX_SOURCE_ARCHIVE_DIR CINDERX_SOURCE_SHA12 CINDERX_SOURCE_SHA256
+    export PYTHON_WHEELHOUSE_DIR
 }
 
 initialize_runtime() {

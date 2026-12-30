@@ -1,0 +1,1227 @@
+From 9bcabb59128b88a49ba8fe5579924712302e8e38 Mon Sep 17 00:00:00 2001
+From: qq_56384875 <648632983@qq.com>
+Date: Wed, 4 Nov 2026 09:00:19 +0800
+Subject: [PATCH] perf: optimize UPDATE fast path and ARM64 tx-data processing
+
+---
+ mittest/mtlenv/test_tx_data_table.cpp        | 308 ++++++++++++++++
+ src/storage/ls/ob_ls_tablet_service.cpp      |  80 ++++-
+ src/storage/ls/ob_ls_tablet_service.h        |   7 +-
+ src/storage/tx_table/ob_tx_data_memtable.cpp | 351 +++++++++++++++++--
+ src/storage/tx_table/ob_tx_data_memtable.h   |  39 ++-
+ 5 files changed, 737 insertions(+), 48 deletions(-)
+
+diff --git a/mittest/mtlenv/test_tx_data_table.cpp b/mittest/mtlenv/test_tx_data_table.cpp
+index 96a4650e6e..a2bee0ca88 100644
+--- a/mittest/mtlenv/test_tx_data_table.cpp
++++ b/mittest/mtlenv/test_tx_data_table.cpp
+@@ -171,6 +171,14 @@ public:
+ 
+   void do_repeat_insert_test();
+ 
++  void do_deterministic_sort_and_uniq_test();
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  void do_neon_pair_compare_test();
++
++  void do_neon_sort_matches_scalar_test();
++#endif
++
+   void do_print_leak_slice_test();
+ 
+ private:
+@@ -207,6 +215,47 @@ public:
+   ObArenaAllocator allocator_;
+ };
+ 
++namespace
++{
++void init_sort_tx_data(ObTxData &tx_data,
++                       const int64_t tx_id,
++                       const int64_t start_scn_delta,
++                       const int64_t end_scn_delta)
++{
++  tx_data.tx_id_ = transaction::ObTransID(tx_id);
++  tx_data.start_scn_ = SCN::plus(SCN::min_scn(), start_scn_delta);
++  tx_data.end_scn_ = SCN::plus(SCN::min_scn(), end_scn_delta);
++  tx_data.commit_version_ = tx_data.end_scn_;
++  tx_data.state_ = ObTxData::COMMIT;
++  tx_data.sort_list_node_.next_ = nullptr;
++}
++
++void link_sort_tx_data(ObTxDataMemtable &memtable, ObTxData *tx_data, const int64_t count)
++{
++  memtable.sort_list_head_.reset();
++  ObTxDataLinkNode *tail = &memtable.sort_list_head_;
++  for (int64_t i = 0; i < count; ++i) {
++    tail->next_ = &tx_data[i];
++    tail = &tx_data[i].sort_list_node_;
++  }
++  tail->next_ = nullptr;
++  memtable.inserted_cnt_ = count;
++  memtable.deleted_cnt_ = 0;
++  memtable.tx_data_list_uniq_done_ = false;
++}
++
++int64_t count_sort_list(const ObTxDataMemtable &memtable)
++{
++  int64_t count = 0;
++  for (const ObTxData *tx_data = memtable.sort_list_head_.next_;
++       nullptr != tx_data;
++       tx_data = tx_data->sort_list_node_.next_) {
++    ++count;
++  }
++  return count;
++}
++} // namespace
++
+ void TestTabletFreezeForDirectLoad::make_freezing_to_frozen_(ObTxDataMemtableMgr *memtable_mgr)
+ {
+   ObArray<ObTableHandleV2> memtables;
+@@ -414,6 +463,7 @@ void TestTabletFreezeForDirectLoad::do_basic_test()
+   }
+ 
+   ObTxData *fake_tx_data = nullptr;
++  int64_t fake_tx_data_count = 0;
+ 
+   // check sort result
+   {
+@@ -425,6 +475,7 @@ void TestTabletFreezeForDirectLoad::do_basic_test()
+       auto tx_id = cur_tx_data->tx_id_;
+       if (INT64_MAX == tx_id) {
+         fake_tx_data = cur_tx_data;
++        ++fake_tx_data_count;
+       }
+       ASSERT_GE(tx_id.get_id(), pre_tx_id.get_id());
+ 
+@@ -435,10 +486,18 @@ void TestTabletFreezeForDirectLoad::do_basic_test()
+ 
+     // there is a fake tx data inserted into link hash map after pre-process for upper_trans_version
+     // calculation
++    ASSERT_NE(nullptr, fake_tx_data);
++    ASSERT_EQ(1, fake_tx_data_count);
++    ASSERT_EQ(ObTxData::RUNNING, fake_tx_data->state_);
+     int64_t deleted_cnt = freezing_memtable->get_deleted_count();
+     ASSERT_EQ(iter_cnt, inserted_cnt_after_pre_process - deleted_cnt);
++    ASSERT_EQ(reinterpret_cast<int64_t>(freezing_memtable->buf_.get_ptr()),
++              fake_tx_data->start_scn_.get_val_for_tx(true));
+   }
+ 
++  ASSERT_EQ(OB_SUCCESS, freezing_memtable->pre_process_for_merge());
++  ASSERT_EQ(inserted_cnt_after_pre_process, freezing_memtable->get_tx_data_count());
++
+   // free memtable
+   freezing_memtable->reset();
+   active_memtable->reset();
+@@ -668,6 +727,188 @@ void TestTabletFreezeForDirectLoad::do_repeat_insert_test() {
+ 
+ }
+ 
++void TestTabletFreezeForDirectLoad::do_deterministic_sort_and_uniq_test()
++{
++  ObTxDataMemtable memtable;
++  ObTxData tx_data[6];
++  init_sort_tx_data(tx_data[0], 3, 70, 30);
++  init_sort_tx_data(tx_data[1], 1, 10, 10);
++  init_sort_tx_data(tx_data[2], 2, 50, 20);
++  init_sort_tx_data(tx_data[3], 1, 30, 40);
++  init_sort_tx_data(tx_data[4], 3, 20, 30);
++  init_sort_tx_data(tx_data[5], 2, 40, 25);
++  link_sort_tx_data(memtable, tx_data, ARRAYSIZEOF(tx_data));
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  ObArray<ObTxDataMemtable::TxDataSortItem> sort_array;
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_(&sort_array));
++  ASSERT_EQ(ARRAYSIZEOF(tx_data), sort_array.count());
++  const int64_t capacity_after_start_sort = sort_array.get_capacity();
++#else
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_());
++#endif
++  const int64_t expected_start_order[] = {1, 4, 3, 5, 2, 0};
++  ObTxData *current = memtable.sort_list_head_.next_;
++  for (int64_t i = 0; i < ARRAYSIZEOF(expected_start_order); ++i) {
++    ASSERT_EQ(&tx_data[expected_start_order[i]], current);
++    current = current->sort_list_node_.next_;
++  }
++  ASSERT_EQ(nullptr, current);
++
++  ObTxData fake_tx_data;
++  init_sort_tx_data(fake_tx_data, INT64_MAX, 60, 60);
++  fake_tx_data.state_ = ObTxData::RUNNING;
++  fake_tx_data.sort_list_node_.next_ = memtable.sort_list_head_.next_;
++  memtable.sort_list_head_.next_ = &fake_tx_data;
++  ++memtable.inserted_cnt_;
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  ASSERT_EQ(ARRAYSIZEOF(tx_data), sort_array.count());
++  ASSERT_EQ(sort_array.count() + 1, memtable.inserted_cnt_);
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_(&sort_array, &fake_tx_data));
++  ASSERT_EQ(ARRAYSIZEOF(tx_data) + 1, sort_array.count());
++  ASSERT_GE(sort_array.get_capacity(), capacity_after_start_sort);
++  ASSERT_GE(sort_array.get_capacity(), sort_array.count());
++  int64_t fake_array_count = 0;
++  int64_t real_array_count[ARRAYSIZEOF(tx_data)] = {};
++  for (int64_t i = 0; i < sort_array.count(); ++i) {
++    if (&fake_tx_data == sort_array.at(i).tx_data_) {
++      ++fake_array_count;
++    }
++    for (int64_t j = 0; j < ARRAYSIZEOF(tx_data); ++j) {
++      if (&tx_data[j] == sort_array.at(i).tx_data_) {
++        ++real_array_count[j];
++      }
++    }
++  }
++  ASSERT_EQ(1, fake_array_count);
++  for (int64_t i = 0; i < ARRAYSIZEOF(real_array_count); ++i) {
++    ASSERT_EQ(1, real_array_count[i]);
++  }
++  ASSERT_TRUE(memtable.tx_data_list_uniq_done_);
++#else
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_());
++  ASSERT_EQ(OB_SUCCESS, memtable.uniq_tx_id_());
++#endif
++  const int64_t expected_tx_ids[] = {1, 2, 3, INT64_MAX};
++  const int64_t expected_end_scn[] = {40, 25, 30, 60};
++  current = memtable.sort_list_head_.next_;
++  int64_t fake_count = 0;
++  for (int64_t i = 0; i < ARRAYSIZEOF(expected_tx_ids); ++i) {
++    ASSERT_NE(nullptr, current);
++    EXPECT_EQ(expected_tx_ids[i], current->tx_id_.get_id());
++    EXPECT_EQ(SCN::plus(SCN::min_scn(), expected_end_scn[i]), current->end_scn_);
++    fake_count += INT64_MAX == current->tx_id_.get_id();
++    current = current->sort_list_node_.next_;
++  }
++  EXPECT_EQ(nullptr, current);
++  EXPECT_EQ(1, fake_count);
++  EXPECT_EQ(3, memtable.deleted_cnt_);
++  EXPECT_EQ(ARRAYSIZEOF(expected_tx_ids), count_sort_list(memtable));
++  EXPECT_EQ(memtable.inserted_cnt_ - memtable.deleted_cnt_, count_sort_list(memtable));
++
++  // Equal end_scn has no pointer-identity contract after the non-stable tx_id sort.
++  ObTxData equal_end_data[2];
++  init_sort_tx_data(equal_end_data[0], 9, 1, 99);
++  init_sort_tx_data(equal_end_data[1], 9, 2, 99);
++  link_sort_tx_data(memtable, equal_end_data, ARRAYSIZEOF(equal_end_data));
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  ObArray<ObTxDataMemtable::TxDataSortItem> equal_end_array;
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_(&equal_end_array, nullptr));
++  ASSERT_TRUE(memtable.tx_data_list_uniq_done_);
++#else
++  ASSERT_EQ(OB_SUCCESS, memtable.uniq_tx_id_());
++#endif
++  ASSERT_NE(nullptr, memtable.sort_list_head_.next_);
++  EXPECT_EQ(9, memtable.sort_list_head_.next_->tx_id_.get_id());
++  EXPECT_EQ(SCN::plus(SCN::min_scn(), 99), memtable.sort_list_head_.next_->end_scn_);
++  EXPECT_EQ(nullptr, memtable.sort_list_head_.next_->sort_list_node_.next_);
++  EXPECT_EQ(1, count_sort_list(memtable));
++  EXPECT_EQ(1, memtable.deleted_cnt_);
++
++  // Empty and single-item lists exercise array/list boundaries without random input.
++  link_sort_tx_data(memtable, nullptr, 0);
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  ObArray<ObTxDataMemtable::TxDataSortItem> empty_array;
++  EXPECT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_(&empty_array));
++  EXPECT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_(&empty_array, nullptr));
++#else
++  EXPECT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_());
++  EXPECT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_());
++#endif
++  EXPECT_EQ(nullptr, memtable.sort_list_head_.next_);
++  EXPECT_EQ(0, memtable.deleted_cnt_);
++
++  ObTxData single;
++  init_sort_tx_data(single, 11, 11, 12);
++  link_sort_tx_data(memtable, &single, 1);
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  ObArray<ObTxDataMemtable::TxDataSortItem> single_array;
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_(&single_array));
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_(&single_array, nullptr));
++  EXPECT_TRUE(memtable.tx_data_list_uniq_done_);
++#else
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_start_scn_());
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_());
++  ASSERT_EQ(OB_SUCCESS, memtable.uniq_tx_id_());
++#endif
++  EXPECT_EQ(&single, memtable.sort_list_head_.next_);
++  EXPECT_EQ(nullptr, single.sort_list_node_.next_);
++  EXPECT_EQ(0, memtable.deleted_cnt_);
++}
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++void TestTabletFreezeForDirectLoad::do_neon_pair_compare_test()
++{
++  ObTxDataMemtable memtable;
++  ObTxData tx_data[2];
++  ObTxDataMemtable::TxDataSortItem pair[2];
++  pair[0] = ObTxDataMemtable::TxDataSortItem(7, &tx_data[0]);
++  pair[1] = ObTxDataMemtable::TxDataSortItem(7, &tx_data[1]);
++  EXPECT_TRUE(memtable.are_two_tx_ids_equal_(pair[0], 7));
++
++  pair[1].key_ = 8;
++  EXPECT_FALSE(memtable.are_two_tx_ids_equal_(pair[0], 7));
++  pair[0].key_ = 8;
++  pair[1].key_ = 7;
++  EXPECT_FALSE(memtable.are_two_tx_ids_equal_(pair[0], 7));
++  pair[1].key_ = 8;
++  EXPECT_FALSE(memtable.are_two_tx_ids_equal_(pair[0], 7));
++}
++
++void TestTabletFreezeForDirectLoad::do_neon_sort_matches_scalar_test()
++{
++  ObTxDataMemtable memtable;
++  static const int64_t REPEAT_COUNT = 65;
++  ObTxData tx_data[REPEAT_COUNT + 4];
++  for (int64_t i = 0; i < REPEAT_COUNT; ++i) {
++    init_sort_tx_data(tx_data[i], 7, i + 1, i + 1);
++  }
++  for (int64_t i = 0; i < 4; ++i) {
++    init_sort_tx_data(tx_data[REPEAT_COUNT + i], i + 1, REPEAT_COUNT + i + 1, REPEAT_COUNT + i + 1);
++  }
++  link_sort_tx_data(memtable, tx_data, ARRAYSIZEOF(tx_data));
++
++  ObArray<ObTxDataMemtable::TxDataSortItem> sort_array;
++  ASSERT_EQ(OB_SUCCESS, memtable.do_sort_by_tx_id_(&sort_array, nullptr));
++  ASSERT_TRUE(memtable.tx_data_list_uniq_done_);
++
++  // Scalar oracle: one row per sorted tx_id and the largest end_scn in each group.
++  const int64_t expected_tx_ids[] = {1, 2, 3, 4, 7};
++  const int64_t expected_end_scns[] = {66, 67, 68, 69, 65};
++  ObTxData *current = memtable.sort_list_head_.next_;
++  for (int64_t i = 0; i < ARRAYSIZEOF(expected_tx_ids); ++i) {
++    ASSERT_NE(nullptr, current);
++    EXPECT_EQ(expected_tx_ids[i], current->tx_id_.get_id());
++    EXPECT_EQ(SCN::plus(SCN::min_scn(), expected_end_scns[i]), current->end_scn_);
++    current = current->sort_list_node_.next_;
++  }
++  EXPECT_EQ(nullptr, current);
++  EXPECT_EQ(REPEAT_COUNT - 1, memtable.deleted_cnt_);
++  EXPECT_EQ(ARRAYSIZEOF(expected_tx_ids), count_sort_list(memtable));
++}
++#endif
++
+ void TestTabletFreezeForDirectLoad::fake_ls_(ObLS &ls)
+ {
+   ls.ls_meta_.tenant_id_ = 1;
+@@ -719,8 +960,75 @@ TEST_F(TestTabletFreezeForDirectLoad, basic_test)
+   do_basic_test();
+ }
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON)
++TEST_F(TestTabletFreezeForDirectLoad, fake_sort_reserve_failure_retry)
++{
++  ASSERT_EQ(OB_SUCCESS, tx_data_table_.init(ls_));
++  set_freezer_();
++  ObTxDataMemtableMgr *memtable_mgr = tx_data_table_.get_memtable_mgr_();
++  init_memtable_mgr_(memtable_mgr);
++  insert_tx_data_();
++  insert_rollback_tx_data_();
++  insert_abort_tx_data_();
++
++  ObTxDataMemtable *freezing_memtable = nullptr;
++  ObTxDataMemtable *active_memtable = nullptr;
++  check_freeze_(memtable_mgr, freezing_memtable, active_memtable);
++  const int64_t original_count = freezing_memtable->get_tx_data_count();
++
++  common::EventItem event;
++  event.error_code_ = OB_ALLOCATE_MEMORY_FAILED;
++  event.occur_ = 1;
++  ASSERT_EQ(OB_SUCCESS, common::EventTable::set_event("EN_TX_DATA_FAKE_SORT_RESERVE_FAIL", event));
++  ASSERT_EQ(OB_ALLOCATE_MEMORY_FAILED, freezing_memtable->pre_process_for_merge());
++  ASSERT_FALSE(freezing_memtable->pre_process_done_);
++  ASSERT_EQ(original_count, freezing_memtable->get_tx_data_count());
++  ASSERT_EQ(original_count, freezing_memtable->tx_data_map_->count());
++
++  ASSERT_EQ(OB_SUCCESS, freezing_memtable->pre_process_for_merge());
++  ASSERT_TRUE(freezing_memtable->pre_process_done_);
++  ASSERT_EQ(original_count + 1, freezing_memtable->get_tx_data_count());
++  ASSERT_EQ(original_count + 1, freezing_memtable->tx_data_map_->count());
++  int64_t list_count = 0;
++  int64_t fake_count = 0;
++  int64_t last_tx_id = INT64_MIN;
++  for (ObTxData *row = freezing_memtable->sort_list_head_.next_; nullptr != row;
++       row = row->sort_list_node_.next_) {
++    ASSERT_LE(last_tx_id, row->tx_id_.get_id());
++    last_tx_id = row->tx_id_.get_id();
++    if (INT64_MAX == last_tx_id) {
++      ++fake_count;
++      ASSERT_EQ(reinterpret_cast<int64_t>(freezing_memtable->buf_.get_ptr()),
++                row->start_scn_.get_val_for_tx(true));
++    }
++    ++list_count;
++  }
++  ASSERT_EQ(1, fake_count);
++  ASSERT_EQ(original_count + 1 - freezing_memtable->get_deleted_count(), list_count);
++  freezing_memtable->reset();
++  active_memtable->reset();
++}
++#endif
++
+ TEST_F(TestTabletFreezeForDirectLoad, repeat_insert_test) { do_repeat_insert_test(); }
+ 
++TEST_F(TestTabletFreezeForDirectLoad, deterministic_sort_and_uniq_test)
++{
++  do_deterministic_sort_and_uniq_test();
++}
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++TEST_F(TestTabletFreezeForDirectLoad, neon_pair_compare_test)
++{
++  do_neon_pair_compare_test();
++}
++
++TEST_F(TestTabletFreezeForDirectLoad, neon_sort_matches_scalar_test)
++{
++  do_neon_sort_matches_scalar_test();
++}
++#endif
++
+ TEST_F(TestTabletFreezeForDirectLoad, undo_status_test) { do_undo_status_test(); }
+ 
+ TEST_F(TestTabletFreezeForDirectLoad, serialize_test) { do_tx_data_serialize_test(); }
+diff --git a/src/storage/ls/ob_ls_tablet_service.cpp b/src/storage/ls/ob_ls_tablet_service.cpp
+index d2803f0e09..95531d5df5 100644
+--- a/src/storage/ls/ob_ls_tablet_service.cpp
++++ b/src/storage/ls/ob_ls_tablet_service.cpp
+@@ -3064,6 +3064,15 @@ bool is_lob_update(ObDMLRunningCtx &run_ctx, const ObIArray<int64_t> &update_idx
+   return bool_ret;
+ }
+ 
++static inline bool has_lob_storage_column(const ObColDescIArray &col_descs)
++{
++  bool has_lob = false;
++  for (int64_t i = 0; i < col_descs.count() && !has_lob; ++i) {
++    has_lob = col_descs.at(i).col_type_.is_lob_storage();
++  }
++  return has_lob;
++}
++
+ int ObLSTabletService::update_rows(
+     ObTabletHandle &tablet_handle,
+     ObStoreCtx &ctx,
+@@ -3102,6 +3111,7 @@ int ObLSTabletService::update_rows(
+     ObRowStore row_store;
+     bool delay_new = false;
+     bool lob_update = false;
++    bool has_lob_col = false;
+     ObRelativeTable &relative_table = run_ctx.relative_table_;
+     char *buf = nullptr;
+ 
+@@ -3119,6 +3129,7 @@ int ObLSTabletService::update_rows(
+     } else {
+       int64_t cur_time = 0;
+       lob_update = is_lob_update(run_ctx, update_idx);
++      has_lob_col = has_lob_storage_column(*run_ctx.col_descs_);
+       ObStoreRow old_tbl_row;
+       ObStoreRow &new_tbl_row = run_ctx.tbl_row_;
+       ObNewRow *old_rows = nullptr;
+@@ -3213,6 +3224,7 @@ int ObLSTabletService::update_rows(
+                                              update_idx,
+                                              delay_new,
+                                              lob_update,
++                                              has_lob_col,
+                                              old_tbl_row,
+                                              new_tbl_row,
+                                              row_store))) {
+@@ -3228,6 +3240,7 @@ int ObLSTabletService::update_rows(
+                                                  update_idx,
+                                                  delay_new,
+                                                  lob_update,
++                                                  has_lob_col,
+                                                  old_tbl_rows[i],
+                                                  new_tbl_rows[i],
+                                                  row_store))) {
+@@ -3241,6 +3254,7 @@ int ObLSTabletService::update_rows(
+                                                 update_idx,
+                                                 delay_new,
+                                                 lob_update,
++                                                 has_lob_col,
+                                                 tmp_tbl_rows,
+                                                 rows_infos[0],
+                                                 rows_infos[1],
+@@ -3938,7 +3952,8 @@ int ObLSTabletService::check_old_row_legitimacy(
+     ObDMLRunningCtx &run_ctx,
+     const int64_t row_count,
+     const ObStoreRow *old_tbl_rows,
+-    int64_t &error_row_idx)
++    int64_t &error_row_idx,
++    bool *need_check_result)
+ {
+   int ret = OB_SUCCESS;
+   // usage:
+@@ -3958,6 +3973,7 @@ int ObLSTabletService::check_old_row_legitimacy(
+     LOG_WARN("old row is invalid", K(ret));
+   } else if (OB_FAIL(need_check_old_row_legitimacy(run_ctx, need_check, is_udf))) {
+     LOG_WARN("identify need check old row legitimacy", K(ret));
++  } else if (FALSE_IT(nullptr != need_check_result && (*need_check_result = need_check))) {
+   } else if (need_check) {
+     //the vertical partition is no longer maintained,
+     //and the defense check skips the vertical partition function
+@@ -4899,13 +4915,13 @@ int ObLSTabletService::update_rows_to_tablet(
+     const ObIArray<int64_t> &update_idx,
+     const bool delay_new,
+     const bool lob_update,
++    const bool has_lob_col,
+     ObStoreRow *tmp_tbl_rows,
+     ObRowsInfo &old_rows_info,
+     ObRowsInfo &new_rows_info,
+     ObRowStore &row_store)
+ {
+   int ret = OB_SUCCESS;
+-  const ObDMLBaseParam &dml_param = run_ctx.dml_param_;
+   const ObColDescIArray &col_descs = *run_ctx.col_descs_;
+   const int64_t row_count = new_rows_info.get_rowkey_cnt();
+   ObStoreRow *old_tbl_rows = old_rows_info.rows_;
+@@ -4917,20 +4933,25 @@ int ObLSTabletService::update_rows_to_tablet(
+                                       run_ctx,
+                                       rowkey_change,
+                                       lob_update,
++                                      has_lob_col,
+                                       tmp_tbl_rows,
+                                       old_rows_info))) {
+     if (OB_TRY_LOCK_ROW_CONFLICT != ret && OB_TRANSACTION_SET_VIOLATION != ret) {
+       LOG_WARN("fail to process old row", K(ret), K(old_rows_info),
+         K(col_descs), K(rowkey_change), K(lob_update), K(row_count));
+     }
+-  } else if (OB_FAIL(process_lob_rows(tablet_handle,
+-                                      run_ctx,
+-                                      update_idx,
+-                                      rowkey_change,
+-                                      row_count,
+-                                      old_tbl_rows,
+-                                      new_tbl_rows))) {
++  } else if (OB_UNLIKELY(has_lob_col)
++      && OB_FAIL(process_lob_rows(tablet_handle,
++                                  run_ctx,
++                                  update_idx,
++                                  rowkey_change,
++                                  row_count,
++                                  old_tbl_rows,
++                                  new_tbl_rows))) {
+     LOG_WARN("failed to process lob col change", K(ret));
++  } else if (!lob_update && run_ctx.dml_param_.table_param_->get_data_table().is_lob_meta_table()
++      && OB_FAIL(update_lob_meta_table_seq_no(run_ctx, 1/*row_count*/))) {
++    LOG_WARN("update_lob_meta_table_seq_no fail", K(ret), K(run_ctx.dml_param_));
+   } else if (delay_new) {
+     if (OB_FAIL(cache_rows_to_row_store(row_count,
+                                         old_tbl_rows,
+@@ -4974,12 +4995,12 @@ int ObLSTabletService::update_row_to_tablet(
+     const ObIArray<int64_t> &update_idx,
+     const bool delay_new,
+     const bool lob_update,
++    const bool has_lob_col,
+     ObStoreRow &old_tbl_row,
+     ObStoreRow &new_tbl_row,
+     ObRowStore &row_store)
+ {
+   int ret = OB_SUCCESS;
+-  const ObDMLBaseParam &dml_param = run_ctx.dml_param_;
+   const ObColDescIArray &col_descs = *run_ctx.col_descs_;
+ 
+   if (OB_UNLIKELY(col_descs.count() != old_tbl_row.row_val_.get_count()
+@@ -4991,18 +5012,23 @@ int ObLSTabletService::update_row_to_tablet(
+                                      run_ctx,
+                                      rowkey_change,
+                                      lob_update,
++                                      has_lob_col,
+                                      old_tbl_row))) {
+     if (OB_TRY_LOCK_ROW_CONFLICT != ret && OB_TRANSACTION_SET_VIOLATION != ret) {
+       LOG_WARN("fail to process old row", K(ret),
+           K(*run_ctx.col_descs_), K(old_tbl_row), K(rowkey_change));
+     }
+-  } else if (OB_FAIL(process_lob_row(tablet_handle,
+-                                     run_ctx,
+-                                     update_idx,
+-                                     rowkey_change,
+-                                     old_tbl_row,
+-                                     new_tbl_row))) {
++  } else if (OB_UNLIKELY(has_lob_col)
++      && OB_FAIL(process_lob_row(tablet_handle,
++                                 run_ctx,
++                                 update_idx,
++                                 rowkey_change,
++                                 old_tbl_row,
++                                 new_tbl_row))) {
+     LOG_WARN("failed to process lob col change", K(ret), K(old_tbl_row), K(new_tbl_row));
++  } else if (!lob_update && run_ctx.dml_param_.table_param_->get_data_table().is_lob_meta_table()
++      && OB_FAIL(update_lob_meta_table_seq_no(run_ctx, 1/*row_count*/))) {
++    LOG_WARN("update_lob_meta_table_seq_no fail", K(ret), K(run_ctx.dml_param_));
+   } else if (delay_new) {
+     if (OB_FAIL(cache_rows_to_row_store(1, &old_tbl_row, &new_tbl_row, row_store))) {
+       LOG_WARN("fail to cache_rows_to_row_store", K(ret));
+@@ -5026,6 +5052,7 @@ int ObLSTabletService::process_old_rows(
+     ObDMLRunningCtx &run_ctx,
+     const bool rowkey_change,
+     const bool lob_update,
++    const bool has_lob_col,
+     ObStoreRow *tmp_tbl_rows,
+     ObRowsInfo &old_rows_info)
+ {
+@@ -5034,6 +5061,7 @@ int ObLSTabletService::process_old_rows(
+   ObRelativeTable &relative_table = run_ctx.relative_table_;
+   bool is_delete_total_quantity_log = run_ctx.dml_param_.is_total_quantity_log_;
+   int64_t error_row_idx = 0;
++  bool need_check_old_row = false;
+   ObStoreRow *old_tbl_rows = old_rows_info.rows_;
+   const int64_t row_count = old_rows_info.get_rowkey_cnt();
+ 
+@@ -5045,11 +5073,18 @@ int ObLSTabletService::process_old_rows(
+       || run_ctx.col_descs_->count() <= 0)) {
+     ret = OB_INVALID_ARGUMENT;
+     LOG_WARN("invalid args", K(ret), K(store_ctx), KP(run_ctx.col_descs_), K(is_delete_total_quantity_log));
+-  } else if (OB_FAIL(check_old_row_legitimacy(tablet_handle, run_ctx, row_count, old_tbl_rows, error_row_idx))) {
++  } else if (OB_FAIL(check_old_row_legitimacy(tablet_handle,
++                                              run_ctx,
++                                              row_count,
++                                              old_tbl_rows,
++                                              error_row_idx,
++                                              &need_check_old_row))) {
+     if (OB_ERR_DEFENSIVE_CHECK == ret) {
+       dump_diag_info_for_old_row_loss(relative_table, store_ctx, old_tbl_rows[error_row_idx]);
+     }
+     LOG_WARN("check old row legitimacy failed", K(error_row_idx), K(old_tbl_rows[error_row_idx].row_val_));
++  } else if (!rowkey_change && !lob_update && !has_lob_col && !run_ctx.dml_param_.prelock_ && !need_check_old_row) {
++    // Only tables without LOB storage columns can skip old-row locator normalization.
+   } else if (OB_FAIL(process_old_rows_lob_col(tablet_handle, run_ctx, row_count, old_tbl_rows))){
+     LOG_WARN("failed to process old row lob col", K(ret));
+   } else {
+@@ -5126,12 +5161,14 @@ int ObLSTabletService::process_old_row(
+     ObDMLRunningCtx &run_ctx,
+     const bool rowkey_change,
+     const bool lob_update,
++    const bool has_lob_col,
+     ObStoreRow &tbl_row)
+ {
+   int ret = OB_SUCCESS;
+   ObStoreCtx &store_ctx = run_ctx.store_ctx_;
+   ObRelativeTable &relative_table = run_ctx.relative_table_;
+   int64_t error_row_idx = 0;
++  bool need_check_old_row = false;
+   bool is_delete_total_quantity_log = run_ctx.dml_param_.is_total_quantity_log_;
+   if (OB_UNLIKELY(!relative_table.is_valid())) {
+     ret = OB_INVALID_ARGUMENT;
+@@ -5142,11 +5179,18 @@ int ObLSTabletService::process_old_row(
+       || !tbl_row.is_valid())) {
+     ret = OB_INVALID_ARGUMENT;
+     LOG_WARN("invalid args", K(ret), K(store_ctx), KP(run_ctx.col_descs_), K(tbl_row), K(is_delete_total_quantity_log));
+-  } else if (OB_FAIL(check_old_row_legitimacy(tablet_handle, run_ctx, 1, &tbl_row, error_row_idx))) {
++  } else if (OB_FAIL(check_old_row_legitimacy(tablet_handle,
++                                              run_ctx,
++                                              1,
++                                              &tbl_row,
++                                              error_row_idx,
++                                              &need_check_old_row))) {
+     if (OB_ERR_DEFENSIVE_CHECK == ret) {
+       dump_diag_info_for_old_row_loss(relative_table, store_ctx, tbl_row);
+     }
+     LOG_WARN("check old row legitimacy failed", K(tbl_row.row_val_));
++  } else if (!rowkey_change && !lob_update && !has_lob_col && !run_ctx.dml_param_.prelock_ && !need_check_old_row) {
++    // Only tables without LOB storage columns can skip old-row locator normalization.
+   } else if (OB_FAIL(process_old_row_lob_col(tablet_handle, run_ctx, tbl_row))){
+     LOG_WARN("failed to process old row lob col", K(ret), K(tbl_row));
+   } else {
+diff --git a/src/storage/ls/ob_ls_tablet_service.h b/src/storage/ls/ob_ls_tablet_service.h
+index ce632eb811..4d3e6515a5 100644
+--- a/src/storage/ls/ob_ls_tablet_service.h
++++ b/src/storage/ls/ob_ls_tablet_service.h
+@@ -537,7 +537,8 @@ private:
+       ObDMLRunningCtx &run_ctx,
+       const int64_t row_count,
+       const ObStoreRow *old_tbl_rows,
+-      int64_t &error_row_idx);
++      int64_t &error_row_idx,
++      bool *need_check_result = nullptr);
+   static int check_new_row_legitimacy(
+       ObDMLRunningCtx &run_ctx,
+       const int64_t row_count,
+@@ -643,6 +644,7 @@ private:
+       const ObIArray<int64_t> &update_idx,
+       const bool delay_new,
+       const bool lob_update,
++      const bool has_lob_col,
+       ObStoreRow &old_tbl_row,
+       ObStoreRow &new_tbl_row,
+       ObRowStore &row_store);
+@@ -653,6 +655,7 @@ private:
+       const ObIArray<int64_t> &update_idx,
+       const bool delay_new,
+       const bool lob_update,
++      const bool has_lob_col,
+       ObStoreRow *tmp_tbl_rows,
+       ObRowsInfo &old_rows_info,
+       ObRowsInfo &new_rows_info,
+@@ -663,6 +666,7 @@ private:
+       ObDMLRunningCtx &run_ctx,
+       const bool rowkey_change,
+       const bool lob_update,
++      const bool has_lob_col,
+       ObStoreRow *tmp_tbl_rows,
+       ObRowsInfo &old_rows_info);
+   static int process_old_row(
+@@ -670,6 +674,7 @@ private:
+       ObDMLRunningCtx &run_ctx,
+       const bool data_tbl_rowkey_change,
+       const bool lob_update,
++      const bool has_lob_col,
+       ObStoreRow &tbl_row);
+ 
+   static int process_new_rows(
+diff --git a/src/storage/tx_table/ob_tx_data_memtable.cpp b/src/storage/tx_table/ob_tx_data_memtable.cpp
+index 76fd43d584..c8d24099a1 100644
+--- a/src/storage/tx_table/ob_tx_data_memtable.cpp
++++ b/src/storage/tx_table/ob_tx_data_memtable.cpp
+@@ -12,6 +12,13 @@
+ 
+ 
+ #include "ob_tx_data_memtable.h"
++#include "lib/container/ob_array.h"
++#include "lib/utility/ob_sort.h"
++#include "lib/utility/ob_tracepoint.h"
++#if defined(__aarch64__) && defined(__ARM_NEON)
++#include <arm_neon.h>
++#include <stddef.h>
++#endif
+ #include "storage/compaction/ob_schedule_dag_func.h"
+ #include "storage/compaction/ob_tablet_merge_task.h"
+ #include "storage/ls/ob_freezer.h"
+@@ -27,6 +34,10 @@ using namespace share;
+ namespace storage
+ {
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON)
++ERRSIM_POINT_DEF(EN_TX_DATA_FAKE_SORT_RESERVE_FAIL)
++#endif
++
+ 
+ int64_t ObTxDataMemtable::PERIODICAL_SELECT_INTERVAL_NS = 1000LL * 1000LL * 1000LL;
+ 
+@@ -62,6 +73,7 @@ int ObTxDataMemtable::init(const ObITable::TableKey &table_key,
+     construct_list_done_ = false;
+     pre_process_done_ = false;
+     do_recycle_ = false;
++    tx_data_list_uniq_done_ = false;
+     max_tx_scn_.set_min();
+     inserted_cnt_ = 0;
+     deleted_cnt_ = 0;
+@@ -122,6 +134,7 @@ void ObTxDataMemtable::reset()
+   construct_list_done_ = false;
+   pre_process_done_ = false;
+   do_recycle_ = false;
++  tx_data_list_uniq_done_ = false;
+   key_.reset();
+   max_tx_scn_.set_min();
+   inserted_cnt_ = 0;
+@@ -235,9 +248,16 @@ int ObTxDataMemtable::pre_process_for_merge()
+ {
+   int ret = OB_SUCCESS;
+   ObTxDataGuard fake_tx_data_guard;
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  common::ObArray<TxDataSortItem> tx_data_sort_array;
++  ObMemAttr sort_array_attr;
++  sort_array_attr.tenant_id_ = MTL_ID();
++  sort_array_attr.label_ = "TX_DATA_SORT";
++  sort_array_attr.ctx_id_ = ObCtxIds::TX_DATA_TABLE;
++  tx_data_sort_array.set_attr(sort_array_attr);
++#endif
+   ObTimeGuard tg("pre process for tx datas merge", 0);
+   fake_tx_data_guard.reset();
+-  bool inserted_fake = false;
+ 
+   if (State::FROZEN != state_) {
+     // only do pre process for frozen tx data memtable
+@@ -247,14 +267,40 @@ int ObTxDataMemtable::pre_process_for_merge()
+     STORAGE_LOG(WARN, "allocate tx data from tx data table failed.", KR(ret), KPC(this));
+   } else if (OB_FAIL(prepare_tx_data_list())) {
+     STORAGE_LOG(WARN, "prepare tx data list failed.", KR(ret), KPC(this));
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  } else if (OB_FAIL(do_sort_by_start_scn_(&tx_data_sort_array))) {
++#else
+   } else if (OB_FAIL(do_sort_by_start_scn_())) {
++#endif
+     STORAGE_LOG(WARN, "do sort by start log ts failed.", KR(ret), KPC(this));
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  } else if (OB_UNLIKELY(tx_data_sort_array.count() != inserted_cnt_)) {
++    ret = OB_ERR_UNEXPECTED;
++    STORAGE_LOG(WARN, "unexpected tx data sort item count before fake row", KR(ret),
++                "sort_array_count", tx_data_sort_array.count(), K(inserted_cnt_));
++    // Reserve the fake row slot before its buffer can be published through the map and list.
++  } else if (OB_UNLIKELY(EVENT_CALL(EN_TX_DATA_FAKE_SORT_RESERVE_FAIL))) {
++    ret = OB_ALLOCATE_MEMORY_FAILED;
++    STORAGE_LOG(WARN, "injected fake tx data sort allocation failure", KR(ret));
++  } else if (OB_FAIL(tx_data_sort_array.reserve(inserted_cnt_ + 1))) {
++    STORAGE_LOG(WARN, "reserve fake tx data sort item failed.", KR(ret), KPC(this));
++#endif
+   } else if (OB_FAIL(pre_process_commit_version_row_(fake_tx_data_guard.tx_data()))) {
+     STORAGE_LOG(WARN, "process commit version row failed.", KR(ret), KPC(this));
+   } else if (FALSE_IT(tg.click("finish process commit version"))) {
++#if defined(__aarch64__) && defined(__ARM_NEON)
++    // A failed append still leaves the fake row private to this attempt.
++  } else if (OB_FAIL(tx_data_sort_array.push_back(TxDataSortItem(
++      fake_tx_data_guard.tx_data()->tx_id_.get_id(), fake_tx_data_guard.tx_data())))) {
++    STORAGE_LOG(WARN, "append fake tx data sort item failed.", KR(ret), KPC(this));
++#endif
+   } else if (OB_FAIL(insert_fake_tx_data_to_list_and_map_(fake_tx_data_guard.tx_data()))) {
+     STORAGE_LOG(WARN, "insert fake tx data to list and map failed.", KR(ret), KPC(this));
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  } else if (OB_FAIL(do_sort_by_tx_id_(&tx_data_sort_array, nullptr))) {
++#else
+   } else if (OB_FAIL(do_sort_by_tx_id_())) {
++#endif
+     STORAGE_LOG(WARN, "do sort by tx id failed.", KR(ret), KPC(this));
+   } else {
+     pre_process_done_ = true;
+@@ -262,13 +308,13 @@ int ObTxDataMemtable::pre_process_for_merge()
+   }
+ 
+   STORAGE_LOG(INFO,
+-              "[TX DATA MERGE]pre process for merge done",
+-              KR(ret),
+-              K(get_ls_id()),
+-              KP(this),
+-              K(tg),
+-              K(fake_tx_data_guard),
+-              KPC(this));
++    "[TX DATA MERGE]pre process for merge done",
++    KR(ret),
++    K(get_ls_id()),
++    KP(this),
++    K(tg),
++    K(fake_tx_data_guard),
++    KPC(this));
+   return ret;
+ }
+ 
+@@ -672,7 +718,7 @@ int ObTxDataMemtable::get_split_ranges(const ObStoreRange &input_range,
+     STORAGE_LOG(WARN, "need do pre process before flushing tx data table", KR(ret), KPC(this));
+   } else if (OB_FAIL(prepare_array_space_(part_cnt))) {
+     STORAGE_LOG(WARN, "prepare array space failed", KR(ret), KPC(this));
+-  } else if (OB_FAIL(uniq_tx_id_())) {
++  } else if (!tx_data_list_uniq_done_ && OB_FAIL(uniq_tx_id_())) {
+     STORAGE_LOG(WARN, "uniq tx id failed", KR(ret), KPC(this));
+   } else if (FALSE_IT(row_key_array_.at(0).assign(0))) {
+   } else if (OB_FAIL(push_range_bounds_(part_cnt))) {
+@@ -726,26 +772,49 @@ int ObTxDataMemtable::prepare_array_space_(const int64_t part_cnt)
+ int ObTxDataMemtable::uniq_tx_id_()
+ {
+   int ret = OB_SUCCESS;
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  if (OB_ISNULL(sort_list_head_.next_)) {
++    ret = OB_ERR_UNEXPECTED;
++    STORAGE_LOG(ERROR, "unexpected null sort list", KR(ret), KPC(this));
++  } else {
++    int64_t duplicate_count = 0;
++    ObTxData *cur_tx_data = sort_list_head_.next_;
++    ObTxDataLinkNode *tail_node = &sort_list_head_;
++
++    while (OB_NOT_NULL(cur_tx_data)) {
++      ObTxData *selected_tx_data = cur_tx_data;
++      ObTxData *next_tx_data = cur_tx_data->sort_list_node_.next_;
++      while (OB_NOT_NULL(next_tx_data) && selected_tx_data->tx_id_ == next_tx_data->tx_id_) {
++        ++duplicate_count;
++        if (selected_tx_data->end_scn_ <= next_tx_data->end_scn_) {
++          selected_tx_data = next_tx_data;
++        }
++        next_tx_data = next_tx_data->sort_list_node_.next_;
++      }
++      tail_node->next_ = selected_tx_data;
++      tail_node = &(selected_tx_data->sort_list_node_);
++      cur_tx_data = next_tx_data;
++    }
++    tail_node->next_ = nullptr;
++    if (duplicate_count > 0) {
++      (void)ATOMIC_AAF(&deleted_cnt_, duplicate_count);
++    }
++  }
++#else
+   if (OB_ISNULL(sort_list_head_.next_)) {
+     ret = OB_ERR_UNEXPECTED;
+     STORAGE_LOG(ERROR, "unexpected null sort list", KR(ret), KPC(this));
+   } else {
+     ObTxDataLinkNode *cur_node = &(sort_list_head_.next_->sort_list_node_);
+     ObTxDataLinkNode *pre_node = &sort_list_head_;
+-
+-    // iterate the whole sort list
+     while (OB_NOT_NULL(cur_node->next_)) {
+       ObTxData *cur_tx_data = ObTxData::get_tx_data_by_sort_list_node(cur_node);
+       ObTxData *next_tx_data = cur_node->next_;
+-
+       if (OB_LIKELY(cur_tx_data->tx_id_ != next_tx_data->tx_id_)) {
+-        // for most case, the transaction do not have rollback to savepoint operation
+         pre_node = cur_node;
+         cur_node = &(cur_node->next_->sort_list_node_);
+       } else {
+         ATOMIC_INC(&deleted_cnt_);
+-
+-        // delete some tx data if they have the same tx id
+         if (cur_tx_data->end_scn_ > next_tx_data->end_scn_) {
+           cur_tx_data->sort_list_node_.next_ = next_tx_data->sort_list_node_.next_;
+         } else {
+@@ -755,6 +824,7 @@ int ObTxDataMemtable::uniq_tx_id_()
+       }
+     }
+   }
++#endif
+   return ret;
+ }
+ 
+@@ -949,40 +1019,265 @@ int ObTxDataMemtable::flush(const int64_t trace_id)
+         get_start_scn(), get_end_scn());
+     stat_change_ts_.create_flush_dag_time_ = ObTimeUtil::fast_current_time();
+     STORAGE_LOG(INFO,
+-                "[TX DATA MERGE]schedule flush tx data memtable task done",
+-                KR(ret),
+-                K(get_ls_id()),
+-                KP(this),
+-                K(param),
+-                KPC(this));
++      "[TX DATA MERGE]schedule flush tx data memtable task done",
++      KR(ret),
++      K(get_ls_id()),
++      KP(this),
++      K(param),
++      KPC(this));
+   }
+   return ret;
+ }
+ 
+ int64_t get_tx_id_(const ObTxData &tx_data) { return tx_data.tx_id_.get_id(); }
+ 
+-int ObTxDataMemtable::do_sort_by_tx_id_()
++int64_t get_start_ts_(const ObTxData &tx_data)
++{
++  return tx_data.start_scn_.get_val_for_tx(true/*ignore_invalid_scn*/);
++}
++
++#if defined(__aarch64__) && defined(__ARM_NEON)
++bool ObTxDataMemtable::are_two_tx_ids_equal_(const TxDataSortItem &first_item,
++                                             const TxDataSortItem &second_item,
++                                             const int64_t tx_id)
++{
++  // Copy the keys into their own array so the SIMD load never aliases TxDataSortItem storage.
++  alignas(16) const uint64_t keys[2] = {
++      static_cast<uint64_t>(first_item.key_), static_cast<uint64_t>(second_item.key_)};
++  const uint64x2_t tx_ids = vld1q_u64(keys);
++  const uint64x2_t equal = vceqq_u64(tx_ids, vdupq_n_u64(static_cast<uint64_t>(tx_id)));
++  return UINT64_MAX == vgetq_lane_u64(equal, 0) && UINT64_MAX == vgetq_lane_u64(equal, 1);
++}
++
++int ObTxDataMemtable::do_sort_by_tx_id_(common::ObArray<TxDataSortItem> *reuse_sort_array,
++                                        ObTxData *appended_tx_data)
+ {
+   int ret = OB_SUCCESS;
+-  // TODO : optimize merge sort with multiple threads
+-  merge_sort_(&get_tx_id_, sort_list_head_.next_);
++  if (OB_FAIL(sort_by_tx_id_and_uniq_(reuse_sort_array, appended_tx_data))) {
++    STORAGE_LOG(WARN, "sort tx data by tx id failed", KR(ret), KPC(this));
++  }
+ 
+   return ret;
+ }
+ 
+-int64_t get_start_ts_(const ObTxData &tx_data)
++int ObTxDataMemtable::do_sort_by_start_scn_(common::ObArray<TxDataSortItem> *reuse_sort_array)
+ {
+-  return tx_data.start_scn_.get_val_for_tx(true/*ignore_invalid_scn*/);
++  int ret = OB_SUCCESS;
++  if (OB_FAIL(sort_by_array_(&get_start_ts_, reuse_sort_array))) {
++    STORAGE_LOG(WARN, "sort tx data by start scn failed", KR(ret), KPC(this));
++  }
++
++  return ret;
++}
++
++int ObTxDataMemtable::build_sort_array_(common::ObArray<TxDataSortItem> &tx_data_array,
++                                        int64_t (*get_key)(const ObTxData &))
++{
++  int ret = OB_SUCCESS;
++  if (OB_ISNULL(get_key)) {
++    ret = OB_INVALID_ARGUMENT;
++    STORAGE_LOG(WARN, "invalid sort key getter", KR(ret), KPC(this));
++  } else if (FALSE_IT(tx_data_array.reuse())) {
++  } else if (inserted_cnt_ > 0 && OB_FAIL(tx_data_array.reserve(inserted_cnt_))) {
++    STORAGE_LOG(WARN, "reserve tx data sort array failed", KR(ret), K(inserted_cnt_), KPC(this));
++  } else {
++    ObTxData *cur_tx_data = sort_list_head_.next_;
++    while (OB_SUCC(ret) && OB_NOT_NULL(cur_tx_data)) {
++      ObTxData *next_tx_data = cur_tx_data->sort_list_node_.next_;
++      if (OB_FAIL(tx_data_array.push_back(TxDataSortItem(get_key(*cur_tx_data), cur_tx_data)))) {
++        STORAGE_LOG(WARN, "push tx data to sort array failed", KR(ret), K(tx_data_array.count()), KPC(this));
++      } else {
++        cur_tx_data = next_tx_data;
++      }
++    }
++  }
++
++  return ret;
++}
++
++int ObTxDataMemtable::refresh_sort_array_key_(common::ObArray<TxDataSortItem> &tx_data_array,
++                                              int64_t (*get_key)(const ObTxData &))
++{
++  int ret = OB_SUCCESS;
++  if (OB_ISNULL(get_key)) {
++    ret = OB_INVALID_ARGUMENT;
++    STORAGE_LOG(WARN, "invalid sort key getter", KR(ret), KPC(this));
++  } else {
++    for (int64_t i = 0; i < tx_data_array.count(); ++i) {
++      tx_data_array.at(i).key_ = get_key(*tx_data_array.at(i).tx_data_);
++    }
++  }
++  return ret;
++}
++
++int ObTxDataMemtable::append_tx_data_to_sort_array_(common::ObArray<TxDataSortItem> &tx_data_array,
++                                                    int64_t (*get_key)(const ObTxData &),
++                                                    ObTxData *tx_data)
++{
++  int ret = OB_SUCCESS;
++  if (OB_ISNULL(get_key) || OB_ISNULL(tx_data)) {
++    ret = OB_INVALID_ARGUMENT;
++    STORAGE_LOG(WARN, "invalid sort array append argument", KR(ret), KP(tx_data), KPC(this));
++  } else if (OB_FAIL(tx_data_array.push_back(TxDataSortItem(get_key(*tx_data), tx_data)))) {
++    STORAGE_LOG(WARN, "append tx data to sort array failed", KR(ret), K(tx_data_array.count()), KPC(this));
++  }
++  return ret;
++}
++
++void ObTxDataMemtable::rebuild_sort_list_by_array_(const common::ObIArray<TxDataSortItem> &tx_data_array)
++{
++  ObTxDataLinkNode *tail_node = &sort_list_head_;
++  for (int64_t i = 0; i < tx_data_array.count(); ++i) {
++    tail_node->next_ = tx_data_array.at(i).tx_data_;
++    tail_node = &(tx_data_array.at(i).tx_data_->sort_list_node_);
++  }
++  tail_node->next_ = nullptr;
++}
++
++int ObTxDataMemtable::sort_by_array_(int64_t (*get_key)(const ObTxData &),
++                                     common::ObArray<TxDataSortItem> *reuse_sort_array)
++{
++  int ret = OB_SUCCESS;
++  common::ObArray<TxDataSortItem> local_sort_array;
++  ObMemAttr attr;
++  attr.tenant_id_ = MTL_ID();
++  attr.label_ = "TX_DATA_SORT";
++  attr.ctx_id_ = ObCtxIds::TX_DATA_TABLE;
++  local_sort_array.set_attr(attr);
++  common::ObArray<TxDataSortItem> &tx_data_array = OB_NOT_NULL(reuse_sort_array) ? *reuse_sort_array : local_sort_array;
++  const bool reuse_existing_array = OB_NOT_NULL(reuse_sort_array) && tx_data_array.count() > 0;
++
++  if (!reuse_existing_array) {
++    if (OB_FAIL(build_sort_array_(tx_data_array, get_key))) {
++      STORAGE_LOG(WARN, "build tx data sort array failed", KR(ret), KPC(this));
++    }
++  } else if (OB_FAIL(refresh_sort_array_key_(tx_data_array, get_key))) {
++    STORAGE_LOG(WARN, "refresh tx data sort array key failed", KR(ret), KPC(this));
++  }
++
++  if (OB_SUCC(ret) && tx_data_array.count() > 1) {
++    lib::ob_sort(tx_data_array.begin(), tx_data_array.end(),
++                 [](const TxDataSortItem &lhs, const TxDataSortItem &rhs) {
++                   return lhs.key_ < rhs.key_;
++                 });
++  }
++
++  if (OB_SUCC(ret)) {
++    rebuild_sort_list_by_array_(tx_data_array);
++  }
++
++  return ret;
++}
++
++int ObTxDataMemtable::sort_by_tx_id_and_uniq_(common::ObArray<TxDataSortItem> *reuse_sort_array,
++                                              ObTxData *appended_tx_data)
++{
++  int ret = OB_SUCCESS;
++  common::ObArray<TxDataSortItem> local_sort_array;
++  ObMemAttr attr;
++  attr.tenant_id_ = MTL_ID();
++  attr.label_ = "TX_DATA_SORT";
++  attr.ctx_id_ = ObCtxIds::TX_DATA_TABLE;
++  local_sort_array.set_attr(attr);
++  common::ObArray<TxDataSortItem> &tx_data_array = OB_NOT_NULL(reuse_sort_array) ? *reuse_sort_array : local_sort_array;
++  const bool reuse_existing_array = OB_NOT_NULL(reuse_sort_array) && tx_data_array.count() > 0;
++  const int64_t expected_item_count = inserted_cnt_;
++  int64_t duplicate_count = 0;
++
++  tx_data_list_uniq_done_ = false;
++
++  if (!reuse_existing_array) {
++    if (OB_FAIL(build_sort_array_(tx_data_array, &get_tx_id_))) {
++      STORAGE_LOG(WARN, "build tx id sort array failed", KR(ret), KPC(this));
++    }
++  } else {
++    if (OB_NOT_NULL(appended_tx_data) && tx_data_array.count() < expected_item_count
++        && OB_FAIL(tx_data_array.reserve(expected_item_count))) {
++      STORAGE_LOG(WARN,
++                  "reserve reused tx data sort array failed",
++                  KR(ret),
++                  K(expected_item_count),
++                  "sort_array_count",
++                  tx_data_array.count(),
++                  KPC(this));
++    } else if (OB_NOT_NULL(appended_tx_data) && tx_data_array.count() < expected_item_count
++        && OB_FAIL(append_tx_data_to_sort_array_(tx_data_array, &get_tx_id_, appended_tx_data))) {
++      STORAGE_LOG(WARN, "append tx data to reused sort array failed", KR(ret), KPC(this));
++    } else if (OB_UNLIKELY(tx_data_array.count() != expected_item_count)) {
++      ret = OB_ERR_UNEXPECTED;
++      STORAGE_LOG(WARN,
++                  "unexpected reused tx data sort array count",
++                  KR(ret),
++                  K(expected_item_count),
++                  "sort_array_count",
++                  tx_data_array.count(),
++                  KP(appended_tx_data),
++                  KPC(this));
++    } else if (OB_FAIL(refresh_sort_array_key_(tx_data_array, &get_tx_id_))) {
++      STORAGE_LOG(WARN, "refresh tx id sort array key failed", KR(ret), KPC(this));
++    }
++  }
++
++  if (OB_SUCC(ret) && tx_data_array.count() > 1) {
++    lib::ob_sort(tx_data_array.begin(), tx_data_array.end(),
++                 [](const TxDataSortItem &lhs, const TxDataSortItem &rhs) {
++                   return lhs.key_ < rhs.key_;
++                 });
++  }
++
++  if (OB_SUCC(ret)) {
++    ObTxDataLinkNode *tail_node = &sort_list_head_;
++    int64_t i = 0;
++    while (i < tx_data_array.count()) {
++      ObTxData *selected_tx_data = tx_data_array.at(i).tx_data_;
++      const int64_t tx_id = tx_data_array.at(i).key_;
++      ++i;
++      while (i + 1 < tx_data_array.count()
++          && are_two_tx_ids_equal_(tx_data_array.at(i), tx_data_array.at(i + 1), tx_id)) {
++        for (int64_t lane = 0; lane < 2; ++lane) {
++          ObTxData *next_tx_data = tx_data_array.at(i + lane).tx_data_;
++          if (selected_tx_data->end_scn_ <= next_tx_data->end_scn_) {
++            selected_tx_data = next_tx_data;
++          }
++        }
++        duplicate_count += 2;
++        i += 2;
++      }
++      while (i < tx_data_array.count() && tx_data_array.at(i).key_ == tx_id) {
++        ++duplicate_count;
++        ObTxData *next_tx_data = tx_data_array.at(i).tx_data_;
++        if (selected_tx_data->end_scn_ <= next_tx_data->end_scn_) {
++          selected_tx_data = next_tx_data;
++        }
++        ++i;
++      }
++      tail_node->next_ = selected_tx_data;
++      tail_node = &(selected_tx_data->sort_list_node_);
++    }
++    tail_node->next_ = nullptr;
++    if (duplicate_count > 0) {
++      (void)ATOMIC_AAF(&deleted_cnt_, duplicate_count);
++    }
++    tx_data_list_uniq_done_ = true;
++  }
++
++  return ret;
++}
++#else
++int ObTxDataMemtable::do_sort_by_tx_id_()
++{
++  int ret = OB_SUCCESS;
++  merge_sort_(&get_tx_id_, sort_list_head_.next_);
++  return ret;
+ }
+ 
+ int ObTxDataMemtable::do_sort_by_start_scn_()
+ {
+   int ret = OB_SUCCESS;
+   merge_sort_(&get_start_ts_, sort_list_head_.next_);
+-  // sort_list_head_.next_ = quick_sort_(&get_start_ts_, sort_list_head_.next_);
+-
+   return ret;
+ }
++#endif
+ 
+ void ObTxDataMemtable::merge_sort_(int64_t (*get_key)(const ObTxData &), ObTxData *&head)
+ {
+diff --git a/src/storage/tx_table/ob_tx_data_memtable.h b/src/storage/tx_table/ob_tx_data_memtable.h
+index bc2c4f332c..d52d748334 100644
+--- a/src/storage/tx_table/ob_tx_data_memtable.h
++++ b/src/storage/tx_table/ob_tx_data_memtable.h
+@@ -113,6 +113,19 @@ private:
+     TO_STRING_KV(K_(tx_id), K_(tx_data_count), KP_(sort_list_node));
+   };
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  struct TxDataSortItem
++  {
++    TxDataSortItem() : key_(0), tx_data_(nullptr) {}
++    TxDataSortItem(const int64_t key, ObTxData *tx_data) : key_(key), tx_data_(tx_data) {}
++
++    int64_t key_;
++    ObTxData *tx_data_;
++
++    TO_STRING_KV(K_(key), KP_(tx_data));
++  };
++#endif
++
+   struct StateChangeTime {
+     void reset() { memset(this, 0, sizeof(*this)); }
+     int64_t frozen_time_;
+@@ -150,6 +163,7 @@ public:  // ObTxDataMemtable
+       construct_list_done_(false),
+       pre_process_done_(false),
+       do_recycle_(false),
++      tx_data_list_uniq_done_(false),
+       max_tx_scn_(),
+       inserted_cnt_(0),
+       deleted_cnt_(0),
+@@ -367,9 +381,16 @@ public:  // getter && setter
+ 
+ private:  // ObTxDataMemtable
+   void atomic_update_(ObTxData *tx_data);
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  bool are_two_tx_ids_equal_(const TxDataSortItem &first_item,
++                             const TxDataSortItem &second_item,
++                             const int64_t tx_id);
++  int do_sort_by_tx_id_(common::ObArray<TxDataSortItem> *reuse_sort_array, ObTxData *appended_tx_data);
++  int do_sort_by_start_scn_(common::ObArray<TxDataSortItem> *reuse_sort_array);
++#else
+   int do_sort_by_tx_id_();
+-
+   int do_sort_by_start_scn_();
++#endif
+ 
+   int cmp_key_(const int64_t &lhs, const int64_t &rhs);
+ 
+@@ -406,6 +427,21 @@ private:  // ObTxDataMemtable
+ 
+   void merge_sort_(int64_t (*get_key)(const ObTxData &), ObTxData *&head);
+ 
++#if defined(__aarch64__) && defined(__ARM_NEON)
++  int build_sort_array_(common::ObArray<TxDataSortItem> &tx_data_array,
++                        int64_t (*get_key)(const ObTxData &));
++  int refresh_sort_array_key_(common::ObArray<TxDataSortItem> &tx_data_array,
++                              int64_t (*get_key)(const ObTxData &));
++  int append_tx_data_to_sort_array_(common::ObArray<TxDataSortItem> &tx_data_array,
++                                    int64_t (*get_key)(const ObTxData &),
++                                    ObTxData *tx_data);
++  void rebuild_sort_list_by_array_(const common::ObIArray<TxDataSortItem> &tx_data_array);
++  int sort_by_array_(int64_t (*get_key)(const ObTxData &),
++                     common::ObArray<TxDataSortItem> *reuse_sort_array);
++  int sort_by_tx_id_and_uniq_(common::ObArray<TxDataSortItem> *reuse_sort_array,
++                              ObTxData *appended_tx_data);
++#endif
++
+   ObTxData *merge_sorted_list_(int64_t (*get_key)(const ObTxData &),
+                                            ObTxData *left_list,
+                                            ObTxData *right_list);
+@@ -434,6 +470,7 @@ private:  // ObTxDataMemtable
+   bool construct_list_done_;
+   bool pre_process_done_;
+   bool do_recycle_;
++  bool tx_data_list_uniq_done_;
+ 
+   // the maximum scn in this tx data memtable
+   share::SCN max_tx_scn_;
+-- 
+2.55.0.windows.4
+

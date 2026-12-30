@@ -23,12 +23,14 @@ CPython 开箱性能对比。CinderX 插件不参与基础版测试。软件入�
 这里的“构建”是从 CPython 官方源码构建私有解释器，不覆盖或升级 Runner 的系统
 Python，也不向系统路径安装 Python。
 
-1. 从 CPython 官方 Git 仓库浅克隆 `v<版本>` 标签；
+1. 优先使用本地预置的 CPython 源码包（见「本地依赖（离线预置）」）；
+   未预置时才从 CPython 官方 Git 仓库浅克隆 `v<版本>` 标签；
 2. 在本次任务的 `PERF_WORK_DIR/cpython-source` 中执行配置和编译；
 3. 安装到本次任务私有的 `PERF_WORK_DIR/cpython-install`；
 4. 校验私有解释器的实际版本、`pip` 与 `ssl`、`zlib`、`ctypes` 模块。
 
-基础构建脚本自动检查并通过 `dnf` 安装缺失依赖；非 root Runner 使用 `sudo -n dnf`。其中包括
+基础构建脚本自动检查缺失依赖：先尝试本地预置的 RPM 闭包，未预置时才通过 `dnf`
+在线安装；非 root Runner 使用 `sudo -n dnf`。其中包括
 `git`、`gcc`、`make`、`python3`、`nproc` 以及 CPython 标准库模块和官方基准集所需
 的 `openssl-devel`、`zlib-devel`、`libffi-devel`、`sqlite-devel`、`bzip2-devel`、
 `xz-devel`、`readline-devel`、`gdbm-devel`、`uuid-devel`。
@@ -69,12 +71,13 @@ Python 性能测试不启动后台服务。`start` 阶段仅检查本次任务�
 
 | 组件 | 固定来源 |
 |---|---|
-| CPython | `https://github.com/python/cpython.git`，标签 `v3.14.3` |
-| pyperformance | `1.13.0`，通过华为云 PyPI 安装 |
+| CPython | `https://github.com/python/cpython.git`，标签 `v3.14.3`（可预置本地源码包） |
+| pyperformance | `1.13.0`，优先用本地 wheelhouse，未预置时通过华为云 PyPI 安装 |
 
 正式流程如下：
 
-1. 使用本次任务私有 CPython 安装 `pyperformance==1.13.0`；
+1. 使用本次任务私有 CPython 安装 `pyperformance==1.13.0`：先试本地 wheelhouse，
+   未预置或装不上时才走华为云 PyPI；
 2. 执行文档中的默认测试命令 `pyperformance run --warmup 3`，不使用 `-b`
    限定三项代表性基准；
 3. 由 pyperformance 运行其固定版本定义的默认测试集，每项预热 3 次；
@@ -116,6 +119,99 @@ bash software/Toolchain/python/python_test.sh \
 正式工作流中基础版的 OBS 与 `performance-results` 路径不变；构建阶段保存
 `build_variant.json` 以标识实际选择的变体。
 
+## 本地依赖（离线预置）
+
+脚本对所有外部输入使用同一顺序：**先查本地，命中且校验通过就用本地；未命中才下载；
+下载失败返回 30**。本地根默认 `/home/runner/software`，本组件目录默认
+`/home/runner/software/python/`。所有路径都是只读输入，脚本只在
+`PERF_WORK_DIR` 里解压、克隆和编译；所有查找、命中与缺失日志都带 `[deps]` 前缀。
+
+| 用途 | 默认本地路径 | 覆盖变量 | 官方来源 | 期望 sha256 |
+|---|---|---|---|---|
+| CPython 源码包 | `/home/runner/software/python/Python-3.14.3.tgz` | `PYTHON_SOURCE_ARCHIVE_DIR`、`PYTHON_SOURCE_TARBALL`、`PYTHON_SOURCE_SHA256` | <https://www.python.org/ftp/python/3.14.3/Python-3.14.3.tgz> | 脚本未内置；预置方生成并记录到 `Python-3.14.3.tgz.sha256` 或 `PYTHON_SOURCE_SHA256` |
+| CinderX 源码 | `/home/runner/software/python/cinderx-4da05d2a9c8d.bundle`（或同名 `.tar.gz`） | `CINDERX_SOURCE_ARCHIVE_DIR`、`CINDERX_SOURCE_SHA12`、`CINDERX_SOURCE_SHA256` | <https://gitcode.com/openeuler/cinderx.git> | 同上；记录到 `<文件>.sha256` 或 `CINDERX_SOURCE_SHA256` |
+| pyperformance 与基准依赖 wheel | `/home/runner/software/python/wheels/` | `PYTHON_WHEELHOUSE_DIR` | 华为云 PyPI `https://mirrors.huaweicloud.com/repository/pypi/simple` | `wheels/SHA256SUMS`，脚本用 `sha256sum -c` 校验 |
+| dnf 安装包（可选） | `/home/runner/software/python/rpms/<arch>/` | `PYTHON_RPM_DIR` | 各发行版仓库 / 华为云 openEuler 镜像 | 可选；`dnf` 仍校验 RPM 签名与仓库元数据 |
+
+`<sha12>` 是调优版记录的 CinderX 提交前 12 位，当前为 `4da05d2a9c8d`
+（`cinderx 2026.11.26.0`，见 `build_variant.json` 的 `source.head`）。版本探测与提交
+记录的现有逻辑不变：预置包命中时先 `git bundle list-heads` 确认可读，再检出该提交；包内不含该
+提交时告警并使用包内 `CINDERX_REF` 的最新提交。
+
+`wheels/` 里的二进制 wheel 与架构相关。两种架构共用一个预置目录时，建议按
+`wheels/aarch64`、`wheels/x86_64` 分开放，并把 `PYTHON_WHEELHOUSE_DIR` 指向当前
+架构的子目录；`SHA256SUMS` 记录相对该目录的文件名。
+
+### 预置命令（在 121.37.54.42 上执行）
+
+```bash
+export DEPS=/home/runner/software/python
+mkdir -p "${DEPS}"
+
+# 1) CPython 源码包（python.org 官方 tarball）
+curl -fL -o "${DEPS}/Python-3.14.3.tgz" \
+  https://www.python.org/ftp/python/3.14.3/Python-3.14.3.tgz
+( cd "${DEPS}" && sha256sum "Python-3.14.3.tgz" > "Python-3.14.3.tgz.sha256" )
+
+# 2) CinderX 源码（gitcode openeuler/cinderx）；bundle 里带上要用的提交
+git clone https://gitcode.com/openeuler/cinderx.git "${DEPS}/cinderx-src"
+git -C "${DEPS}/cinderx-src" bundle create \
+  "${DEPS}/cinderx-4da05d2a9c8d.bundle" 4da05d2a9c8df1662539794b7d6d4c7493da8374
+( cd "${DEPS}" && sha256sum "cinderx-4da05d2a9c8d.bundle" > "cinderx-4da05d2a9c8d.bundle.sha256" )
+rm -rf "${DEPS}/cinderx-src"
+
+# 3) wheelhouse：先抓到 pyperformance 及其依赖闭包
+python3 -m pip download -d "${DEPS}/wheels" "pyperformance==1.13.0"
+# 若基准 venv 还缺包，按下面的离线自检提示补齐后重新生成清单
+( cd "${DEPS}/wheels" && sha256sum ./* > SHA256SUMS )
+
+# 4) 可选：dnf 包闭包（需 dnf-plugins-core；离线装机时省掉在线仓库）
+dnf download --resolve --destdir "${DEPS}/rpms/$(uname -m)" \
+  git gcc make python3 coreutils sudo \
+  bzip2-devel gdbm-devel libffi-devel openssl-devel readline-devel sqlite-devel \
+  uuid-devel xz-devel zlib-devel \
+  gcc-c++ cmake ninja-build gcc-toolset-14-gcc gcc-toolset-14-gcc-c++ \
+  gcc-toolset-14-libgcc gcc-toolset-14-libstdc++-devel
+( cd "${DEPS}/rpms/$(uname -m)" && sha256sum ./*.rpm > SHA256SUMS )
+```
+
+预置完成后，在目标机上用同样两条命令自检是否真的够用（任何一条失败就补包并更新
+`SHA256SUMS`）：
+
+```bash
+pip install --no-index --find-links /home/runner/software/python/wheels pyperformance==1.13.0
+PIP_NO_INDEX=1 PIP_FIND_LINKS=/home/runner/software/python/wheels \
+  python3 -m pyperformance venv create
+```
+
+### 查找顺序
+
+1. CPython 源码：`${PYTHON_SOURCE_ARCHIVE_DIR}/${PYTHON_SOURCE_TARBALL}` →
+   未命中则 `git clone --branch v3.14.3 --depth 1 https://github.com/python/cpython.git`；
+2. CinderX 源码：`cinderx-<sha12>.bundle` → `cinderx-<sha12>.tar.gz` →
+   未命中则 `git clone https://gitcode.com/openeuler/cinderx.git`；
+3. 构建/测试依赖：`${PYTHON_RPM_DIR}` 的完整 RPM 闭包 →
+   未闭环则 `dnf install`；
+4. `pyperformance==1.13.0` 与基准 venv：`${PYTHON_WHEELHOUSE_DIR}` 的
+   `--no-index --find-links` → 未命中或装不上则华为云 PyPI。
+
+### 缺失行为
+
+- 本地包存在但 sha256 不符：立即失败（返回 30），错误信息同时给出绝对路径、实际
+  摘要与期望摘要，不回退下载；
+- 本地包不存在：`[deps]` 日志给出期望的绝对路径与摘要，然后按上表回退官方来源，
+  回退也失败才返回 30；
+- `wheels/SHA256SUMS` 校验失败：返回 30，不尝试在线安装（避免混入未校验的包）；
+  wheelhouse 缺失或装不全时只告警并回退华为云 PyPI，不中断流程；
+- 离线边界：本地命中后，构建、`pyperformance` 安装与基准 venv 创建都不再需要网络；
+  但 pyperformance 跑默认测试集时，若基准依赖不在 wheelhouse 里，`pyperformance`
+  仍会用继承的 `PIP_INDEX_URL` 去华为云 PyPI 补包。要让整条链路完全离线，
+  wheelhouse 必须覆盖该架构的完整基准依赖闭包（用上面的自检两条命令确认）。
+
+缺少依赖（本地没有且下载失败）与运行环境问题要分开看：本地包缺失/摘要不符是依赖
+问题，日志前缀为 `[deps]`；`dnf`、`sudo`、`gcc`、`git` 等工具不可用、内存不足、
+Runner 无法访问网络属于运行环境问题，不会因为预置了依赖就消失。
+
 ## 指标
 
 默认测试集中每个 pyperformance benchmark 保留一个指标，不做平均、加权、评分或
@@ -147,8 +243,11 @@ bash software/Toolchain/python/python_test.sh \
 - 本用例不使用容器：构建、启动与测试都在 Runner 宿主机上执行，源码、私有解释器与
   基准工作目录只落在本次任务的 `PERF_WORK_DIR`，结果落在 `RESULTS_DIR`；不覆盖或
   升级 Runner 的系统 Python。
-- 构建阶段需要访问 GitHub 克隆 CPython；测试阶段安装 `pyperformance` 并在
-  `PERF_WORK_DIR/pyperformance-work` 下创建基准虚拟环境，需要访问华为云 PyPI。
+- 构建阶段与测试阶段的外部输入都可以离线预置：预置后不再需要访问 GitHub、
+  华为云 PyPI，也不需要在 Runner 上 `dnf install`。未预置时的回退路径仍需这些
+  网络与仓库，具体顺序、摘要与缺失行为见「本地依赖（离线预置）」。pyperformance
+  运行默认测试集时可能仍按继承的 `PIP_INDEX_URL` 为个别基准补包，完全离线需要
+  预置完整的 wheelhouse。
 - 不写 `sysctl`、`/proc/sys`、`/sys`，不修改 CPU governor、THP、hugepage、tuned
   或 BIOS/MSR 参数，不使用特权容器。
 - 静态检查只能证明脚本结构与边界；真实构建与正式双架构矩阵仍需在 Runner 上执行。

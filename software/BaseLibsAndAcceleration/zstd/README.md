@@ -4,11 +4,10 @@
 测试 Zstd 1.5.7 的 5 级压缩和解压性能。Framework 根据 `case.yaml` 调用
 `scripts/builders/dispatch.sh` 构建，再调用 `scripts/stages/` 中的启动、测试和停止函数。
 
-基础版完整构建位于 `scripts/builders/base.sh`，默认使用该版本。`optimized` 构建
-入口位于 `scripts/builders/optimized.sh`，目前留空并在构建阶段明确失败，不会回退
-基础版。独立运行可传 `--variant base|optimized`；基础版结果路径不变，调优版结果
-位于版本目录下的 `optimized/`。两种模式共用测试命令，结果处理脚本位于
-`scripts/results/`。
+基础版完整构建位于 `scripts/builders/base.sh`，默认使用该版本。调优版（`optimized`）
+的来源、构建与生效检查见 [README.optimize.md](README.optimize.md)。独立运行可传 `--variant base|optimized`；
+基础版结果路径不变，调优版结果位于版本目录下的 `optimized/`。两种模式共用测试命令，
+结果处理脚本位于 `scripts/results/`。
 
 ## 构建和安装
 
