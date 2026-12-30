@@ -1,0 +1,17 @@
+CREATE INDEX FOR (n:City) ON (n.id);
+CREATE INDEX FOR (n:Comment) ON (n.id);
+CREATE INDEX FOR (n:Country) ON (n.id);
+CREATE INDEX FOR (n:Country) ON (n.name);
+CREATE INDEX FOR (n:Forum) ON (n.id);
+CREATE INDEX FOR (n:Message) ON (n.creationDate);
+CREATE INDEX FOR (n:Message) ON (n.id);
+CREATE INDEX FOR (n:Organisation) ON (n.id);
+CREATE INDEX FOR (n:Person) ON (n.firstName);
+CREATE INDEX FOR (n:Person) ON (n.id);
+CREATE INDEX FOR (n:Post) ON (n.creationDate);
+CREATE INDEX FOR (n:Post) ON (n.id);
+CREATE INDEX FOR (n:TagClass) ON (n.id);
+CREATE INDEX FOR (n:TagClass) ON (n.name);
+CREATE INDEX FOR (n:Tag) ON (n.id);
+CREATE INDEX FOR (n:Tag) ON (n.name);
+CALL db.awaitIndexes(7200);
