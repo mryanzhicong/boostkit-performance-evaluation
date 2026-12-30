@@ -144,7 +144,7 @@ x86_64 `24-39,216-231`）和 `cpuset.mems`（这些 CPU 所在 NUMA 节点），
 脱离 Workflow 执行完整流程（需在具备 containerd 的 Runner 上以 `runner` 用户执行）：
 
 ```bash
-bash software/Others/Container/Container_test.sh \
+bash software/Virtualization/Container/Container_test.sh \
   --version 6.0.1 \
   --variant base \
   --results-dir /home/runner/unixbench-results/6.0.1
