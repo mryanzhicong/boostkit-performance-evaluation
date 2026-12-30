@@ -14,6 +14,11 @@ build_protobuf() {
             ;;
     esac
     initialize_runtime || return $?
-    printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
-        "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    # The optimized builder writes its own provenance (source commit/tree, build
+    # flags, verification evidence); only fill in the default record when it has
+    # not, so the verified record is never overwritten.
+    if [[ ! -s "${RESULTS_DIR}/build_variant.json" ]]; then
+        printf '{"variant":"%s","parameters":{"variant":"%s"}}\n' \
+            "${PERF_VARIANT}" "${PERF_VARIANT}" > "${RESULTS_DIR}/build_variant.json"
+    fi
 }
