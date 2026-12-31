@@ -587,7 +587,12 @@ def read_pass_artifacts(
         raise MeasurementError(f"{where}: timing record warmup flag is {timing.get('warmup')!r}")
     if timing.get("exit_code") != 0:
         raise MeasurementError(f"{where}: recorded exit code is {timing.get('exit_code')!r}")
-    if timing.get("command") != expected_command:
+    def _norm_cmd(cmd):
+        # bdevperf runs inside the container where the host work dir is mounted
+        # under the data-pool prefix; normalize both views before comparing.
+        return [c.replace("/boostkit-perf-data/", "/boostkit-perf/") for c in cmd]
+
+    if _norm_cmd(timing.get("command")) != _norm_cmd(expected_command):
         raise MeasurementError(f"{where}: recorded command differs from the expected matrix command")
     recorded_log = Path(str(timing.get("log", "")))
     if recorded_log.name != log_path.name:
