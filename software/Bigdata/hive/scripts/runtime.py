@@ -441,8 +441,11 @@ class HiveRuntime:
         self.arch = os.environ["EXPECTED_ARCH"]
         self.version = os.environ.get("SOFTWARE_VERSION", "3.1.0")
         # Dataset scale adapts to the runner (matches assets.py preflight).
-        _scale_default = "30" if os.environ.get("EXPECTED_ARCH") == "x86_64" else "100"
-        self.scale = int(os.environ.get("HIVE_SCALE", _scale_default))
+        if os.environ.get("EXPECTED_ARCH") == "x86_64":
+            # x86_64 runner: fixed SF30 (matches assets.py preflight).
+            self.scale = 30
+        else:
+            self.scale = int(os.environ.get("HIVE_SCALE", "100"))
         self.db_name = os.environ.get("HIVE_DB_NAME", f"tpcds_bin_partitioned_decimal_orc_{self.scale}")
         self.replication = int(os.environ.get("HIVE_REPLICATION", "1"))
         self.yarn_memory_mb = int(os.environ.get("HIVE_YARN_MEMORY_MB", "230000"))
