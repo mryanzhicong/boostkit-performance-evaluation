@@ -1,0 +1,413 @@
+[hive] test-logs/show-databases.log: hive -S --hiveconf hive.execution.engine=mr -e
+[hive] generating TPC-DS SF=30 dataset via tpcds-setup.sh
+[hive] test-logs/data-generation.log: bash -e tpcds-setup.sh 30
+[hive] test-logs/show-tables.log: hive -S --hiveconf hive.execution.engine=mr --database
+[hive] test-logs/verify-ddl.log: hive -S --hiveconf hive.execution.engine=mr --hiveconf
+[hive] test-logs/table-counts.log: hive -S --hiveconf hive.cli.tez.session.async=false --hiveconf
+[hive] test-logs/drop-text-database.log: hive -S --hiveconf hive.execution.engine=mr --hiveconf
+[hive] test-logs/dsdgen-staging-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/warehouse-du-after-drop.log: hdfs dfs -du -h /user/hive/warehouse/
+[hive] warehouse after dropping the text database: 6.7 G  6.7 G  /user/hive/warehouse/tpcds_bin_partitioned_decimal_orc_30.db
+[hive] test-logs/hdfs-du.log: hdfs dfs -du -s -h
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [01/99] query1 rc=0 elapsed_ms=17909 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [02/99] query2 rc=0 elapsed_ms=23507 rows=2513 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [03/99] query3 rc=0 elapsed_ms=17677 rows=36 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [04/99] query4 rc=0 elapsed_ms=34409 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [05/99] query5 rc=0 elapsed_ms=30011 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [06/99] query6 rc=0 elapsed_ms=20148 rows=52 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [07/99] query7 rc=0 elapsed_ms=18639 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [08/99] query8 rc=0 elapsed_ms=32900 rows=3 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [09/99] query9 rc=0 elapsed_ms=20620 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [10/99] query10 rc=0 elapsed_ms=23067 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [11/99] query11 rc=0 elapsed_ms=26613 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [12/99] query12 rc=0 elapsed_ms=17291 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [13/99] query13 rc=0 elapsed_ms=19341 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [14/99] query14 rc=0 elapsed_ms=67192 rows=200 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [15/99] query15 rc=0 elapsed_ms=17981 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [16/99] query16 rc=0 elapsed_ms=24757 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [17/99] query17 rc=0 elapsed_ms=24453 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] query18 attempt 1 hit timeout; retrying
+[hive] WARNING: YARN still has active apps before queries: application_1798855423102_0072(RUNNING)
+[hive] [18/99] query18 rc=0 elapsed_ms=20697 rows=100 attempts=2
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [19/99] query19 rc=0 elapsed_ms=18407 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [20/99] query20 rc=0 elapsed_ms=17140 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [21/99] query21 rc=0 elapsed_ms=14870 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [22/99] query22 rc=0 elapsed_ms=19996 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [23/99] query23 rc=0 elapsed_ms=60649 rows=101 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [24/99] query24 rc=0 elapsed_ms=30003 rows=29 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [25/99] query25 rc=0 elapsed_ms=28416 rows=40 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [26/99] query26 rc=0 elapsed_ms=18497 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [27/99] query27 rc=0 elapsed_ms=17455 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [28/99] query28 rc=0 elapsed_ms=20706 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [29/99] query29 rc=0 elapsed_ms=27815 rows=82 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [30/99] query30 rc=0 elapsed_ms=18449 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [31/99] query31 rc=0 elapsed_ms=23896 rows=286 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [32/99] query32 rc=0 elapsed_ms=18953 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [33/99] query33 rc=0 elapsed_ms=22766 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [34/99] query34 rc=0 elapsed_ms=18438 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [35/99] query35 rc=0 elapsed_ms=24527 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [36/99] query36 rc=0 elapsed_ms=19012 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [37/99] query37 rc=0 elapsed_ms=17682 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [38/99] query38 rc=0 elapsed_ms=24271 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [39/99] query39 rc=0 elapsed_ms=19742 rows=380 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [40/99] query40 rc=0 elapsed_ms=22794 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [41/99] query41 rc=0 elapsed_ms=12514 rows=20 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [42/99] query42 rc=0 elapsed_ms=16549 rows=10 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [43/99] query43 rc=0 elapsed_ms=17304 rows=16 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [44/99] query44 rc=0 elapsed_ms=20684 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [45/99] query45 rc=0 elapsed_ms=17765 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [46/99] query46 rc=0 elapsed_ms=19865 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [47/99] query47 rc=0 elapsed_ms=21435 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [48/99] query48 rc=0 elapsed_ms=19164 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [49/99] query49 rc=0 elapsed_ms=28638 rows=57 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [50/99] query50 rc=0 elapsed_ms=25402 rows=39 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [51/99] query51 rc=0 elapsed_ms=32333 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [52/99] query52 rc=0 elapsed_ms=17414 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [53/99] query53 rc=0 elapsed_ms=17268 rows=63 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [54/99] query54 rc=0 elapsed_ms=25525 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [55/99] query55 rc=0 elapsed_ms=16789 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [56/99] query56 rc=0 elapsed_ms=22662 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [57/99] query57 rc=0 elapsed_ms=20409 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [58/99] query58 rc=0 elapsed_ms=25556 rows=52 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [59/99] query59 rc=0 elapsed_ms=21390 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [60/99] query60 rc=0 elapsed_ms=22703 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [61/99] query61 rc=0 elapsed_ms=21114 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [62/99] query62 rc=0 elapsed_ms=17400 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [63/99] query63 rc=0 elapsed_ms=17387 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] query64 attempt 1 hit DAG stall; retrying
+[hive] [64/99] query64 rc=0 elapsed_ms=35218 rows=539 attempts=2
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [65/99] query65 rc=0 elapsed_ms=22991 rows=12 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [66/99] query66 rc=0 elapsed_ms=21381 rows=6 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [67/99] query67 rc=0 elapsed_ms=31132 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [68/99] query68 rc=0 elapsed_ms=19130 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [69/99] query69 rc=0 elapsed_ms=21468 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [70/99] query70 rc=0 elapsed_ms=25078 rows=6 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [71/99] query71 rc=0 elapsed_ms=21601 rows=24780 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [72/99] query72 rc=0 elapsed_ms=972369 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [73/99] query73 rc=0 elapsed_ms=17786 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [74/99] query74 rc=0 elapsed_ms=25990 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [75/99] query75 rc=0 elapsed_ms=42248 rows=21 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [76/99] query76 rc=0 elapsed_ms=21837 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [77/99] query77 rc=0 elapsed_ms=27658 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [78/99] query78 rc=0 elapsed_ms=43161 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [79/99] query79 rc=0 elapsed_ms=20508 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [80/99] query80 rc=0 elapsed_ms=35791 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [81/99] query81 rc=0 elapsed_ms=18906 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [82/99] query82 rc=0 elapsed_ms=18049 rows=2 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [83/99] query83 rc=0 elapsed_ms=20389 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [84/99] query84 rc=0 elapsed_ms=16976 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [85/99] query85 rc=0 elapsed_ms=24285 rows=29 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [86/99] query86 rc=0 elapsed_ms=17026 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [87/99] query87 rc=0 elapsed_ms=24849 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [88/99] query88 rc=0 elapsed_ms=18476 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [89/99] query89 rc=0 elapsed_ms=18706 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [90/99] query90 rc=0 elapsed_ms=17133 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [91/99] query91 rc=0 elapsed_ms=16623 rows=6 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [92/99] query92 rc=0 elapsed_ms=17980 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [93/99] query93 rc=0 elapsed_ms=24648 rows=0 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [94/99] query94 rc=0 elapsed_ms=24870 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [95/99] query95 rc=0 elapsed_ms=31126 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [96/99] query96 rc=0 elapsed_ms=16986 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [97/99] query97 rc=0 elapsed_ms=25561 rows=1 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [98/99] query98 rc=0 elapsed_ms=18197 rows=5964 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/hdfs-safemode-get.log: hdfs dfsadmin -safemode get
+[hive] [99/99] query99 rc=0 elapsed_ms=18164 rows=100 attempts=1
+[hive] test-logs/hdfs-trash-cleanup.log: hdfs dfs -rm -r -f
+[hive] test-logs/tez-session-cleanup.log: hdfs dfs -rm -r -f
+[hive-parser] wrote 104 metrics to /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Bigdata/hive/3.1.0/x86_64/53232906827-1/benchmark_hive.json
+[hive] [2027-01-02 12:26:37] Hive benchmark finished; metrics written to /home/runner/actions-runner/_work/boostkit-performance-evaluation/boostkit-performance-evaluation/.perf-output/Bigdata/hive/3.1.0/x86_64/53232906827-1/benchmark_hive.json
