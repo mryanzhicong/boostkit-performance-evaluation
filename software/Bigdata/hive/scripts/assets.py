@@ -223,12 +223,8 @@ def preflight(work: Path, results: Path) -> None:
     requested_mem = parse_memory_bytes(os.environ.get("HIVE_CONTAINER_MEMORY", "256g"))
     # Dataset scale adapts to the runner: aarch64 (2.5TB) keeps SF100;
     # x86_64 (622GB shared /home) uses SF30 so generation + ORC copies fit.
-    if os.environ.get("EXPECTED_ARCH") == "x86_64":
-        # x86_64 runner: fixed SF30 — the shared 622GB disk cannot fit SF100,
-        # and any stale HIVE_SCALE env override is deliberately ignored here.
-        scale = 30
-    else:
-        scale = int(os.environ.get("HIVE_SCALE", "100"))
+    _scale_default = "30" if os.environ.get("EXPECTED_ARCH") == "x86_64" else "100"
+    scale = int(os.environ.get("HIVE_SCALE", _scale_default))
     replication = int(os.environ.get("HIVE_REPLICATION", "1"))
     # Raw text + ORC + temp overhead: ~2.0 GB per SF unit for 1x replication (+0.5 GB per extra replica).
     required_disk = max(20 * 1024**3, int(scale * (1.5 + 0.5 * replication) * 1024**3))
@@ -248,9 +244,6 @@ def preflight(work: Path, results: Path) -> None:
         "available_cpus": available_cpus,
         "available_memory_bytes": available_mem,
         "free_disk_bytes": free_disk,
-        "debug_expected_arch_raw": repr(os.environ.get("EXPECTED_ARCH")),
-        "debug_hive_scale_raw": repr(os.environ.get("HIVE_SCALE")),
-        "debug_scale_default": _scale_default,
         "requested_cpus": requested_cpus,
         "requested_memory_bytes": requested_mem,
         "required_disk_bytes": required_disk,
