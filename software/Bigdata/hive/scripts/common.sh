@@ -26,7 +26,11 @@ HIVE_NUMA_NODES="${HIVE_NUMA_NODES:-}"
 HIVE_NOFILE="${HIVE_NOFILE:-655350}"
 HIVE_NPROC="${HIVE_NPROC:-65535}"
 
-HIVE_SCALE="${HIVE_SCALE:-100}"
+# Dataset scale adapts to the runner: aarch64 (2.5TB) keeps SF100;
+# x86_64 (622GB shared /home) uses SF30 (matches assets.py/runtime.py).
+if [ -z "${HIVE_SCALE:-}" ]; then
+    if [ "${EXPECTED_ARCH:-}" = "x86_64" ]; then HIVE_SCALE=30; else HIVE_SCALE=100; fi
+fi
 HIVE_DB_NAME="${HIVE_DB_NAME:-tpcds_bin_partitioned_decimal_orc_${HIVE_SCALE}}"
 HIVE_REPLICATION="${HIVE_REPLICATION:-1}"
 HIVE_YARN_MEMORY_MB="${HIVE_YARN_MEMORY_MB:-230000}"
